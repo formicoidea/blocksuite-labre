@@ -205,7 +205,9 @@ Decision:
   `docTargets: true` a row that is a document offers no "Discuss", so a host
   written for `block | element` never receives a `doc` target
   (`openThread` is a method, bivariant: its compiler would not have said).
-  A row that is a block is offered to every host with the seam.
+  A row that is a block is offered to every host with the seam. A row of
+  any other hosted source (a record only the host knows) offers no
+  "Discuss": no target names it.
 - Gallery and list gain the table's hover pair: open, then "⋯" opening the
   row menu (open, discuss, insert before and after in the row's group, delete),
   "⋯" not drawn read-only, as a table's.

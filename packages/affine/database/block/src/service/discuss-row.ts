@@ -5,18 +5,27 @@ import {
 } from '@labre/affine-shared/services';
 
 /**
+ * What a database's rows are, for a discussion: blocks of the document
+ * holding the database (an inline database), documents (a hosted source with
+ * `rowsAreDocuments`), or records only the host knows (any other hosted
+ * source), which no thread target can name.
+ */
+export type DatabaseRowKind = 'block' | 'doc' | 'other';
+
+/**
  * Whether a database's row menus offer "Discuss" (ADR 0038 amendment of
- * 2026-12-01): only with the host's thread seam, and for rows that are
- * documents only when the host said it takes a `doc` target
- * (`docTargets`), so a host written for `block | element` never receives
- * one.
+ * 2026-12-01): only with the host's thread seam; for rows that are documents
+ * only when the host said it takes a `doc` target (`docTargets`), so a host
+ * written for `block | element` never receives one; never for host records,
+ * which would be sent as a block that does not exist.
  */
 export function offersRowDiscussion(
   threads: Pick<ThreadMarksService, 'docTargets'> | null | undefined,
-  rowsAreDocuments: boolean
+  rowKind: DatabaseRowKind
 ): boolean {
   if (!threads) return false;
-  return !rowsAreDocuments || threads.docTargets === true;
+  if (rowKind === 'doc') return threads.docTargets === true;
+  return rowKind === 'block';
 }
 
 /**
@@ -38,11 +47,11 @@ export function databaseRowThreadRequest(input: {
   /** The document holding the database block. */
   docId: string;
   rowId: string;
-  rowsAreDocuments: boolean;
+  rowKind: 'block' | 'doc';
   title: string | undefined;
 }): ThreadOpenRequest {
   const excerpt = truncateThreadExcerpt(input.title ?? '');
-  return input.rowsAreDocuments
+  return input.rowKind === 'doc'
     ? {
         docId: input.rowId,
         targetType: 'doc',

@@ -90,6 +90,7 @@ import {
 import { BlockRenderer } from './detail-panel/block-renderer.js';
 import { focusAfterLastViewRemoved } from './no-view-focus.js';
 import {
+  type DatabaseRowKind,
   databaseRowThreadRequest,
   offersRowDiscussion,
 } from './service/discuss-row.js';
@@ -365,13 +366,14 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
    */
   private readonly discussRow = (data: { view: SingleView; rowId: string }) => {
     const threads = this.std.getOptional(ThreadMarksProvider);
-    if (!threads) return;
+    const rowKind = this.rowKind;
+    if (!threads || rowKind === 'other') return;
     const titleId = data.view.mainProperties$.peek().titleColumn;
     threads.openThread(
       databaseRowThreadRequest({
         docId: this.model.store.id,
         rowId: data.rowId,
-        rowsAreDocuments: this.rowsAreDocuments,
+        rowKind,
         title: titleId
           ? data.view.cellGetOrCreate(data.rowId, titleId).stringValue$.peek()
           : undefined,
@@ -379,9 +381,12 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     );
   };
 
-  private get rowsAreDocuments(): boolean {
+  private get rowKind(): DatabaseRowKind {
     const source = this.dataSource;
-    return source instanceof HostedDataSourceBase && source.rowsAreDocuments;
+    if (source instanceof HostedDataSourceBase && source.rowsAreDocuments) {
+      return 'doc';
+    }
+    return source instanceof DatabaseBlockDataSource ? 'block' : 'other';
   }
 
   private readonly renderTitle = (dataViewLogic?: DataViewUILogicBase) => {
@@ -939,7 +944,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       eventTrace: this.traceDatabaseEvent,
       ...(offersRowDiscussion(
         this.std.getOptional(ThreadMarksProvider),
-        this.rowsAreDocuments
+        this.rowKind
       )
         ? { discussRow: this.discussRow }
         : {}),

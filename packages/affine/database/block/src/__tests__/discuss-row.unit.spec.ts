@@ -17,22 +17,27 @@ import {
  * page (the host would anchor the discussion to a block that does not
  * exist), an excerpt longer than the seam promises, or a `doc` target sent
  * to a host that never said it takes one (a host written for 4.4 would get
- * a value outside `block | element`; first review of this change).
+ * a value outside `block | element`; first review of this change), or a
+ * host record sent as a block that does not exist (second review).
  */
 describe('offersRowDiscussion', () => {
   it('needs the thread seam', () => {
-    expect(offersRowDiscussion(null, false)).toBe(false);
-    expect(offersRowDiscussion(undefined, true)).toBe(false);
+    expect(offersRowDiscussion(null, 'block')).toBe(false);
+    expect(offersRowDiscussion(undefined, 'doc')).toBe(false);
   });
 
   it('offers a block row to any host with the seam', () => {
-    expect(offersRowDiscussion({}, false)).toBe(true);
+    expect(offersRowDiscussion({}, 'block')).toBe(true);
   });
 
   it('offers a document row only to a host that takes a doc target', () => {
-    expect(offersRowDiscussion({}, true)).toBe(false);
-    expect(offersRowDiscussion({ docTargets: false }, true)).toBe(false);
-    expect(offersRowDiscussion({ docTargets: true }, true)).toBe(true);
+    expect(offersRowDiscussion({}, 'doc')).toBe(false);
+    expect(offersRowDiscussion({ docTargets: false }, 'doc')).toBe(false);
+    expect(offersRowDiscussion({ docTargets: true }, 'doc')).toBe(true);
+  });
+
+  it('never offers a host record, which no target can name', () => {
+    expect(offersRowDiscussion({ docTargets: true }, 'other')).toBe(false);
   });
 });
 
@@ -42,7 +47,7 @@ describe('databaseRowThreadRequest', () => {
       databaseRowThreadRequest({
         docId: 'base',
         rowId: 'row-doc',
-        rowsAreDocuments: true,
+        rowKind: 'doc',
         title: '  Q3   roadmap ',
       })
     ).toEqual({
@@ -58,7 +63,7 @@ describe('databaseRowThreadRequest', () => {
       databaseRowThreadRequest({
         docId: 'page',
         rowId: 'row-block',
-        rowsAreDocuments: false,
+        rowKind: 'block',
         title: undefined,
       })
     ).toEqual({
@@ -73,7 +78,7 @@ describe('databaseRowThreadRequest', () => {
     const { excerpt } = databaseRowThreadRequest({
       docId: 'page',
       rowId: 'r',
-      rowsAreDocuments: false,
+      rowKind: 'block',
       title: 'a'.repeat(THREAD_EXCERPT_MAX + 1),
     });
     expect(Array.from(excerpt)).toHaveLength(THREAD_EXCERPT_MAX);
