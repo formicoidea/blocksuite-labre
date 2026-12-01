@@ -53,6 +53,14 @@ import {
 import type { Property } from '../../core/view-manager/property.js';
 import type { Row } from '../../core/view-manager/row.js';
 import type { FlatSingleView } from './flat-view-manager.js';
+import {
+  renderRowThreadMark,
+  ROW_THREAD_MARK_ROOM,
+  rowThreadMarkStyles,
+} from '../../core/view/row-thread-mark.js';
+
+/** How far the bubble slides when the pair shows: two 24px ops, 4px gaps. */
+const FLAT_OPS_SHIFT = 56;
 
 /**
  * The UI logic both ungrouped presets share. Neither has a selection model of
@@ -249,41 +257,46 @@ export abstract class FlatViewUI<
     const openLabel = this.wording(OPEN_LABEL);
     const moreLabel = this.wording(TOOLBAR_MORE);
     return html`<div class="dv-flat-ops">
-      <button
-        class="dv-flat-op dv-flat-open"
-        data-testid="dv-flat-open"
-        aria-label="${openLabel}"
-        title="${openLabel}"
-        @click="${(event: MouseEvent) => {
-          event.stopPropagation();
-          this.logic.openRow(rowId, isNewTabClick(event));
-        }}"
-      >
-        ${CenterPeekIcon()}
-      </button>
-      ${this.view.readonly$.value
-        ? nothing
-        : html`<button
-            class="dv-flat-op"
-            data-testid="dv-flat-row-menu"
-            aria-label="${moreLabel}"
-            title="${moreLabel}"
-            aria-haspopup="menu"
-            @click="${(event: MouseEvent) => {
-              event.stopPropagation();
-              popFlatRowMenu(
-                this.logic,
-                popupTargetFromElement(event.currentTarget as HTMLElement),
-                rowId,
-                groupKey,
-                pair => this.wording(pair),
-                this.rowNoun
-              );
-            }}"
-          >
-            ${MoreHorizontalIcon()}
-          </button>`}
-    </div>`;
+        <button
+          class="dv-flat-op dv-flat-open"
+          data-testid="dv-flat-open"
+          aria-label="${openLabel}"
+          title="${openLabel}"
+          @click="${(event: MouseEvent) => {
+            event.stopPropagation();
+            this.logic.openRow(rowId, isNewTabClick(event));
+          }}"
+        >
+          ${CenterPeekIcon()}
+        </button>
+        ${this.view.readonly$.value
+          ? nothing
+          : html`<button
+              class="dv-flat-op"
+              data-testid="dv-flat-row-menu"
+              aria-label="${moreLabel}"
+              title="${moreLabel}"
+              aria-haspopup="menu"
+              @click="${(event: MouseEvent) => {
+                event.stopPropagation();
+                popFlatRowMenu(
+                  this.logic,
+                  popupTargetFromElement(event.currentTarget as HTMLElement),
+                  rowId,
+                  groupKey,
+                  pair => this.wording(pair),
+                  this.rowNoun
+                );
+              }}"
+            >
+              ${MoreHorizontalIcon()}
+            </button>`}
+      </div>
+      <div class="dv-flat-thread">
+        ${renderRowThreadMark(this.logic.root, this.view, rowId, pair =>
+          this.wording(pair)
+        )}
+      </div>`;
   }
 
   protected renderHeaderWidget() {
@@ -455,6 +468,25 @@ export const flatGroupStyles = css`
  * The open and "⋯" pair both presets draw, shown on hover or keyboard focus.
  */
 export const flatOpenButtonStyles = css`
+  ${rowThreadMarkStyles}
+
+  /* The discussion bubble (renderRowThreadMark): at rest where the pair
+     shows, and slid left by the pair's width when it shows. */
+  .dv-flat-thread {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+  }
+
+  :is(:hover, :focus-within) > .dv-flat-thread {
+    --dv-row-ops-shift: ${unsafeCSS(FLAT_OPS_SHIFT)}px;
+  }
+
+  /* The title stops before the bubble. */
+  :has(> .dv-flat-thread .dv-row-thread-mark) > .dv-gallery-card-title {
+    padding-right: ${unsafeCSS(ROW_THREAD_MARK_ROOM)}px;
+  }
+
   .dv-flat-ops {
     position: absolute;
     top: 6px;

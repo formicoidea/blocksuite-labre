@@ -19,6 +19,10 @@ import {
   FlatViewUILogic,
 } from '../flat/flat-view-ui.js';
 import type { ListSingleView } from './define.js';
+import { ROW_THREAD_MARK_ROOM } from '../../core/view/row-thread-mark.js';
+
+/** The room a list row keeps at its end for the open and "⋯" pair. */
+const LIST_ROW_END = 40;
 
 /**
  * The list preset (ADR 0035 §1, B7): one line per row, the title on the left
@@ -53,7 +57,7 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
         align-items: center;
         gap: 8px;
         min-height: 36px;
-        padding: 2px 40px 2px 8px;
+        padding: 2px ${unsafeCSS(LIST_ROW_END)}px 2px 8px;
         box-sizing: border-box;
         border-bottom: 1px solid
           ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
@@ -89,9 +93,14 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
         overflow: hidden;
       }
 
-      .dv-list-row .dv-flat-ops {
+      .dv-list-row :is(.dv-flat-ops, .dv-flat-thread) {
         top: 50%;
         transform: translateY(-50%);
+      }
+
+      /* The row keeps the discussion bubble's room, after its chips. */
+      .dv-list-row:has(.dv-row-thread-mark) {
+        padding-right: ${unsafeCSS(LIST_ROW_END + ROW_THREAD_MARK_ROOM)}px;
       }
 
       .dv-list-row:focus-within .dv-flat-ops {

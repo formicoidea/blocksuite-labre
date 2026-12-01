@@ -59,6 +59,7 @@ import {
   ROW_LONG_PRESS_MS,
   ROW_OPEN_WIDTH,
 } from '../view-presets/table/mobile/row.js';
+import { ROW_THREAD_MARK_ROOM } from '../core/view/row-thread-mark.js';
 import { MobileTableViewUILogic } from '../view-presets/table/mobile/table-view-ui-logic.js';
 import { TableSingleView } from '../view-presets/table/table-view-manager.js';
 import { DataViewHeaderToolsFilter } from '../widget-presets/tools/presets/filter/filter.js';
@@ -267,9 +268,14 @@ async function settle() {
 const sheets = () => [...document.body.querySelectorAll('mobile-menu')];
 
 async function mountTable(
-  options: { readonly?: boolean; std?: BlockStdScope } = {}
+  options: {
+    readonly?: boolean;
+    std?: BlockStdScope;
+    config?: Record<string, unknown>;
+  } = {}
 ) {
   const context = source('table', options.readonly);
+  Object.assign(context.root.config, options.config);
   const view = new TableSingleView(context.manager, 'view-1');
   const logic = new MobileTableViewUILogic(context.root as never, view);
   const ui = document.createElement('mobile-data-view-table-ui');
@@ -326,6 +332,34 @@ describe('a phone table row', () => {
     expect(sheet?.textContent).toContain('Supprimer');
     // The "..." is no tap on the title cell: nothing enters editing.
     expect(root.selection$.value).toBeUndefined();
+  });
+
+  // PO request of 2026-12-01: a row with a discussion shows its bubble on a
+  // phone too, always (no hover), and the title leaves it its room.
+  it('shows a discussion bubble before the chip on a marked row', async () => {
+    const discussRow = vi.fn();
+    const { row, cell, view } = await mountTable({
+      readonly: true,
+      config: {
+        discussRow,
+        rowThreadMark: (rowId: string) =>
+          rowId === 'r2' ? { count: 1, unread: false } : undefined,
+      },
+    });
+    expect(row('r1').querySelector('[data-testid="dv-row-thread-mark"]')).toBe(
+      null
+    );
+    const bubble = row('r2').querySelector<HTMLElement>(
+      '[data-testid="dv-row-thread-mark"]'
+    )!;
+    expect(bubble.nextElementSibling?.getAttribute('data-testid')).toBe(
+      'dv-row-open'
+    );
+    expect(cell('r2', 'title').style.paddingRight).toBe(
+      `${ROW_OPEN_WIDTH + ROW_THREAD_MARK_ROOM}px`
+    );
+    bubble.click();
+    expect(discussRow).toHaveBeenCalledWith({ view, rowId: 'r2' });
   });
 
   it('keeps the chip on a read-only base, where it is the way in', async () => {
@@ -544,7 +578,7 @@ describe('a tap on a phone card opens its row', () => {
     card.groupKey = 'g';
     card.kanbanViewLogic = {
       view,
-      root: { openDetailPanel },
+      root: { openDetailPanel, config: {} },
     } as never;
     document.body.append(card);
     await settle();

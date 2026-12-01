@@ -4,7 +4,7 @@ import { SignalWatcher, WithDisposable } from '@labre/global/lit';
 import { CenterPeekIcon, MoreHorizontalIcon } from '@blocksuite/icons/lit';
 import { ShadowlessElement } from '@labre/std';
 import { cssVarV2 } from '@toeverything/theme/v2';
-import { css, unsafeCSS } from 'lit';
+import { css, nothing, unsafeCSS } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -18,6 +18,18 @@ import {
 import type { KanbanColumn } from '../kanban-view-manager.js';
 import type { MobileKanbanViewUILogic } from './kanban-view-ui-logic.js';
 import { popCardMenu } from './menu.js';
+import {
+  renderRowThreadMark,
+  ROW_THREAD_MARK_ROOM,
+  rowThreadMarkStyles,
+} from '../../../core/view/row-thread-mark.js';
+import { wordingFrom } from '../../../core/utils/wording.js';
+
+/** The room the two ops take over the title: two 24px ops, their 20px gap and
+ * the 8px inset, less the header's own 8px padding. */
+const CARD_OPS_ROOM = 68;
+/** The gap between the ops, and before them the discussion bubble. */
+const CARD_OPS_GAP = 20;
 
 const styles = css`
   mobile-kanban-card {
@@ -56,8 +68,21 @@ const styles = css`
   /* The two ops stay drawn over the card's top right: a long title stops
      before them (labre recette of the 4.5.0). Two 24px ops, their 20px gap
      and the 8px inset, less the header's own 8px padding. */
-  mobile-kanban-card:has(.mobile-card-ops) .mobile-card-header-title {
-    padding-right: 68px;
+  mobile-kanban-card:has(.mobile-card-op) .mobile-card-header-title {
+    padding-right: ${unsafeCSS(CARD_OPS_ROOM)}px;
+  }
+
+  ${rowThreadMarkStyles}
+
+  /* With a discussion bubble beside them, the title also leaves its room. */
+  mobile-kanban-card:has(.dv-row-thread-mark) .mobile-card-header-title {
+    padding-right: ${unsafeCSS(
+      CARD_OPS_ROOM + CARD_OPS_GAP + ROW_THREAD_MARK_ROOM
+    )}px;
+  }
+  mobile-kanban-card:not(:has(.mobile-card-op)):has(.dv-row-thread-mark)
+    .mobile-card-header-title {
+    padding-right: ${unsafeCSS(ROW_THREAD_MARK_ROOM)}px;
   }
 
   .mobile-card-header-icon {
@@ -194,11 +219,22 @@ export class MobileKanbanCard extends SignalWatcher(
   }
 
   private renderOps() {
+    // The discussion bubble stays drawn on a phone, beside the ops (there is
+    // no hover), read-only included.
+    const thread = renderRowThreadMark(
+      this.kanbanViewLogic.root,
+      this.view,
+      this.cardId,
+      wordingFrom(this)
+    );
     if (this.view.readonly$.value) {
-      return;
+      return thread === nothing
+        ? nothing
+        : html`<div class="mobile-card-ops">${thread}</div>`;
     }
     return html`
       <div class="mobile-card-ops">
+        ${thread}
         <div class="mobile-card-op" @click="${this.clickCenterPeek}">
           ${CenterPeekIcon()}
         </div>
