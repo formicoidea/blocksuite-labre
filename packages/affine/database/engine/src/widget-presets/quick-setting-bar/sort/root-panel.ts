@@ -229,7 +229,7 @@ export const popSortRoot = (
           ></sort-root-view>`;
         },
         menu.action({
-          name: wordingFrom(this)(DATA_VIEW_SORT_ADD),
+          name: wordingFrom(target.element)(DATA_VIEW_SORT_ADD),
           prefix: PlusIcon(),
           select: ele => {
             popCreateSort(popupTargetFromElement(ele), {
@@ -239,7 +239,7 @@ export const popSortRoot = (
           },
         }),
         menu.action({
-          name: wordingFrom(this)(TOOLBAR_DELETE),
+          name: wordingFrom(target.element)(TOOLBAR_DELETE),
           class: { 'delete-item': true },
           prefix: DeleteIcon(),
           select: () => {

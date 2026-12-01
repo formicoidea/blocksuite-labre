@@ -2,6 +2,7 @@ import { popupTargetFromElement } from '@labre/affine-components/context-menu';
 import { OPEN_LABEL } from '@labre/affine-components/translations';
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
 import { type BlockStdScope, ShadowlessElement, stdContext } from '@labre/std';
+import { MoreHorizontalIcon } from '@blocksuite/icons/lit';
 import { consume } from '@lit/context';
 import { cssVarV2 } from '@toeverything/theme/v2';
 import { css, nothing, unsafeCSS } from 'lit';
@@ -20,8 +21,18 @@ import { popMobileRowMenu } from './menu.js';
 import { mobileStickyTitle } from './table-view-style.js';
 import type { MobileTableViewUILogic } from './table-view-ui-logic.js';
 
-/** The "Open" chip's widest drawing, its 8px inset and 4px of air. */
-export const ROW_OPEN_WIDTH = 60 + 8 + 4;
+/** The "Open" chip's widest drawing. */
+const OPEN_CHIP_MAX_WIDTH = 60;
+/** The drawn "..." op, and the gap between the two ops. */
+const MORE_OP_WIDTH = 24;
+const OPS_GAP = 4;
+/** The ops' inset from the row's right end, and the air left of them. */
+const OPS_INSET = 8;
+const OPS_AIR = 4;
+
+/** The room the title cell reserves for its ops ("Open" and "..."). */
+export const ROW_OPEN_WIDTH =
+  OPEN_CHIP_MAX_WIDTH + OPS_GAP + MORE_OP_WIDTH + OPS_INSET + OPS_AIR;
 
 /** How long a finger rests on a row before its menu opens. */
 export const ROW_LONG_PRESS_MS = 500;
@@ -33,11 +44,14 @@ const LONG_PRESS_SLOP = 8;
  * A row of the phone table (P7, "Bases éditables sur mobile", after Notion's
  * phone table). A tap on a cell edits it; the title column carries an "Open"
  * chip that opens the row through the root's detail panel, the path of the
- * desktop row's open button; a long press opens the row menu (open, delete).
+ * desktop row's open button; its "..." and a long press open the row menu
+ * (open, discuss, delete).
  *
  * Up to 0.54 the title cell carried two floating ops (open and "...") drawn
  * over the end of the title. The chip reserves its room instead, and the
  * "..." moved to the long press so deleting a row stays possible on a phone.
+ * The long press went unseen (labre recette of the 4.5.0: no way to discuss
+ * a row), so the "..." is back beside the chip, in the room it reserves.
  */
 export class MobileTableRow extends SignalWatcher(
   WithDisposable(ShadowlessElement)
@@ -63,10 +77,32 @@ export class MobileTableRow extends SignalWatcher(
       user-select: none;
     }
 
-    .mobile-row-open {
+    .mobile-row-ops {
       position: absolute;
       top: 10px;
       right: 8px;
+      display: flex;
+      gap: 4px;
+    }
+
+    .mobile-row-more {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      box-sizing: border-box;
+      border: 1px solid ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
+      border-radius: 4px;
+      background-color: var(--affine-background-primary-color);
+      color: ${unsafeCSS(cssVarV2.icon.primary)};
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    .mobile-row-open {
+      position: relative;
       display: flex;
       align-items: center;
       height: 24px;
@@ -86,14 +122,15 @@ export class MobileTableRow extends SignalWatcher(
       cursor: pointer;
     }
 
-    .mobile-row-open::after {
+    .mobile-row-open::after,
+    .mobile-row-more::after {
       content: '';
       position: absolute;
       inset: -10px -4px;
     }
 
     .mobile-row-title:has(mobile-table-cell[data-editing='true'])
-      .mobile-row-open {
+      .mobile-row-ops {
       display: none;
     }
   `;
@@ -121,6 +158,17 @@ export class MobileTableRow extends SignalWatcher(
       view: this.view,
       rowId: this.rowId,
     });
+  };
+
+  private readonly moreRow = (e: MouseEvent) => {
+    e.stopPropagation();
+    popMobileRowMenu(
+      popupTargetFromElement(e.currentTarget as HTMLElement),
+      this.rowId,
+      this.tableViewLogic,
+      this.view,
+      wordingOf(this.std)
+    );
   };
 
   get groupKey() {
@@ -211,14 +259,26 @@ export class MobileTableRow extends SignalWatcher(
               </mobile-table-cell>
               <div class="${cellDivider}"></div>
               ${isTitle
-                ? html`<div
-                    class="mobile-row-open"
-                    data-testid="dv-row-open"
-                    role="button"
-                    aria-label="${openLabel}"
-                    @click="${this.openRow}"
-                  >
-                    ${openLabel}
+                ? html`<div class="mobile-row-ops">
+                    <div
+                      class="mobile-row-open"
+                      data-testid="dv-row-open"
+                      role="button"
+                      aria-label="${openLabel}"
+                      @click="${this.openRow}"
+                    >
+                      ${openLabel}
+                    </div>
+                    ${view.readonly$.value
+                      ? nothing
+                      : html`<div
+                          class="mobile-row-more"
+                          data-testid="dv-row-more"
+                          role="button"
+                          @click="${this.moreRow}"
+                        >
+                          ${MoreHorizontalIcon()}
+                        </div>`}
                   </div>`
                 : nothing}
             </div>

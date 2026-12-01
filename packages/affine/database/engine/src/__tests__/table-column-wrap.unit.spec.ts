@@ -7,6 +7,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { popPropertyMenu } from '../core/common/property-menu.js';
 import { coreEffects } from '../core/effect.js';
+import {
+  createStandaloneCell,
+  type StandaloneCellSource,
+} from '../core/index.js';
 import type { PropertyMetaConfig } from '../core/property/property-config.js';
 import type { ViewManager } from '../core/view-manager/view-manager.js';
 import { propertyPresetsEffects } from '../property-presets/effect.js';
@@ -16,7 +20,11 @@ import {
   type TableProperty,
   TableSingleView,
 } from '../view-presets/table/table-view-manager.js';
-import { wrapToggleConfig } from '../view-presets/table/wrap.js';
+import { textValueStyle } from '../property-presets/text/cell-renderer-css.js';
+import {
+  cellWrapStyles,
+  wrapToggleConfig,
+} from '../view-presets/table/wrap.js';
 
 /**
  * "Wrap text", per table column (labre recette of 2026-11-25, ADR 0035
@@ -50,13 +58,14 @@ afterEach(() => {
 const textMeta =
   propertyPresets.textPropertyConfig as unknown as PropertyMetaConfig;
 
-function setup(columns: Record<string, unknown>[]) {
+function setup(columns: Record<string, unknown>[], header?: unknown) {
   const viewData = signal<Record<string, unknown>>({
     id: 'view-1',
     name: 'View',
     mode: 'table',
     columns,
     filter: { type: 'group', op: 'and', conditions: [] },
+    ...(header === undefined ? {} : { header }),
   });
   const viewDataUpdate = vi.fn(
     (
@@ -166,6 +175,64 @@ describe('a table column wrap setting', () => {
     ]);
     expect(column('title').wrap$.value).toBe(false);
     expect(column('note').wrap$.value).toBe(false);
+  });
+});
+
+// Labre recette of the 4.5.0: a hosted source's text and title columns are
+// the plain-text cell, which held one line on its own (a flex box, so its
+// ellipsis never drew), and "Wrap text" did not reach it.
+describe('the plain-text cell', () => {
+  it('puts its text in a box that can draw an ellipsis', async () => {
+    const cell = document.createElement(
+      'affine-database-text-cell'
+    ) as HTMLElement & {
+      cell: unknown;
+      isEditing$: unknown;
+      updateComplete: Promise<unknown>;
+    };
+    cell.cell = createStandaloneCell(textMeta, {
+      propertyId: 'note',
+      name$: signal('Note'),
+      data$: signal({}),
+      value$: signal('A long title'),
+      readonly$: signal(false),
+      valueSet: () => {},
+    } as unknown as StandaloneCellSource);
+    cell.isEditing$ = signal(false);
+    document.body.append(cell);
+    await cell.updateComplete;
+    const text = cell.querySelector('span');
+    expect(text?.textContent).toBe('A long title');
+    expect(text?.className).toBe(textValueStyle);
+  });
+
+  it('wraps in a column set to wrap', () => {
+    const rules = cellWrapStyles('x-cell').cssText;
+    expect(rules).toContain(
+      "x-cell[data-wrap='true'] affine-database-text-cell span"
+    );
+  });
+});
+
+// Labre recette of the 4.5.0: a hosted base inserted in a page drew its rows
+// without the open and "..." buttons. Its view stored a header with no title
+// column (created before the source loaded), and a stored header won.
+describe('a table view title column', () => {
+  const columns = [{ id: 'title' }, { id: 'note' }];
+
+  it.each([
+    ['no header', undefined],
+    ['a header with no title column', { iconColumn: 'type' }],
+    ['a stale title column', { titleColumn: 'gone' }],
+  ])('falls back to the source title with %s', (_case, header) => {
+    const { view } = setup(columns, header);
+    expect(view.mainProperties$.value.titleColumn).toBe('title');
+  });
+
+  it('keeps a stored title column that names a property', () => {
+    const { view, viewDataUpdate } = setup(columns, { titleColumn: 'note' });
+    expect(view.mainProperties$.value.titleColumn).toBe('note');
+    expect(viewDataUpdate).not.toHaveBeenCalled();
   });
 });
 

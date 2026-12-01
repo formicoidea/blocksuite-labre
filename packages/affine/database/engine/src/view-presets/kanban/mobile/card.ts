@@ -53,6 +53,13 @@ const styles = css`
     line-height: var(--data-view-cell-text-line-height);
   }
 
+  /* The two ops stay drawn over the card's top right: a long title stops
+     before them (labre recette of the 4.5.0). Two 24px ops, their 20px gap
+     and the 8px inset, less the header's own 8px padding. */
+  mobile-kanban-card:has(.mobile-card-ops) .mobile-card-header-title {
+    padding-right: 68px;
+  }
+
   .mobile-card-header-icon {
     padding: 4px;
     background-color: var(--affine-background-secondary-color);

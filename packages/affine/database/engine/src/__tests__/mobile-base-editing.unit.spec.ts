@@ -288,7 +288,6 @@ async function mountTable(
 describe('a phone table row', () => {
   it('opens through an "Open" chip on the title, its room reserved', async () => {
     const { ui, row, cell, root, view } = await mountTable();
-    expect(ui.querySelector('.mobile-row-ops, .mobile-row-op')).toBeNull();
     const chips = ui.querySelectorAll('[data-testid="dv-row-open"]');
     expect(chips).toHaveLength(3);
 
@@ -314,9 +313,25 @@ describe('a phone table row', () => {
     expect(chip?.getAttribute('aria-label')).toBe('Ouvrir');
   });
 
+  // Labre recette of the 4.5.0: the long press went unseen, so the row menu
+  // (and "Discuss" in it) had no visible way in on a phone.
+  it('opens the row menu from a "..." beside the chip', async () => {
+    const { row, root } = await mountTable({ std: frenchStd });
+    row('r2')
+      .querySelector<HTMLElement>('[data-testid="dv-row-more"]')!
+      .click();
+    await settle();
+    const [sheet] = sheets();
+    expect(sheet?.textContent).toContain('Ouvrir');
+    expect(sheet?.textContent).toContain('Supprimer');
+    // The "..." is no tap on the title cell: nothing enters editing.
+    expect(root.selection$.value).toBeUndefined();
+  });
+
   it('keeps the chip on a read-only base, where it is the way in', async () => {
     const { ui, row, root, view } = await mountTable({ readonly: true });
     expect(ui.querySelectorAll('[data-testid="dv-row-open"]')).toHaveLength(3);
+    expect(ui.querySelector('[data-testid="dv-row-more"]')).toBeNull();
     row('r1')
       .querySelector<HTMLElement>('[data-testid="dv-row-open"]')!
       .click();

@@ -5,13 +5,15 @@ import { sortTraitKey } from '../../../core/sort/manager.js';
 import { createSortUtils } from '../../../core/sort/utils.js';
 import type { DataViewWidgetProps } from '../../../core/widget/types.js';
 import { popSortRoot } from './root-panel.js';
+import { DATA_VIEW_SORT_COUNT } from '../../../translations.js';
+import type { Wording } from '../../../core/utils/wording.js';
 import {
   activateOnEnterOrSpace,
   keyboardOpener,
   popupTargetReturningFocus,
 } from '../../tools/keyboard.js';
 
-export const renderSortBar = (props: DataViewWidgetProps) => {
+export const renderSortBar = (props: DataViewWidgetProps, wording: Wording) => {
   const sortTrait = props.dataViewLogic.view.traitGet(sortTraitKey);
   if (!sortTrait) {
     return;
@@ -20,7 +22,7 @@ export const renderSortBar = (props: DataViewWidgetProps) => {
   if (count === 0) {
     return;
   }
-  const text = count === 1 ? html`1 Sort` : html`${count} Sorts`;
+  const text = wording(DATA_VIEW_SORT_COUNT, { count });
   const click = (event: MouseEvent) => {
     const anchor = event.currentTarget as HTMLElement;
     popSortRoot(popupTargetReturningFocus(anchor, keyboardOpener(event)), {

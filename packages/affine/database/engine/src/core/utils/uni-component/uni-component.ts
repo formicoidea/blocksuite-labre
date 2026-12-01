@@ -122,7 +122,7 @@ export class UniAnyRender<
   Expose extends NonNullable<unknown>,
 > extends SignalWatcher(ShadowlessElement) {
   override render() {
-    return this.renderTemplate(this.props, this.expose);
+    return this.renderTemplate(this.props, this.expose, this);
   }
 
   @property({ attribute: false })
@@ -132,10 +132,20 @@ export class UniAnyRender<
   accessor props!: T;
 
   @property({ attribute: false })
-  accessor renderTemplate!: (props: T, expose: Expose) => TemplateResult;
+  accessor renderTemplate!: (
+    props: T,
+    expose: Expose,
+    host: HTMLElement
+  ) => TemplateResult;
 }
 export const defineUniComponent = <T, Expose extends NonNullable<unknown>>(
-  renderTemplate: (props: T, expose: Expose) => TemplateResult
+  // `host` is the element the template renders in: what a template that
+  // opens nothing of its own reads its host language from (the sort pill).
+  renderTemplate: (
+    props: T,
+    expose: Expose,
+    host: HTMLElement
+  ) => TemplateResult
 ): UniComponent<T, Expose> => {
   return (ele, props, expose) => {
     const ins = new UniAnyRender<T, Expose>();

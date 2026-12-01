@@ -11,14 +11,16 @@ import {
 } from './context.js';
 import { renderFilterBar } from './filter/index.js';
 import { renderSortBar } from './sort/index.js';
+import { wordingFrom } from '../../core/utils/wording.js';
 import { focusAsBeforeOnPress, keepKeysInBar } from '../tools/keyboard.js';
 
 export const widgetQuickSettingBar = defineUniComponent(
-  (props: DataViewWidgetProps) => {
+  (props: DataViewWidgetProps, _expose, host: HTMLElement) => {
     const view = props.dataViewLogic.view;
-    const barList = [renderSortBar(props), renderFilterBar(props)].filter(
-      Boolean
-    );
+    const barList = [
+      renderSortBar(props, wordingFrom(host)),
+      renderFilterBar(props),
+    ].filter(Boolean);
     // The same rule on a phone since its toolbar has the filter and sort
     // buttons (P7): up to 0.54 the bar stood there on every phone, empty but
     // for "+ Add filter", as the only way to filter.
