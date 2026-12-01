@@ -1,7 +1,23 @@
 import {
+  type ThreadMarksService,
   type ThreadOpenRequest,
   truncateThreadExcerpt,
 } from '@labre/affine-shared/services';
+
+/**
+ * Whether a database's row menus offer "Discuss" (ADR 0038 amendment of
+ * 2026-12-01): only with the host's thread seam, and for rows that are
+ * documents only when the host said it takes a `doc` target
+ * (`docTargets`), so a host written for `block | element` never receives
+ * one.
+ */
+export function offersRowDiscussion(
+  threads: Pick<ThreadMarksService, 'docTargets'> | null | undefined,
+  rowsAreDocuments: boolean
+): boolean {
+  if (!threads) return false;
+  return !rowsAreDocuments || threads.docTargets === true;
+}
 
 /**
  * What "Discuss" in a row's menu hands the host's thread seam (ADR 0038

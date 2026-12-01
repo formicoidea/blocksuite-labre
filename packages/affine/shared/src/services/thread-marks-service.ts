@@ -136,6 +136,14 @@ export interface ThreadMarksService {
   marks$: ReadonlySignal<readonly ThreadMark[]>;
   /** Open (or start) the discussion on a target. Writes nothing here. */
   openThread(request: ThreadOpenRequest): void;
+  /**
+   * The host anchors a discussion on a whole document: `openThread` may then
+   * receive a `doc` target (ADR 0038 amendment of 2026-12-01). Opt-in so a
+   * host written for `block | element` never receives a value it does not
+   * handle; absent, a database row that is a document offers no "Discuss"
+   * (a row that is a block still does, as a `block` target).
+   */
+  docTargets?: boolean;
 }
 
 export const ThreadMarksProvider =

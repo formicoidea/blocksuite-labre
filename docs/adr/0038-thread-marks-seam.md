@@ -201,14 +201,19 @@ Decision:
 - `ThreadMarkTargetType` gains `'doc'` (append-only). The editor draws no
   mark for a `doc` target: a row's page shows its discussions where the host
   opens it.
+- `'doc'` is opt-in: `ThreadMarksService.docTargets?: boolean`. Without
+  `docTargets: true` a row that is a document offers no "Discuss", so a host
+  written for `block | element` never receives a `doc` target
+  (`openThread` is a method, bivariant: its compiler would not have said).
+  A row that is a block is offered to every host with the seam.
 - Gallery and list gain the table's hover pair: open, then "⋯" opening the
   row menu (open, discuss, insert before and after in the row's group, delete),
   "⋯" not drawn read-only, as a table's.
 
 Consequences:
 
-- A host reading `targetType` must handle `'doc'` (or ignore it): it is the
-  only way a document row is named. Nothing is written to the document.
+- A host that sets `docTargets: true` handles `'doc'`: it is the only way a
+  document row is named. Nothing is written to the document.
 - The menus are where a row is discussed: like the table's "⋯", none is
   offered read-only, so a reader with no write right cannot start a
   discussion from a view. `ponytail:` a read-only menu holding only "Open"
@@ -216,4 +221,5 @@ Consequences:
 - Guards: `database/engine/src/__tests__/row-menu-discuss.unit.spec.ts` (each
   preset, with and without `discussRow`), `gallery-list-views.unit.spec.ts`
   (the hover pair, read-only), `database/block/src/__tests__/discuss-row.unit.spec.ts`
-  (the request for a block row and a document row, the excerpt bound).
+  (the request for a block row and a document row, the excerpt bound, the
+  `docTargets` opt-in).

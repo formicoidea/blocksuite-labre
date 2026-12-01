@@ -1,7 +1,10 @@
 import { THREAD_EXCERPT_MAX } from '@labre/affine-shared/services';
 import { describe, expect, it } from 'vitest';
 
-import { databaseRowThreadRequest } from '../service/discuss-row.js';
+import {
+  databaseRowThreadRequest,
+  offersRowDiscussion,
+} from '../service/discuss-row.js';
 
 /**
  * What a row's "Discuss" hands the host's thread seam (ADR 0038 amendment of
@@ -12,8 +15,27 @@ import { databaseRowThreadRequest } from '../service/discuss-row.js';
  *
  * What it would have caught: a document row sent as a block of the base's
  * page (the host would anchor the discussion to a block that does not
- * exist), or an excerpt longer than the seam promises.
+ * exist), an excerpt longer than the seam promises, or a `doc` target sent
+ * to a host that never said it takes one (a host written for 4.4 would get
+ * a value outside `block | element`; first review of this change).
  */
+describe('offersRowDiscussion', () => {
+  it('needs the thread seam', () => {
+    expect(offersRowDiscussion(null, false)).toBe(false);
+    expect(offersRowDiscussion(undefined, true)).toBe(false);
+  });
+
+  it('offers a block row to any host with the seam', () => {
+    expect(offersRowDiscussion({}, false)).toBe(true);
+  });
+
+  it('offers a document row only to a host that takes a doc target', () => {
+    expect(offersRowDiscussion({}, true)).toBe(false);
+    expect(offersRowDiscussion({ docTargets: false }, true)).toBe(false);
+    expect(offersRowDiscussion({ docTargets: true }, true)).toBe(true);
+  });
+});
+
 describe('databaseRowThreadRequest', () => {
   it('names a row that is a document as that whole document', () => {
     expect(

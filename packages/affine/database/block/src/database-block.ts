@@ -89,7 +89,10 @@ import {
 } from './database-block-styles.js';
 import { BlockRenderer } from './detail-panel/block-renderer.js';
 import { focusAfterLastViewRemoved } from './no-view-focus.js';
-import { databaseRowThreadRequest } from './service/discuss-row.js';
+import {
+  databaseRowThreadRequest,
+  offersRowDiscussion,
+} from './service/discuss-row.js';
 import { hostNoViewAction } from './no-view-action.js';
 import { NoteRenderer } from './detail-panel/note-renderer.js';
 import { sourceRequirement } from './linked-view.js';
@@ -357,26 +360,29 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
   /**
    * "Discuss" in a row's menu (ADR 0038 amendment of 2026-12-01): the row
    * handed to the host's thread seam, read when the menu item is chosen.
-   * Offered only when the editor has that seam, so no menu shows it to a
-   * host without discussions.
+   * Offered only when the editor has that seam (`offersRowDiscussion`: for
+   * a document row, only when the host takes a `doc` target).
    */
   private readonly discussRow = (data: { view: SingleView; rowId: string }) => {
     const threads = this.std.getOptional(ThreadMarksProvider);
     if (!threads) return;
-    const source = this.dataSource;
     const titleId = data.view.mainProperties$.peek().titleColumn;
     threads.openThread(
       databaseRowThreadRequest({
         docId: this.model.store.id,
         rowId: data.rowId,
-        rowsAreDocuments:
-          source instanceof HostedDataSourceBase && source.rowsAreDocuments,
+        rowsAreDocuments: this.rowsAreDocuments,
         title: titleId
           ? data.view.cellGetOrCreate(data.rowId, titleId).stringValue$.peek()
           : undefined,
       })
     );
   };
+
+  private get rowsAreDocuments(): boolean {
+    const source = this.dataSource;
+    return source instanceof HostedDataSourceBase && source.rowsAreDocuments;
+  }
 
   private readonly renderTitle = (dataViewLogic?: DataViewUILogicBase) => {
     return html` <affine-database-title
@@ -931,7 +937,10 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
         },
       },
       eventTrace: this.traceDatabaseEvent,
-      ...(this.std.getOptional(ThreadMarksProvider)
+      ...(offersRowDiscussion(
+        this.std.getOptional(ThreadMarksProvider),
+        this.rowsAreDocuments
+      )
         ? { discussRow: this.discussRow }
         : {}),
       detailPanelConfig: {
