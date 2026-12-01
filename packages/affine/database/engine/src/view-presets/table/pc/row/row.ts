@@ -156,11 +156,11 @@ export class TableRowView extends SignalWatcher(
         box-sizing: border-box;
         padding-right: ${unsafeCSS(ROW_THREAD_MARK_ROOM + MARK_INSET)}px;
       }
+      /* Wrapped or not: the slid bubble sits over the title's first line,
+         which must end before it (labre recette of the 4.6.0). */
       .affine-database-block-row:is(:hover, :has(.active))
         :has(+ .row-ops + .row-thread-anchor .dv-row-thread-mark)
-        > dv-table-view-cell-container[data-wrap='false']:not(
-          [data-editing='true']
-        ) {
+        > dv-table-view-cell-container:not([data-editing='true']) {
         padding-right: ${unsafeCSS(
           ROW_THREAD_MARK_ROOM + MARK_INSET + ROW_OPS_SHIFT
         )}px;

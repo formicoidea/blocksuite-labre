@@ -232,6 +232,7 @@ const frenchStd = {
             ({
               'com.labre.open-doc.open': 'Ouvrir',
               'com.labre.toolbar.delete': 'Supprimer',
+              'com.labre.toolbar.more': 'Plus',
               'com.labre.data-view.new-page': 'Nouvelle page',
             })[key],
           language: 'fr',
@@ -323,9 +324,12 @@ describe('a phone table row', () => {
   // (and "Discuss" in it) had no visible way in on a phone.
   it('opens the row menu from a "..." beside the chip', async () => {
     const { row, root } = await mountTable({ std: frenchStd });
-    row('r2')
-      .querySelector<HTMLElement>('[data-testid="dv-row-more"]')!
-      .click();
+    const more = row('r2').querySelector<HTMLElement>(
+      '[data-testid="dv-row-more"]'
+    )!;
+    // Named, as "Open" and the bubble are (labre recette of the 4.6.0).
+    expect(more.getAttribute('aria-label')).toBe('Plus');
+    more.click();
     await settle();
     const [sheet] = sheets();
     expect(sheet?.textContent).toContain('Ouvrir');

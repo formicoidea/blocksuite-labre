@@ -1,5 +1,6 @@
 import { popupTargetFromElement } from '@labre/affine-components/context-menu';
 import { OPEN_LABEL } from '@labre/affine-components/translations';
+import { TOOLBAR_MORE } from '@labre/affine-shared/services';
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
 import { type BlockStdScope, ShadowlessElement, stdContext } from '@labre/std';
 import { MoreHorizontalIcon } from '@blocksuite/icons/lit';
@@ -234,6 +235,7 @@ export class MobileTableRow extends SignalWatcher(
     const view = this.view;
     paintRowColor(this, viewRowColor(view, this.rowId));
     const openLabel = wordingOf(this.std)(OPEN_LABEL);
+    const moreLabel = wordingOf(this.std)(TOOLBAR_MORE);
     const root = this.tableViewLogic.root;
     const thread = renderRowThreadMark(
       root,
@@ -295,6 +297,7 @@ export class MobileTableRow extends SignalWatcher(
                           class="mobile-row-more"
                           data-testid="dv-row-more"
                           role="button"
+                          aria-label="${moreLabel}"
                           @click="${this.moreRow}"
                         >
                           ${MoreHorizontalIcon()}
