@@ -1,5 +1,21 @@
 # @labre/affine-block-image
 
+## 4.6.0
+
+### Patch Changes
+
+- @labre/affine-block-surface@4.6.0
+- @labre/affine-components@4.6.0
+- @labre/affine-ext-loader@4.6.0
+- @labre/affine-gfx-shape@4.6.0
+- @labre/affine-gfx-turbo-renderer@4.6.0
+- @labre/affine-model@4.6.0
+- @labre/affine-shared@4.6.0
+- @labre/affine-widget-slash-menu@4.6.0
+- @labre/global@4.6.0
+- @labre/std@4.6.0
+- @labre/store@4.6.0
+
 ## 4.5.0
 
 ### Patch Changes

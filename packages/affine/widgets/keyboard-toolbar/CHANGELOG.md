@@ -1,5 +1,37 @@
 # @labre/affine-widget-keyboard-toolbar
 
+## 4.6.0
+
+### Patch Changes
+
+- Updated dependencies [f1f57c3]
+- Updated dependencies [8eebb3b]
+  - @labre/affine-database-engine@4.6.0
+  - @labre/affine-database-block@4.6.0
+  - @labre/affine-fragment-doc-title@4.6.0
+  - @labre/affine-block-note@4.6.0
+  - @labre/affine-block-latex@4.6.0
+  - @labre/affine-block-attachment@4.6.0
+  - @labre/affine-block-embed@4.6.0
+  - @labre/affine-block-image@4.6.0
+  - @labre/affine-block-list@4.6.0
+  - @labre/affine-block-paragraph@4.6.0
+  - @labre/affine-block-surface@4.6.0
+  - @labre/affine-block-surface-ref@4.6.0
+  - @labre/affine-components@4.6.0
+  - @labre/affine-ext-loader@4.6.0
+  - @labre/affine-inline-latex@4.6.0
+  - @labre/affine-inline-link@4.6.0
+  - @labre/affine-inline-preset@4.6.0
+  - @labre/affine-inline-reference@4.6.0
+  - @labre/affine-model@4.6.0
+  - @labre/affine-rich-text@4.6.0
+  - @labre/affine-shared@4.6.0
+  - @labre/affine-widget-linked-doc@4.6.0
+  - @labre/global@4.6.0
+  - @labre/std@4.6.0
+  - @labre/store@4.6.0
+
 ## 4.5.0
 
 ### Patch Changes

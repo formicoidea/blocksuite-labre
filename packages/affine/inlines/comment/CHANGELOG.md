@@ -1,5 +1,17 @@
 # @labre/affine-inline-comment
 
+## 4.6.0
+
+### Patch Changes
+
+- @labre/affine-ext-loader@4.6.0
+- @labre/affine-model@4.6.0
+- @labre/affine-rich-text@4.6.0
+- @labre/affine-shared@4.6.0
+- @labre/global@4.6.0
+- @labre/std@4.6.0
+- @labre/store@4.6.0
+
 ## 4.5.0
 
 ### Patch Changes
