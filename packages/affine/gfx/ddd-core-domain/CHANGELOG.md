@@ -1,5 +1,25 @@
 # @labre/affine-gfx-ddd-core-domain
 
+## 4.6.1
+
+### Patch Changes
+
+- @labre/affine-block-surface@4.6.1
+- @labre/affine-components@4.6.1
+- @labre/affine-ext-loader@4.6.1
+- @labre/affine-gfx-connector@4.6.1
+- @labre/affine-gfx-ddd-shared@4.6.1
+- @labre/affine-gfx-group@4.6.1
+- @labre/affine-gfx-pointer@4.6.1
+- @labre/affine-gfx-shape@4.6.1
+- @labre/affine-gfx-template@4.6.1
+- @labre/affine-model@4.6.1
+- @labre/affine-shared@4.6.1
+- @labre/affine-widget-edgeless-toolbar@4.6.1
+- @labre/global@4.6.1
+- @labre/std@4.6.1
+- @labre/store@4.6.1
+
 ## 4.6.0
 
 ### Patch Changes

@@ -1,5 +1,20 @@
 # @labre/data-view
 
+## 4.6.1
+
+### Patch Changes
+
+- 2e4cad5: Recette of 4.6.0 in the Labre app:
+
+  - The phone table row's « … » is named (`com.labre.toolbar.more`, no new key), as « Open » and the discussion bubble are.
+  - On the desktop table, a title set to wrap ends its first line before the discussion bubble once the bubble slides left on hover, as a one-line title already did.
+  - @labre/affine-components@4.6.1
+  - @labre/affine-model@4.6.1
+  - @labre/affine-shared@4.6.1
+  - @labre/global@4.6.1
+  - @labre/std@4.6.1
+  - @labre/store@4.6.1
+
 ## 4.6.0
 
 ### Minor Changes

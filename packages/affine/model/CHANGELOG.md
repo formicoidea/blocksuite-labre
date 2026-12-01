@@ -1,5 +1,13 @@
 # @labre/affine-model
 
+## 4.6.1
+
+### Patch Changes
+
+- @labre/global@4.6.1
+- @labre/std@4.6.1
+- @labre/store@4.6.1
+
 ## 4.6.0
 
 ### Patch Changes

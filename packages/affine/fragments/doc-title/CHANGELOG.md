@@ -1,5 +1,22 @@
 # @labre/affine-fragment-doc-title
 
+## 4.6.1
+
+### Patch Changes
+
+- Updated dependencies [2e4cad5]
+  - @labre/affine-database-engine@4.6.1
+  - @labre/affine-block-surface@4.6.1
+  - @labre/affine-components@4.6.1
+  - @labre/affine-ext-loader@4.6.1
+  - @labre/affine-inline-reference@4.6.1
+  - @labre/affine-model@4.6.1
+  - @labre/affine-rich-text@4.6.1
+  - @labre/affine-shared@4.6.1
+  - @labre/global@4.6.1
+  - @labre/std@4.6.1
+  - @labre/store@4.6.1
+
 ## 4.6.0
 
 ### Patch Changes

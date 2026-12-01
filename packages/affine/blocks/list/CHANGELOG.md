@@ -1,5 +1,20 @@
 # @labre/affine-block-list
 
+## 4.6.1
+
+### Patch Changes
+
+- @labre/affine-components@4.6.1
+- @labre/affine-ext-loader@4.6.1
+- @labre/affine-gfx-turbo-renderer@4.6.1
+- @labre/affine-inline-preset@4.6.1
+- @labre/affine-model@4.6.1
+- @labre/affine-rich-text@4.6.1
+- @labre/affine-shared@4.6.1
+- @labre/global@4.6.1
+- @labre/std@4.6.1
+- @labre/store@4.6.1
+
 ## 4.6.0
 
 ### Patch Changes

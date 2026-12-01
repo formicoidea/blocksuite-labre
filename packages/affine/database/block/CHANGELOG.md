@@ -1,5 +1,24 @@
 # @labre/affine-block-database
 
+## 4.6.1
+
+### Patch Changes
+
+- Updated dependencies [2e4cad5]
+  - @labre/affine-database-engine@4.6.1
+  - @labre/affine-widget-drag-handle@4.6.1
+  - @labre/affine-components@4.6.1
+  - @labre/affine-ext-loader@4.6.1
+  - @labre/affine-inline-preset@4.6.1
+  - @labre/affine-inline-reference@4.6.1
+  - @labre/affine-model@4.6.1
+  - @labre/affine-rich-text@4.6.1
+  - @labre/affine-shared@4.6.1
+  - @labre/affine-widget-slash-menu@4.6.1
+  - @labre/global@4.6.1
+  - @labre/std@4.6.1
+  - @labre/store@4.6.1
+
 ## 4.6.0
 
 ### Minor Changes
