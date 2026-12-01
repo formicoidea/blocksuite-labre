@@ -102,7 +102,7 @@ export class GalleryViewUI extends FlatViewUI<GalleryViewUILogic> {
         flex: 1;
       }
 
-      .dv-gallery-card:focus-within .dv-flat-open {
+      .dv-gallery-card:focus-within .dv-flat-ops {
         visibility: visible;
       }
 
@@ -133,7 +133,7 @@ export class GalleryViewUI extends FlatViewUI<GalleryViewUILogic> {
           background-color: var(--affine-hover-color);
         }
 
-        .dv-gallery-card:hover .dv-flat-open {
+        .dv-gallery-card:hover .dv-flat-ops {
           visibility: visible;
         }
       }
@@ -151,7 +151,9 @@ export class GalleryViewUI extends FlatViewUI<GalleryViewUILogic> {
     this.dataset.testid = 'dv-gallery-view';
   }
 
-  private renderCard(rowId: string) {
+  protected override readonly rowNoun = 'card';
+
+  private renderCard(rowId: string, groupKey?: string) {
     const view = this.view;
     const title = view.titleProperty$.value;
     return html`<div
@@ -178,7 +180,7 @@ export class GalleryViewUI extends FlatViewUI<GalleryViewUILogic> {
             ${this.renderCell(property, rowId)}
           </div>`
       )}
-      ${this.renderOpenButton(rowId)}
+      ${this.renderRowOps(rowId, groupKey)}
     </div>`;
   }
 
@@ -203,7 +205,7 @@ export class GalleryViewUI extends FlatViewUI<GalleryViewUILogic> {
           ${repeat(
             rows,
             row => row.rowId,
-            row => this.renderCard(row.rowId)
+            row => this.renderCard(row.rowId, group?.key)
           )}
           ${this.renderNewCard(group?.key)}
         </div>`

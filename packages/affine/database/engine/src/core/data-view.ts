@@ -71,6 +71,13 @@ export type DataViewRendererConfig = {
    * nothing is remembered beyond the view manager.
    */
   onChangeView?: (viewId: string) => void;
+  /**
+   * "Discuss" in a row's menu, every preset alike (labre recette of
+   * 2026-11-25): the caller asks the host to open the discussion of the row
+   * (the database block routes it to `ThreadMarksExtension`, ADR 0038
+   * amendment of 2026-12-01). Absent: no menu offers it. Writes nothing.
+   */
+  discussRow?: (data: { view: SingleView; rowId: string }) => void;
   detailPanelConfig: {
     openDetailPanel: (
       target: HTMLElement,

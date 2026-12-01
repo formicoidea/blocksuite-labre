@@ -1,14 +1,23 @@
 import {
+  menu,
   popFilterableSimpleMenu,
+  type PopupTarget,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
-import { translateKey } from '@labre/affine-shared/services';
+import { TOOLBAR_MORE, translateKey } from '@labre/affine-shared/services';
 import { OPEN_LABEL } from '@labre/affine-components/translations';
 import type { ChromeWording } from '@labre/affine-shared/services';
 import type { UniComponent } from '@labre/affine-shared/types';
 import type { InsertToPosition } from '@labre/affine-shared/utils';
 import { IS_MOBILE } from '@labre/global/env';
-import { CenterPeekIcon } from '@blocksuite/icons/lit';
+import {
+  CenterPeekIcon,
+  DeleteIcon,
+  ExpandFullIcon,
+  MoreHorizontalIcon,
+  MoveLeftIcon,
+  MoveRightIcon,
+} from '@blocksuite/icons/lit';
 import type { BlockStdScope } from '@labre/std';
 import { stdContext } from '@labre/std';
 import { consume } from '@lit/context';
@@ -26,6 +35,16 @@ import {
 } from '../../core/group-by/group-visibility.js';
 import type { Group } from '../../core/group-by/trait.js';
 import { isNewTabClick } from '../../core/utils/new-tab-click.js';
+import type { Wording } from '../../core/utils/wording.js';
+import { discussRowAction } from '../../core/view/discuss-row.js';
+import {
+  DATA_VIEW_CARD_DELETE,
+  DATA_VIEW_CARD_EXPAND,
+  DATA_VIEW_ROW_DELETE,
+  DATA_VIEW_ROW_EXPAND,
+  DATA_VIEW_ROW_INSERT_AFTER,
+  DATA_VIEW_ROW_INSERT_BEFORE,
+} from '../../translations.js';
 import { renderUniLit } from '../../core/utils/uni-component/uni-component.js';
 import {
   DataViewUIBase,
@@ -218,20 +237,53 @@ export abstract class FlatViewUI<
     ></dv-standalone-cell>`;
   }
 
-  protected renderOpenButton(rowId: string) {
-    const label = this.wording(OPEN_LABEL);
-    return html`<button
-      class="dv-flat-open"
-      data-testid="dv-flat-open"
-      aria-label="${label}"
-      title="${label}"
-      @click="${(event: MouseEvent) => {
-        event.stopPropagation();
-        this.logic.openRow(rowId, isNewTabClick(event));
-      }}"
-    >
-      ${CenterPeekIcon()}
-    </button>`;
+  /** How the menu names what it acts on: a gallery's card, a list's row. */
+  protected readonly rowNoun: FlatRowNoun = 'row';
+
+  /**
+   * The pair a table row and a kanban card show on hover, open and "⋯"
+   * (labre recette of 2026-11-25: one access whatever the view). "⋯" opens
+   * {@link popFlatRowMenu}; like the table's, it is not drawn read-only.
+   */
+  protected renderRowOps(rowId: string, groupKey?: string) {
+    const openLabel = this.wording(OPEN_LABEL);
+    const moreLabel = this.wording(TOOLBAR_MORE);
+    return html`<div class="dv-flat-ops">
+      <button
+        class="dv-flat-op dv-flat-open"
+        data-testid="dv-flat-open"
+        aria-label="${openLabel}"
+        title="${openLabel}"
+        @click="${(event: MouseEvent) => {
+          event.stopPropagation();
+          this.logic.openRow(rowId, isNewTabClick(event));
+        }}"
+      >
+        ${CenterPeekIcon()}
+      </button>
+      ${this.view.readonly$.value
+        ? nothing
+        : html`<button
+            class="dv-flat-op"
+            data-testid="dv-flat-row-menu"
+            aria-label="${moreLabel}"
+            title="${moreLabel}"
+            aria-haspopup="menu"
+            @click="${(event: MouseEvent) => {
+              event.stopPropagation();
+              popFlatRowMenu(
+                this.logic,
+                popupTargetFromElement(event.currentTarget as HTMLElement),
+                rowId,
+                groupKey,
+                pair => this.wording(pair),
+                this.rowNoun
+              );
+            }}"
+          >
+            ${MoreHorizontalIcon()}
+          </button>`}
+    </div>`;
   }
 
   protected renderHeaderWidget() {
@@ -292,6 +344,76 @@ export abstract class FlatViewUI<
   };
 }
 
+export type FlatRowNoun = 'row' | 'card';
+
+/**
+ * A gallery card's or a list row's menu, the table row's and the kanban
+ * card's entries: open, discuss, insert before and after (in the row's
+ * group, the new row's title in editing, as "New" does), delete.
+ */
+export const popFlatRowMenu = (
+  logic: FlatViewUILogic,
+  target: PopupTarget,
+  rowId: string,
+  groupKey: string | undefined,
+  wording: Wording,
+  noun: FlatRowNoun = 'row'
+) => {
+  const view = logic.view;
+  const rotated = (icon: unknown) =>
+    html`<div style="transform: rotate(90deg);display:flex;align-items:center;">
+      ${icon}
+    </div>`;
+  popFilterableSimpleMenu(target, [
+    menu.action({
+      name: wording(
+        noun === 'card' ? DATA_VIEW_CARD_EXPAND : DATA_VIEW_ROW_EXPAND
+      ),
+      prefix: ExpandFullIcon(),
+      select: () => {
+        logic.openRow(rowId);
+      },
+    }),
+    discussRowAction(logic.root, view, rowId, wording),
+    menu.group({
+      name: '',
+      items: [
+        menu.action({
+          name: wording(DATA_VIEW_ROW_INSERT_BEFORE),
+          hide: () => view.rowsLocked$.value,
+          prefix: rotated(MoveLeftIcon()),
+          select: () => {
+            logic.addRow({ id: rowId, before: true }, groupKey);
+          },
+        }),
+        menu.action({
+          name: wording(DATA_VIEW_ROW_INSERT_AFTER),
+          hide: () => view.rowsLocked$.value,
+          prefix: rotated(MoveRightIcon()),
+          select: () => {
+            logic.addRow({ id: rowId, before: false }, groupKey);
+          },
+        }),
+      ],
+    }),
+    menu.group({
+      name: '',
+      items: [
+        menu.action({
+          name: wording(
+            noun === 'card' ? DATA_VIEW_CARD_DELETE : DATA_VIEW_ROW_DELETE
+          ),
+          class: { 'delete-item': true },
+          prefix: DeleteIcon(),
+          select: () => {
+            view.rowsDelete([rowId]);
+          },
+        }),
+      ],
+    }),
+  ]);
+};
+
 /** The group header both presets draw, the table's title and count. */
 export const flatGroupStyles = css`
   .dv-flat-group {
@@ -329,12 +451,20 @@ export const flatGroupStyles = css`
   }
 `;
 
-/** The open button both presets draw, shown on hover or keyboard focus. */
+/**
+ * The open and "⋯" pair both presets draw, shown on hover or keyboard focus.
+ */
 export const flatOpenButtonStyles = css`
-  .dv-flat-open {
+  .dv-flat-ops {
     position: absolute;
     top: 6px;
     right: 6px;
+    display: flex;
+    gap: 4px;
+    visibility: hidden;
+  }
+
+  .dv-flat-op {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -346,15 +476,14 @@ export const flatOpenButtonStyles = css`
     background-color: var(--affine-background-primary-color);
     color: var(--affine-icon-color);
     cursor: pointer;
-    visibility: hidden;
   }
 
-  .dv-flat-open svg {
+  .dv-flat-op svg {
     width: 16px;
     height: 16px;
   }
 
-  .dv-flat-open:focus-visible {
+  .dv-flat-op:focus-visible {
     visibility: visible;
     outline: 2px solid
       var(--affine-focus-ring-color, var(--affine-primary-color));
@@ -362,7 +491,7 @@ export const flatOpenButtonStyles = css`
   }
 
   @media (hover: hover) {
-    .dv-flat-open:hover {
+    .dv-flat-op:hover {
       background-color: var(--affine-hover-color);
     }
   }

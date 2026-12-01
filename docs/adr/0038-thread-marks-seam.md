@@ -171,3 +171,57 @@ Consequences:
 - Not done here, host side: detecting an orphan (the block gone) stays the
   host's, as before; finding the quote again after "Turn into" (a new block id)
   is a host gesture over the stored excerpt.
+
+### 2026-12-01: "Discuss" on a database row, and the `doc` target
+
+Context: the labre recette of 2026-11-25 found no way to discuss a row from a
+database view: the table row's "⋯", the kanban card's "⋯" offered no
+"Discuss", and the gallery and list showed only the open button, no menu.
+The library holds no thread (principle: the host owns discussions), so the
+row goes through this seam, not a new one.
+
+Decision:
+
+- Every preset's row or card menu (table desktop, virtual and phone, kanban
+  desktop and phone, gallery and list) offers "Discuss"
+  (`com.labre.thread.discuss`, the toolbar's key, now declared in
+  `@labre/affine-shared/services` beside the seam) right after "Open". The
+  engine stays seam-agnostic: `DataViewRendererConfig.discussRow` (optional)
+  is the caller's; the database block sets it only when the editor has a
+  `ThreadMarksProvider`, so a host without discussions sees no entry.
+- What `openThread` receives (`databaseRowThreadRequest`, database block):
+  a row that is a **block** (an inline database) is
+  `{ docId: <the document holding the database>, targetType: 'block', targetId: <row id> }`,
+  exactly as the block toolbar would send it; a row that is a **document** (a
+  hosted source with `rowsAreDocuments`, whose row id is the document id) is
+  `{ docId: <row id>, targetType: 'doc', targetId: <row id> }`: the whole
+  document. `excerpt` is the row's title as the view draws it, cut by
+  `truncateThreadExcerpt` (moved to the shared seam file, re-exported by the
+  widget).
+- `ThreadMarkTargetType` gains `'doc'` (append-only). The editor draws no
+  mark for a `doc` target: a row's page shows its discussions where the host
+  opens it.
+- `'doc'` is opt-in: `ThreadMarksService.docTargets?: boolean`. Without
+  `docTargets: true` a row that is a document offers no "Discuss", so a host
+  written for `block | element` never receives a `doc` target
+  (`openThread` is a method, bivariant: its compiler would not have said).
+  A row that is a block is offered to every host with the seam. A row of
+  any other hosted source (a record only the host knows) offers no
+  "Discuss": no target names it.
+- Gallery and list gain the table's hover pair: open, then "⋯" opening the
+  row menu (open, discuss, insert before and after in the row's group, delete),
+  "⋯" not drawn read-only, as a table's.
+
+Consequences:
+
+- A host that sets `docTargets: true` handles `'doc'`: it is the only way a
+  document row is named. Nothing is written to the document.
+- The menus are where a row is discussed: like the table's "⋯", none is
+  offered read-only, so a reader with no write right cannot start a
+  discussion from a view. `ponytail:` a read-only menu holding only "Open"
+  and "Discuss" is the upgrade if the product asks for it.
+- Guards: `database/engine/src/__tests__/row-menu-discuss.unit.spec.ts` (each
+  preset, with and without `discussRow`), `gallery-list-views.unit.spec.ts`
+  (the hover pair, read-only), `database/block/src/__tests__/discuss-row.unit.spec.ts`
+  (the request for a block row and a document row, the excerpt bound, the
+  `docTargets` opt-in).

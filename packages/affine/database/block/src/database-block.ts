@@ -23,6 +23,7 @@ import {
   PropertiesPanelProvider,
   type TelemetryEventMap,
   TelemetryProvider,
+  ThreadMarksProvider,
   TOAST_COPIED_TO_CLIPBOARD,
   translateKey,
   TOOLBAR_COPY,
@@ -88,6 +89,11 @@ import {
 } from './database-block-styles.js';
 import { BlockRenderer } from './detail-panel/block-renderer.js';
 import { focusAfterLastViewRemoved } from './no-view-focus.js';
+import {
+  type DatabaseRowKind,
+  databaseRowThreadRequest,
+  offersRowDiscussion,
+} from './service/discuss-row.js';
 import { hostNoViewAction } from './no-view-action.js';
 import { NoteRenderer } from './detail-panel/note-renderer.js';
 import { sourceRequirement } from './linked-view.js';
@@ -350,6 +356,37 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     if (!opener || !request) return false;
     opener.open(request);
     return true;
+  }
+
+  /**
+   * "Discuss" in a row's menu (ADR 0038 amendment of 2026-12-01): the row
+   * handed to the host's thread seam, read when the menu item is chosen.
+   * Offered only when the editor has that seam (`offersRowDiscussion`: for
+   * a document row, only when the host takes a `doc` target).
+   */
+  private readonly discussRow = (data: { view: SingleView; rowId: string }) => {
+    const threads = this.std.getOptional(ThreadMarksProvider);
+    const rowKind = this.rowKind;
+    if (!threads || rowKind === 'other') return;
+    const titleId = data.view.mainProperties$.peek().titleColumn;
+    threads.openThread(
+      databaseRowThreadRequest({
+        docId: this.model.store.id,
+        rowId: data.rowId,
+        rowKind,
+        title: titleId
+          ? data.view.cellGetOrCreate(data.rowId, titleId).stringValue$.peek()
+          : undefined,
+      })
+    );
+  };
+
+  private get rowKind(): DatabaseRowKind {
+    const source = this.dataSource;
+    if (source instanceof HostedDataSourceBase && source.rowsAreDocuments) {
+      return 'doc';
+    }
+    return source instanceof DatabaseBlockDataSource ? 'block' : 'other';
   }
 
   private readonly renderTitle = (dataViewLogic?: DataViewUILogicBase) => {
@@ -905,6 +942,12 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
         },
       },
       eventTrace: this.traceDatabaseEvent,
+      ...(offersRowDiscussion(
+        this.std.getOptional(ThreadMarksProvider),
+        this.rowKind
+      )
+        ? { discussRow: this.discussRow }
+        : {}),
       detailPanelConfig: {
         openDetailPanel: (target, data) => {
           if (this.openRowThroughHost(data)) return Promise.resolve();

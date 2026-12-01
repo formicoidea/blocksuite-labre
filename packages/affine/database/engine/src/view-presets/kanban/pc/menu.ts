@@ -23,6 +23,7 @@ import {
   DATA_VIEW_UNGROUPED,
 } from '../../../translations.js';
 import { wordingFrom } from '../../../core/utils/wording.js';
+import { discussRowAction } from '../../../core/view/discuss-row.js';
 
 export const openDetail = (
   kanbanViewLogic: KanbanViewUILogic,
@@ -54,6 +55,12 @@ export const popCardMenu = (
         openDetail(kanbanViewLogic, rowId, selection);
       },
     }),
+    discussRowAction(
+      kanbanViewLogic.root,
+      selection.view,
+      rowId,
+      wordingFrom(ele.element)
+    ),
     menu.subMenu({
       name: wordingFrom(ele.element)(DATA_VIEW_CARD_MOVE_TO),
       prefix: ArrowRightBigIcon(),

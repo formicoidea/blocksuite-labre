@@ -89,12 +89,12 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
         overflow: hidden;
       }
 
-      .dv-list-row .dv-flat-open {
+      .dv-list-row .dv-flat-ops {
         top: 50%;
         transform: translateY(-50%);
       }
 
-      .dv-list-row:focus-within .dv-flat-open {
+      .dv-list-row:focus-within .dv-flat-ops {
         visibility: visible;
       }
 
@@ -124,7 +124,7 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
           background-color: var(--affine-hover-color);
         }
 
-        .dv-list-row:hover .dv-flat-open {
+        .dv-list-row:hover .dv-flat-ops {
           visibility: visible;
         }
       }
@@ -161,7 +161,7 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
     this.dataset.testid = 'dv-list-view';
   }
 
-  private renderRow(rowId: string) {
+  private renderRow(rowId: string, groupKey?: string) {
     const view = this.view;
     const title = view.titleProperty$.value;
     // A value still loading keeps its chip, with its spinner.
@@ -191,7 +191,7 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
             )}
           </div>`
         : nothing}
-      ${this.renderOpenButton(rowId)}
+      ${this.renderRowOps(rowId, groupKey)}
     </div>`;
   }
 
@@ -216,7 +216,7 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
           ${repeat(
             rows,
             row => row.rowId,
-            row => this.renderRow(row.rowId)
+            row => this.renderRow(row.rowId, group?.key)
           )}
           ${this.renderNewRow(group?.key)}
         </div>`

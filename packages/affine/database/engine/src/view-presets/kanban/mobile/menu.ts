@@ -23,6 +23,7 @@ import {
   DATA_VIEW_UNGROUPED,
 } from '../../../translations.js';
 import { wordingFrom } from '../../../core/utils/wording.js';
+import { discussRowAction } from '../../../core/view/discuss-row.js';
 
 export const popCardMenu = (
   ele: PopupTarget,
@@ -47,6 +48,12 @@ export const popCardMenu = (
             });
           },
         }),
+        discussRowAction(
+          kanbanViewLogic.root,
+          kanbanViewLogic.view,
+          cardId,
+          wordingFrom(ele.element)
+        ),
       ],
     }),
     menu.group({
