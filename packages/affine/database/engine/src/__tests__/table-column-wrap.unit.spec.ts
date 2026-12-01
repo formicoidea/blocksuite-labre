@@ -28,8 +28,11 @@ import { wrapToggleConfig } from '../view-presets/table/wrap.js';
  * gain a key the day it opens), `wrap: false` left behind (a stored value
  * that says nothing), the setting dropped by the next resize of another
  * column (the table rewrites every column entry it knows; a newer client's
- * key must survive an older shape), a junk value read as "on", or the toggle
- * missing from the column menu or away from "Hide In View".
+ * key must survive an older shape), a junk value read as "on", or the
+ * `viewScoped` slot of the shared property menu moved away from "Hide In
+ * View". It does not mount the three table headers that pass the toggle into
+ * that slot (desktop, virtual, phone): dropping one of those calls stays
+ * green here.
  */
 
 beforeAll(() => {

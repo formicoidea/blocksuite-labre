@@ -99,7 +99,9 @@ export class TableRowView extends SignalWatcher(
        recette of 2026-11-25). Two 24px buttons, their gap and margin. */
     .affine-database-block-row:is(:hover, :has(.active))
       :has(+ .row-ops)
-      > dv-table-view-cell-container[data-wrap='false'] {
+      > dv-table-view-cell-container[data-wrap='false']:not(
+        [data-editing='true']
+      ) {
       box-sizing: border-box;
       padding-right: 60px;
     }

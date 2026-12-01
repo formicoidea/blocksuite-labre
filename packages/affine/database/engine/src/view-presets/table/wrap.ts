@@ -23,20 +23,27 @@ export const wrapToggleConfig = (column: TableProperty, wording: Wording) =>
   ]);
 
 /**
- * One line ending in an ellipsis for a cell of a column that does not wrap,
- * whatever its renderer draws (title, rich text, link, chips): every level
- * clips, since the inline editor holds the text in an inline-block that an
- * ellipsis on its line alone would hide whole. A cell being edited wraps, so
- * the caret is never scrolled out of sight. `!important` because the
- * inline editor writes `white-space: break-spaces` on its text spans' own
- * style. The cell's focus ring is drawn by the table's selection layer, outside the cell, so the clip never cuts
- * it; a button a renderer pins inside its own box stays inside it. Chips
- * keep their width and the row of chips is cut instead: shrunk together,
- * three tags read as three ellipses.
+ * One line ending in an ellipsis for a cell of a column that does not wrap.
+ * Only what holds text clips: the inline editor (title, rich text), the link
+ * and the row of chips, at every level, since the inline editor holds its
+ * text in an inline-block that an ellipsis on its line alone would hide
+ * whole. Every other renderer (checkbox and its animation, progress, the
+ * title's icon) draws as before. A cell being edited wraps, so the caret is
+ * never scrolled out of sight. `!important` because the inline editor writes
+ * `white-space: break-spaces` on its text spans' own style. The cell's focus
+ * ring is drawn by the table's selection layer, outside the cell, so the clip
+ * never cuts it. Chips keep their width and the row of chips is cut instead:
+ * shrunk together, three tags read as three ellipses.
  */
-export const cellWrapStyles = (tag: string) =>
-  unsafeCSS(`
-    ${tag}[data-wrap='false']:not([data-editing='true']) uni-lit * {
+export const cellWrapStyles = (tag: string) => {
+  const cell = `${tag}[data-wrap='false']:not([data-editing='true']) uni-lit`;
+  const text = [
+    'rich-text',
+    'affine-database-link-cell',
+    '.affine-select-cell-container',
+  ];
+  return unsafeCSS(`
+    ${text.map(t => `${cell} ${t}, ${cell} ${t} *`).join(', ')} {
       white-space: nowrap !important;
       text-wrap: nowrap !important;
       text-overflow: ellipsis;
@@ -45,7 +52,8 @@ export const cellWrapStyles = (tag: string) =>
       min-width: 0;
       max-width: 100%;
     }
-    ${tag}[data-wrap='false']:not([data-editing='true']) uni-lit .select-selected {
+    ${cell} .select-selected {
       flex-shrink: 0;
     }
   `);
+};
