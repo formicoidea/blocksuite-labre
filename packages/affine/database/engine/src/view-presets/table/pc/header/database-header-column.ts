@@ -64,6 +64,7 @@ import {
   VIEWS_BAR_MOVE_LEFT,
   VIEWS_BAR_MOVE_RIGHT,
 } from '../../../../translations.js';
+import { wrapToggleConfig } from '../../wrap.js';
 
 export class DatabaseHeaderColumn extends SignalWatcher(
   WithDisposable(ShadowlessElement)
@@ -275,6 +276,7 @@ export class DatabaseHeaderColumn extends SignalWatcher(
             ]
           : []),
       ],
+      viewScoped: [wrapToggleConfig(this.column, wordingOf(this.std))],
       beforeOperations: [
         menu.group({
           items: [

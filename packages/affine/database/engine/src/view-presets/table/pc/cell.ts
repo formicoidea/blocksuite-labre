@@ -16,27 +16,31 @@ import {
 import type { TableProperty } from '../table-view-manager.js';
 import type { TableGroup } from './group.js';
 import type { TableViewUILogic } from './table-view-ui-logic.js';
+import { cellWrapStyles } from '../wrap.js';
 export class TableViewCellContainer extends SignalWatcher(
   WithDisposable(ShadowlessElement)
 ) {
-  static override styles = css`
-    dv-table-view-cell-container {
-      display: flex;
-      align-items: start;
-      width: 100%;
-      height: 100%;
-      border: none;
-      outline: none;
-    }
+  static override styles = [
+    css`
+      dv-table-view-cell-container {
+        display: flex;
+        align-items: start;
+        width: 100%;
+        height: 100%;
+        border: none;
+        outline: none;
+      }
 
-    dv-table-view-cell-container * {
-      box-sizing: border-box;
-    }
+      dv-table-view-cell-container * {
+        box-sizing: border-box;
+      }
 
-    dv-table-view-cell-container uni-lit > *:first-child {
-      padding: 6px;
-    }
-  `;
+      dv-table-view-cell-container uni-lit > *:first-child {
+        padding: 6px;
+      }
+    `,
+    cellWrapStyles('dv-table-view-cell-container'),
+  ];
 
   private readonly _cell$ = signal<DataViewCellLifeCycle>();
 
@@ -135,6 +139,7 @@ export class TableViewCellContainer extends SignalWatcher(
     if (status) return status;
     this.view.lockRows(this.isEditing$.value);
     this.dataset['editing'] = `${this.isEditing$.value}`;
+    this.dataset['wrap'] = `${this.column.wrap$.value}`;
     const props: CellRenderProps = {
       cell: this.cell$.value,
       isEditing$: this.isEditing$,

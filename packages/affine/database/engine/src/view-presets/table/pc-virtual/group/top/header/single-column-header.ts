@@ -71,6 +71,7 @@ import {
   TOOLBAR_DUPLICATE,
   TOOLBAR_DELETE,
 } from '@labre/affine-shared/services';
+import { wrapToggleConfig } from '../../../../wrap.js';
 
 export class DatabaseHeaderColumn extends SignalWatcher(
   WithDisposable(ShadowlessElement)
@@ -295,6 +296,7 @@ export class DatabaseHeaderColumn extends SignalWatcher(
                   this.column.hideSet(true);
                 },
               }),
+              wrapToggleConfig(this.column, wordingFrom(this)),
             ],
           }),
           menu.group({

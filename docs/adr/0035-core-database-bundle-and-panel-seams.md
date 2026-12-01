@@ -1947,3 +1947,34 @@ Ctrl/Cmd+Z reach the editor's undo.
   listens in the capture phase.
 - Held by `database/engine/src/__tests__/search-field-keys.unit.spec.ts` and
   `toolbar-keyboard.unit.spec.ts`.
+
+### 2026-12-01: a table column wraps or ends in an ellipsis (`wrap`)
+
+Labre recette of 2026-11-25 (PO): « Activer le retour à la ligne », per column, in the
+table's column menu; « par défaut c'est l'ellipse ». **Touches the stored format** (a
+view's column entry in the database block's `views` prop): an optional key, no
+migration, no new store.
+
+- **Stored.** `TableViewColumn.wrap?: boolean`, next to `width` and `hide`, in each
+  table view's own `columns`: per column and per view, shared by every reader of the
+  database, carried by every source (the views live in the block for the inline and
+  the hosted sources alike, so a host writes nothing). Written only as `true`; switching
+  it off removes the key. Nothing is written on load.
+- **Read.** Only `wrap === true` wraps; absent, `false` or any other value is the
+  default, one line ending in an ellipsis. A client that predates the key ignores it
+  and draws the cells as it did.
+- **Kept.** The table now spreads a column's stored entry before rewriting it
+  (`computedProperties$`), so a resize, a hide or a stat change keeps `wrap` and any key
+  a newer client wrote. Before this, a rewrite kept `id`, `hide`, `width`,
+  `statCalcType` only. A client that predates this change still drops `wrap` when it rewrites a column:
+  the column falls back to the ellipsis, nothing breaks.
+- **Visible change.** Before, title, rich text, link and chip cells wrapped and the row
+  grew, while a plain text cell already ended in an ellipsis. Every existing table now
+  shows one line per cell until a column is switched to wrap. A cell being edited
+  wraps, so the caret stays in sight. On hover, a one-line title stops its ellipsis
+  before the open and « … » buttons instead of running under them.
+- **Menu.** « Wrap text » (`com.labre.data-view.property.wrap`) is a switch in the same
+  group as « Hide In View », in the column menu of the desktop, virtual and phone
+  tables (`viewScoped` slot of `propertyMenuItems`). The properties list of the view
+  settings does not offer it.
+- Held by `database/engine/src/__tests__/table-column-wrap.unit.spec.ts`.

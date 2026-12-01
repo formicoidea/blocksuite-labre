@@ -35,6 +35,7 @@ import {
 } from '../../../translations.js';
 import { MOBILE_TOUCH_TARGET } from '../consts.js';
 import type { TableProperty, TableSingleView } from '../table-view-manager.js';
+import { wrapToggleConfig } from '../wrap.js';
 
 export class MobileTableColumnHeader extends SignalWatcher(
   WithDisposable(ShadowlessElement)
@@ -137,6 +138,7 @@ export class MobileTableColumnHeader extends SignalWatcher(
                 }),
               ]
             : [],
+          viewScoped: [wrapToggleConfig(this.column, wording)],
           beforeOperations: [
             menu.group({
               items: [
