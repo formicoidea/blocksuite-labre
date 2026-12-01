@@ -132,6 +132,8 @@ export const typeConfig = (
 export type PropertyMenuSlots = {
   /** Right after the type (the table's "Number Format"). */
   afterType?: MenuConfig[];
+  /** Beside "Hide In View", in its group: what this view alone stores. */
+  viewScoped?: MenuConfig[];
   /** Between "Hide In View" and the duplicate/delete group. */
   beforeOperations?: MenuConfig[];
   /** The opener's words (`wordingOf(std)`); English without it. */
@@ -175,6 +177,7 @@ export const propertyMenuItems = (
             property.hideSet(true);
           },
         }),
+        ...(slots.viewScoped ?? []),
       ],
     }),
     ...(slots.beforeOperations ?? []),

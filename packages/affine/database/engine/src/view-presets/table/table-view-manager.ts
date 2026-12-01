@@ -199,6 +199,10 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
     () => {
       return this.propertiesRaw$.value.map(property => {
         return {
+          // Every key a column already stores survives a rewrite of another
+          // (a key a newer client wrote, `wrap` before it), so a resize here
+          // never drops a setting made elsewhere.
+          ...property.viewData$.value,
           id: property.id,
           hide: property.hide$.value,
           width: property.width$.value,
@@ -250,6 +254,21 @@ export class TableProperty extends PropertyBase {
     }
     return false;
   });
+
+  /** Whether this column's cells wrap; one line with an ellipsis otherwise. */
+  wrap$ = computed(() => this.viewData$.value?.wrap === true);
+
+  /** Stores `wrap: true`, or removes the key: off is the absent default. */
+  wrapSet(wrap: boolean): void {
+    if (this.wrap$.peek() === wrap) return;
+    this.tableView.dataUpdate(() => ({
+      columns: this.tableView.computedProperties$.value.map(column => {
+        if (column.id !== this.id) return column;
+        const { wrap: _, ...rest } = column;
+        return wrap ? { ...rest, wrap: true } : rest;
+      }),
+    }));
+  }
 
   statCalcOp$ = computed(() => {
     return this.viewData$.value?.statCalcType;

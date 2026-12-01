@@ -19,6 +19,7 @@ import type { VirtualTableViewUILogic } from '../table-view-ui-logic';
 import type { TableGridCell } from '../types';
 import { popRowMenu } from './menu';
 import { rowSelectedBg } from './row-header-css';
+import { cellWrapStyles } from '../../wrap.js';
 
 /**
  * Draws every cell of the virtual table, the title column included.
@@ -34,24 +35,27 @@ import { rowSelectedBg } from './row-header-css';
 export class DatabaseCellContainer extends SignalWatcher(
   WithDisposable(ShadowlessElement)
 ) {
-  static override styles = css`
-    affine-database-virtual-cell-container {
-      display: flex;
-      align-items: start;
-      width: 100%;
-      border: none;
-      outline: none;
-      box-sizing: content-box;
-    }
+  static override styles = [
+    css`
+      affine-database-virtual-cell-container {
+        display: flex;
+        align-items: start;
+        width: 100%;
+        border: none;
+        outline: none;
+        box-sizing: content-box;
+      }
 
-    affine-database-virtual-cell-container * {
-      box-sizing: border-box;
-    }
+      affine-database-virtual-cell-container * {
+        box-sizing: border-box;
+      }
 
-    affine-database-virtual-cell-container uni-lit > *:first-child {
-      padding: 6px;
-    }
-  `;
+      affine-database-virtual-cell-container uni-lit > *:first-child {
+        padding: 6px;
+      }
+    `,
+    cellWrapStyles('affine-database-virtual-cell-container'),
+  ];
 
   private readonly _cell = signal<DataViewCellLifeCycle>();
 
@@ -180,6 +184,7 @@ export class DatabaseCellContainer extends SignalWatcher(
     if (status) return status;
     this.view.lockRows(this.isEditing$.value);
     this.dataset['editing'] = `${this.isEditing$.value}`;
+    this.dataset['wrap'] = `${this.column$.value?.wrap$.value === true}`;
     const props: CellRenderProps = {
       cell: this.cell$.value,
       isEditing$: this.isEditing$,

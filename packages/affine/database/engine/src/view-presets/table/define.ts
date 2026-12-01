@@ -12,6 +12,14 @@ export type TableViewColumn = {
   width: number;
   statCalcType?: string;
   hide?: boolean;
+  /**
+   * Whether this column's cells wrap onto several lines (`true`) or hold one
+   * line ending in an ellipsis (absent, the default). Written only as `true`,
+   * removed when switched off, so a view that never used it stores nothing
+   * (ADR 0035 amendment of 2026-12-01). A client that does not know the key
+   * ignores it; the table keeps every key of a column it rewrites.
+   */
+  wrap?: boolean;
 };
 type DataType = {
   columns: TableViewColumn[];

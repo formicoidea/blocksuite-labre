@@ -13,28 +13,32 @@ import {
 import { TableViewAreaSelection } from '../selection';
 import type { TableProperty } from '../table-view-manager.js';
 import type { MobileTableViewUILogic } from './table-view-ui-logic.js';
+import { cellWrapStyles } from '../wrap.js';
 
 export class MobileTableCell extends SignalWatcher(
   WithDisposable(ShadowlessElement)
 ) {
-  static override styles = css`
-    mobile-table-cell {
-      display: flex;
-      align-items: start;
-      width: 100%;
-      height: 100%;
-      border: none;
-      outline: none;
-    }
+  static override styles = [
+    css`
+      mobile-table-cell {
+        display: flex;
+        align-items: start;
+        width: 100%;
+        height: 100%;
+        border: none;
+        outline: none;
+      }
 
-    mobile-table-cell * {
-      box-sizing: border-box;
-    }
+      mobile-table-cell * {
+        box-sizing: border-box;
+      }
 
-    mobile-table-cell uni-lit > *:first-child {
-      padding: 6px;
-    }
-  `;
+      mobile-table-cell uni-lit > *:first-child {
+        padding: 6px;
+      }
+    `,
+    cellWrapStyles('mobile-table-cell'),
+  ];
 
   private readonly _cell = signal<DataViewCellLifeCycle>();
 
@@ -136,6 +140,7 @@ export class MobileTableCell extends SignalWatcher(
     if (status) return status;
     this.view.lockRows(this.isEditing$.value);
     this.dataset['editing'] = `${this.isEditing$.value}`;
+    this.dataset['wrap'] = `${this.column.wrap$.value}`;
     const props: CellRenderProps = {
       cell: this.cell$.value,
       isEditing$: this.isEditing$,

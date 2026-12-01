@@ -277,6 +277,11 @@ export const DATA_VIEW_PROPERTY_HIDE_IN_VIEW: ChromeWording = [
   'com.labre.data-view.property.hide-in-view',
   'Hide In View',
 ];
+/** "Wrap text": a table column's cells wrap, in this view only. */
+export const DATA_VIEW_PROPERTY_WRAP: ChromeWording = [
+  'com.labre.data-view.property.wrap',
+  'Wrap text',
+];
 
 /**
  * The title of that type picker, and of the "Type" sub-menu of a
@@ -1078,6 +1083,7 @@ export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   DATA_VIEW_NEW_PROPERTY,
   DATA_VIEW_PROPERTY_TYPE,
   DATA_VIEW_PROPERTY_HIDE_IN_VIEW,
+  DATA_VIEW_PROPERTY_WRAP,
   DATA_VIEW_VIEW_SETTINGS,
   DATA_VIEW_LAYOUT,
   DATA_VIEW_GROUP,
