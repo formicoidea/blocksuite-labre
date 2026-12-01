@@ -1,5 +1,12 @@
 # @labre/store
 
+## 4.5.0
+
+### Patch Changes
+
+- @labre/global@4.5.0
+- @labre/sync@4.5.0
+
 ## 4.4.0
 
 ### Minor Changes
