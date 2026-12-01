@@ -14,6 +14,16 @@ export const textStyle = css({
   color: 'var(--affine-text-primary-color)',
   fontWeight: '400',
   backgroundColor: 'transparent',
+});
+
+/**
+ * The text itself, inside the centring flex box: an ellipsis is drawn only
+ * by a block box, never by a flex container, so the flex box cut the text
+ * mid-letter (labre recette of the 4.5.0). A table column set to wrap lifts
+ * the one-line rule (`cellWrapStyles`).
+ */
+export const textValueStyle = css({
+  minWidth: 0,
   overflow: 'hidden',
   textOverflow: 'ellipsis',
   whiteSpace: 'nowrap',

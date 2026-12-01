@@ -107,15 +107,24 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
     })
   );
 
+  /**
+   * The view's title column: the stored one while it names a property of the
+   * source, else the source's title property. A view stores its header when
+   * it is created, and one created before a hosted source loaded its
+   * properties (or before its source changed) stored no title, or a stale
+   * one: its rows lost the open and "..." buttons (labre recette of the
+   * 4.5.0, a hosted base inserted in a page). Read only, nothing is written.
+   */
   mainProperties$ = computed(() => {
-    return (
-      this.data$.value?.header ?? {
-        titleColumn: this.propertiesRaw$.value.find(
-          property => property.type$.value === 'title'
-        )?.id,
-        iconColumn: 'type',
-      }
-    );
+    const header = this.data$.value?.header;
+    const properties = this.propertiesRaw$.value;
+    const stored = header?.titleColumn;
+    const titleColumn = properties.some(property => property.id === stored)
+      ? stored
+      : properties.find(property => property.type$.value === 'title')?.id;
+    return header
+      ? { ...header, titleColumn }
+      : { titleColumn, iconColumn: 'type' };
   });
 
   readonly$ = computed(() => {

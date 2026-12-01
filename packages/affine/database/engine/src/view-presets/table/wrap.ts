@@ -33,7 +33,10 @@ export const wrapToggleConfig = (column: TableProperty, wording: Wording) =>
  * `white-space: break-spaces` on its text spans' own style. The cell's focus
  * ring is drawn by the table's selection layer, outside the cell, so the clip
  * never cuts it. Chips keep their width and the row of chips is cut instead:
- * shrunk together, three tags read as three ellipses.
+ * shrunk together, three tags read as three ellipses. The plain-text cell (a
+ * hosted source's text and title) is one line on its own, so a column set
+ * to wrap lifts its rule instead; its editor stays a one-line input
+ * (labre recette of the 4.5.0).
  */
 export const cellWrapStyles = (tag: string) => {
   const cell = `${tag}[data-wrap='false']:not([data-editing='true']) uni-lit`;
@@ -54,6 +57,10 @@ export const cellWrapStyles = (tag: string) => {
     }
     ${cell} .select-selected {
       flex-shrink: 0;
+    }
+    ${tag}[data-wrap='true'] affine-database-text-cell span {
+      white-space: normal;
+      overflow-wrap: anywhere;
     }
   `);
 };
