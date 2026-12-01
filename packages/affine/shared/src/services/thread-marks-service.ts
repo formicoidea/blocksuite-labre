@@ -2,12 +2,20 @@ import { createIdentifier } from '@labre/global/di';
 import type { ExtensionType } from '@labre/store';
 import type { ReadonlySignal } from '@preact/signals-core';
 
+import type { ChromeWording } from './translation-service/index.js';
+
 /**
  * What a mark sits on (ADR 0038): a block, in either view, or a canvas element
  * no block backs (a shape, a connector, a group, a framework board). The id is
  * the one the library already gives it: a block id, an element id.
+ *
+ * `doc` (ADR 0038 amendment of 2026-12-01): a whole document, `targetId`
+ * equal to `docId`. Sent by "Discuss" in a database row's menu when the
+ * row is a document (a hosted source with `rowsAreDocuments`); a row that
+ * is a block (an inline database) is a `block` target. The editor draws no
+ * mark for a `doc` target. Append-only: a host only ever receives more.
  */
-export type ThreadMarkTargetType = 'block' | 'element';
+export type ThreadMarkTargetType = 'block' | 'element' | 'doc';
 
 /**
  * A run of text inside one block (ADR 0038, amendment of 2026-10-15): two
@@ -76,6 +84,38 @@ export interface ThreadOpenRequest {
 
 /** The longest excerpt `openThread` is ever handed, in code points. */
 export const THREAD_EXCERPT_MAX = 280;
+
+const ELLIPSIS = '…';
+
+/**
+ * Collapse whitespace and cut to {@link THREAD_EXCERPT_MAX} code points, the
+ * ellipsis included. Code points, not UTF-16 units, so an emoji is never cut
+ * in half and a host counting characters (Postgres `char_length`) agrees.
+ * Here rather than in the widget so a database row's "Discuss" cuts the same
+ * way without importing the widget.
+ */
+export function truncateThreadExcerpt(raw: string): string {
+  const text = raw.replace(/\s+/g, ' ').trim();
+  const chars = Array.from(text);
+  if (chars.length <= THREAD_EXCERPT_MAX) return text;
+  return (
+    chars
+      .slice(0, THREAD_EXCERPT_MAX - 1)
+      .join('')
+      .trimEnd() + ELLIPSIS
+  );
+}
+
+/**
+ * "Discuss": the toolbar action and the database row menu entry that ask the
+ * host to open a discussion, and the accessible name of a mark (ADR 0038).
+ * Declared here so every package offering it shares one key; listed once,
+ * by the thread-marks widget's `THREAD_MARKS_WORDINGS`.
+ */
+export const THREAD_DISCUSS: ChromeWording = [
+  'com.labre.thread.discuss',
+  'Discuss',
+];
 
 /**
  * The "has a thread" seam (ADR 0038): the host owns the discussions, the

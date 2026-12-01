@@ -23,6 +23,7 @@ import {
   PropertiesPanelProvider,
   type TelemetryEventMap,
   TelemetryProvider,
+  ThreadMarksProvider,
   TOAST_COPIED_TO_CLIPBOARD,
   translateKey,
   TOOLBAR_COPY,
@@ -88,6 +89,7 @@ import {
 } from './database-block-styles.js';
 import { BlockRenderer } from './detail-panel/block-renderer.js';
 import { focusAfterLastViewRemoved } from './no-view-focus.js';
+import { databaseRowThreadRequest } from './service/discuss-row.js';
 import { hostNoViewAction } from './no-view-action.js';
 import { NoteRenderer } from './detail-panel/note-renderer.js';
 import { sourceRequirement } from './linked-view.js';
@@ -351,6 +353,30 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     opener.open(request);
     return true;
   }
+
+  /**
+   * "Discuss" in a row's menu (ADR 0038 amendment of 2026-12-01): the row
+   * handed to the host's thread seam, read when the menu item is chosen.
+   * Offered only when the editor has that seam, so no menu shows it to a
+   * host without discussions.
+   */
+  private readonly discussRow = (data: { view: SingleView; rowId: string }) => {
+    const threads = this.std.getOptional(ThreadMarksProvider);
+    if (!threads) return;
+    const source = this.dataSource;
+    const titleId = data.view.mainProperties$.peek().titleColumn;
+    threads.openThread(
+      databaseRowThreadRequest({
+        docId: this.model.store.id,
+        rowId: data.rowId,
+        rowsAreDocuments:
+          source instanceof HostedDataSourceBase && source.rowsAreDocuments,
+        title: titleId
+          ? data.view.cellGetOrCreate(data.rowId, titleId).stringValue$.peek()
+          : undefined,
+      })
+    );
+  };
 
   private readonly renderTitle = (dataViewLogic?: DataViewUILogicBase) => {
     return html` <affine-database-title
@@ -905,6 +931,9 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
         },
       },
       eventTrace: this.traceDatabaseEvent,
+      ...(this.std.getOptional(ThreadMarksProvider)
+        ? { discussRow: this.discussRow }
+        : {}),
       detailPanelConfig: {
         openDetailPanel: (target, data) => {
           if (this.openRowThroughHost(data)) return Promise.resolve();

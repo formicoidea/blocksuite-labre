@@ -2,6 +2,7 @@ import { getSurfaceBlock } from '@labre/affine-block-surface';
 import {
   THREAD_EXCERPT_MAX,
   type ThreadMarkTargetType,
+  truncateThreadExcerpt,
   type ThreadTextRange,
 } from '@labre/affine-shared/services';
 import {
@@ -24,24 +25,9 @@ export interface ThreadTarget {
   range?: ThreadTextRange;
 }
 
-const ELLIPSIS = '…';
-
-/**
- * Collapse whitespace and cut to {@link THREAD_EXCERPT_MAX} code points, the
- * ellipsis included. Code points, not UTF-16 units, so an emoji is never cut
- * in half and a host counting characters (Postgres `char_length`) agrees.
- */
-export function truncateThreadExcerpt(raw: string): string {
-  const text = raw.replace(/\s+/g, ' ').trim();
-  const chars = Array.from(text);
-  if (chars.length <= THREAD_EXCERPT_MAX) return text;
-  return (
-    chars
-      .slice(0, THREAD_EXCERPT_MAX - 1)
-      .join('')
-      .trimEnd() + ELLIPSIS
-  );
-}
+// Moved to the shared seam (database rows cut the same way); re-exported
+// so this entry point keeps it.
+export { truncateThreadExcerpt };
 
 /**
  * A block's own text, then its descendants' in document order (a note, a

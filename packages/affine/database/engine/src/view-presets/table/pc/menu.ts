@@ -24,6 +24,7 @@ import {
 } from '../../../translations.js';
 import { TOOLBAR_COPY } from '@labre/affine-shared/services';
 import { wordingFrom } from '../../../core/utils/wording.js';
+import { discussRowAction } from '../../../core/view/discuss-row.js';
 
 export const openDetail = (
   tableViewLogic: TableViewUILogic,
@@ -100,6 +101,12 @@ export const popRowMenu = (
         openDetail(tableViewLogic, row.id, selectionController);
       },
     }),
+    discussRowAction(
+      tableViewLogic.root,
+      selectionController.view,
+      row.id,
+      wordingFrom(ele.element)
+    ),
     menu.group({
       name: '',
       items: [

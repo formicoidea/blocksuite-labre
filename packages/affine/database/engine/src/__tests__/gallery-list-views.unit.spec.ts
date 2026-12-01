@@ -328,6 +328,23 @@ describe.each(['gallery', 'list'] as const)('the %s preset', mode => {
     expect(context.openDetailPanel).toHaveBeenCalledTimes(3);
   });
 
+  // labre recette of 2026-11-25: the table row's and the kanban card's pair,
+  // open then "⋯", on every view; "⋯" is not drawn read-only, as a table's.
+  it('draws open and "⋯" side by side, "⋯" not when read-only', async () => {
+    const ui = await mount(setup({ mode }));
+    const ops = ui.querySelector(`${itemSelector[mode]} .dv-flat-ops`);
+    expect(
+      [...(ops?.children ?? [])].map(e => (e as HTMLElement).dataset.testid)
+    ).toEqual(['dv-flat-open', 'dv-flat-row-menu']);
+    const readonly = await mount(setup({ mode, readonly: true }));
+    expect(readonly.querySelector('[data-testid="dv-flat-open"]')).not.toBe(
+      null
+    );
+    expect(readonly.querySelector('[data-testid="dv-flat-row-menu"]')).toBe(
+      null
+    );
+  });
+
   it('adds a row at the end and puts its title in editing', async () => {
     const context = setup({ mode });
     const ui = await mount(context);

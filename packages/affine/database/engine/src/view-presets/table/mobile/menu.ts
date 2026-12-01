@@ -9,6 +9,7 @@ import { DeleteIcon, ExpandFullIcon } from '@blocksuite/icons/lit';
 
 import type { SingleView } from '../../../core/index.js';
 import { englishWording, type Wording } from '../../../core/utils/wording.js';
+import { discussRowAction } from '../../../core/view/discuss-row.js';
 import type { MobileTableViewUILogic } from './table-view-ui-logic.js';
 
 /** A row's menu on a phone, opened by a long press on the row. */
@@ -32,6 +33,7 @@ export const popMobileRowMenu = (
             });
           },
         }),
+        discussRowAction(tableViewLogic.root, view, rowId, wording),
       ],
     }),
     menu.group({
