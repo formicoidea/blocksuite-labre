@@ -17,9 +17,19 @@ import {
   viewRowColor,
 } from '../../../core/view/color-rules.js';
 import { opensRowsWhenReadonly } from '../../../core/view/open-in.js';
+import {
+  clickOnThreadMark,
+  renderRowThreadMark,
+  ROW_THREAD_MARK_ROOM,
+  rowThreadMarkStyles,
+} from '../../../core/view/row-thread-mark.js';
+import { wordingFrom } from '../../../core/utils/wording.js';
 import type { KanbanColumn } from '../kanban-view-manager.js';
 import type { KanbanViewUILogic } from './kanban-view-ui-logic.js';
 import { openDetail, popCardMenu } from './menu.js';
+
+/** How far the bubble slides when the pair shows: two 24px ops, 4px gaps. */
+const CARD_OPS_SHIFT = 56;
 
 const styles = css`
   affine-data-view-kanban-card {
@@ -58,6 +68,26 @@ const styles = css`
   affine-data-view-kanban-card .card-header-title {
     font-size: var(--data-view-cell-text-size);
     line-height: var(--data-view-cell-text-line-height);
+  }
+
+  ${rowThreadMarkStyles}
+
+  /* The discussion bubble (renderRowThreadMark): at rest where the pair
+     shows, slid left by the pair's width when it shows; the title stops
+     before it. */
+  .card-thread {
+    position: absolute;
+    right: 8px;
+    top: 8px;
+  }
+  affine-data-view-kanban-card:is(:hover, :has(.active)):has(.card-ops):not(
+      :has([data-editing='true'])
+    )
+    .card-thread {
+    --dv-row-ops-shift: ${unsafeCSS(CARD_OPS_SHIFT)}px;
+  }
+  affine-data-view-kanban-card:has(.dv-row-thread-mark) .card-header-title {
+    padding-right: ${unsafeCSS(ROW_THREAD_MARK_ROOM)}px;
   }
 
   affine-data-view-kanban-card .card-header-icon {
@@ -303,8 +333,9 @@ export class KanbanCard extends SignalWatcher(
         ) {
           return;
         }
-        // A link in a cell (a URL) is followed, not the row opened.
-        if (clickFollowsLink(e)) return;
+        // A link in a cell (a URL) is followed, not the row opened; the
+        // discussion bubble opens the discussion alone.
+        if (clickFollowsLink(e) || clickOnThreadMark(e)) return;
         this.kanbanViewLogic.root.openDetailPanel({
           view: this.view,
           rowId: this.cardId,
@@ -362,6 +393,14 @@ export class KanbanCard extends SignalWatcher(
     return html`
       ${this.renderHeader(columns)} ${this.renderBody(columns)}
       ${this.renderOps()}
+      <div class="card-thread">
+        ${renderRowThreadMark(
+          this.kanbanViewLogic.root,
+          this.view,
+          this.cardId,
+          wordingFrom(this)
+        )}
+      </div>
     `;
   }
 

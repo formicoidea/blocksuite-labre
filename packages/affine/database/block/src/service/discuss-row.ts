@@ -1,4 +1,5 @@
 import {
+  type ThreadMark,
   type ThreadMarksService,
   type ThreadOpenRequest,
   truncateThreadExcerpt,
@@ -26,6 +27,30 @@ export function offersRowDiscussion(
   if (!threads) return false;
   if (rowKind === 'doc') return threads.docTargets === true;
   return rowKind === 'block';
+}
+
+/**
+ * The host's mark on one row, for its discussion bubble (PO request of
+ * 2026-12-01): the marks whose target is the one "Discuss" sends for that
+ * row, `doc` for a row that is a document, `block` for a row that is a
+ * block. Read as the thread-marks widget reads a target (`placeThreadMarks`):
+ * a mark at 0 or below counts for nothing, several marks on one row add up
+ * and any unread one makes the row unread. `range` means nothing on a row.
+ */
+export function databaseRowThreadMark(
+  marks: readonly ThreadMark[],
+  rowKind: 'block' | 'doc',
+  rowId: string
+): { count: number; unread: boolean } | undefined {
+  const own = marks.filter(
+    mark =>
+      mark.targetType === rowKind && mark.targetId === rowId && mark.count > 0
+  );
+  if (own.length === 0) return undefined;
+  return {
+    count: own.reduce((sum, mark) => sum + mark.count, 0),
+    unread: own.some(mark => mark.unread),
+  };
 }
 
 /**

@@ -28,6 +28,7 @@ import type { DataSource } from './data-source/index.js';
 import type { DataViewSelection } from './types.js';
 import { renderUniLit } from './utils/uni-component/index.js';
 import type { DataViewUILogicBase } from './view/data-view-base.js';
+import type { RowThreadMark } from './view/row-thread-mark.js';
 import type { SingleView } from './view-manager/single-view.js';
 import type { DataViewWidget } from './widget/index.js';
 
@@ -78,6 +79,13 @@ export type DataViewRendererConfig = {
    * amendment of 2026-12-01). Absent: no menu offers it. Writes nothing.
    */
   discussRow?: (data: { view: SingleView; rowId: string }) => void;
+  /**
+   * Whether a row has a discussion, as the host says (PO request of
+   * 2026-12-01): read while rendering, so a signal the caller reads repaints
+   * the rows. Absent, or `undefined` for a row: no bubble
+   * (`renderRowThreadMark`). Writes nothing.
+   */
+  rowThreadMark?: (rowId: string) => RowThreadMark | undefined;
   detailPanelConfig: {
     openDetailPanel: (
       target: HTMLElement,

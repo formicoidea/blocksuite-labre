@@ -225,3 +225,42 @@ Consequences:
   (the hover pair, read-only), `database/block/src/__tests__/discuss-row.unit.spec.ts`
   (the request for a block row and a document row, the excerpt bound, the
   `docTargets` opt-in).
+
+### 2026-12-01 (2): a row's discussion bubble
+
+Context: the PO asked, the same day, for a sign on a database row that has
+a discussion, « visible même quand la ligne n'est pas hover », that slides
+left on hover to leave room for the open and "⋯" pair.
+
+Decision:
+
+- No new seam and no new type: the host says which rows have a discussion
+  with the marks it already publishes on `marks$`, in the editor that shows
+  the view. The target is the one "Discuss" sends for that row: a `doc` mark
+  on the row id for a row that is a document (counted only with
+  `docTargets: true`), a `block` mark on the row id for a row that is a
+  block. `count` (above 0) and `unread` are read; `range` means nothing on a
+  row. The `doc` target is therefore no longer "never drawn": it is drawn on
+  the row that names that document, and nowhere else.
+- The engine stays seam-agnostic: `DataViewRendererConfig.rowThreadMark`
+  (optional) answers `{ count, unread }` for a row, read while rendering; the
+  database block sets it beside `discussRow` (`databaseRowThreadMark`).
+- `renderRowThreadMark` draws the bubble (the thread-marks widget's chip:
+  icon, count, accent when unread) where each view's pair shows: the table's
+  title cell, the kanban card, the gallery card and the list row, each at
+  its pair's top right. On a phone (table, kanban) the ops are always drawn,
+  so the bubble stays beside them, before « Open », and never slides. At rest it sits there; when the pair shows it slides
+  left by the pair's width (`--dv-row-ops-shift`, 200 ms, none under
+  `prefers-reduced-motion`). The title stops before it. A click asks for the
+  row's discussion as "Discuss" does, read-only included (reading writes
+  nothing).
+
+Consequences:
+
+- A host that publishes row marks sees them as soon as the bubble ships;
+  one that does not sees nothing new.
+- Guards: `database/engine/src/__tests__/row-thread-mark.unit.spec.ts` (no
+  bubble without a mark or a count, the count, the accent, the click),
+  `database/block/src/__tests__/discuss-row.unit.spec.ts`
+  (`databaseRowThreadMark`: a document row reads its `doc` mark, a block row
+  its `block` mark).

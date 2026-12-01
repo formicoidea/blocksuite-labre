@@ -18,6 +18,11 @@ import {
 } from '../../../core/view/color-rules.js';
 import { cellDivider } from '../styles.js';
 import { popMobileRowMenu } from './menu.js';
+import {
+  renderRowThreadMark,
+  ROW_THREAD_MARK_ROOM,
+  rowThreadMarkStyles,
+} from '../../../core/view/row-thread-mark.js';
 import { mobileStickyTitle } from './table-view-style.js';
 import type { MobileTableViewUILogic } from './table-view-ui-logic.js';
 
@@ -58,82 +63,86 @@ export class MobileTableRow extends SignalWatcher(
 ) {
   // Touch targets are 44px tall (B5, ADR 0035 §1): the row, and the chip
   // through an invisible hit area, so it keeps its drawn size.
-  static override styles = css`
-    .mobile-table-row {
-      width: 100%;
-      display: flex;
-      flex-direction: row;
-      border-bottom: 1px solid ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
-      position: relative;
-      min-height: 44px;
-      background-color: var(${unsafeCSS(ROW_COLOR_PROPERTY)}, transparent);
-      -webkit-touch-callout: none;
-    }
+  static override styles = [
+    rowThreadMarkStyles,
+    css`
+      .mobile-table-row {
+        width: 100%;
+        display: flex;
+        flex-direction: row;
+        border-bottom: 1px solid
+          ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
+        position: relative;
+        min-height: 44px;
+        background-color: var(${unsafeCSS(ROW_COLOR_PROPERTY)}, transparent);
+        -webkit-touch-callout: none;
+      }
 
-    /* A long press opens the row menu, not a text selection; an edited cell
+      /* A long press opens the row menu, not a text selection; an edited cell
        keeps its own. */
-    .mobile-table-row mobile-table-cell:not([data-editing='true']) {
-      -webkit-user-select: none;
-      user-select: none;
-    }
+      .mobile-table-row mobile-table-cell:not([data-editing='true']) {
+        -webkit-user-select: none;
+        user-select: none;
+      }
 
-    .mobile-row-ops {
-      position: absolute;
-      top: 10px;
-      right: 8px;
-      display: flex;
-      gap: 4px;
-    }
-
-    .mobile-row-more {
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 24px;
-      height: 24px;
-      box-sizing: border-box;
-      border: 1px solid ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
-      border-radius: 4px;
-      background-color: var(--affine-background-primary-color);
-      color: ${unsafeCSS(cssVarV2.icon.primary)};
-      font-size: 16px;
-      cursor: pointer;
-    }
-
-    .mobile-row-open {
-      position: relative;
-      display: flex;
-      align-items: center;
-      height: 24px;
-      max-width: 60px;
-      padding: 0 6px;
-      box-sizing: border-box;
-      border: 1px solid ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
-      border-radius: 4px;
-      background-color: var(--affine-background-primary-color);
-      color: ${unsafeCSS(cssVarV2.text.secondary)};
-      font-size: 12px;
-      font-weight: 500;
-      line-height: 20px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      cursor: pointer;
-    }
-
-    .mobile-row-open::after,
-    .mobile-row-more::after {
-      content: '';
-      position: absolute;
-      inset: -10px -4px;
-    }
-
-    .mobile-row-title:has(mobile-table-cell[data-editing='true'])
       .mobile-row-ops {
-      display: none;
-    }
-  `;
+        position: absolute;
+        top: 10px;
+        right: 8px;
+        display: flex;
+        gap: 4px;
+      }
+
+      .mobile-row-more {
+        position: relative;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 24px;
+        height: 24px;
+        box-sizing: border-box;
+        border: 1px solid ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
+        border-radius: 4px;
+        background-color: var(--affine-background-primary-color);
+        color: ${unsafeCSS(cssVarV2.icon.primary)};
+        font-size: 16px;
+        cursor: pointer;
+      }
+
+      .mobile-row-open {
+        position: relative;
+        display: flex;
+        align-items: center;
+        height: 24px;
+        max-width: 60px;
+        padding: 0 6px;
+        box-sizing: border-box;
+        border: 1px solid ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
+        border-radius: 4px;
+        background-color: var(--affine-background-primary-color);
+        color: ${unsafeCSS(cssVarV2.text.secondary)};
+        font-size: 12px;
+        font-weight: 500;
+        line-height: 20px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        cursor: pointer;
+      }
+
+      .mobile-row-open::after,
+      .mobile-row-more::after {
+        content: '';
+        position: absolute;
+        inset: -10px -4px;
+      }
+
+      .mobile-row-title:has(mobile-table-cell[data-editing='true'])
+        .mobile-row-ops {
+        display: none;
+      }
+    `,
+  ];
 
   /** Absent outside an editor host: the wordings read English. */
   @consume({ context: stdContext })
@@ -225,6 +234,16 @@ export class MobileTableRow extends SignalWatcher(
     const view = this.view;
     paintRowColor(this, viewRowColor(view, this.rowId));
     const openLabel = wordingOf(this.std)(OPEN_LABEL);
+    const root = this.tableViewLogic.root;
+    const thread = renderRowThreadMark(
+      root,
+      view,
+      this.rowId,
+      wordingOf(this.std)
+    );
+    // The title leaves the bubble its room beside the ops (always drawn).
+    const titleRoom =
+      ROW_OPEN_WIDTH + (thread === nothing ? 0 : ROW_THREAD_MARK_ROOM);
     return html`
       ${repeat(
         view.properties$.value,
@@ -243,7 +262,7 @@ export class MobileTableRow extends SignalWatcher(
                   width: `${column.width$.value}px`,
                   border: i === 0 ? 'none' : undefined,
                   // Room for the "Open" chip drawn over its right end.
-                  paddingRight: isTitle ? `${ROW_OPEN_WIDTH}px` : undefined,
+                  paddingRight: isTitle ? `${titleRoom}px` : undefined,
                 })}
                 .tableViewLogic="${this.tableViewLogic}"
                 .column="${column}"
@@ -260,6 +279,7 @@ export class MobileTableRow extends SignalWatcher(
               <div class="${cellDivider}"></div>
               ${isTitle
                 ? html`<div class="mobile-row-ops">
+                    ${thread}
                     <div
                       class="mobile-row-open"
                       data-testid="dv-row-open"

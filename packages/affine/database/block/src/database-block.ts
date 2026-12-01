@@ -91,6 +91,7 @@ import { BlockRenderer } from './detail-panel/block-renderer.js';
 import { focusAfterLastViewRemoved } from './no-view-focus.js';
 import {
   type DatabaseRowKind,
+  databaseRowThreadMark,
   databaseRowThreadRequest,
   offersRowDiscussion,
 } from './service/discuss-row.js';
@@ -379,6 +380,24 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
           : undefined,
       })
     );
+  };
+
+  /**
+   * A row's discussion bubble (PO request of 2026-12-01): the host's mark on
+   * the row, read from `marks$` while the row renders, so a new array
+   * repaints it. The target is the one "Discuss" sends: `doc` for a row
+   * that is a document, `block` for a row that is a block. Offered with
+   * "Discuss" only (`offersRowDiscussion`), so a `doc` mark counts only when
+   * the host declared `docTargets`.
+   *
+   * ponytail: a scan of `marks$` per row and render, O(rows x marks); index
+   * the marks by target in a `computed` if a base with many marks lags.
+   */
+  private readonly rowThreadMark = (rowId: string) => {
+    const threads = this.std.getOptional(ThreadMarksProvider);
+    const rowKind = this.rowKind;
+    if (!threads || rowKind === 'other') return undefined;
+    return databaseRowThreadMark(threads.marks$.value, rowKind, rowId);
   };
 
   private get rowKind(): DatabaseRowKind {
@@ -946,7 +965,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
         this.std.getOptional(ThreadMarksProvider),
         this.rowKind
       )
-        ? { discussRow: this.discussRow }
+        ? { discussRow: this.discussRow, rowThreadMark: this.rowThreadMark }
         : {}),
       detailPanelConfig: {
         openDetailPanel: (target, data) => {
