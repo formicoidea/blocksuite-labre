@@ -1,5 +1,35 @@
 # @labre/data-view
 
+## 4.6.0
+
+### Minor Changes
+
+- f1f57c3: Database views: a discussion bubble on a row that has a discussion. It appears on the table's title cell, the kanban card, and the gallery and list rows, and is visible without hovering. On a phone (table, kanban) it sits beside the always-visible buttons. On hover it slides left to leave room for the open and « … » pair. A click opens the row's discussion, as « Discuss » does.
+
+  The host publishes row marks on the existing `marks$` seam (ADR 0038 amendment of 2026-12-01 (2)):
+
+  - `{ targetType: 'doc', targetId: <row id>, count, unread }` for a document row, with `docTargets: true`;
+  - `{ targetType: 'block', targetId: <row id>, count, unread }` for a block row.
+
+  No new seam or key.
+
+### Patch Changes
+
+- 8eebb3b: Recette of 4.5.0 in the Labre app:
+
+  - « Wrap text » now wraps the plain-text cell, which is the text and title columns of a hosted source; its editor stays a one-line input.
+  - When the column does not wrap, that cell ends in a visible ellipsis instead of cutting a letter.
+  - The phone table row gets a « … » beside « Open », opening the row menu (Open, Discuss, Delete), so the menu no longer depends on a long press.
+  - A table view whose stored header names no current property as its title column (created before a hosted source loaded, or before its source changed) now falls back to the source's title. Its rows had lost the open and « … » buttons. Nothing is written.
+  - A long title on a phone kanban card stops before the card's two buttons.
+  - The sort pill and its menu read the host language: `com.labre.data-view.sort.count` (no new key) replaces the literal « 1 Sort » / « N Sorts », and « Add sort » and « Delete » were always English.
+  - @labre/affine-components@4.6.0
+  - @labre/affine-model@4.6.0
+  - @labre/affine-shared@4.6.0
+  - @labre/global@4.6.0
+  - @labre/std@4.6.0
+  - @labre/store@4.6.0
+
 ## 4.5.0
 
 ### Minor Changes

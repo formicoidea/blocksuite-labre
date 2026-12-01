@@ -1,5 +1,21 @@
 # @labre/affine-database-editor
 
+## 4.6.0
+
+### Patch Changes
+
+- Updated dependencies [f1f57c3]
+- Updated dependencies [8eebb3b]
+  - @labre/affine-database-engine@4.6.0
+  - @labre/affine-database-block@4.6.0
+  - @labre/affine-components@4.6.0
+  - @labre/affine-ext-loader@4.6.0
+  - @labre/affine-shared@4.6.0
+  - @labre/affine-widget-slash-menu@4.6.0
+  - @labre/global@4.6.0
+  - @labre/std@4.6.0
+  - @labre/store@4.6.0
+
 ## 4.5.0
 
 ### Patch Changes

@@ -1,5 +1,36 @@
 # @labre/affine-block-database
 
+## 4.6.0
+
+### Minor Changes
+
+- f1f57c3: Database views: a discussion bubble on a row that has a discussion. It appears on the table's title cell, the kanban card, and the gallery and list rows, and is visible without hovering. On a phone (table, kanban) it sits beside the always-visible buttons. On hover it slides left to leave room for the open and « … » pair. A click opens the row's discussion, as « Discuss » does.
+
+  The host publishes row marks on the existing `marks$` seam (ADR 0038 amendment of 2026-12-01 (2)):
+
+  - `{ targetType: 'doc', targetId: <row id>, count, unread }` for a document row, with `docTargets: true`;
+  - `{ targetType: 'block', targetId: <row id>, count, unread }` for a block row.
+
+  No new seam or key.
+
+### Patch Changes
+
+- Updated dependencies [f1f57c3]
+- Updated dependencies [8eebb3b]
+  - @labre/affine-database-engine@4.6.0
+  - @labre/affine-widget-drag-handle@4.6.0
+  - @labre/affine-components@4.6.0
+  - @labre/affine-ext-loader@4.6.0
+  - @labre/affine-inline-preset@4.6.0
+  - @labre/affine-inline-reference@4.6.0
+  - @labre/affine-model@4.6.0
+  - @labre/affine-rich-text@4.6.0
+  - @labre/affine-shared@4.6.0
+  - @labre/affine-widget-slash-menu@4.6.0
+  - @labre/global@4.6.0
+  - @labre/std@4.6.0
+  - @labre/store@4.6.0
+
 ## 4.5.0
 
 ### Minor Changes
