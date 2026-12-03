@@ -13,6 +13,7 @@ import {
   DRAWIO_MAX_INFLATED_BYTES,
   DRAWIO_TOO_LARGE,
   decodeDrawio,
+  drawioDecoder,
   UML_DRAWIO_DECODE_ERRORS,
 } from '../drawio-decode';
 import { importDrawio } from '../drawio-import';
@@ -152,4 +153,36 @@ describe('the inflated-size ceiling', () => {
     },
     10_000
   );
+
+  // A server isolate caps lower than the library (`drawioDecoder`, asked
+  // by the Labre workspace connector): the same refusal, sooner; and a cap can
+  // only tighten the library's, never loosen it.
+  it.runIf(canInflate)(
+    'refuses past a caller’s tighter maxBytes, and never past the library’s',
+    async () => {
+      const cap = 64 * 1024;
+      await expect(
+        drawioDecoder({ maxBytes: cap })(bomb(cap + 1))
+      ).rejects.toThrow(DRAWIO_TOO_LARGE);
+      // At the cap it inflates, and is then refused for what it is.
+      await expect(drawioDecoder({ maxBytes: cap })(bomb(cap))).rejects.toThrow(
+        DRAWIO_BAD_PAYLOAD
+      );
+      await expect(
+        drawioDecoder({ maxBytes: DRAWIO_MAX_INFLATED_BYTES * 2 })(
+          bomb(DRAWIO_MAX_INFLATED_BYTES + 1)
+        )
+      ).rejects.toThrow(DRAWIO_TOO_LARGE);
+      // Not a positive number: the library's ceiling, unchanged.
+      await expect(
+        drawioDecoder({ maxBytes: 0 })(bomb(cap + 1))
+      ).rejects.toThrow(DRAWIO_BAD_PAYLOAD);
+    },
+    10_000
+  );
+
+  it('keeps plain XML whatever the cap', async () => {
+    const plain = '<mxGraphModel><root/></mxGraphModel>';
+    await expect(drawioDecoder({ maxBytes: 1 })(plain)).resolves.toBe(plain);
+  });
 });

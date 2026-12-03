@@ -7,7 +7,7 @@ import {
   ShapeStyle,
   TextAlign,
 } from '@labre/affine-model/headless';
-import { Bound } from '@labre/global/gfx';
+import { Bound, type XYWH } from '@labre/global/gfx';
 
 import {
   ACTIVITY_VERTICES,
@@ -141,4 +141,20 @@ export function edgyLabelProps(
     textAlign: TextAlign.Center,
     xywh: new Bound(x, y, EDGY_LABEL_W, EDGY_LABEL_H).serialize(),
   };
+}
+
+/** Where the verb sits along the link. The templates' own default. */
+export const EDGY_RELATION_LABEL_DISTANCE = 0.5;
+
+/**
+ * The label BOX for a verb — `x`/`y` are re-centred on the path at the first
+ * layout, but the `w`/`h` are the box, so it has to be sized to the word or the
+ * verb wraps mid-syllable on a two-word relation like "is part of".
+ *
+ * Exported and read by `templates/index.ts` as well: the 24 relations the
+ * template draws and the ones drawn by hand have to look identical, and two
+ * copies of `verb.length * 9 + 24` is one copy too many.
+ */
+export function edgyVerbLabelXYWH(verb: string): XYWH {
+  return [0, 0, verb.length * 9 + 24, 26];
 }

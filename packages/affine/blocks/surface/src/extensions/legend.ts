@@ -1,11 +1,4 @@
 import {
-  ConnectorMode,
-  FontWeight,
-  PointStyle,
-  ShapeStyle,
-} from '@labre/affine-model';
-import { NOTATION_NEUTRALS } from '@labre/affine-shared/consts';
-import {
   BOARD_LEGEND_TITLE,
   GROUP_SEED_NAME,
   translateKey,
@@ -15,12 +8,10 @@ import {
   CATALOGUE_CATEGORY_KEY_PREFIX,
   getRegisteredCommands,
   humanizeCategory,
-  type AnyCommandDescriptor,
   type BlockStdScope,
   type CommandLegendBox,
   type CommandLegendEntry,
   type CommandLegendExtra,
-  type CommandLegendRow,
   type CommandOwner,
 } from '@labre/std';
 import {
@@ -35,7 +26,17 @@ import {
 } from '@labre/std/gfx';
 
 import { EdgelessCRUDIdentifier } from './crud-extension.js';
-import { LABEL_COLOR, LABEL_FONT, LABEL_FONT_SIZE } from './legend-label.js';
+import {
+  boardLegendAt,
+  type LegendCommand,
+  type LegendLayout,
+  legendPieces,
+  type LegendSection,
+  legendSectionsFor,
+  legendTagValueKey,
+  measureLegend,
+  type TagValuesByRole,
+} from './legend-elements.js';
 import { LEGEND_ROLE } from './legend-role.js';
 
 /**
@@ -67,133 +68,25 @@ type Surface = NonNullable<GfxController['surface']>;
 
 /* ── The box, drawn ────────────────────────────────────────────────────── */
 
-/** A {@link CommandLegendRow} with the label the engine resolved for it. */
-export interface LegendRow extends CommandLegendRow {
-  label: string;
-}
-
-export interface LegendSection {
-  title?: string;
-  rows: LegendRow[];
-}
-
-/** How the box is laid out, for a legend whose swatches are not 16-unit chips. */
-export interface LegendLayout {
-  width?: number;
-  /** Row pitch; the swatch is drawn centred in it. Defaults to 28. */
-  rowHeight?: number;
-  /** Swatch box, defaults to a 16 × 16 chip. */
-  swatchWidth?: number;
-  swatchHeight?: number;
-}
+export {
+  boardLegendAt,
+  type LegendBox,
+  type LegendCommand,
+  type LegendEntry,
+  legendElements,
+  type LegendExtraElements,
+  type LegendLayout,
+  type LegendRow,
+  type LegendSection,
+  legendSectionsFor,
+  type LegendWording,
+  measureLegend,
+  type TagValuesByRole,
+} from './legend-elements.js';
+export { LABEL_COLOR, LABEL_FONT, LABEL_FONT_SIZE } from './legend-label.js';
 
 /** A block of the box that is not a row. See {@link CommandLegendBox.extras}. */
 export type LegendExtra = CommandLegendExtra;
-
-export { LABEL_COLOR, LABEL_FONT, LABEL_FONT_SIZE } from './legend-label.js';
-
-const NO_STROKE = '#00000000';
-
-/**
- * The box's geometry, in one place because two callers need it: the one that
- * DRAWS the box and the one that has to know how tall it will be before drawing
- * it (see {@link measureLegend}).
- */
-const LEGEND_METRICS = {
-  DEFAULT_W: 260,
-  PAD: 16,
-  TITLE_H: 32,
-  SUB_H: 26,
-  ROW_H: 28,
-  /** Swatch side (a `line` swatch is this long). */
-  SW: 16,
-} as const;
-
-/**
- * The minimal shape write this module needs — deliberately NOT the DDD
- * `dddShapeProps`, and deliberately without a `role` parameter.
- *
- * That absence is the invariant: a legend is drawn ON the board it describes
- * and the scan detects by role, so a glyph carrying one would list itself the
- * next time a legend was generated and would be counted by every validation
- * rule. Here it is not a rule to remember but a parameter that does not exist.
- */
-function addShape(
-  surface: Surface,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  opts: {
-    shapeType?: 'rect' | 'ellipse' | 'diamond';
-    fill: string;
-    stroke?: string;
-    strokeWidth?: number;
-    radius?: number;
-  }
-): string {
-  const {
-    shapeType = 'rect',
-    fill,
-    stroke = NO_STROKE,
-    strokeWidth = 0,
-    radius = 0,
-  } = opts;
-  return surface.addElement({
-    type: 'shape',
-    shapeType,
-    filled: true,
-    fillColor: fill,
-    strokeColor: stroke,
-    strokeWidth,
-    shapeStyle: ShapeStyle.General,
-    roughness: 0,
-    radius,
-    xywh: new Bound(x, y, w, h).serialize(),
-  });
-}
-
-/** A left-aligned (or centred) line of text. No `role`, same reason as above. */
-function addText(
-  surface: Surface,
-  x: number,
-  y: number,
-  w: number,
-  text: string,
-  fontSize: number,
-  textAlign: 'left' | 'center' = 'center',
-  bold = false
-): string {
-  return surface.addElement({
-    type: 'text',
-    text,
-    color: LABEL_COLOR,
-    fontFamily: LABEL_FONT,
-    fontSize,
-    textAlign,
-    fontWeight: bold ? FontWeight.SemiBold : FontWeight.Regular,
-    xywh: new Bound(x, y, w, fontSize + 10).serialize(),
-  });
-}
-
-/**
- * A swatch the FRAMEWORK described: its props, plus the geometry the layout
- * decides — and MINUS any `role`, stripped here so the invariant holds
- * structurally whatever a table says.
- *
- * Cast in one place because the props arrive as data — a table in a framework
- * module, not a literal this file can type — and the surface's own factory is
- * what validates them.
- */
-function addSwatchElement(
-  surface: Surface,
-  props: Record<string, unknown>
-): string {
-  const { role: _role, ...neutral } = props;
-  return surface.addElement(
-    neutral as Parameters<Surface['addElement']>[0] & { type: string }
-  );
-}
 
 export { LEGEND_ROLE };
 
@@ -221,36 +114,6 @@ function groupLegendElements(std: BlockStdScope, ids: string[]): string {
 }
 
 /**
- * How big the box {@link addLegend} would draw for these sections is — without
- * drawing it. The engine needs the height to drop the box bottom-left of a
- * board, and measuring is the only honest way to get it: the box grows with the
- * number of sub-titles, rows and extras, which is exactly what the detection
- * pass decides.
- */
-export function measureLegend(
-  sections: readonly LegendSection[],
-  layout: LegendLayout = {},
-  extras: readonly LegendExtra[] = []
-): { width: number; height: number } {
-  const { DEFAULT_W, PAD, TITLE_H, SUB_H, ROW_H } = LEGEND_METRICS;
-  let subs = 0;
-  let rows = 0;
-  for (const s of sections) {
-    if (s.title) subs++;
-    rows += s.rows.length;
-  }
-  return {
-    width: layout.width ?? DEFAULT_W,
-    height:
-      PAD * 2 +
-      TITLE_H +
-      subs * SUB_H +
-      rows * (layout.rowHeight ?? ROW_H) +
-      extras.reduce((sum, extra) => sum + extra.height, 0),
-  };
-}
-
-/**
  * A boxed legend: a bordered container with a bold title and bold section
  * sub-titles, each row a swatch + label, then whatever `extras` add below.
  * Returns the grouped id.
@@ -266,157 +129,34 @@ export function addLegend(
     extras?: readonly LegendExtra[];
   } & LegendLayout
 ): string {
-  const { PAD, TITLE_H, SUB_H, SW } = LEGEND_METRICS;
-  const ROW_H = opts.rowHeight ?? LEGEND_METRICS.ROW_H;
-  /** The swatch COLUMN: as wide as the widest sample any row may draw. */
-  const SWW = opts.swatchWidth ?? SW;
-  const SWH = opts.swatchHeight ?? SW;
   const extras = opts.extras ?? [];
-  const { width: W, height: H } = measureLegend(opts.sections, opts, extras);
-
-  const ids: string[] = [
-    addShape(surface, x, y, W, H, {
-      fill: NOTATION_NEUTRALS.cardFill,
-      stroke: NOTATION_NEUTRALS.legendBorder,
-      strokeWidth: 1.5,
-      radius: 8,
-    }),
-  ];
-  let cy = y + PAD;
-  ids.push(
-    addText(surface, x + PAD, cy, W - PAD * 2, opts.title, 18, 'left', true)
-  );
-  cy += TITLE_H;
-  for (const sec of opts.sections) {
-    if (sec.title) {
+  const ids: string[] = [];
+  // The layout is the headless one (`legend-elements.ts`): this is one of its
+  // two writers, the surface; `legendElements` is the other.
+  for (const piece of legendPieces(opts.sections, opts, { x, y }, extras)) {
+    if (piece.kind === 'element') {
       ids.push(
-        addText(surface, x + PAD, cy, W - PAD * 2, sec.title, 14, 'left', true)
-      );
-      cy += SUB_H;
-    }
-    for (const row of sec.rows) {
-      const sx = x + PAD;
-      const midY = cy + ROW_H / 2;
-      if (row.swatch === 'dot') {
-        ids.push(
-          addShape(surface, sx, midY - SW / 2, SW, SW, {
-            shapeType: 'ellipse',
-            fill: row.color,
-            stroke: NOTATION_NEUTRALS.ink,
-            strokeWidth: 1,
-          })
-        );
-      } else if (row.swatch === 'square') {
-        ids.push(
-          addShape(surface, sx, midY - SW / 2, SW, SW, {
-            fill: row.color,
-            stroke: NOTATION_NEUTRALS.ink,
-            strokeWidth: 1,
-            radius: 3,
-          })
-        );
-        if (row.letter)
-          ids.push(addText(surface, sx, midY - 8, SW, row.letter, 11));
-      } else if (row.swatch === 'glyph') {
-        // The artefact itself, at swatch size. `size` wins when the framework
-        // declares one — a gradation of sizes IS notation for Wardley, and
-        // fitting every pastille to the same box would erase it; otherwise the
-        // artefact's own aspect is fitted inside the box and centred, so a
-        // portrait picture stays portrait.
-        const aspect = row.aspect && row.aspect > 0 ? row.aspect : 1;
-        const [gw, gh] = row.size ?? [
-          Math.min(SWW, SWH * aspect),
-          Math.min(SWW, SWH * aspect) / aspect,
-        ];
-        ids.push(
-          addSwatchElement(surface, {
-            ...row.props,
-            xywh: new Bound(
-              sx + (SWW - gw) / 2,
-              midY - gh / 2,
-              gw,
-              gh
-            ).serialize(),
-          })
-        );
-      } else if (row.swatch === 'edge') {
-        // A real connector across the swatch column, so the endpoint the
-        // notation puts on the line — a hollow diamond, a hollow triangle, a
-        // stick head — is drawn by the connector renderer rather than guessed at.
-        ids.push(
-          addSwatchElement(surface, {
-            mode: ConnectorMode.Straight,
-            stroke: row.color,
-            strokeWidth: 1.5,
-            frontEndpointStyle: PointStyle.None,
-            rearEndpointStyle: PointStyle.None,
-            ...row.props,
-            type: 'connector',
-            source: { position: [sx, midY] },
-            target: { position: [sx + SWW, midY] },
-          })
-        );
-      } else if (row.swatch === 'custom' && row.draw) {
-        // A composite the framework draws itself, in the box we hand it. The
-        // ids come back so the whole thing joins the group like any other row.
-        ids.push(
-          ...row.draw(
-            surface,
-            { x: sx, y: midY - SWH / 2, w: SWW, h: SWH },
-            std
-          )
-        );
-      } else if (row.dashed) {
-        // Two 6-unit segments with a 4-unit gap: the same 16 units as a solid
-        // bar, read as a dash.
-        const seg = 6;
-        ids.push(
-          addShape(surface, sx, midY - 2, seg, 4, {
-            fill: row.color,
-            radius: 1,
-          })
-        );
-        ids.push(
-          addShape(surface, sx + SW - seg, midY - 2, seg, 4, {
-            fill: row.color,
-            radius: 1,
-          })
-        );
-      } else {
-        ids.push(
-          addShape(surface, sx, midY - 2, SW, 4, { fill: row.color, radius: 1 })
-        );
-      }
-      ids.push(
-        addText(
-          surface,
-          sx + SWW + 10,
-          midY - LABEL_FONT_SIZE / 2,
-          W - PAD * 2 - SWW - 10,
-          row.label,
-          13,
-          'left'
+        surface.addElement(
+          piece.props as Parameters<Surface['addElement']>[0] & {
+            type: string;
+          }
         )
       );
-      cy += ROW_H;
+    } else if (piece.kind === 'custom') {
+      // A composite the framework draws itself, in the box we hand it. The
+      // ids come back so the whole thing joins the group like any other row.
+      if (piece.row.draw) ids.push(...piece.row.draw(surface, piece.box, std));
+    } else {
+      const extra = extras[piece.index];
+      if (extra) {
+        ids.push(...extra.draw(surface, std, piece.x, piece.y, piece.width));
+      }
     }
-  }
-  for (const extra of extras) {
-    ids.push(...extra.draw(surface, std, x, cy, W));
-    cy += extra.height;
   }
   return groupLegendElements(std, ids);
 }
 
 /* ── The scan ──────────────────────────────────────────────────────────── */
-
-/**
- * Distance from the board's left edge / bottom edge, in model units. Wardley's
- * numbers, kept identical so every legend lands in the same place relative to
- * its board.
- */
-const INSET_X = 50;
-const INSET_BOTTOM = 56;
 
 /**
  * Every role carried by an element inside `bound`.
@@ -440,18 +180,12 @@ function rolesOf(elements: readonly GfxPrimitiveElementModel[]): Set<RoleId> {
 }
 
 /**
- * The tag values each role carries inside a scanned perimeter, as
- * {@link tagValueKey}s: what lights a row declared with
+ * The tag values each role carries inside a scanned perimeter (see
+ * {@link TagValuesByRole}): what lights a row declared with
  * {@link CommandLegendEntry.tag} (ADR 0046). Role-less elements contribute
  * nothing, for the reason {@link rolesInBound} gives, which is also what keeps
  * a legend's own swatches out of the next legend.
  */
-export type TagValuesByRole = ReadonlyMap<RoleId, ReadonlySet<string>>;
-
-/** One tag value as a set key. A newline appears in no id. */
-const tagValueKey = (tagId: string, valueId: string) => `${tagId}\n${valueId}`;
-
-/** {@link TagValuesByRole} over a perimeter already scanned. */
 export function tagValuesOf(
   elements: readonly GfxPrimitiveElementModel[]
 ): Map<RoleId, Set<string>> {
@@ -461,7 +195,7 @@ export function tagValuesOf(
     for (const [tagId, values] of Object.entries(readElementTags(el))) {
       let keys = out.get(el.role);
       if (!keys) out.set(el.role, (keys = new Set()));
-      for (const valueId of values) keys.add(tagValueKey(tagId, valueId));
+      for (const valueId of values) keys.add(legendTagValueKey(tagId, valueId));
     }
   }
   return out;
@@ -510,106 +244,12 @@ function vocabularyOf(std: BlockStdScope): RoleDefs {
 
 /* ── The derivation: a framework's commands ARE its legend ─────────────── */
 
-/** Section keys are resolved once; this is the bucket while they are collected. */
-interface SectionDraft {
-  key: string;
-  title?: string;
-  rows: LegendRow[];
-}
-
-function entriesOf(
-  command: AnyCommandDescriptor
-): readonly CommandLegendEntry[] {
-  const { legend } = command;
-  if (!legend) return [];
-  return Array.isArray(legend) ? legend : [legend as CommandLegendEntry];
-}
-
-/**
- * One row's label, through the host's catalogue, in the order of who owns the
- * word:
- *
- * 1. the entry's own {@link CommandLegendEntry.labelWording} — a row that
- *    EXPLAINS the notation rather than naming it (Wardley's "Need / capability
- *    (activity, practice, data…)" against the role's bare "Component");
- * 2. the ROLE's wording, which is the usual case and the reason a table never
- *    restates a label: renaming a role renames its legend row;
- * 3. the COMMAND's wording, for a row whose role declares none.
- *
- * `labelPrefix` (the Context Map's "PS — ") is stitched back on AFTER
- * translation: an abbreviation is never a translatable word.
- */
-function resolveRowLabel(
-  std: BlockStdScope,
-  roles: RoleDefs,
-  command: AnyCommandDescriptor,
-  entry: CommandLegendEntry
-): string {
-  const def = roles[entry.role];
-  const text = entry.labelWording
-    ? translateKey(std, ...entry.labelWording)
-    : def?.labelKey
-      ? translateKey(std, def.labelKey, def.labelFallback ?? entry.role)
-      : (def?.labelFallback ??
-        translateKey(
-          std,
-          command.labelKey,
-          command.labelFallback ?? command.id
-        ));
-  return entry.labelPrefix ? `${entry.labelPrefix} — ${text}` : text;
-}
-
-/**
- * The sub-title a row files itself under: its own {@link
- * CommandLegendEntry.section} when it declares one, otherwise the command's
- * `category` through the catalogue's own header key — the same word the
- * artefact panel puts above the same group of commands, and therefore no new
- * i18n key.
- *
- * A row with neither goes into an untitled bucket, which is what a framework
- * with one flat notation wants.
- */
-function resolveSection(
-  std: BlockStdScope,
-  command: AnyCommandDescriptor,
-  entry: CommandLegendEntry
-): { key: string; title?: string } {
-  if (entry.section) {
-    return {
-      key: entry.section[0],
-      title: translateKey(std, ...entry.section),
-    };
-  }
-  const category = command.category;
-  if (!category) return { key: '' };
-  return {
-    key: `${CATALOGUE_CATEGORY_KEY_PREFIX}${category}`,
-    title: translateKey(
-      std,
-      `${CATALOGUE_CATEGORY_KEY_PREFIX}${category}`,
-      humanizeCategory(category)
-    ),
-  };
-}
-
 /**
  * The legend of a board, derived from the commands of the framework that owns
- * it: every subscribed row whose role is present (directly or through a
- * specialisation, unless the entry asks for {@link CommandLegendEntry.exact}),
- * in command order, grouped under the section each declares — or under its
- * command's category — with empty sections dropped.
- *
- * The SUB-TITLES come out in the order the framework first declares them,
- * walking every command whether its row lights or not: a legend is a key to a
- * notation, so the same framework reads in the same order on every board, and
- * only the rows change.
- *
- * Rows are de-duplicated BY ROLE, first declaration winning: two commands draw
- * a Wardley area (a rectangle and a polygon) and the notation has one "Area".
- *
- * When nothing is recognised the result is an EMPTY array, and the caller still
- * draws the box: a legend of a board with nothing on it lists nothing, rather
- * than inventing the full notation the user has not used.
+ * it — {@link legendSectionsFor} over the registered commands of `owner`, with
+ * the host's catalogue, the merged role vocabularies and `roleIsA`. The rules
+ * (order, sections, de-duplication, labels) are documented there, once, for
+ * this editor and for a host with no editor.
  */
 export function legendFromCommands(
   std: BlockStdScope,
@@ -618,52 +258,28 @@ export function legendFromCommands(
   tagged: TagValuesByRole = new Map()
 ): LegendSection[] {
   const roles = vocabularyOf(std);
-  const commands = getRegisteredCommands(std)
+  const commands: LegendCommand[] = getRegisteredCommands(std)
     .filter(command => command.owner === owner && command.legend)
-    .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-
-  const drafts: SectionDraft[] = [];
-  // A role row is de-duplicated by role; a tag row by role AND value, so the
-  // nine Wardley methods are nine rows under one role.
-  const seen = new Set<string>();
-  const presentRoles = [...present];
-
-  for (const command of commands) {
-    for (const entry of entriesOf(command)) {
-      // The bucket is opened for EVERY declared row, lit or not, and emptied
-      // ones are dropped at the end. That is what makes the order of the
-      // sub-titles a property of the framework's declarations rather than of
-      // what happens to be on this board: opening it only when a row lit put
-      // BPMN's "Activities" after "Gateways" and "Flows" on a pool that had a
-      // user task but no plain task, and the same pool with a plain task read
-      // in a different order again.
-      const { key, title } = resolveSection(std, command, entry);
-      let draft = drafts.find(d => d.key === key);
-      if (!draft) drafts.push((draft = { key, title, rows: [] }));
-
-      const matches = (role: RoleId) =>
-        entry.exact ? role === entry.role : roleIsA(role, entry.role, roles);
-      const value = entry.tag ? tagValueKey(...entry.tag) : undefined;
-      const lit = presentRoles.some(
-        role =>
-          matches(role) &&
-          (value === undefined || tagged.get(role)?.has(value) === true)
-      );
-      const rowKey =
-        value === undefined ? entry.role : `${entry.role}\n${value}`;
-      if (!lit || seen.has(rowKey)) continue;
-      seen.add(rowKey);
-
-      draft.rows.push({
-        ...entry.row,
-        label: resolveRowLabel(std, roles, command, entry),
-      });
-    }
-  }
-
-  return drafts
-    .filter(draft => draft.rows.length > 0)
-    .map(({ title, rows }) => ({ title, rows }));
+    .map(command => ({
+      id: command.id,
+      order: command.order,
+      labelKey: command.labelKey,
+      labelFallback: command.labelFallback,
+      // The same word the artefact panel puts above the same group of
+      // commands, and therefore no new i18n key.
+      categorySection: command.category
+        ? ([
+            `${CATALOGUE_CATEGORY_KEY_PREFIX}${command.category}`,
+            humanizeCategory(command.category),
+          ] as const)
+        : undefined,
+      legend: command.legend,
+    }));
+  return legendSectionsFor(commands, present, tagged, {
+    roles,
+    isA: (role, ancestor) => roleIsA(role, ancestor, roles),
+    wording: (key, fallback) => translateKey(std, key, fallback),
+  });
 }
 
 /** The `legendBox` of the framework's BOARD command, if it declares one. */
@@ -740,13 +356,13 @@ export function createBoardLegend(
     // per legend takes the whole box away.
     for (const legend of previous) crud.removeElement(legend.id);
   }
-  const id = addLegend(
-    surface,
-    std,
-    bound.x + INSET_X,
-    bound.y + bound.h - INSET_BOTTOM - height,
-    { title, sections, extras, ...layout }
-  );
+  const at = boardLegendAt(board, { height });
+  const id = addLegend(surface, std, at.x, at.y, {
+    title,
+    sections,
+    extras,
+    ...layout,
+  });
   gfx.selection.set({ elements: [id], editing: false });
   return id;
 }
