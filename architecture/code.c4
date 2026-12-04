@@ -4841,6 +4841,7 @@ model {
   features.blocks.embed-doc.embed-linked-doc-block -[imports]-> framework.store.src '8 imports, 5 type-only'
   features.blocks.embed-doc.embed-linked-doc-block -[imports]-> model_.model_.src '11 imports, 2 type-only'
   features.blocks.embed-doc.embed-synced-doc-block -[imports]-> features.blocks.embed-doc.common '3 imports'
+  features.blocks.embed-doc.embed-synced-doc-block -[imports]-> features.blocks.embed-doc.embed-linked-doc-block '3 imports'
   features.blocks.embed-doc.embed-synced-doc-block -[imports]-> features.blocks.embed-doc.src '4 imports'
   features.blocks.embed-doc.embed-synced-doc-block -[imports]-> features.blocks.embed.src '5 imports'
   features.blocks.embed-doc.embed-synced-doc-block -[imports]-> features.blocks.surface.src '3 imports'
