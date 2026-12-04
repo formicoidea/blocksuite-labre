@@ -1,5 +1,8 @@
 import type { XmlElement } from '@labre/affine-block-surface/interchange';
-import { svgFrameOf } from '@labre/affine-block-surface/interchange';
+import {
+  svgFrameOf,
+  svgTextAnchorOf,
+} from '@labre/affine-block-surface/interchange';
 
 import type { OwmPlot } from './export.js';
 import {
@@ -21,6 +24,14 @@ import {
  * guessed for a picture whose producer is unknown is the invented axis ADR
  * 0012 forbids.
  *
+ * **The axes take their words with them.** A text written along an axis on
+ * the outside of the plot — under the evolution axis, left of the value chain,
+ * within a tenth of the plot's longer side (40 units at least) — is the
+ * frame's wording (the stages, "Evolution", "Value chain", a turned label
+ * included, read where its turn draws it), so it is consumed with the axes: the
+ * native board paints its own. The PLACE decides, never the words, so a
+ * French or a Spanish map loses its axis labels the same way.
+ *
  * **Then two things, and only two.** Inside the plot, a circle (radius 20 or
  * less) with a `<text>` beside it — within four radii or 40 units, closest
  * pairs first — is a component named by that text; a straight segment whose
@@ -31,7 +42,10 @@ import {
  *
  * **Known failure modes.** A curved link is not straight and stays a sketch.
  * A `matrix`, `scale` or `rotate` transform is ignored, as the sketch walk
- * ignores it, so a map drawn under one is read where it would be without it.
+ * ignores it, so a map drawn under one is read where it would be without it —
+ * except a text's own turn, which the walk keeps too. A remark or a legend a
+ * person wrote just under the evolution axis, or just left of the value chain,
+ * is taken for an axis label and dropped with it.
  * A name drawn far from its circle, or a circle with no name, leaves that
  * circle a sketch; and one link to it then stays a sketch too.
  */
@@ -39,6 +53,10 @@ import {
 const MAX_NODE_RADIUS = 20;
 const NAME_REACH = 40;
 const END_SLACK = 3;
+/** How far outside an axis its words may be written, at the least… */
+const AXIS_LABEL_REACH = 40;
+/** …and as a share of the plot's longer side, for a map drawn large. */
+const AXIS_LABEL_SHARE = 0.1;
 
 interface Segment {
   element: XmlElement;
@@ -125,6 +143,36 @@ function segmentsOf(root: XmlElement): Segment[] {
   return found;
 }
 
+/**
+ * A text the components left, written along an axis on the OUTSIDE of the
+ * plot: under the evolution axis, or left of the value-chain axis, within
+ * `reach` of it. That is where a map writes its axes' own words — the stages
+ * (Genesis, Custom built, Product, Commodity), "Evolution", "Value chain",
+ * "Visible" / "Invisible" — whatever the language, which is why the place
+ * decides and never the words.
+ */
+function alongAnAxis(
+  text: { x: number; y: number },
+  plot: OwmPlot,
+  reach: number
+): boolean {
+  const left = plot.x0;
+  const right = plot.x0 + plot.width;
+  const top = plot.y0;
+  const bottom = plot.y0 + plot.height;
+  const under =
+    text.y > bottom &&
+    text.y <= bottom + reach &&
+    text.x >= left - reach &&
+    text.x <= right + reach;
+  const beside =
+    text.x < left &&
+    text.x >= left - reach &&
+    text.y >= top - reach &&
+    text.y <= bottom + reach;
+  return under || beside;
+}
+
 /** The two axes meeting bottom-left, and the plot they span — or nothing. */
 function axesOf(
   segments: Segment[],
@@ -207,10 +255,8 @@ export function recogniseByShape(
     // with no position is never read.
     const name = textOf(element);
     if (name.length === 0) return [];
-    const frame = svgFrameOf(element);
-    return [
-      { element, x: frame.ox + x * frame.s, y: frame.oy + y * frame.s, name },
-    ];
+    const [ax, ay] = svgTextAnchorOf(element, x, y);
+    return [{ element, x: ax, y: ay, name }];
   });
 
   const xs = [
@@ -281,6 +327,20 @@ export function recogniseByShape(
     drawn.nodes.push(node);
     drawn.consumed.add(circle.element);
     drawn.consumed.add(text.element);
+  }
+
+  /*
+   * Axis labels: the words the file wrote along its axes are the frame's, and
+   * the native board paints its own — so they go with the axes, rather than
+   * arriving as free texts at the picture's scale on top of the board's.
+   */
+  const labelReach = Math.max(
+    AXIS_LABEL_REACH,
+    AXIS_LABEL_SHARE * Math.max(plot.width, plot.height)
+  );
+  for (const text of texts) {
+    if (usedTexts.has(text.element)) continue;
+    if (alongAnAxis(text, plot, labelReach)) consume(text.element);
   }
 
   /* Dependencies: a straight segment from one component to another. */

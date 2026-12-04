@@ -731,14 +731,15 @@ export async function importBpmnXmlFile(std: BlockStdScope): Promise<void> {
 }
 
 /**
- * Read an SVG the user picks as a SKETCH, and say what it cost.
+ * Read an SVG the user picks as a BPMN sketch, and say what it cost.
  *
  * The same four steps as the `.bpmn` import, over a different declared
  * capability — which is the whole point of the seam: a second format costs a
  * declaration and a command, not a pipeline. What differs is the PROMISE, and
  * the promise is made by the command's own label and description before the
  * picker ever opens (`docs/adr/0012`, P2): recognition, best effort, no
- * round-trip, and a level-1 sketch the author then promotes.
+ * round-trip, the shapes of the BPMN convention as artefacts (`svg-import.ts`),
+ * and a level-1 sketch, which the author then promotes, for everything else.
  */
 export async function importBpmnSvgFile(std: BlockStdScope): Promise<void> {
   await runInterchangeImportFile(std, BPMN_SVG_IMPORT);

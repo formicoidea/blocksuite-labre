@@ -603,6 +603,14 @@ payload, no round-trip, the closed note vocabulary, and the surface naming the
 tier before the file is read. BPMN keeps `run: parseSvgSketch`, geometry and
 nothing else.
 
+#### Amendment 2026-12-04 — BPMN recognises its sketch convention ([ADR 0032](0032-wardley-svg-recognises-roles.md), amendment of the same date)
+
+The sentence above stops being true for BPMN: `bpmn:svg:import` runs
+`importBpmnSvg` (`gfx/bpmn/src/svg-import.ts`), which reads rounded
+rectangles, circles, diamonds and bands as tasks, events, gateways and lanes,
+with its own heuristics paragraph beside it, and hands a picture with no node
+to `parseSvgSketch` unchanged. Everything else in P2 stands for BPMN too.
+
 ### P3 — Parsers live in the lib; the editor and labre-mcp are both callers
 
 **PO decision, recorded.** Import functions are to be exposed as **labre-mcp**

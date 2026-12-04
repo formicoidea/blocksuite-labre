@@ -64,9 +64,14 @@ describe('the SVG sketch import, end to end', () => {
     <line x1="100" y1="100" x2="200" y2="100" stroke="#22242a" stroke-width="2"/>
   </svg>`;
 
-  const importFixture = async (source = FIXTURE) => {
+  // Through Wardley: with no axes its reader is the shared walk. BPMN's would
+  // read the rounded box as a task (ADR 0032, amendment of 2026-12-04).
+  const importFixture = async (
+    source = FIXTURE,
+    capability = WARDLEY_SVG_IMPORT
+  ) => {
     const file = new File([source], 'sketch.svg', { type: 'image/svg+xml' });
-    await importInterchangeFile(edgeless.std, BPMN_SVG_IMPORT, file);
+    await importInterchangeFile(edgeless.std, capability, file);
     await wait();
     return getSurface(window.doc, window.editor).model;
   };
@@ -145,22 +150,22 @@ describe('the SVG sketch import, end to end', () => {
 
   test('a picture no producer marked is the same sketch for both frameworks', async () => {
     // ADR 0012 refuses to infer a framework from a `.svg`, so there are two
-    // capabilities. BPMN wraps the shared parser; Wardley, since ADR 0032,
-    // runs its own reader, which recognises the map a producer's picture is a
-    // picture of — and hands everything else to the SAME sketch walk.
-    expect(BPMN_SVG_IMPORT.run).toBe(parseSvgSketch);
+    // capabilities. Each runs its own reader since ADR 0032 (BPMN since its
+    // amendment of 2026-12-04), recognising what it can — the map, the
+    // process — and handing everything else to the SAME sketch walk.
+    expect(BPMN_SVG_IMPORT.run).not.toBe(parseSvgSketch);
     expect(WARDLEY_SVG_IMPORT.run).not.toBe(parseSvgSketch);
 
-    const surface = await importFixture();
+    // No rounded box, circle or diamond for BPMN, no axes for Wardley.
+    const plain = FIXTURE.replace(' rx="10"', '');
+    const surface = await importFixture(plain, BPMN_SVG_IMPORT);
     const drawn = surface.elementModels.length;
 
-    const file = new File([FIXTURE], 'sketch.svg', { type: 'image/svg+xml' });
-    await importInterchangeFile(edgeless.std, WARDLEY_SVG_IMPORT, file);
-    await wait();
+    await importFixture(plain, WARDLEY_SVG_IMPORT);
 
     // The same picture again, beside the first: an import is an import and
-    // never a merge, and with no marker and no axes Wardley drew exactly what
-    // BPMN drew.
+    // never a merge, and with nothing either recognises Wardley drew exactly
+    // what BPMN drew.
     expect(
       getSurface(window.doc, window.editor).model.elementModels.length
     ).toBe(drawn * 2);

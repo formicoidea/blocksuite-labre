@@ -914,6 +914,14 @@ const importCommand: CommandDescriptor = {
  * the difference would earn a support ticket per user" — and the surface is the
  * only place the difference can be stated, because the report comes AFTER the
  * decision to open the file.
+ *
+ * Since ADR 0032's amendment of 2026-12-04 the reader RECOGNISES a BPMN
+ * sketch, so the description says which shapes become which artefacts. It is
+ * a new key, and the old one (`com.labre.commands.bpmn.importSvg.description`,
+ * "What arrives is a sketch you then promote…") is retired rather than
+ * reworded: a host's translation of it would say less than the reader now
+ * does, under a key whose English had changed (the same move Wardley made,
+ * ADR 0032, Consequences).
  */
 const importSvgCommand: CommandDescriptor = {
   id: 'bpmn.importSvg',
@@ -921,9 +929,9 @@ const importSvgCommand: CommandDescriptor = {
   kind: 'action',
   labelKey: 'com.labre.commands.bpmn.importSvg',
   labelFallback: 'Import SVG sketch',
-  descriptionKey: 'com.labre.commands.bpmn.importSvg.description',
+  descriptionKey: 'com.labre.commands.bpmn.importSvg.recognised.description',
   descriptionFallback:
-    'Best effort: recognises shapes and text, no round-trip. What arrives is a sketch you then promote into BPMN artefacts.',
+    'Best effort, no round-trip: a sketch drawn with rounded rectangles, circles, diamonds and bands arrives as tasks, events, gateways and lanes in a pool named after its title; everything else arrives as a sketch you then promote into BPMN artefacts.',
   // Filed with the two `.bpmn` directions: the subject is the same one — this
   // board, and a file it came from or goes to.
   category: 'interchange',

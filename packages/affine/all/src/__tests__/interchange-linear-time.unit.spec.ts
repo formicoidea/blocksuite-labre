@@ -14,7 +14,10 @@ import {
   XmlElement,
   type XmlNode,
 } from '@labre/affine-block-surface/interchange';
-import { BPMN_XML_IMPORT } from '@labre/affine-gfx-bpmn/interchange';
+import {
+  BPMN_SVG_IMPORT,
+  BPMN_XML_IMPORT,
+} from '@labre/affine-gfx-bpmn/interchange';
 import {
   drawioCompartments,
   stereotypesOf,
@@ -288,7 +291,8 @@ describe('the interchange readers stay linear on hostile files', () => {
       })) {
         if (!file.endsWith('.ts') || file.includes('__tests__')) continue;
         const text = readFileSync(join(dir, file), 'utf8');
-        if (/Math\.(?:min|max)\(\s*\.\.\./.test(text)) {
+        // A leading argument does not hide the spread: `Math.max(1, ...xs)`.
+        if (/Math\.(?:min|max)\([^)]*\.\.\./.test(text)) {
           offenders.push(`${pkg}/${file}`);
         }
       }
@@ -299,6 +303,45 @@ describe('the interchange readers stay linear on hostile files', () => {
       'gfx/wardley/src/export.ts',
       'gfx/wardley/src/legend-elements.ts',
     ]);
+  });
+
+  // B1. The BPMN sketch recogniser matched every stroke and every text
+  // against every node: 20 000 named circles were 4·10⁸ distance checks.
+  // Past its cap the picture is the shared sketch; at the cap it stays fast.
+  it('recognises a BPMN sketch within its cap, and sketches past it', async () => {
+    const named = (count: number) =>
+      Array.from(
+        { length: count },
+        (_, i) =>
+          `<circle cx="${i * 40}" cy="20" r="9"/><text x="${i * 40}" y="45">e${i}</text>`
+      ).join('');
+    const past = `<svg xmlns="${SVG_NS}">${named(20_000)}</svg>`;
+    const [pastRead, pastMs] = timed(() => BPMN_SVG_IMPORT.run(past, {}));
+    expect(pastMs).toBeLessThan(BUDGET_MS);
+    expect(await pastRead).toEqual(parseSvgSketch(past, {}));
+
+    const lines = '<line x1="0" y1="20" x2="40" y2="20"/>'.repeat(1_500);
+    const at = `<svg xmlns="${SVG_NS}">${named(500)}${lines}</svg>`;
+    const [atRead, atMs] = timed(() => BPMN_SVG_IMPORT.run(at, {}));
+    expect(atMs).toBeLessThan(BUDGET_MS);
+    expect((await atRead).elements.length).toBeGreaterThan(500);
+
+    // Under the caps, the worst header case: 250 nearly stacked frames, half
+    // their circles inside and half far away (so no frame holds every node:
+    // no pool, 250 lanes), and 2 000 texts in every lane's header band but
+    // right of its nodes, so each text tries every lane. Was texts × lanes ×
+    // nodes: 2.0 s for the recogniser alone, 0.11 s after.
+    const frames = Array.from({ length: 250 }, (_, i) => {
+      const circle =
+        i % 2
+          ? `<circle cx="${i / 10 + 15}" cy="${i / 10 + 200}" r="9"/>`
+          : `<circle cx="${5_000 + i * 40}" cy="5000" r="9"/>`;
+      return `<rect x="${i / 10}" y="${i / 10}" width="400" height="400"/>${circle}`;
+    }).join('');
+    const headers = '<text x="35" y="300">h</text>'.repeat(2_000);
+    const lanes = `<svg xmlns="${SVG_NS}">${frames}${headers}</svg>`;
+    const [, lanesMs] = timed(() => BPMN_SVG_IMPORT.run(lanes, {}));
+    expect(lanesMs).toBeLessThan(BUDGET_MS);
   });
 
   // U6. A `querySelector('tspan')` per `<text>` rebuilt its subtree each time.
