@@ -13,6 +13,7 @@ import {
   TableViewAreaSelection,
   type TableViewSelectionWithType,
 } from '../selection';
+import { TypingDraft } from '../../../core/property/typing-draft.js';
 import type { TableProperty } from '../table-view-manager.js';
 import type { TableGroup } from './group.js';
 import type { TableViewUILogic } from './table-view-ui-logic.js';
@@ -50,17 +51,8 @@ export class TableViewCellContainer extends SignalWatcher(
   @property({ attribute: false })
   accessor rowId!: string;
 
-  private _tagDraft: string | undefined;
-
-  setTagDraft(value: string) {
-    this._tagDraft = value;
-  }
-
-  consumeTagDraft(): string | undefined {
-    const value = this._tagDraft;
-    this._tagDraft = undefined;
-    return value;
-  }
+  /** The keys typed while the cell's editor mounts (#762, `../utils.ts`). */
+  readonly draft = new TypingDraft();
 
   cell$ = computed(() => {
     return this.column.cellGetOrCreate(this.rowId);

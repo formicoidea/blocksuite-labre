@@ -5,3 +5,4 @@ export * from './property-config.js';
 export * from './renderer.js';
 export * from './standalone-cell.js';
 export * from './types.js';
+export * from './typing-draft.js';

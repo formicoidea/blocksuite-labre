@@ -1,5 +1,6 @@
 import type { ReadonlySignal } from '@preact/signals-core';
 
+import type { TypingDraft } from '../../core/property/typing-draft.js';
 import { multiSelectPropertyType } from '../../property-presets/multi-select/define.js';
 import { selectPropertyType } from '../../property-presets/select/define.js';
 import type { TableViewSelectionWithType } from './selection';
@@ -8,7 +9,8 @@ import { TableViewRowSelection } from './selection';
 export interface TableCell {
   rowId: string;
   isEditing$: ReadonlySignal<boolean>;
-  setTagDraft?(value: string): void;
+  /** The keys typed while the cell's editor mounts (#762). */
+  readonly draft: TypingDraft;
 }
 
 const TAG_COLUMN_TYPES = new Set<string>([
@@ -54,43 +56,58 @@ export function handleCharStartEdit<T extends TableCell>(
   }
 
   if (
-    selection &&
-    !TableViewRowSelection.is(selection) &&
-    !selection.isEditing &&
-    !event.metaKey &&
-    !event.ctrlKey &&
-    !event.altKey &&
-    event.key.length === 1
+    !selection ||
+    TableViewRowSelection.is(selection) ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.isComposing ||
+    event.key.length !== 1
   ) {
-    const cell = getCellContainer(
-      selection.groupKey,
-      selection.focus.rowIndex,
-      selection.focus.columnIndex
-    );
-    if (cell) {
-      const column = getColumn(cell);
-      if (
-        column &&
-        TAG_COLUMN_TYPES.has(column.type$.value) &&
-        cell.setTagDraft
-      ) {
-        // A tag cell has no free-text value to write into: hand the typed
-        // character to the cell so the tag picker opens searching for it.
-        cell.setTagDraft(event.key);
-        updateSelection({ ...selection, isEditing: true });
-      } else {
-        updateSelection({ ...selection, isEditing: true });
-        // The row order must be frozen before the first write, or a sorted
-        // view moves the row away from the selection (#739, upstream
-        // toeverything/AFFiNE#15915). The cell's own lock in `render()`
-        // comes a Lit update later. Read the cell, not `true`: the virtual
-        // table may refuse the edit mode.
-        lockRows(cell.isEditing$.value);
-        column?.valueSetFromString(cell.rowId, event.key);
-      }
-      event.preventDefault();
-      return true;
-    }
+    return false;
   }
-  return false;
+  const cell = getCellContainer(
+    selection.groupKey,
+    selection.focus.rowIndex,
+    selection.focus.columnIndex
+  );
+  if (!cell) {
+    return false;
+  }
+  if (selection.isEditing) {
+    // The editor takes the focus a frame after the first key: until it
+    // takes the draft, the keys of a burst reach no editor and were lost
+    // (#762). They join the draft instead.
+    if (!cell.draft.pending) {
+      return false;
+    }
+    cell.draft.append(event.key);
+    event.preventDefault();
+    return true;
+  }
+  const column = getColumn(cell);
+  // A tag cell has no free-text value to write into: the tag picker opens
+  // searching for the draft, and a draft it never took is dropped.
+  const isTag = !!column && TAG_COLUMN_TYPES.has(column.type$.value);
+  // Nothing is written yet: the cell's editor opens with the whole draft,
+  // or the draft is written once when no editor took it (#762).
+  cell.draft.open(
+    event.key,
+    isTag ? undefined : text => column?.valueSetFromString(cell.rowId, text)
+  );
+  updateSelection({ ...selection, isEditing: true });
+  if (!isTag) {
+    // The row order must be frozen before the draft is written, or a sorted
+    // view moves the row away from the selection (#739, upstream
+    // toeverything/AFFiNE#15915). The cell's own lock in `render()` comes
+    // a Lit update later. Read the cell, not `true`: the virtual table may
+    // refuse the edit mode.
+    lockRows(cell.isEditing$.value);
+  }
+  // A cell that refused the edit mode (a checkbox) opens no editor.
+  if (!cell.isEditing$.value) {
+    cell.draft.flush();
+  }
+  event.preventDefault();
+  return true;
 }

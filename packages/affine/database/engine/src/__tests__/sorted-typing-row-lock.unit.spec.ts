@@ -12,7 +12,8 @@
  * `computedLock` keeps the order it last computed, so the late lock froze
  * the NEW order: the edited row had moved away from the selection's row
  * index. `handleCharStartEdit` now enters the edit mode and locks the rows
- * before it writes.
+ * before anything is written; since #762 the key waits in the cell's draft
+ * and is written later, by the cell's editor or once by the table.
  *
  * The spec mounts a real `TableSingleView` sorted by its title on an
  * in-memory source, watches `rows$` as a renderer does, presses a letter on
@@ -25,6 +26,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PropertyMetaConfig } from '../core/property/property-config.js';
 import type { ViewManager } from '../core/view-manager/view-manager.js';
+import { TypingDraft } from '../core/property/typing-draft.js';
 import { propertyPresets } from '../property-presets/index.js';
 import { viewPresets } from '../view-presets/index.js';
 import { TableHotkeysController } from '../view-presets/table/pc/controller/hotkeys.js';
@@ -121,6 +123,7 @@ function uiLogic(view: TableSingleView, Controller: Controller) {
     rowId: 'r1',
     dataset: { rowId: 'r1', columnId: 'title' },
     isEditing$: signal(false),
+    draft: new TypingDraft(),
     column: title,
     column$: signal(title),
   };
@@ -176,6 +179,10 @@ describe('typing into a selected cell of a sorted table (#739)', () => {
     // "z" sorts last once written: the row would jump to the bottom.
     press('z');
     expect(cell.isEditing$.value).toBe(true);
+    // The draft lands (#762) before the cell's render: only the hotkey's
+    // own lock protects the write.
+    cell.draft.flush();
+    expect(view.cellGetOrCreate('r1', 'title').value$.value).toBe('z');
     // The cell's render runs as a Lit update and locks the rows then.
     await Promise.resolve();
     view.lockRows(cell.isEditing$.value);

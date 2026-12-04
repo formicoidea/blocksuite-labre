@@ -11,6 +11,7 @@ import type {
 import { getViewportElement } from '@labre/affine-shared/utils';
 import {
   BaseCellRenderer,
+  consumeTypingDraft,
   createFromBaseCellRenderer,
   createIcon,
 } from '@labre/affine-database-engine';
@@ -367,7 +368,16 @@ export class RichTextCell extends BaseCellRenderer<Text, string> {
   }
 
   override afterEnterEditingMode() {
-    this.inlineEditor$.value?.focusEnd();
+    const editor = this.inlineEditor$.value;
+    // The keys typed on the selected cell while this editor mounted replace
+    // its text, as a first key always has, in one write (#762). An editor
+    // that cannot write leaves the draft to the table.
+    const draft =
+      editor && !editor.isReadonly ? consumeTypingDraft(this) : undefined;
+    if (editor && draft !== undefined) {
+      editor.insertText({ index: 0, length: editor.yTextLength }, draft);
+    }
+    editor?.focusEnd();
   }
 
   override render() {

@@ -15,6 +15,7 @@ import {
   TableViewRowSelection,
   type TableViewSelectionWithType,
 } from '../../selection';
+import { TypingDraft } from '../../../../core/property/typing-draft.js';
 import type { VirtualTableViewUILogic } from '../table-view-ui-logic';
 import type { TableGridCell } from '../types';
 import { popRowMenu } from './menu';
@@ -198,17 +199,8 @@ export class DatabaseCellContainer extends SignalWatcher(
       },
     });
   }
-  private _tagDraft: string | undefined;
-
-  setTagDraft(value: string) {
-    this._tagDraft = value;
-  }
-
-  consumeTagDraft(): string | undefined {
-    const value = this._tagDraft;
-    this._tagDraft = undefined;
-    return value;
-  }
+  /** The keys typed while the cell's editor mounts (#762, `../../utils.ts`). */
+  readonly draft = new TypingDraft();
 
   isEditing$ = signal(false);
 

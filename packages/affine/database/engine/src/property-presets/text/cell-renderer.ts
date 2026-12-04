@@ -3,6 +3,7 @@ import { query } from 'lit/decorators.js';
 
 import { BaseCellRenderer } from '../../core/property/index.js';
 import { createFromBaseCellRenderer } from '../../core/property/renderer.js';
+import { consumeTypingDraft } from '../../core/property/typing-draft.js';
 import { createIcon } from '../../core/utils/uni-icon.js';
 import { TypingCommit } from '../typing-commit.js';
 import {
@@ -75,6 +76,15 @@ export class TextCell extends BaseCellRenderer<string, string> {
   };
 
   override afterEnterEditingMode() {
+    // The keys typed on the selected cell while this input mounted replace
+    // the value, as a first key always has, and commit as typing does
+    // (#762). Without an input, the table writes the draft itself.
+    const input = this._inputEle;
+    const draft = input ? consumeTypingDraft(this) : undefined;
+    if (input && draft !== undefined) {
+      input.value = draft;
+      this._typing.schedule();
+    }
     this.focusEnd();
   }
 
