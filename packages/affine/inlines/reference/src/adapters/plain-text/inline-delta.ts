@@ -24,7 +24,8 @@ export const referenceDeltaMarkdownAdapterMatch =
         String(reference.pageId),
         reference.params ?? Object.create(null)
       );
-      const content = `${title ? `${title}: ` : ''}${url}`;
+      // No doc link base (no host set one): the title alone, never "Title:".
+      const content = title && url ? `${title}: ${url}` : title || url;
 
       return {
         content,

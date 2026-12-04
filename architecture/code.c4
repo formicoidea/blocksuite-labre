@@ -1125,7 +1125,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/table
         metadata {
           path 'packages/affine/blocks/table'
-          files '30'
+          files '31'
         }
         adapters = folder 'adapters/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/table/src/adapters
@@ -1145,7 +1145,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/table/src
           metadata {
             path 'packages/affine/blocks/table/src'
-            files '21'
+            files '22'
           }
         }
       }
@@ -3734,11 +3734,11 @@ model {
   features.blocks.table -[uses]-> features.ext-loader '2 imports'
   features.blocks.table -[uses]-> features.inlines.preset '2 imports'
   features.blocks.table -[uses]-> features.rich-text '1 import'
-  features.blocks.table -[uses]-> features.shared '23 imports, 1 type-only'
+  features.blocks.table -[uses]-> features.shared '26 imports, 3 type-only'
   features.blocks.table -[uses]-> features.widgets.slash-menu '2 imports, 1 type-only'
-  features.blocks.table -[uses]-> framework.global_ '7 imports'
+  features.blocks.table -[uses]-> framework.global_ '8 imports, 1 type-only'
   features.blocks.table -[uses]-> framework.std '10 imports, 4 type-only'
-  features.blocks.table -[uses]-> framework.store '9 imports, 3 type-only'
+  features.blocks.table -[uses]-> framework.store '11 imports, 5 type-only'
   features.blocks.table -[uses]-> model_.model_ '12 imports, 4 type-only'
   features.components -[uses]-> features.shared '81 imports, 7 type-only'
   features.components -[uses]-> framework.global_ '57 imports, 5 type-only'
@@ -5574,17 +5574,20 @@ model {
   features.blocks.table.src -[imports]-> features.ext-loader.src '2 imports'
   features.blocks.table.src -[imports]-> features.inlines.preset.src '2 imports'
   features.blocks.table.src -[imports]-> features.rich-text.src '1 import'
+  features.blocks.table.src -[imports]-> features.shared.adapters '1 import'
   features.blocks.table.src -[imports]-> features.shared.consts '1 import'
   features.blocks.table.src -[imports]-> features.shared.services '3 imports, 1 type-only'
   features.blocks.table.src -[imports]-> features.shared.styles '3 imports'
   features.blocks.table.src -[imports]-> features.shared.theme '4 imports'
+  features.blocks.table.src -[imports]-> features.shared.types '2 imports, 2 type-only'
   features.blocks.table.src -[imports]-> features.shared.utils '3 imports'
   features.blocks.table.src -[imports]-> features.widgets.slash-menu.src '1 import'
+  features.blocks.table.src -[imports]-> framework.global_.di '1 import, 1 type-only'
   features.blocks.table.src -[imports]-> framework.global_.env '3 imports'
   features.blocks.table.src -[imports]-> framework.global_.lit '4 imports'
   features.blocks.table.src -[imports]-> framework.std.inline '1 import'
   features.blocks.table.src -[imports]-> framework.std.src '9 imports, 4 type-only'
-  features.blocks.table.src -[imports]-> framework.store.src '4 imports, 2 type-only'
+  features.blocks.table.src -[imports]-> framework.store.src '6 imports, 4 type-only'
   features.blocks.table.src -[imports]-> model_.model_.src '7 imports, 3 type-only'
   features.components.block-selection -[imports]-> framework.global_.lit '1 import'
   features.components.block-zero-width -[imports]-> features.shared.utils '1 import'
