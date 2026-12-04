@@ -31,8 +31,8 @@ import {
   BlockPlainTextAdapterMatcherIdentifier,
 } from './block-adapter';
 import {
-  InlineDeltaToPlainTextAdapterMatcherIdentifier,
-  PlainTextDeltaConverter,
+  createPlainTextDeltaConverter,
+  type PlainTextDeltaConverter,
 } from './delta-converter';
 import { CHROME_UNTITLED } from '../../services/translation-service/chrome.js';
 import { resolveWording } from '../utils/wording.js';
@@ -56,14 +56,10 @@ export class PlainTextAdapter extends BaseAdapter<PlainText> {
     const blockMatchers = Array.from(
       provider.getAll(BlockPlainTextAdapterMatcherIdentifier).values()
     );
-    const inlineDeltaToPlainTextAdapterMatchers = Array.from(
-      provider.getAll(InlineDeltaToPlainTextAdapterMatcherIdentifier).values()
-    );
     this.blockMatchers = blockMatchers;
-    this.deltaConverter = new PlainTextDeltaConverter(
-      job.adapterConfigs,
-      inlineDeltaToPlainTextAdapterMatchers,
-      []
+    this.deltaConverter = createPlainTextDeltaConverter(
+      provider,
+      job.adapterConfigs
     );
   }
 

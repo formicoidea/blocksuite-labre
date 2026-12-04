@@ -24,11 +24,36 @@ import {
 
 import { MarkdownAdapter } from './markdown/markdown';
 import { CHROME_UNTITLED } from '../services/translation-service/chrome.js';
+import {
+  type BlockPlainTextAdapterMatcher,
+  BlockPlainTextAdapterMatcherIdentifier,
+} from './plain-text/block-adapter.js';
+import {
+  createClipboardDeltaConverter,
+  type PlainTextDeltaConverter,
+} from './plain-text/delta-converter.js';
 import { listPlainTextPrefix } from './plain-text/list-marker.js';
-import { AdapterFactoryIdentifier } from './types/adapter';
+import {
+  type AdapterContext,
+  AdapterFactoryIdentifier,
+  type TextBuffer,
+} from './types/adapter';
 import { resolveWording } from './utils/wording.js';
 
 export type MixText = string;
+
+/**
+ * Blocks this adapter has no rule of its own for and writes through their
+ * registered plain-text block matcher: a table wrote nothing at all (issue
+ * #787).
+ *
+ * ponytail: a list, not every matcher — the synced-doc matcher re-enters the
+ * walker and the database one would turn today's row titles into a grid.
+ * Upgrade path: add a flavour here once its matcher's output is wanted in a
+ * copy (latex block, bookmark, embeds), with its case in
+ * `mix-text-inline-atoms.unit.spec.ts`.
+ */
+const MATCHER_FLAVOURS = new Set(['affine:table']);
 
 type MixTextToSliceSnapshotPayload = {
   file: MixText;
@@ -40,9 +65,29 @@ type MixTextToSliceSnapshotPayload = {
 export class MixTextAdapter extends BaseAdapter<MixText> {
   private readonly _markdownAdapter: MarkdownAdapter;
 
+  // The clipboard's `text/plain` writes each delta through the registered
+  // inline plain-text matchers, and a block it has no rule for (a table)
+  // through that block's plain-text matcher: joining the stored characters
+  // copied every embed atom (latex, reference, a host's own) as a
+  // blank and a whole table as nothing (issue #787).
+  private readonly _deltaConverter: PlainTextDeltaConverter;
+
+  private readonly _blockMatchers: BlockPlainTextAdapterMatcher[];
+
   constructor(job: Transformer, provider: ServiceProvider) {
     super(job, provider);
     this._markdownAdapter = new MarkdownAdapter(job, provider);
+    this._deltaConverter = createClipboardDeltaConverter(
+      provider,
+      job.adapterConfigs
+    );
+    this._blockMatchers = Array.from(
+      provider.getAll(BlockPlainTextAdapterMatcherIdentifier).values()
+    );
+  }
+
+  private _deltaText(text: { delta: DeltaInsert[] }) {
+    return this._deltaConverter.deltaToAST(text.delta).join('');
   }
 
   private _splitDeltas(deltas: DeltaInsert[]): DeltaInsert[][] {
@@ -74,12 +119,12 @@ export class MixTextAdapter extends BaseAdapter<MixText> {
     listMarkers = true
   ): Promise<{ mixtext: string }> {
     let buffer = '';
-    const walker = new ASTWalker<BlockSnapshot, never>();
+    const walker = new ASTWalker<BlockSnapshot, TextBuffer>();
     walker.setONodeTypeGuard(
       (node): node is BlockSnapshot =>
         BlockSnapshotSchema.safeParse(node).success
     );
-    walker.setEnter(o => {
+    walker.setEnter(async (o, walkerContext) => {
       const text = (o.node.props.text ?? { delta: [] }) as {
         delta: DeltaInsert[];
       };
@@ -92,17 +137,38 @@ export class MixTextAdapter extends BaseAdapter<MixText> {
           break;
         }
         case 'affine:paragraph': {
-          buffer += text.delta.map(delta => delta.insert).join('');
+          buffer += this._deltaText(text);
           break;
         }
         case 'affine:list': {
           if (listMarkers) buffer += listPlainTextPrefix(o);
-          buffer += text.delta.map(delta => delta.insert).join('');
+          buffer += this._deltaText(text);
           break;
         }
         case 'affine:divider': {
           buffer += '---';
           break;
+        }
+        default: {
+          if (!MATCHER_FLAVOURS.has(o.node.flavour)) break;
+          const matcher = this._blockMatchers.find(m => m.fromMatch(o));
+          if (!matcher?.fromBlockSnapshot.enter) break;
+          const textBuffer: TextBuffer = { content: '' };
+          const adapterContext: AdapterContext<BlockSnapshot, TextBuffer> = {
+            walker,
+            walkerContext,
+            configs: this.configs,
+            job: this.job,
+            deltaConverter: this._deltaConverter,
+            provider: this.provider,
+            textBuffer,
+          };
+          await matcher.fromBlockSnapshot.enter(o, adapterContext);
+          // A block matcher ends its block with a newline ("a\tb\n" becomes
+          // "a\tb"); this walk writes the separator before the next block.
+          const { content } = textBuffer;
+          buffer += content.endsWith('\n') ? content.slice(0, -1) : content;
+          walkerContext.skipAllChildren();
         }
       }
     });
