@@ -115,6 +115,12 @@ function legendMemberIds(
  * as the shape's `BPMNLabel` (ADR 0029, amendment of 2026-11-04): a label the
  * user dragged beside its event goes out beside it.
  *
+ * `ends` maps each such group to its node, so an arrow attached to the GROUP
+ * (the shape the user sees as the event) is written as the node's flow
+ * (#776). Same condition as the name, on purpose: a group the file reads as
+ * one named node is one end; a group holding two picked nodes names neither,
+ * and an arrow on it stays one the file cannot write.
+ *
  * Direct children only, read defensively: they came out of a Y.Map.
  */
 function gravitatingLabels(
@@ -124,11 +130,13 @@ function gravitatingLabels(
   labels: Map<string, string>;
   labelBounds: Map<string, Bound>;
   consumed: Set<string>;
+  ends: Map<string, string>;
 } {
   const byId = new Map(elements.map(element => [element.id, element]));
   const labels = new Map<string, string>();
   const labelBounds = new Map<string, Bound>();
   const consumed = new Set<string>();
+  const ends = new Map<string, string>();
   const isLabel = (element: GfxPrimitiveElementModel | undefined) =>
     element instanceof TextElementModel && element.role === BPMN_ROLE.label;
 
@@ -150,6 +158,7 @@ function gravitatingLabels(
       labels.set(nodes[0].id, texts[0].text?.toString() ?? '');
       labelBounds.set(nodes[0].id, texts[0].elementBound);
       consumed.add(texts[0].id);
+      ends.set(group.id, nodes[0].id);
     }
     if (
       members.length > 0 &&
@@ -160,7 +169,7 @@ function gravitatingLabels(
       consumed.add(group.id);
     }
   }
-  return { labels, labelBounds, consumed };
+  return { labels, labelBounds, consumed, ends };
 }
 
 /**
@@ -236,7 +245,7 @@ export function bpmnBoardFrom(
   // audit and the serializer use, so what is reported left out is what the rest
   // of the framework agrees is in there.
   const legend = legendMemberIds(elements);
-  const { labels, labelBounds, consumed } = gravitatingLabels(
+  const { labels, labelBounds, consumed, ends } = gravitatingLabels(
     elements,
     new Set(nodes.map(node => node.id))
   );
@@ -252,6 +261,7 @@ export function bpmnBoardFrom(
     nodes,
     connectors,
     ...(labels.size > 0 ? { labels, labelBounds } : {}),
+    ...(ends.size > 0 ? { endAliases: ends } : {}),
     ...(leftOut > 0 ? { leftOut } : {}),
   };
 }

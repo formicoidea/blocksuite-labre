@@ -25,7 +25,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import {
-  allSourceFiles,
+  librarySources,
   ROOT,
   sourceFiles,
   toRepoRelative,
@@ -61,10 +61,10 @@ describe('the side panels share one reorder drag', () => {
     ).toBe(true);
   });
 
-  it('the drag threshold is applied in the controller alone', () => {
-    const callers = allSourceFiles()
-      .filter(file => /\bpanelDragStarted\(/.test(readFileSync(file, 'utf8')))
-      .map(toRepoRelative)
+  it('the drag threshold is applied in the controller alone', async () => {
+    const callers = (await librarySources())
+      .filter(({ text }) => /\bpanelDragStarted\(/.test(text))
+      .map(({ path }) => toRepoRelative(path))
       // The declaration itself is not a call.
       .filter(file => !file.endsWith('styles/panel-header.ts'));
     expect(callers).toEqual([CONTROLLER]);

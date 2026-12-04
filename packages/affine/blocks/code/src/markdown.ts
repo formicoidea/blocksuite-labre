@@ -12,7 +12,10 @@ import { InlineMarkdownExtension } from '@labre/std/inline';
 export const CodeBlockMarkdownExtension =
   InlineMarkdownExtension<AffineTextAttributes>({
     name: 'code-block',
-    pattern: /^```([a-zA-Z0-9]*)\s$/,
+    // A fence, an optional language id, then the space that fires the
+    // shortcut: matches "```ts-tags " and "``` ", rejects "```ts x ".
+    // Hyphens because shiki ids carry them (`objective-c`, `git-commit`, #766).
+    pattern: /^```([a-zA-Z0-9-]*)\s$/,
     action: ({ inlineEditor, inlineRange, prefixText, pattern }) => {
       if (inlineEditor.yTextString.slice(0, inlineRange.index).includes('\n')) {
         return;
