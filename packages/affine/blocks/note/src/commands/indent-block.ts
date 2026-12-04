@@ -1,6 +1,7 @@
 import { ListBlockModel, ParagraphBlockModel } from '@labre/affine-model';
 import {
   calculateCollapsedSiblings,
+  correctNumberedListsOrderToPrev,
   matchModels,
 } from '@labre/affine-shared/utils';
 import type { Command } from '@labre/std';
@@ -49,16 +50,18 @@ export const indentBlock: Command<{
 
   if (stopCapture) store.captureSync();
 
-  if (
+  const moved =
     matchModels(model, [ParagraphBlockModel]) &&
     model.props.type.startsWith('h') &&
     model.props.collapsed
-  ) {
-    const collapsedSiblings = calculateCollapsedSiblings(model);
-    store.moveBlocks([model, ...collapsedSiblings], previousSibling);
-  } else {
-    store.moveBlocks([model], previousSibling);
-  }
+      ? [model, ...calculateCollapsedSiblings(model)]
+      : [model];
+  // The numbered lists left behind restart from what now precedes them
+  // (#765, upstream AFFiNE#15968).
+  const nextSibling = store.getNext(moved[moved.length - 1]);
+  store.moveBlocks(moved, previousSibling);
+  correctNumberedListsOrderToPrev(store, model);
+  if (nextSibling) correctNumberedListsOrderToPrev(store, nextSibling);
 
   // update collapsed state of affine list
   if (
