@@ -339,3 +339,44 @@ to the same map as its OWM text** — same roles, same links, every
 5. Is `0.01` the right tolerance for "the same map" in the corpus test?
 
 Resolved at acceptance: 1 confirmed, 2 confirmed, 3 yes, 4 stays in the catalogue; 5 is settled by the corpus test of the first recognising stage.
+
+## Amendment — 2026-12-04: axis labels, turned texts, and a second recogniser (BPMN)
+
+Three changes to what the readers guess, none to what they store: the text
+model already has `rotate`, the BPMN artefacts are the ones the `.bpmn`
+reader writes, and no schema, field or enum changes.
+
+1. **The shape recogniser takes the axes' words with the axes (§4.4).** A
+   text written outside the plot, under the evolution axis or left of the
+   value chain, within a tenth of the plot's longer side (40 units at the
+   least), is consumed with the two axis lines: the stages, "Evolution",
+   "Value chain". The native board paints its own, and they used to arrive as
+   free texts at the picture's scale on top of it. The PLACE decides, never
+   the words, so the rule holds in any language; a remark written in that
+   band is dropped with them, which the heuristics statement
+   (`svg-recognise-shapes.ts`) says.
+2. **A turned text keeps its turn, in the shared walk.** A `<text>` whose own
+   `transform` is translates and rotates only arrives with the model's
+   `rotate`, its box centred where the turn draws it (`svgTextTurn`,
+   `svg-sketch.ts`), instead of lying horizontally across the drawing; a
+   recogniser reads a text where its turn draws it (`svgTextAnchorOf`). A
+   rotate mixed with a scale, or on an ancestor group, is still ignored with
+   the walk's note — the ceiling, written as a `ponytail:` line.
+3. **BPMN gets a recogniser, and §8's "BPMN keeps `run: parseSvgSketch`" no
+   longer holds.** `bpmn:svg:import` runs `importBpmnSvg`
+   (`gfx/bpmn/src/svg-import.ts`, its heuristics statement beside it): no
+   producer marker, one convention read by shape — rounded rectangle = task,
+   circle = event (end when heavy or only arrived at), diamond = exclusive
+   gateway, sharp bands = pool and lanes, texts = names, lines between nodes
+   = sequence flows — at the pack's `NODE_SIZE`, the sketch scaled by one
+   factor, the pool named after the SVG `<title>`. The process goes through
+   the `.bpmn` reader as generated BPMN 2.0 XML, so labels, lanes and the
+   pool are built by the one code that builds them from a file. §1's
+   promises hold unchanged for it: visual tier, no `interchange` payload,
+   `carried` and `quarantined` at `0`, the remainder as a sketch in the same
+   result, and a picture with no node is `parseSvgSketch`'s output byte for
+   byte. The recogniser is a pure function in the BPMN package, imports no
+   other framework, and every id in the generated XML is minted by it, never
+   read from the file (§7). The command's description moves to a new key
+   (`com.labre.commands.bpmn.importSvg.recognised.description`) for the same
+   reason Wardley's did.

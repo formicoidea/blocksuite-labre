@@ -23,6 +23,7 @@ import {
   BPMN_XML_IMPORT,
 } from '../interchange';
 import { BPMN_ROLE } from '../roles';
+import { importBpmnSvg } from '../svg-import';
 import {
   BAND,
   board,
@@ -169,13 +170,13 @@ describe('the declaration', () => {
     });
   });
 
-  it('wraps the SHARED parser, adding nothing of its own', () => {
-    // The identity, not an equivalence: BPMN and Wardley read a `.svg` through
-    // one function, so they cannot drift into recognising different pictures —
-    // and the heuristics statement ADR 0012's open question 2 asks for is
-    // written ONCE, in that parser's module documentation, rather than twice
-    // with the second copy going stale.
-    expect(BPMN_SVG_IMPORT.run).toBe(parseSvgSketch);
+  it('reads its own convention first, no longer the shared parser alone', () => {
+    // ADR 0032, amendment of 2026-12-04: BPMN recognises its sketch by shape,
+    // as Wardley does its producers, and owes its own heuristics statement
+    // beside the parser (`svg-import.ts`). A picture with no node is still the
+    // shared sketch byte for byte, which `svg-import.unit.spec.ts` pins.
+    expect(BPMN_SVG_IMPORT.run).not.toBe(parseSvgSketch);
+    expect(BPMN_SVG_IMPORT.run).toBe(importBpmnSvg);
   });
 
   it('reads and writes through ONE format object, which is the payload key', () => {

@@ -1,0 +1,464 @@
+import type { XmlElement } from '@labre/affine-block-surface/interchange';
+import {
+  svgFrameOf,
+  svgPathPoints,
+  svgTextAnchorOf,
+} from '@labre/affine-block-surface/interchange';
+
+/**
+ * An SVG sketch read by shape as a BPMN process — the reading an author would
+ * make before promoting the shapes by hand, done by the one convention every
+ * BPMN sketch follows. Its heuristics statement is `svg-import.ts`'s.
+ *
+ * Everything here is in the FILE's coordinates, placed exactly as the shared
+ * sketch walk would place it (`svgFrameOf`), so the importer can scale the
+ * process and the remainder with one factor.
+ */
+
+export interface SketchBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export type SketchNodeShape = 'event' | 'task' | 'gateway';
+
+export interface DrawnBpmnNode {
+  /** A local name this reader mints (`n1`, `n2`…), never the file's id. */
+  id: string;
+  shape: SketchNodeShape;
+  box: SketchBox;
+  /** Drawn with a stroke as heavy as BPMN draws an end event. */
+  thick: boolean;
+  names: string[];
+}
+
+export interface DrawnBpmnProcess {
+  /** The root's own `<title>`, the pool's name. */
+  title?: string;
+  /** The pool's frame, when the sketch drew one around its lanes or nodes. */
+  pool?: SketchBox;
+  /** A pool name written in the pool's header, used when there is no title. */
+  poolName?: string;
+  lanes: { name: string; box: SketchBox }[];
+  nodes: DrawnBpmnNode[];
+  /** Consumer first: the end a line starts on, then the end it arrives at. */
+  flows: { from: string; to: string }[];
+  /** Every node turned into the above; the sketch walk skips them. */
+  consumed: Set<XmlElement>;
+}
+
+/** How far from a shape's outline a line's end still touches it. */
+const REACH = 14;
+/** A stroke this short beside a shape is an arrowhead, part of a flow. */
+const HEAD = 24;
+/** How far beside or under an event or a gateway its name may stand. */
+const NAME_REACH = 60;
+/** A stroke this wide or wider marks an end event, as BPMN draws it. */
+const THICK = 2.5;
+/** How far from round an ellipse may be and still be an event. */
+const ROUND = 0.2;
+/** How far a vertex may sit from a side's middle, in box units. */
+const VERTEX = 0.15;
+/** A band at least this share of the pool's width is a lane. */
+const LANE_SHARE = 0.5;
+/** How far in from a lane's or a pool's left edge its name may be written. */
+const HEADER_REACH = 40;
+/** Slack, in units, for "inside" between two drawn frames. */
+const FRAME_SLACK = 2;
+/** The middles of a box's four sides, where a diamond's vertices are. */
+const SIDE_MIDDLES = [
+  [0.5, 0],
+  [1, 0.5],
+  [0.5, 1],
+  [0, 0.5],
+] as const;
+
+/** A finite number off an attribute, or `undefined`. */
+function finite(element: XmlElement, name: string): number | undefined {
+  const raw = element.getAttribute(name);
+  if (raw === null || raw.trim().length === 0) return undefined;
+  const value = Number.parseFloat(raw);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+/** Every number in a string, in order (`points`). */
+function numbers(raw: string): number[] {
+  const found = raw.match(/-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g);
+  return found ? found.map(Number).filter(Number.isFinite) : [];
+}
+
+/**
+ * The stroke width an element is drawn with — its own, or the nearest
+ * ancestor's — from the attribute or the `style`, in its own units.
+ */
+function strokeWidthOf(element: XmlElement): number {
+  for (let at: XmlElement | null = element; at; at = at.parentElement) {
+    const style = /(?:^|;)\s*stroke-width\s*:\s*([^;]+)/.exec(
+      at.getAttribute('style') ?? ''
+    );
+    const raw = style?.[1] ?? at.getAttribute('stroke-width');
+    if (raw === null || raw === undefined) continue;
+    const value = Number.parseFloat(raw);
+    if (Number.isFinite(value)) return value;
+  }
+  return 1;
+}
+
+const centreOf = (box: SketchBox) => ({
+  x: box.x + box.w / 2,
+  y: box.y + box.h / 2,
+});
+
+const holds = (box: SketchBox, x: number, y: number, pad = 0) =>
+  x >= box.x - pad &&
+  x <= box.x + box.w + pad &&
+  y >= box.y - pad &&
+  y <= box.y + box.h + pad;
+
+const encloses = (outer: SketchBox, inner: SketchBox) =>
+  holds(outer, inner.x, inner.y, FRAME_SLACK) &&
+  holds(outer, inner.x + inner.w, inner.y + inner.h, FRAME_SLACK);
+
+/** A `<rect>`'s box, and whether its corners are rounded. */
+function rectOf(
+  element: XmlElement
+): { box: SketchBox; rounded: boolean } | undefined {
+  const [x = 0, y = 0] = [finite(element, 'x'), finite(element, 'y')];
+  const w = finite(element, 'width');
+  const h = finite(element, 'height');
+  if (w === undefined || h === undefined || w <= 0 || h <= 0) return undefined;
+  const frame = svgFrameOf(element);
+  const rounded =
+    (finite(element, 'rx') ?? 0) > 0 || (finite(element, 'ry') ?? 0) > 0;
+  return {
+    box: {
+      x: frame.ox + x * frame.s,
+      y: frame.oy + y * frame.s,
+      w: w * frame.s,
+      h: h * frame.s,
+    },
+    rounded,
+  };
+}
+
+/** A circle, or an ellipse round enough to be one, as its box. */
+function roundOf(element: XmlElement): SketchBox | undefined {
+  const cx = finite(element, 'cx') ?? 0;
+  const cy = finite(element, 'cy') ?? 0;
+  const rx = finite(element, element.localName === 'circle' ? 'r' : 'rx');
+  const ry = finite(element, element.localName === 'circle' ? 'r' : 'ry');
+  if (rx === undefined || ry === undefined || rx <= 0 || ry <= 0) {
+    return undefined;
+  }
+  if (Math.abs(rx - ry) > ROUND * Math.max(rx, ry)) return undefined;
+  const frame = svgFrameOf(element);
+  return {
+    x: frame.ox + (cx - rx) * frame.s,
+    y: frame.oy + (cy - ry) * frame.s,
+    w: 2 * rx * frame.s,
+    h: 2 * ry * frame.s,
+  };
+}
+
+/**
+ * The smallest and largest of a list, in a loop: a spread into `Math.min` is
+ * a RangeError past ~100 000 values, and a path is as long as the file makes
+ * it (`interchange-linear-time.unit.spec.ts`, U5).
+ */
+export function extent(values: readonly number[]): [number, number] {
+  let low = Infinity;
+  let high = -Infinity;
+  for (const value of values) {
+    if (value < low) low = value;
+    if (value > high) high = value;
+  }
+  return [low, high];
+}
+
+/** A polygon whose four vertices are the middles of its box's sides. */
+function diamondOf(element: XmlElement): SketchBox | undefined {
+  const flat = numbers(element.getAttribute('points') ?? '');
+  if (flat.length !== 8) return undefined;
+  const points = [0, 2, 4, 6].map(at => [flat[at], flat[at + 1]]);
+  const xs = points.map(([x]) => x);
+  const ys = points.map(([, y]) => y);
+  const [x0, x1] = extent(xs);
+  const [y0, y1] = extent(ys);
+  const w = x1 - x0;
+  const h = y1 - y0;
+  if (w <= 0 || h <= 0) return undefined;
+  const near = (a: number, b: number) => Math.abs(a - b) < VERTEX;
+  const diamond = SIDE_MIDDLES.every(([mx, my]) =>
+    points.some(([x, y]) => near((x - x0) / w, mx) && near((y - y0) / h, my))
+  );
+  if (!diamond) return undefined;
+  const frame = svgFrameOf(element);
+  return {
+    x: frame.ox + x0 * frame.s,
+    y: frame.oy + y0 * frame.s,
+    w: w * frame.s,
+    h: h * frame.s,
+  };
+}
+
+/**
+ * A stroke's points, in the file's coordinates, one list per subpath — a
+ * polygon's too, read as the arrowhead it usually is beside a node.
+ */
+function strokesOf(element: XmlElement): { x: number; y: number }[][] {
+  let raw: number[][][];
+  if (element.localName === 'line') {
+    const ends = ['x1', 'y1', 'x2', 'y2'].map(name => finite(element, name));
+    if (ends.some(value => value === undefined)) return [];
+    const [x1, y1, x2, y2] = ends as number[];
+    raw = [
+      [
+        [x1, y1],
+        [x2, y2],
+      ],
+    ];
+  } else if (
+    element.localName === 'polyline' ||
+    element.localName === 'polygon'
+  ) {
+    const flat = numbers(element.getAttribute('points') ?? '');
+    const points: number[][] = [];
+    for (let at = 0; at + 1 < flat.length; at += 2) {
+      points.push([flat[at], flat[at + 1]]);
+    }
+    raw = [points];
+  } else {
+    raw = svgPathPoints(element.getAttribute('d') ?? '');
+  }
+  const frame = svgFrameOf(element);
+  return raw
+    .filter(points => points.length > 0)
+    .map(points =>
+      points.map(([x, y]) => ({
+        x: frame.ox + x * frame.s,
+        y: frame.oy + y * frame.s,
+      }))
+    );
+}
+
+/** A text's words, one span per line joined by a space. */
+function wordsOf(element: XmlElement): string {
+  const spans = element.children.filter(child => child.localName === 'tspan');
+  const raw =
+    spans.length > 0
+      ? spans.map(span => span.textContent ?? '').join(' ')
+      : (element.textContent ?? '');
+  return raw.replace(/\s+/g, ' ').trim();
+}
+
+export function recogniseBpmnShapes(
+  root: XmlElement
+): DrawnBpmnProcess | undefined {
+  const consumed = new Set<XmlElement>();
+  const consume = (element: XmlElement) => {
+    consumed.add(element);
+  };
+  const nodes: (DrawnBpmnNode & { element: XmlElement })[] = [];
+  const mint = () => `n${nodes.length + 1}`;
+  const sharp: { element: XmlElement; box: SketchBox }[] = [];
+
+  for (const element of Array.from(
+    root.querySelectorAll('rect, circle, ellipse, polygon')
+  )) {
+    const name = element.localName;
+    let shape: SketchNodeShape | undefined;
+    let box: SketchBox | undefined;
+    if (name === 'rect') {
+      const rect = rectOf(element);
+      if (!rect) continue;
+      if (!rect.rounded) {
+        sharp.push({ element, box: rect.box });
+        continue;
+      }
+      [shape, box] = ['task', rect.box];
+    } else if (name === 'polygon') {
+      box = diamondOf(element);
+      shape = 'gateway';
+    } else {
+      box = roundOf(element);
+      shape = 'event';
+    }
+    if (!box || !shape) continue;
+    nodes.push({
+      id: mint(),
+      shape,
+      box,
+      thick: strokeWidthOf(element) * svgFrameOf(element).s >= THICK,
+      names: [],
+      element,
+    });
+    consumed.add(element);
+  }
+  if (nodes.length === 0) return undefined;
+
+  /* Flows: a stroke from one node to another, its arrowheads with it. */
+  const touched = (x: number, y: number) =>
+    nodes
+      .filter(node => holds(node.box, x, y, REACH))
+      .sort((a, b) => {
+        const d = (node: DrawnBpmnNode) => {
+          const c = centreOf(node.box);
+          return Math.hypot(c.x - x, c.y - y);
+        };
+        return d(a) - d(b);
+      })[0];
+  const flows: { from: string; to: string }[] = [];
+  for (const element of Array.from(
+    root.querySelectorAll('line, polyline, path, polygon')
+  )) {
+    if (consumed.has(element)) continue;
+    const points = strokesOf(element).flat();
+    const first = points[0];
+    const last = points.at(-1);
+    if (!first || !last) continue;
+    const from = touched(first.x, first.y);
+    const to = touched(last.x, last.y);
+    if (element.localName !== 'polygon' && from && to && from !== to) {
+      if (!flows.some(flow => flow.from === from.id && flow.to === to.id)) {
+        flows.push({ from: from.id, to: to.id });
+      }
+      consumed.add(element);
+      continue;
+    }
+    const xs = points.map(p => p.x);
+    const ys = points.map(p => p.y);
+    const [left, right] = extent(xs);
+    const [top, bottom] = extent(ys);
+    const short = right - left <= HEAD && bottom - top <= HEAD;
+    if (short && (from || to)) consumed.add(element);
+  }
+
+  /* Pool and lanes: the sharp frames the process is drawn in. */
+  const centres = nodes.map(node => centreOf(node.box));
+  const containers = sharp
+    .filter(frame => centres.every(c => holds(frame.box, c.x, c.y)))
+    .sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h);
+  const poolFrame = containers[0];
+  let lanes: { element: XmlElement; box: SketchBox }[];
+  if (poolFrame) {
+    consume(poolFrame.element);
+    const inner = sharp.filter(
+      frame => frame !== poolFrame && encloses(poolFrame.box, frame.box)
+    );
+    lanes = inner.filter(
+      frame =>
+        frame.box.w >= LANE_SHARE * poolFrame.box.w &&
+        !inner.some(
+          other =>
+            other !== frame &&
+            other.box.w >= LANE_SHARE * poolFrame.box.w &&
+            encloses(frame.box, other.box)
+        )
+    );
+    // The pool's header strip: a frame along its left edge, the pool's
+    // height, narrower than a lane.
+    for (const frame of inner) {
+      if (lanes.includes(frame)) continue;
+      const header =
+        Math.abs(frame.box.x - poolFrame.box.x) <= FRAME_SLACK &&
+        Math.abs(frame.box.h - poolFrame.box.h) <= FRAME_SLACK;
+      if (header) consume(frame.element);
+    }
+  } else {
+    // No frame around everything: frames holding nodes, side by side, are
+    // lanes when there are two or more of them.
+    const holding = sharp.filter(frame =>
+      centres.some(c => holds(frame.box, c.x, c.y))
+    );
+    lanes = holding.length >= 2 ? holding : [];
+  }
+  if (lanes.length === 1 && !poolFrame) lanes = [];
+  lanes.sort((a, b) => a.box.y - b.box.y);
+  for (const lane of lanes) consume(lane.element);
+
+  /* Names: what is written inside a task, under or beside an event or a
+     gateway, in a lane's header, in the pool's header. */
+  const laneNames = new Map<SketchBox, string>();
+  let poolName: string | undefined;
+  for (const element of Array.from(root.querySelectorAll('text'))) {
+    const span = element.children.find(child => child.localName === 'tspan');
+    const ax = finite(element, 'x') ?? (span ? finite(span, 'x') : undefined);
+    const ay = finite(element, 'y') ?? (span ? finite(span, 'y') : undefined);
+    if (ax === undefined || ay === undefined) continue;
+    const words = wordsOf(element);
+    if (!words) continue;
+    const [x, y] = svgTextAnchorOf(element, ax, ay);
+
+    // A header first: a text near a frame's left edge, left of every node in
+    // it, names that frame — before an event beside it could claim it.
+    const inHeader = (box: SketchBox) =>
+      holds(box, x, y) &&
+      x <= box.x + HEADER_REACH &&
+      nodes
+        .filter(node => encloses(box, node.box))
+        .every(node => x < node.box.x);
+    const lane = lanes.find(frame => inHeader(frame.box));
+    if (lane && !laneNames.has(lane.box)) {
+      laneNames.set(lane.box, words);
+      consume(element);
+      continue;
+    }
+    const outsideLanes = !lanes.some(frame => holds(frame.box, x, y));
+    if (
+      poolFrame &&
+      poolName === undefined &&
+      outsideLanes &&
+      inHeader(poolFrame.box)
+    ) {
+      poolName = words;
+      consume(element);
+      continue;
+    }
+
+    const task = nodes.find(
+      node => node.shape === 'task' && holds(node.box, x, y)
+    );
+    const named =
+      task ??
+      nodes
+        .filter(node => node.shape !== 'task')
+        .filter(
+          node =>
+            x >= node.box.x - NAME_REACH &&
+            x <= node.box.x + node.box.w + NAME_REACH &&
+            y >= node.box.y &&
+            y <= node.box.y + node.box.h + NAME_REACH
+        )
+        .sort((a, b) => {
+          const d = (node: DrawnBpmnNode) => {
+            const c = centreOf(node.box);
+            return Math.hypot(c.x - x, c.y - y);
+          };
+          return d(a) - d(b);
+        })[0];
+    if (named) {
+      named.names.push(words);
+      consume(element);
+    }
+  }
+
+  const title = root.children
+    .find(child => child.localName === 'title')
+    ?.textContent?.replace(/\s+/g, ' ')
+    .trim();
+
+  return {
+    ...(title ? { title } : {}),
+    ...(poolFrame ? { pool: poolFrame.box } : {}),
+    ...(poolName ? { poolName } : {}),
+    lanes: lanes.map(lane => ({
+      name: laneNames.get(lane.box) ?? '',
+      box: lane.box,
+    })),
+    nodes: nodes.map(({ element: _, ...node }) => node),
+    flows,
+    consumed,
+  };
+}

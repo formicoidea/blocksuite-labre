@@ -51,9 +51,10 @@ import { readXml } from './xml-reader.js';
  * a one-paragraph statement of its heuristics and its known failure modes" —
  * answered ONCE, here, because every framework that declares `…:svg:import`
  * wraps this one function and therefore owes the same statement. It is
- * referenced by `bpmn:svg:import`; a framework that ever wants a narrower or
+ * referenced by every `…:svg:import`; a framework that ever wants a narrower or
  * wider guess writes its own parser and its own paragraph beside it. Wardley
- * did (ADR 0032): a framework may CLAIM nodes before the walk below
+ * did (ADR 0032), then BPMN (its amendment of 2026-12-04): a framework may
+ * CLAIM nodes before the walk below
  * ({@link sanitizeSvg}, {@link sketchSvgTree}), and then owes its own statement
  * for what it claims — this one still covers everything it leaves here._
  *
@@ -77,8 +78,10 @@ import { readXml } from './xml-reader.js';
  *
  * **Where it is known to be wrong, and the list is meant to be complete.** A
  * `scale`, `rotate`, `matrix` or `skew` transform is IGNORED rather than
- * applied, so anything under one lands at its untransformed position and size.
- * Curves (`C`, `S`, `Q`, `T`, `A`) are flattened to their endpoints, so a
+ * applied, so anything under one lands at its untransformed position and size —
+ * with one exception: a `<text>` whose OWN transform is translates and rotates
+ * only keeps its turn, because the text model stores one (`rotate`) and a
+ * label written up an axis must not arrive lying across the drawing. Curves (`C`, `S`, `Q`, `T`, `A`) are flattened to their endpoints, so a
  * rounded connector arrives as a polyline through its anchor points and an arc
  * that doubles back arrives as a straight line. A `<path>` that outlines a
  * filled region (an arrowhead, an icon glyph) arrives as an open stroke, not as
@@ -559,6 +562,10 @@ function translated(
 
   let tx = 0;
   let ty = 0;
+  // A text turned by its own `rotate` keeps the turn (`readText`), so that
+  // rotate is not one this walk ignores.
+  const turnedText =
+    nameOf(element) === 'text' && svgTextTurn(element) !== undefined;
   for (const [, kind, args] of raw.matchAll(
     /([a-zA-Z]+)\s*\(([^)]*)\)/g
   ) as Iterable<RegExpMatchArray>) {
@@ -568,6 +575,7 @@ function translated(
       ty += values[1] ?? 0;
       continue;
     }
+    if (kind === 'rotate' && turnedText) continue;
     notes.once(
       `transform:${kind}`,
       `\`${kind}\` transforms are ignored (best effort): what carried one is placed as if it did not.`,
@@ -581,6 +589,99 @@ function translated(
     ox: frame.ox + tx * frame.s,
     oy: frame.oy + ty * frame.s,
     s: frame.s,
+  };
+}
+
+/**
+ * One step of a `transform` list, its name and its arguments: matches
+ * `rotate(-90 30 300)` and `translate(10,20)`, never a bare `junk`.
+ */
+const TRANSFORM_STEP = /([a-zA-Z]+)\s*\(([^)]*)\)/g;
+const HALF_TURN = 180;
+const FULL_TURN = 360;
+
+/**
+ * A `<text>`'s own turn: the angle of a `transform` made of translates and
+ * rotates only, and the map it applies to a point of the text's user space
+ * (into its parent's), or `undefined` when there is no rotate or anything else
+ * (a scale, a skew, a matrix) is in the list.
+ *
+ * The text model stores a `rotate` about its box's centre, so a rigid turn is
+ * kept exactly; anything that would also stretch the box is not, and stays
+ * ignored with the walk's note. `translated` sums the same list's translates
+ * into the frame the text is read in, which is why `shift` is handed back: the
+ * caller takes it out again before applying `map`, the exact composition.
+ *
+ * ponytail: only the text's OWN transform; a rotate on an ancestor `<g>` is
+ * still ignored with a note, for a text as for every shape. Upgrade path: an
+ * angle carried in the walk's frame, which every reader would then honour.
+ */
+export function svgTextTurn(element: XmlElement):
+  | {
+      angle: number;
+      shift: [number, number];
+      map: (x: number, y: number) => [number, number];
+    }
+  | undefined {
+  const raw = element.getAttribute('transform');
+  if (!raw) return undefined;
+  // `[a, b, c, d, e, f]` as in SVG's `matrix(…)`: x' = a·x + c·y + e.
+  let m = [1, 0, 0, 1, 0, 0];
+  let angle = 0;
+  let turned = false;
+  let tx = 0;
+  let ty = 0;
+  const steps = [...raw.matchAll(TRANSFORM_STEP)] as RegExpMatchArray[];
+  // Anything left once the steps are out (`rotate(-90) junk`) is not a list
+  // this reader understands, and it is not guessed at.
+  if (raw.replace(TRANSFORM_STEP, '').replace(/[\s,]/g, '').length > 0) {
+    return undefined;
+  }
+  for (const [, kind, args] of steps) {
+    const values = numbers(args);
+    let step: number[];
+    if (kind === 'translate') {
+      const [x = 0, y = 0] = values;
+      tx += x;
+      ty += y;
+      step = [1, 0, 0, 1, x, y];
+    } else if (kind === 'rotate' && values.length >= 1) {
+      const [deg, cx = 0, cy = 0] = values;
+      const rad = (deg * Math.PI) / HALF_TURN;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      // rotate(a, cx, cy) = translate(cx, cy) rotate(a) translate(-cx, -cy).
+      step = [
+        cos,
+        sin,
+        -sin,
+        cos,
+        cx - cos * cx + sin * cy,
+        cy - sin * cx - cos * cy,
+      ];
+      angle += deg;
+      turned = true;
+    } else {
+      return undefined;
+    }
+    // The list applies right to left, so each step composes on the right.
+    m = [
+      m[0] * step[0] + m[2] * step[1],
+      m[1] * step[0] + m[3] * step[1],
+      m[0] * step[2] + m[2] * step[3],
+      m[1] * step[2] + m[3] * step[3],
+      m[0] * step[4] + m[2] * step[5] + m[4],
+      m[1] * step[4] + m[3] * step[5] + m[5],
+    ];
+  }
+  if (!turned || !m.every(Number.isFinite)) return undefined;
+  // One turn, in (-180, 180]: what a reader of the model expects to see.
+  const normal =
+    ((((angle + HALF_TURN) % FULL_TURN) + FULL_TURN) % FULL_TURN) - HALF_TURN;
+  return {
+    angle: normal === -HALF_TURN ? HALF_TURN : normal,
+    shift: [tx, ty],
+    map: (x, y) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]],
   };
 }
 
@@ -981,18 +1082,34 @@ function readText(
         : TextAlign.Left;
   const shift = anchor === 'middle' ? w / 2 : anchor === 'end' ? w : 0;
 
+  let x = px(frame, num(element, 'x')) - shift;
+  let y = py(frame, num(element, 'y')) - fontSize;
+  // A text turned by its own transform keeps its turn: the box is the
+  // unturned one, moved so that its centre lands where the file's turn puts
+  // it, and the model turns it about that centre — the same picture.
+  const turn = svgTextTurn(element);
+  if (turn) {
+    const parent: Frame = {
+      ox: frame.ox - turn.shift[0] * frame.s,
+      oy: frame.oy - turn.shift[1] * frame.s,
+      s: frame.s,
+    };
+    const [cx, cy] = turn.map(
+      (x - frame.ox + w / 2) / frame.s,
+      (y - frame.oy + h / 2) / frame.s
+    );
+    x = px(parent, cx) - w / 2;
+    y = py(parent, cy) - h / 2;
+  }
+
   sketch.elements.push({
     type: 'text',
     text: lines.join('\n'),
     fontSize,
     textAlign: align,
     color: colorOf(paint.fill, NEUTRAL_STROKE, sketch.notes) ?? NEUTRAL_STROKE,
-    xywh: xywh(
-      px(frame, num(element, 'x')) - shift,
-      py(frame, num(element, 'y')) - fontSize,
-      w,
-      h
-    ),
+    xywh: xywh(x, y, w, h),
+    ...(turn && turn.angle !== 0 ? { rotate: turn.angle } : {}),
   });
 }
 
@@ -1212,6 +1329,35 @@ export function svgFrameOf(element: XmlElement): SvgSketchFrame {
     }
   }
   return frame;
+}
+
+/**
+ * Where a text's anchor `(x, y)` lands, its own turn applied
+ * ({@link svgTextTurn}): a label written `rotate(-90)` about the origin is
+ * drawn far from its unturned `x`/`y`, and it is the drawn point a recogniser
+ * must read to know which axis, band or shape it sits by.
+ */
+export function svgTextAnchorOf(
+  element: XmlElement,
+  x: number,
+  y: number
+): [number, number] {
+  const frame = svgFrameOf(element);
+  const turn = svgTextTurn(element);
+  if (!turn) return [px(frame, x), py(frame, y)];
+  const [tx, ty] = turn.map(x, y);
+  // `svgFrameOf` already summed the text's own translates; the turn's map
+  // applies them again, in their place in the list.
+  return [px(frame, tx - turn.shift[0]), py(frame, ty - turn.shift[1])];
+}
+
+/**
+ * A `d` attribute as one polyline per subpath, in the element's own user
+ * space, read exactly as the walk reads it (curves to their endpoints) and
+ * in silence: the walk says once what it flattened.
+ */
+export function svgPathPoints(d: string): number[][][] {
+  return samplePath(d, new SvgSketchNotebook());
 }
 
 /* ── The capability's function ────────────────────────────────────────── */

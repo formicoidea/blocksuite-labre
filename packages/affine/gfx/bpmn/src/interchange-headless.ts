@@ -4,7 +4,6 @@ import type {
 } from '@labre/affine-block-surface/interchange';
 import {
   interchangeCapabilityId,
-  parseSvgSketch,
   SVG_SKETCH_EXTENSION,
   SVG_SKETCH_FORMAT_ID,
   SVG_SKETCH_MIME,
@@ -12,6 +11,7 @@ import {
 
 import { BPMN_FORMAT_ID } from './export.js';
 import { importBpmnXml } from './import.js';
+import { importBpmnSvg } from './svg-import.js';
 
 /**
  * `@labre/affine-gfx-bpmn/interchange` — BPMN's formats and its two READERS,
@@ -95,27 +95,25 @@ export const BPMN_SVG_FORMAT: InterchangeFormat = {
 };
 
 /**
- * `bpmn:svg:import` — an SVG as a sketch, best effort.
+ * `bpmn:svg:import` — an SVG sketch as a process, best effort.
  *
  * **The heuristics statement and the known failure modes this capability owes
  * (ADR 0012, open question 2) are the module documentation of
- * `packages/affine/blocks/surface/src/extensions/svg-sketch.ts`.** They are
- * written once, there, because BPMN and Wardley wrap the SAME parser and
- * therefore make the same guesses; a framework that ever wants narrower or
- * wider recognition writes its own parser and its own paragraph beside it.
- *
- * What lands is a level-1 sketch (ADR 0007) — plain shapes, brush strokes and
- * editable free text — that the author then PROMOTES into BPMN artefacts.
- * Nothing here decides that a rounded rectangle in somebody's picture was a
- * task, and no `interchange` payload is written, because a visual round-trip
- * would be a re-render (P2).
+ * `./svg-import.ts`**, for what it claims, and of the shared walk
+ * (`packages/affine/blocks/surface/src/extensions/svg-sketch.ts`) for the rest.
+ * BPMN reads its own convention since ADR 0032's amendment of 2026-12-04, as
+ * Wardley reads its producers: rounded rectangles, circles, diamonds and bands
+ * become tasks, events, gateways and lanes; what it does not recognise
+ * arrives as the same level-1 sketch (ADR 0007) as before, and a picture with
+ * no node is that sketch, byte for byte. No `interchange` payload is written,
+ * because a visual round-trip would be a re-render (P2).
  */
 export const BPMN_SVG_IMPORT: InterchangeImportCapability = {
   id: interchangeCapabilityId('bpmn', BPMN_SVG_FORMAT.id, 'import'),
   framework: 'bpmn',
   format: BPMN_SVG_FORMAT,
   direction: 'import',
-  run: parseSvgSketch,
+  run: importBpmnSvg,
 };
 
 // The toolbar as pure builders (`docs/adr/0045`): what a host with no editor

@@ -28,6 +28,7 @@ import { BPMN_PROFILES } from './profiles.js';
 import { BPMN_READINGS } from './reading.js';
 import { BPMN_ROLES } from './roles.js';
 import { BPMN_RULES } from './rules.js';
+import { BPMN_SVG_IMPORT_REMARKS } from './svg-remarks.js';
 import { BPMN_PALETTE_WORDINGS } from './toolbar/palette.js';
 import {
   BPMN_TEMPLATE_NAME_MESSAGE_EXCHANGE,
@@ -57,7 +58,10 @@ const seedEntries = (): TranslationKeyManifestEntry[] =>
     }));
 
 const importRemarkEntries = (): TranslationKeyManifestEntry[] =>
-  Object.values(BPMN_IMPORT_REMARKS).map(([key, english]) => ({
+  [
+    ...Object.values(BPMN_IMPORT_REMARKS),
+    ...Object.values(BPMN_SVG_IMPORT_REMARKS),
+  ].map(([key, english]) => ({
     key,
     fallback: english,
     source: 'chrome' as const,

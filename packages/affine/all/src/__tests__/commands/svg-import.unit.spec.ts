@@ -57,10 +57,18 @@ describe('the SVG fallback import is declared by each framework that reads one',
     expect(wardley.descriptionFallback).toContain('wardley-map-renderer');
     expect(wardley.descriptionFallback).toContain('Labre');
     expect(wardley.descriptionFallback).toContain('sketch');
-    // BPMN still reads geometry and nothing else (ADR 0032 §8).
-    expect(commandOf('bpmn.importSvg').descriptionKey).toBe(
-      'com.labre.commands.bpmn.importSvg.description'
+  });
+
+  test('BPMN’s names the shapes it recognises, under a NEW key too', () => {
+    // ADR 0032, amendment of 2026-12-04: BPMN reads its sketch convention, so
+    // its description moved to a new key for the same reason Wardley's did.
+    const bpmn = commandOf('bpmn.importSvg');
+    expect(bpmn.descriptionKey).toBe(
+      'com.labre.commands.bpmn.importSvg.recognised.description'
     );
+    expect(bpmn.descriptionFallback).toContain('tasks');
+    expect(bpmn.descriptionFallback).toContain('lanes');
+    expect(bpmn.descriptionFallback).toContain('sketch');
   });
 
   test('they are catalogue, palette and agent — and NOT the senior sub-menu', () => {
