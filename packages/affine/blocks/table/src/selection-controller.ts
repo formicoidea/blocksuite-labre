@@ -1,3 +1,4 @@
+import type { AffineTextAttributes } from '@labre/affine-shared/types';
 import {
   domToOffsets,
   getAreaByOffsets,
@@ -5,10 +6,12 @@ import {
 } from '@labre/affine-shared/utils';
 import { IS_MOBILE } from '@labre/global/env';
 import type { UIEventStateContext } from '@labre/std';
+import type { DeltaInsert } from '@labre/store';
 import { computed } from '@preact/signals-core';
 import type { ReactiveController } from 'lit';
 
 import { ColumnMinWidth, DefaultColumnWidth } from './consts';
+import { cellRangeClipboardItems } from './copy-cells.js';
 import {
   type TableAreaSelection,
   TableSelection,
@@ -23,7 +26,7 @@ import {
   TableCellComponentName,
 } from './table-cell';
 import { cleanSelection, isTableDragHandle } from './utils';
-type Cells = string[][];
+type Cells = (DeltaInsert<AffineTextAttributes>[] | undefined)[][];
 const TEXT = 'text/plain';
 
 /**
@@ -382,7 +385,7 @@ export class SelectionController implements ReactiveController {
       if (!row) {
         continue;
       }
-      const rowCells: string[] = [];
+      const rowCells: Cells[number] = [];
       for (
         let j = selection.columnStartIndex;
         j <= selection.columnEndIndex;
@@ -393,7 +396,7 @@ export class SelectionController implements ReactiveController {
           continue;
         }
         const cell = this.dataManager.getCell(row.rowId, column.columnId);
-        rowCells.push(cell?.text.toString() ?? '');
+        rowCells.push(cell?.text.toDelta() as Cells[number][number]);
         if (isCut) {
           deleteCells.push({ rowId: row.rowId, columnId: column.columnId });
         }
@@ -403,27 +406,18 @@ export class SelectionController implements ReactiveController {
     if (isCut) {
       this.dataManager.clearCells(deleteCells);
     }
-    const text = cells.map(row => row.join('\t')).join('\n');
-
-    const htmlTable = `<table style="border-collapse: collapse;">
-      <tbody>
-        ${cells
-          .map(
-            row => `
-          <tr>
-            ${row
-              .map(
-                cell => `
-              <td style="border: 1px solid var(--affine-border-color); padding: 8px 12px; min-width: ${DefaultColumnWidth}px; min-height: 22px;">${cell}</td>
-            `
-              )
-              .join('')}
-          </tr>
-        `
-          )
-          .join('')}
-      </tbody>
-    </table>`;
+    // The titles `titleMiddleware` gives a whole-table copy, so a doc
+    // reference in a cell copies as its title here too.
+    const configs = new Map(
+      this.host.std.store.workspace.meta.docMetas.map(
+        meta => [`title:${meta.id}`, meta.title] as const
+      )
+    );
+    const { text, html: htmlTable } = cellRangeClipboardItems(
+      this.host.std.store.provider,
+      configs,
+      cells
+    );
 
     this.clipboard
       .writeToClipboard(items => ({
