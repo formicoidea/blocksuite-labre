@@ -1,5 +1,26 @@
 # @labre/affine-block-embed-doc
 
+## 4.7.0
+
+### Patch Changes
+
+- dbc7d05: A synced page (`affine:embed-synced-doc`) no longer vanishes from the Markdown, HTML and plain-text exports. Unless the export asks for its content (`embedSyncedDocMiddleware('content')`) and the page it shows is loaded, it is written exactly as a linked page card: a link to that page under the host's `docLinkBaseUrl`, titled from `title:<pageId>`. A host that rewrote synced pages into linked page cards before exporting can drop that rewrite.
+- Updated dependencies [14247c0]
+- Updated dependencies [5da6a9c]
+- Updated dependencies [3c11be6]
+  - @labre/affine-block-surface@4.7.0
+  - @labre/affine-model@4.7.0
+  - @labre/affine-block-embed@4.7.0
+  - @labre/affine-components@4.7.0
+  - @labre/affine-inline-reference@4.7.0
+  - @labre/affine-rich-text@4.7.0
+  - @labre/affine-shared@4.7.0
+  - @labre/affine-widget-slash-menu@4.7.0
+  - @labre/affine-ext-loader@4.7.0
+  - @labre/global@4.7.0
+  - @labre/std@4.7.0
+  - @labre/store@4.7.0
+
 ## 4.6.1
 
 ### Patch Changes

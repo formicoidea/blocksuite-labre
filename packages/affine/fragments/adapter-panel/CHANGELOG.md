@@ -1,5 +1,18 @@
 # @labre/affine-fragment-adapter-panel
 
+## 4.7.0
+
+### Patch Changes
+
+- Updated dependencies [3c11be6]
+  - @labre/affine-model@4.7.0
+  - @labre/affine-components@4.7.0
+  - @labre/affine-shared@4.7.0
+  - @labre/affine-ext-loader@4.7.0
+  - @labre/global@4.7.0
+  - @labre/std@4.7.0
+  - @labre/store@4.7.0
+
 ## 4.6.1
 
 ### Patch Changes

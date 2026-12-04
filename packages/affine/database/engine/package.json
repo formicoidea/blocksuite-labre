@@ -53,5 +53,5 @@
   "devDependencies": {
     "vitest": "3.2.7"
   },
-  "version": "4.6.1"
+  "version": "4.7.0"
 }

@@ -1,5 +1,43 @@
 # @labre/affine-gfx-bpmn
 
+## 4.7.0
+
+### Minor Changes
+
+- 4a2c27b: BPMN lanes, from the connector recette of 2026-12-04:
+
+  - The `.bpmn` reader seats a node the file did not draw in the lane whose `flowNodeRef` names it: centred on the band's axis, after what the band already holds, in the column of its rank along the sequence flows. A pool Labre framed (no participant, or a participant with no diagram) grows to hold its lanes' nodes and their names; a frame the file drew is kept. Nodes no lane names are still swept beside the drawing. The `invented-node-layout` remark no longer says "beside the drawing".
+  - « Add lane » grows the pool by one lane: the lanes already there keep their height. « Remove lane » on an empty lane shrinks the pool by its band and lifts what is drawn in the lanes below; on a lane that still holds something, it merges that lane into its neighbour (the one above, or below for the first), so nothing moves and no boundary crosses a task.
+  - New export `NODE_SIZE` (the size each BPMN kind is born at) on `@labre/affine-gfx-bpmn` and on its headless `./interchange` entry.
+
+- 5da6a9c: The SVG sketch reader recognises more (ADR 0032, amendment of 2026-12-04).
+
+  - **Wardley, axis labels.** When a sketch's two axes are recognised as the map's plot, the words written along them on the outside — the stages (Genesis, Custom, Product, Commodity), "Evolution", "Value chain", in any language — go with the axes instead of arriving as free texts at the picture's scale on top of the board's own.
+  - **Turned texts.** A text turned by its own `transform` (`rotate(-90 …)`, the usual "Value chain") keeps its turn, through the text's `rotate`, instead of lying horizontally across the drawing. A turn on an ancestor group, or mixed with a scale, is still ignored with the existing note. Recognisers read a text where its turn draws it: `svgTextAnchorOf`, with `svgTextTurn`, `svgPathPoints` and `svgIsDrawn` (whether the walk would draw an element: not in `<defs>`, a marker or a clip, not hidden), are new exports of `@labre/affine-block-surface/interchange`.
+  - **BPMN, a sketch recogniser.** `bpmn:svg:import` (and `bpmn.importSvg`) now reads a sketch drawn with rounded rectangles, circles, diamonds and bands as tasks, start and end events, exclusive gateways and lanes, at the pack's sizes, joined by sequence flows, in a pool named after the SVG `<title>` (or, failing that, its header text or the file name the host passes); the rest arrives as a sketch, as before, and a picture with no such shape is read exactly as before. A picture past 500 outlines, or 2 000 strokes and texts, is not recognised: it is read as the plain sketch. New export: `importBpmnSvg` (package index), the function the capability runs. The command's description moved to a new key, `com.labre.commands.bpmn.importSvg.recognised.description`; the old `com.labre.commands.bpmn.importSvg.description` is retired. New remark keys: `com.labre.bpmn.import.svg.remark.sketched-remainder` and `com.labre.bpmn.import.svg.remark.untitled`.
+
+  Host: a workaround that drops axis-label texts after a Wardley SVG import, or promotes a BPMN sketch's shapes itself, can go once this version is installed.
+
+### Patch Changes
+
+- Updated dependencies [14247c0]
+- Updated dependencies [5da6a9c]
+- Updated dependencies [3c11be6]
+  - @labre/affine-block-surface@4.7.0
+  - @labre/affine-model@4.7.0
+  - @labre/affine-gfx-connector@4.7.0
+  - @labre/affine-gfx-group@4.7.0
+  - @labre/affine-gfx-pointer@4.7.0
+  - @labre/affine-gfx-shape@4.7.0
+  - @labre/affine-gfx-template@4.7.0
+  - @labre/affine-widget-edgeless-toolbar@4.7.0
+  - @labre/affine-components@4.7.0
+  - @labre/affine-shared@4.7.0
+  - @labre/affine-ext-loader@4.7.0
+  - @labre/global@4.7.0
+  - @labre/std@4.7.0
+  - @labre/store@4.7.0
+
 ## 4.6.1
 
 ### Patch Changes
