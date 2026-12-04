@@ -139,13 +139,16 @@ export class NumberCell extends BaseCellRenderer<
 
   override afterEnterEditingMode() {
     // The keys typed on the selected cell while this input mounted replace
-    // the value, as a first key always has, and commit as typing does
-    // (#762). Without an input, the table writes the draft itself.
+    // the value at once, through the column's own parsing, as a first key
+    // always has: a draft that is not a number ("q") clears the cell, which
+    // the typing commit would leave untouched and the exit would revert
+    // (#762; held by `database-toolbar-pointer.spec.ts`, recorded on
+    // 4.0.0). Without an input, the table writes the draft itself.
     const input = this._inputEle;
     const draft = input ? consumeTypingDraft(this) : undefined;
     if (input && draft !== undefined) {
       input.value = draft;
-      this._typing.schedule();
+      this.property.valueSetFromString(this.cell.rowId, draft);
     }
     this.focusEnd();
   }
