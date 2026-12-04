@@ -125,6 +125,22 @@ const refusal = (
   return new InterchangeImportError(message, { messageKey: key });
 };
 
+/** What a caller may tighten in {@link drawioDecoder}. */
+export interface DecodeDrawioOptions {
+  /**
+   * The most the payload may inflate to, in bytes, when lower than
+   * {@link DRAWIO_MAX_INFLATED_BYTES}; ignored otherwise.
+   */
+  maxBytes?: number;
+}
+
+/** The ceiling in force: the caller's when it is tighter, never looser. */
+function inflateCeiling(maxBytes: number | undefined): number {
+  return maxBytes !== undefined && maxBytes > 0
+    ? Math.min(maxBytes, DRAWIO_MAX_INFLATED_BYTES)
+    : DRAWIO_MAX_INFLATED_BYTES;
+}
+
 /** The ceiling was passed — a sentinel, so the `catch` below can tell it apart. */
 class InflateCeiling extends Error {}
 
@@ -184,8 +200,41 @@ async function readCapped(
  * (`importInterchangeFile` shows the thrown sentence as the failure
  * notification), and it is the right one here: an empty board with a `warning`
  * would claim the file was read and found empty.
+ *
+ * A caller with a tighter budget (a server isolate) takes
+ * {@link drawioDecoder} instead.
  */
-export async function decodeDrawio(text: string): Promise<string> {
+export function decodeDrawio(text: string): Promise<string> {
+  return decodeCapped(text, DRAWIO_MAX_INFLATED_BYTES);
+}
+
+/**
+ * {@link decodeDrawio} with the ceiling LOWERED to `options.maxBytes`: the
+ * stream is cancelled past it and the same `tooLarge` refusal is thrown.
+ *
+ * A factory and not a second parameter of `decodeDrawio`, because hosts pass
+ * `decodeDrawio` itself as the import's `decode` hook, which is called as
+ * `(text, file)`: a second parameter would take the `File` and stop that
+ * compiling. The returned function fits the same hook.
+ *
+ * It never raises the ceiling — a value above
+ * {@link DRAWIO_MAX_INFLATED_BYTES}, or one that is not a positive number,
+ * keeps the library's. The count is on the inflated bytes, which are the
+ * PERCENT-ESCAPED XML (draw.io deflates `encodeURIComponent(xml)`): an XML of
+ * `n` ASCII characters inflates to between `n` and `3n` bytes. A host that
+ * means "no more than the XML reader accepts" passes
+ * `3 * XML_MAX_CHARACTERS` (`@labre/affine-block-surface/interchange`) to
+ * refuse nothing the reader would read, or `XML_MAX_CHARACTERS` to bound memory
+ * at that figure and accept refusing a dense drawing the reader would take.
+ */
+export function drawioDecoder(
+  options: DecodeDrawioOptions = {}
+): (text: string) => Promise<string> {
+  const limit = inflateCeiling(options.maxBytes);
+  return text => decodeCapped(text, limit);
+}
+
+async function decodeCapped(text: string, limit: number): Promise<string> {
   if (!isCompressedDrawio(text)) return text;
 
   const payload = diagramPayload(text)?.trim();
@@ -206,9 +255,7 @@ export async function decodeDrawio(text: string): Promise<string> {
     // draw.io deflates the URI-ENCODED xml, so this is percent-escaped text and
     // not the document yet.
     inflated = decodeURIComponent(
-      new TextDecoder().decode(
-        await readCapped(stream, DRAWIO_MAX_INFLATED_BYTES)
-      )
+      new TextDecoder().decode(await readCapped(stream, limit))
     );
   } catch (error) {
     if (error instanceof InflateCeiling) throw refusal('tooLarge');

@@ -193,3 +193,7 @@ export {
   wardleyPipelineElements,
   wardleyPorterElements,
 } from './toolbox.js';
+
+// The legend the app's Legend button draws on a map, as elements (ADR 0026):
+// the same rows, extras and placement, with no editor behind them.
+export { wardleyLegendElements } from './legend-elements.js';

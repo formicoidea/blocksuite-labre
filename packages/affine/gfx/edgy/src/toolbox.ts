@@ -35,8 +35,10 @@ import { EDGY_ROLE } from './roles';
  * place, with no editor behind them. The actions call these, so an element
  * built here and one placed from the toolbar are the same element.
  *
- * "EDGY dynamic" is NOT an item: it inserts a template snapshot through the
- * template job (`createEdgyDynamic`), not elements a builder can return.
+ * "EDGY dynamic" is NOT an item: it is a whole board with no text slot, which
+ * the editor inserts as a template snapshot (`createEdgyDynamic`). Its
+ * elements are `edgyDynamicElements` (`templates/dynamic-elements.ts`), on
+ * this package's `./interchange` entry beside the toolbox.
  */
 
 /** The facets background is drawn cropped to its circles and their names. */

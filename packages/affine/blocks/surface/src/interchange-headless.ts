@@ -20,6 +20,27 @@ export * from './extensions/export-svg/marker-version.js';
 export * from './extensions/interchange.js';
 export * from './extensions/toolbox.js';
 export * from './extensions/legend-label.js';
+// The legend box the shared legend button draws, as elements (ADR 0026):
+// layout, sections and placement. Not `legendPieces`, the layout's internal
+// walk, which only the two writers read.
+export {
+  boardLegendAt,
+  type LegendBox,
+  type LegendCommand,
+  type LegendEntry,
+  legendElements,
+  type LegendExtraElements,
+  type LegendLayout,
+  legendPresenceOf,
+  type LegendRow,
+  type LegendSection,
+  legendSectionsFor,
+  type LegendSectionsOptions,
+  legendTagValueKey,
+  type LegendWording,
+  measureLegend,
+  type TagValuesByRole,
+} from './extensions/legend-elements.js';
 export * from './extensions/legend-role.js';
 export * from './extensions/svg-sanitize.js';
 export * from './extensions/svg-sketch.js';

@@ -301,7 +301,7 @@ describe('the interchange readers stay linear on hostile files', () => {
     // arrows, a label's anchor candidates.
     expect(offenders.sort()).toEqual([
       'gfx/wardley/src/export.ts',
-      'gfx/wardley/src/legend.ts',
+      'gfx/wardley/src/legend-elements.ts',
     ]);
   });
 
