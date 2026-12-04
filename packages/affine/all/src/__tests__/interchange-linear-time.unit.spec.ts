@@ -325,6 +325,23 @@ describe('the interchange readers stay linear on hostile files', () => {
     const [atRead, atMs] = timed(() => BPMN_SVG_IMPORT.run(at, {}));
     expect(atMs).toBeLessThan(BUDGET_MS);
     expect((await atRead).elements.length).toBeGreaterThan(500);
+
+    // Under the caps, the worst header case: 250 nearly stacked frames, half
+    // their circles inside and half far away (so no frame holds every node:
+    // no pool, 250 lanes), and 2 000 texts in every lane's header band but
+    // right of its nodes, so each text tries every lane. Was texts × lanes ×
+    // nodes: 2.0 s for the recogniser alone, 0.11 s after.
+    const frames = Array.from({ length: 250 }, (_, i) => {
+      const circle =
+        i % 2
+          ? `<circle cx="${i / 10 + 15}" cy="${i / 10 + 200}" r="9"/>`
+          : `<circle cx="${5_000 + i * 40}" cy="5000" r="9"/>`;
+      return `<rect x="${i / 10}" y="${i / 10}" width="400" height="400"/>${circle}`;
+    }).join('');
+    const headers = '<text x="35" y="300">h</text>'.repeat(2_000);
+    const lanes = `<svg xmlns="${SVG_NS}">${frames}${headers}</svg>`;
+    const [, lanesMs] = timed(() => BPMN_SVG_IMPORT.run(lanes, {}));
+    expect(lanesMs).toBeLessThan(BUDGET_MS);
   });
 
   // U6. A `querySelector('tspan')` per `<text>` rebuilt its subtree each time.

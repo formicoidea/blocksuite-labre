@@ -170,6 +170,8 @@ describe('a BPMN sketch is read as a process', () => {
         )
         .sort();
     expect(kinds(read)).toEqual(kinds(plain));
+    // The hidden text sits under the end event: read, it would rename it.
+    expect(JSON.stringify(read.elements)).not.toContain('Measure me');
   });
 
   it('draws a pool around a sketch that drew none', () => {

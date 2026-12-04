@@ -407,6 +407,18 @@ export function recogniseBpmnShapes(
      gateway, in a lane's header, in the pool's header. */
   const laneNames = new Map<SketchBox, string>();
   let poolName: string | undefined;
+  // Each frame's leftmost node, once: per text, a header test is then O(1)
+  // per frame instead of a pass over every node.
+  const firstNodeX = new Map<SketchBox, number>(
+    [...lanes.map(lane => lane.box), ...(poolFrame ? [poolFrame.box] : [])].map(
+      box => [
+        box,
+        extent(
+          nodes.filter(node => encloses(box, node.box)).map(node => node.box.x)
+        )[0],
+      ]
+    )
+  );
   for (const element of texts) {
     const span = element.children.find(child => child.localName === 'tspan');
     const ax = finite(element, 'x') ?? (span ? finite(span, 'x') : undefined);
@@ -421,9 +433,7 @@ export function recogniseBpmnShapes(
     const inHeader = (box: SketchBox) =>
       holds(box, x, y) &&
       x <= box.x + HEADER_REACH &&
-      nodes
-        .filter(node => encloses(box, node.box))
-        .every(node => x < node.box.x);
+      x < (firstNodeX.get(box) ?? Infinity);
     const lane = lanes.find(frame => inHeader(frame.box));
     if (lane && !laneNames.has(lane.box)) {
       laneNames.set(lane.box, words);
