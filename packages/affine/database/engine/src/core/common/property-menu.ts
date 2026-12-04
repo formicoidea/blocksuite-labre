@@ -79,6 +79,7 @@ export const inputConfig = (
     `,
     initialValue: property.name$.value,
     placeholder: wording(DATA_VIEW_PROPERTY_NAME),
+    testId: 'dv-property-name',
     // Persist on blur so the typed name survives the menu being dismissed by
     // a click outside, which never fires the completion path.
     onBlur: text => {

@@ -28,7 +28,9 @@ import {
  * - a select, multi-select or date value edited in a floating popover a
  *   phone cannot use, instead of the bottom sheet;
  * - the header's "+" opening the settings of the previous last property:
- *   the header was looked up before it drew the new one;
+ *   the header was looked up before it drew the new one; or adding a
+ *   column before any type is picked, kept when the sheet was dismissed
+ *   (issue #760);
  * - filter and sort hidden from a phone's toolbar, or under a finger's 44px;
  * - "+" and "+ New page" adding a row a phone then has to find, or opening
  *   it, instead of putting its title in editing as every view's "New" does
@@ -458,7 +460,7 @@ describe('a tap on a phone table cell', () => {
 });
 
 describe('the header "+" on a phone', () => {
-  it('opens the settings sheet of the property it adds', async () => {
+  it('asks the type first, then opens the settings sheet of the property it adds', async () => {
     const popMenu = vi.spyOn(
       MobileTableColumnHeader.prototype as unknown as { popMenu: () => void },
       'popMenu'
@@ -470,9 +472,21 @@ describe('the header "+" on a phone', () => {
     expect(add.getAttribute('aria-label')).toBe('New property');
     add.click();
     await settle();
+    // A sheet of the types first: nothing is added while it is open.
+    expect(propertyAdd).not.toHaveBeenCalled();
+    const text = [
+      ...document.body.querySelectorAll<HTMLElement>('mobile-menu-button'),
+    ].find(entry => entry.textContent?.includes('Plain-Text'));
+    expect(text).toBeTruthy();
+    text!.click();
+    await settle();
+    expect(propertyAdd).toHaveBeenCalledWith('end', {
+      type: 'text',
+      name: 'Plain-Text',
+    });
     // The sheet opens once the new column is drawn (whenPropertyShown).
     await new Promise(resolve => setTimeout(resolve));
-    expect(propertyAdd).toHaveBeenCalled();
+    await new Promise(resolve => requestAnimationFrame(resolve));
     expect(popMenu).toHaveBeenCalledTimes(1);
     const header = popMenu.mock.contexts[0] as MobileTableColumnHeader;
     expect(header.column.id).toBe('p5');

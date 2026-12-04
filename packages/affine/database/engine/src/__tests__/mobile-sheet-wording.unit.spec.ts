@@ -25,13 +25,17 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
  * - "Done" in English although its key exists, because the sheet found no
  *   editor to translate it with, on the sheet and on a sub-sheet it opens;
  *   and, once translated, cut to "Termin" by the 50px it was given;
- * - a sheet opened outside any editor that stops reading English.
+ * - a sheet opened outside any editor that stops reading English;
+ * - a host's end-to-end spec reaching the sheets' parts by text or CSS
+ *   (issue #760): the view settings sheet, its "Properties" entry, the
+ *   property's name field, the "Tags" sheet's field and its "Create".
  */
 vi.mock('@labre/global/env', async importOriginal => ({
   ...(await importOriginal<typeof import('@labre/global/env')>()),
   IS_MOBILE: true,
 }));
 
+import { popTagSelect } from '../core/component/tags/multi-tag-select.js';
 import { coreEffects } from '../core/effect.js';
 import type { DataViewUILogicBase } from '../core/index.js';
 import type { PropertyMetaConfig } from '../core/property/property-config.js';
@@ -367,6 +371,44 @@ describe('the view settings sheet', () => {
     ]) {
       expect(sheet).toContain(word);
     }
+  });
+});
+
+describe("the parts a host's end-to-end spec reaches", () => {
+  const byTestId = (id: string) =>
+    document.body.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+  it('the view settings sheet and its "Properties" entry', async () => {
+    await openViewSettings();
+    expect(byTestId('dv-view-settings')?.tagName).toBe('MOBILE-MENU');
+    expect(byTestId('dv-view-properties')?.textContent).toContain('Properties');
+  });
+
+  it("the property's name field", async () => {
+    await openPropertySheet('note');
+    const name = byTestId('dv-property-name') as HTMLInputElement | null;
+    expect(name?.tagName).toBe('INPUT');
+    expect(name?.value).toBe('note');
+  });
+
+  it('the field of the tags sheet and its "Create"', async () => {
+    const anchor = inEditor();
+    popTagSelect(popupTargetFromElement(anchor), {
+      name: 'Tags',
+      value: signal([]),
+      onChange: vi.fn(),
+      options: signal([]),
+      onOptionsChange: vi.fn(),
+    });
+    await settle();
+    const input = byTestId('tag-select-input') as HTMLInputElement | null;
+    expect(input?.tagName).toBe('INPUT');
+    expect(byTestId('tag-select-create')).toBeNull();
+
+    input!.value = 'Urgent';
+    input!.dispatchEvent(new InputEvent('input'));
+    await settle();
+    expect(byTestId('tag-select-create')?.textContent).toContain('Urgent');
   });
 });
 
