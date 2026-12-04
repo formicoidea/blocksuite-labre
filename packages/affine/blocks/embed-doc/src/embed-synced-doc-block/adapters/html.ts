@@ -4,6 +4,8 @@ import {
   type BlockHtmlAdapterMatcher,
 } from '@labre/affine-shared/adapters';
 
+import { embedLinkedDocBlockHtmlAdapterMatcher } from '../../embed-linked-doc-block/adapters/html.js';
+
 export const embedSyncedDocBlockHtmlAdapterMatcher: BlockHtmlAdapterMatcher = {
   flavour: EmbedSyncedDocBlockSchema.model.flavour,
   toMatch: () => false,
@@ -26,43 +28,50 @@ export const embedSyncedDocBlockHtmlAdapterMatcher: BlockHtmlAdapterMatcher = {
       walkerContext.setGlobalContext('embed-synced-doc-counter', ++counter);
 
       if (type === 'content') {
-        const syncedDocId = o.node.props.pageId as string;
-        const syncedDoc = job.docCRUD.get(syncedDocId);
         walkerContext.setGlobalContext('hast:html-root-doc', false);
-        if (!syncedDoc) return;
+      }
+      // Same fallback as the Markdown writer: a linked doc card's link.
+      const syncedDoc =
+        type === 'content'
+          ? job.docCRUD.get(o.node.props.pageId as string)
+          : null;
+      if (!syncedDoc) {
+        await embedLinkedDocBlockHtmlAdapterMatcher.fromBlockSnapshot.enter?.(
+          o,
+          context
+        );
+        return;
+      }
 
-        if (counter === 1) {
-          const syncedSnapshot = job.docToSnapshot(syncedDoc);
-          if (syncedSnapshot) {
-            await walker.walkONode(syncedSnapshot.blocks);
-          }
-        } else {
-          walkerContext
-            .openNode(
-              {
-                type: 'element',
-                tagName: 'div',
-                properties: {
-                  className: ['affine-paragraph-block-container'],
-                },
-                children: [],
-              },
-              'children'
-            )
-            .openNode(
-              {
-                type: 'element',
-                tagName: 'p',
-                properties: {},
-                children: [
-                  { type: 'text', value: syncedDoc.meta?.title ?? '' },
-                ],
-              },
-              'children'
-            )
-            .closeNode()
-            .closeNode();
+      if (counter === 1) {
+        const syncedSnapshot = job.docToSnapshot(syncedDoc);
+        if (syncedSnapshot) {
+          await walker.walkONode(syncedSnapshot.blocks);
         }
+      } else {
+        walkerContext
+          .openNode(
+            {
+              type: 'element',
+              tagName: 'div',
+              properties: {
+                className: ['affine-paragraph-block-container'],
+              },
+              children: [],
+            },
+            'children'
+          )
+          .openNode(
+            {
+              type: 'element',
+              tagName: 'p',
+              properties: {},
+              children: [{ type: 'text', value: syncedDoc.meta?.title ?? '' }],
+            },
+            'children'
+          )
+          .closeNode()
+          .closeNode();
       }
     },
     leave: (_, context) => {
