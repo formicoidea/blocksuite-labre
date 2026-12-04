@@ -67,7 +67,8 @@ import {
  * apart is not guessed. A double circle is two events. A curved flow is read
  * from its two ends. A name is what the sketch wrote, joined line by line;
  * a text near two nodes goes to the closest. A rounded rectangle that was a
- * comment is a task.
+ * comment is a task. A picture with more than 500 outlines, or 2 000 strokes
+ * and texts, is not recognised at all: it is the shared sketch, whole.
  *
  * **Everything else is the sketch's.** What the recogniser did not consume is
  * read by the shared walk exactly as before, scaled by the same factor, in the
@@ -148,16 +149,13 @@ export function importBpmnSvg(
       KIND_OF_SHAPE[node.shape](node, drawn.flows),
     ])
   );
-  const scale = Math.min(
-    MAX_SCALE,
-    Math.max(
-      1,
-      ...drawn.nodes.map(node => {
-        const size = NODE_SIZE[kinds.get(node.id) ?? 'task'];
-        return Math.max(size.w / node.box.w, size.h / node.box.h);
-      })
-    )
+  const [, grow] = extent(
+    drawn.nodes.map(node => {
+      const size = NODE_SIZE[kinds.get(node.id) ?? 'task'];
+      return Math.max(size.w / node.box.w, size.h / node.box.h);
+    })
   );
+  const scale = Math.min(MAX_SCALE, Math.max(1, grow));
 
   const nodeBoxes = new Map(
     drawn.nodes.map(node => {

@@ -67,6 +67,17 @@ const LANE_SHARE = 0.5;
 const HEADER_REACH = 40;
 /** Slack, in units, for "inside" between two drawn frames. */
 const FRAME_SLACK = 2;
+/**
+ * The most outlines, and the most strokes and texts, a sketch may hold and
+ * still be recognised. Each stroke and each text is matched against every
+ * node, and each frame against every frame: bounded here, those passes stay
+ * under a million steps (`interchange-linear-time.unit.spec.ts`). A hand-drawn
+ * process is tens of shapes.
+ * ponytail: a cap, not an index; past it the picture is the shared sketch,
+ * whole. A grid of node buckets would lift it if a real sketch ever needs it.
+ */
+const MAX_OUTLINES = 500;
+const MAX_MARKS = 2_000;
 /** The middles of a box's four sides, where a diamond's vertices are. */
 const SIDE_MIDDLES = [
   [0.5, 0],
@@ -264,9 +275,21 @@ export function recogniseBpmnShapes(
   const mint = () => `n${nodes.length + 1}`;
   const sharp: { element: XmlElement; box: SketchBox }[] = [];
 
-  for (const element of Array.from(
+  const outlines = Array.from(
     root.querySelectorAll('rect, circle, ellipse, polygon')
-  )) {
+  );
+  const strokes = Array.from(
+    root.querySelectorAll('line, polyline, path, polygon')
+  );
+  const texts = Array.from(root.querySelectorAll('text'));
+  if (
+    outlines.length > MAX_OUTLINES ||
+    strokes.length + texts.length > MAX_MARKS
+  ) {
+    return undefined;
+  }
+
+  for (const element of outlines) {
     const name = element.localName;
     let shape: SketchNodeShape | undefined;
     let box: SketchBox | undefined;
@@ -310,9 +333,8 @@ export function recogniseBpmnShapes(
         return d(a) - d(b);
       })[0];
   const flows: { from: string; to: string }[] = [];
-  for (const element of Array.from(
-    root.querySelectorAll('line, polyline, path, polygon')
-  )) {
+  const joined = new Set<string>();
+  for (const element of strokes) {
     if (consumed.has(element)) continue;
     const points = strokesOf(element).flat();
     const first = points[0];
@@ -321,7 +343,9 @@ export function recogniseBpmnShapes(
     const from = touched(first.x, first.y);
     const to = touched(last.x, last.y);
     if (element.localName !== 'polygon' && from && to && from !== to) {
-      if (!flows.some(flow => flow.from === from.id && flow.to === to.id)) {
+      const pair = `${from.id}>${to.id}`;
+      if (!joined.has(pair)) {
+        joined.add(pair);
         flows.push({ from: from.id, to: to.id });
       }
       consumed.add(element);
@@ -382,7 +406,7 @@ export function recogniseBpmnShapes(
      gateway, in a lane's header, in the pool's header. */
   const laneNames = new Map<SketchBox, string>();
   let poolName: string | undefined;
-  for (const element of Array.from(root.querySelectorAll('text'))) {
+  for (const element of texts) {
     const span = element.children.find(child => child.localName === 'tspan');
     const ax = finite(element, 'x') ?? (span ? finite(span, 'x') : undefined);
     const ay = finite(element, 'y') ?? (span ? finite(span, 'y') : undefined);
