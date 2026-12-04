@@ -15,14 +15,13 @@ import {
   openSingleFileWith,
   readImageSize,
 } from '@labre/affine-shared/utils';
-import { Bound, type IVec } from '@labre/global/gfx';
+import type { IVec } from '@labre/global/gfx';
 import type { BlockStdScope } from '@labre/std';
 import type { BlockModel, Store } from '@labre/store';
 
 import {
   type Box,
-  cropToBox,
-  pageImageProps,
+  imageReplacementProps,
   storedImageBox,
 } from './replace/frame.js';
 import { IMAGE_TOAST_READ_SIZE_FAILED } from './translations.js';
@@ -139,19 +138,13 @@ export function replacementProps(
   natural: Size,
   box: Box | null = storedImageBox(model.props)
 ): Partial<ImageBlockProps> {
-  const props: Partial<ImageBlockProps> = {
-    sourceId: asset.sourceId,
-    size: asset.size,
-  };
-  if (model.parent?.flavour === 'affine:surface') {
-    return {
-      ...props,
-      width: natural.width,
-      height: natural.height,
-      ...cropToBox(Bound.deserialize(model.props.xywh), natural),
-    };
-  }
-  return box ? { ...props, ...pageImageProps(box, natural) } : props;
+  return imageReplacementProps(
+    model.parent?.flavour === 'affine:surface',
+    model.props,
+    asset,
+    natural,
+    box
+  );
 }
 
 /**

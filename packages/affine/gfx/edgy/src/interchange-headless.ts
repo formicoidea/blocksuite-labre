@@ -18,3 +18,10 @@ export {
   edgyPeopleElements,
   edgyRelationElement,
 } from './toolbox.js';
+
+// The "EDGY dynamic" board `edgy.insertDynamic` inserts, as elements: the
+// same builder the template wraps (`templates/dynamic-elements.ts`).
+export {
+  edgyDynamicElements,
+  type EdgyDynamicWording,
+} from './templates/dynamic-elements.js';

@@ -3,6 +3,7 @@ import {
   type ImageBlockProps,
   isWholeImage,
 } from '@labre/affine-model';
+import { Bound } from '@labre/global/gfx';
 import type { BlockStdScope } from '@labre/std';
 import type { BlockModel } from '@labre/store';
 
@@ -60,6 +61,47 @@ export function storedImageBox({
 }: Partial<Pick<ImageBlockProps, 'width' | 'height' | 'crop'>>): Box | null {
   if (!width || !height) return null;
   return { w: width * (crop?.w ?? 1), h: height * (crop?.h ?? 1) };
+}
+
+/**
+ * The props that put a picture of `natural` size in an image block's frame
+ * (ADR 0044, amendment of 2026-11-04): the frame does not move, the picture is
+ * cut to it. DOM-free and model-free — the measurement is passed in — so a host
+ * with no editor (a server rewriting a stored page) writes what « Replace »
+ * writes.
+ *
+ * `onCanvas` is whether the block sits on the surface (`affine:surface` is its
+ * parent): there the frame is `xywh`, `width`/`height` the WHOLE picture's
+ * natural size and the crop its visible share (ADR 0037). In a page the frame
+ * is `box`, the displayed size, read from the stored `width`/`height`/`crop`
+ * by default; without one (never laid out, no stored size) the image stays at
+ * its natural size and only the source changes.
+ *
+ * The result never carries `crop: undefined`: when it has no `crop` and the
+ * block has one, the caller REMOVES the old one (the whole picture is the
+ * absent key), as `replaceImageSource` does.
+ */
+export function imageReplacementProps(
+  onCanvas: boolean,
+  props: Pick<ImageBlockProps, 'xywh'> &
+    Partial<Pick<ImageBlockProps, 'width' | 'height' | 'crop'>>,
+  source: { sourceId: string; size?: number },
+  natural: Natural,
+  box: Box | null = storedImageBox(props)
+): Partial<ImageBlockProps> {
+  const next: Partial<ImageBlockProps> = {
+    sourceId: source.sourceId,
+    size: source.size,
+  };
+  if (onCanvas) {
+    return {
+      ...next,
+      width: natural.width,
+      height: natural.height,
+      ...cropToBox(Bound.deserialize(props.xywh), natural),
+    };
+  }
+  return box ? { ...next, ...pageImageProps(box, natural) } : next;
 }
 
 /**

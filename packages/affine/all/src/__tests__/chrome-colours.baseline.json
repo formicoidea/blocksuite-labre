@@ -28,7 +28,7 @@
   "packages/affine/blocks/surface-ref/src/icons.ts": 4,
   "packages/affine/blocks/surface-ref/src/utils.ts": 19,
   "packages/affine/blocks/surface/src/extensions/export-svg/svg-context.ts": 1,
-  "packages/affine/blocks/surface/src/extensions/legend.ts": 1,
+  "packages/affine/blocks/surface/src/extensions/legend-elements.ts": 1,
   "packages/affine/blocks/surface/src/extensions/svg-sketch.ts": 2,
   "packages/affine/blocks/surface/src/extensions/validation.ts": 1,
   "packages/affine/blocks/surface/src/framework-background/def.ts": 1,

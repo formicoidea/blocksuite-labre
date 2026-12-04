@@ -1,8 +1,8 @@
 import { ConnectorElementModel } from '@labre/affine-model';
-import type { XYWH } from '@labre/global/gfx';
 import type { SurfaceBlockModel } from '@labre/std/gfx';
 import * as Y from 'yjs';
 
+import { EDGY_RELATION_LABEL_DISTANCE, edgyVerbLabelXYWH } from './presets.js';
 import {
   EDGY_PAIR_TO_VERB,
   EDGY_ROLE,
@@ -73,21 +73,10 @@ import {
  */
 export const EDGY_RELATION_DELAY_MS = 120;
 
-/** Where the verb sits along the link. The templates' own default. */
-export const EDGY_RELATION_LABEL_DISTANCE = 0.5;
-
-/**
- * The label BOX for a verb — `x`/`y` are re-centred on the path at the first
- * layout, but the `w`/`h` are the box, so it has to be sized to the word or the
- * verb wraps mid-syllable on a two-word relation like "is part of".
- *
- * Exported and read by `templates/index.ts` as well: the 24 relations the
- * template draws and the ones drawn by hand have to look identical, and two
- * copies of `verb.length * 9 + 24` is one copy too many.
- */
-export function edgyVerbLabelXYWH(verb: string): XYWH {
-  return [0, 0, verb.length * 9 + 24, 26];
-}
+// The verb's label box and distance live with the presets (`presets.ts`), so
+// the editor-free template builder reads them without this module's model and
+// Yjs imports; re-exported here under the names they have always had.
+export { EDGY_RELATION_LABEL_DISTANCE, edgyVerbLabelXYWH } from './presets.js';
 
 /** What the metamodel calls the relation between two elements. */
 export interface EdgyRelationNaming {

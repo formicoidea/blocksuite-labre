@@ -4,24 +4,12 @@ import {
   surfaceText,
   type Template,
 } from '@labre/affine-gfx-template';
-import { ConnectorMode, PointStyle, StrokeStyle } from '@labre/affine-model';
 import { translateKey } from '@labre/affine-shared/services';
 import type { BlockStdScope } from '@labre/std';
 
-import { CROP } from '../consts';
-import {
-  EDGY_DYNAMIC_NODES,
-  EDGY_DYNAMIC_RELATIONS,
-  EDGY_ZONE_FILL,
-  edgyElementLabel,
-  edgyElementLabelKey,
-  type EdgyElementName,
-  edgyVerbSeedKey,
-} from '../metamodel';
-import { NODE_SIZE, NODE_STROKE } from '../node/consts';
-import { edgyNodeProps, edgyNodeTextProps } from '../presets';
-import { EDGY_RELATION_LABEL_DISTANCE, edgyVerbLabelXYWH } from '../relation';
-import { EDGY_ROLE, EDGY_VERB_ROLE } from '../roles';
+import { edgyDynamicProps } from './dynamic-elements.js';
+
+export { DYN_SCALE, dynToModel } from './dynamic-elements.js';
 
 /**
  * The "EDGY dynamic" template — the relational metamodel drawn on the facets
@@ -36,101 +24,24 @@ import { EDGY_ROLE, EDGY_VERB_ROLE } from '../roles';
  */
 
 /**
- * Background scale (from REF coords to model coords): large enough that the
- * default-size nodes breathe inside each zone. The background is cropped to
- * the circles (`cropToCircles`), so its xywh covers CROP × DYN_SCALE.
+ * The board as snapshot elements: {@link edgyDynamicProps} with every word
+ * resolved through the host's catalogue when `std` is a real inserting editor,
+ * the English fallback when building the module's own `content` (no editor
+ * exists yet at that point) — and stored as a serialized `Y.Text`, where
+ * `addElement` takes the plain string the headless builder returns.
  */
-export const DYN_SCALE = 4.8;
-
-/**
- * Reference coords → template model coords: the background element sits at
- * (0,0) and renders the cropped circles box, so a reference point maps to
- * `(p - CROP.origin) × DYN_SCALE`.
- */
-export function dynToModel(refX: number, refY: number): [number, number] {
-  return [(refX - CROP.x) * DYN_SCALE, (refY - CROP.y) * DYN_SCALE];
-}
-
-/**
- * One label's resolved text — the host's catalogue when `std` is a real
- * inserting editor, the English fallback when building the module's own
- * `content` (no editor exists yet at that point).
- */
-function seedText(
-  std: BlockStdScope | undefined,
-  key: string,
-  fallback: string
-): string {
-  return std ? translateKey(std, key, fallback) : fallback;
-}
-
 function dynamic(std?: BlockStdScope): SurfaceElementsJSON {
-  const out: SurfaceElementsJSON = {
-    bg: {
-      type: 'edgy',
-      showLabels: false,
-      showPictos: false,
-      cropToCircles: true,
-      // The frame a finding is attributed to. Stamped here and nowhere else in
-      // this template: the background is what makes the board an EDGY board.
-      role: EDGY_ROLE.facets,
-      xywh: `[0,0,${CROP.w * DYN_SCALE},${CROP.h * DYN_SCALE}]`,
-    },
-  };
-  for (const [key, { kind, cx, cy, w, zone }] of Object.entries(
-    EDGY_DYNAMIC_NODES
-  ) as [EdgyElementName, (typeof EDGY_DYNAMIC_NODES)[EdgyElementName]][]) {
-    const nw = w ?? NODE_SIZE[kind].w;
-    const nh = NODE_SIZE[kind].h;
-    const [mx, my] = dynToModel(cx, cy);
-    const name = seedText(std, edgyElementLabelKey(key), edgyElementLabel(key));
-    out[key] = {
-      // What an EDGY node IS — the same description the toolbox draws from.
-      ...edgyNodeProps(kind, {
-        xywh: `[${mx - nw / 2},${my - nh / 2},${nw},${nh}]`,
-      }),
-      ...edgyNodeTextProps(name),
-      // A snapshot stores the words as a serialized `Y.Text`, where
-      // `addElement` takes a plain string.
-      text: surfaceText(name),
-      fillColor: EDGY_ZONE_FILL[zone],
-      // The OFFICIAL element, not just its kind: this template IS the
-      // metamodel, so its Purpose is a Purpose and not merely an outcome.
-      role: EDGY_ROLE[key],
-    };
-  }
-  EDGY_DYNAMIC_RELATIONS.forEach(([src, dst, verb, t], i) => {
-    const verbText = seedText(std, edgyVerbSeedKey(verb), verb);
-    out[`rel${i}`] = {
-      type: 'connector',
-      mode: ConnectorMode.Straight,
-      stroke: NODE_STROKE,
-      strokeWidth: 2,
-      strokeStyle: StrokeStyle.Solid,
-      frontEndpointStyle: PointStyle.None,
-      rearEndpointStyle: PointStyle.None,
-      source: { id: src },
-      target: { id: dst },
-      // The verb, as a ROLE — one per canonical verb, derived from this very
-      // table (`../roles.ts`). Source is the subject and target the object
-      // (`docs/adr/0010` tier 1), which is exactly how the row above reads, so
-      // `edgy.non-canonical-link` finds all 24 of these sentences legal.
-      role: EDGY_VERB_ROLE[verb],
-      // Native connector label: the verb travels with the link. The x/y are
-      // re-centred on the path at the first layout, but the w/h ARE the label
-      // box — size it to the verb so the text lays out on one line. The
-      // distance slides the verb along the link like the reference diagram.
-      //
-      // The BOX (`edgyVerbLabelXYWH`) is still measured off the ENGLISH verb:
-      // it is layout, sized once from the table this template already reads,
-      // and a translated word longer than its English original wraps inside
-      // that box like any other native text rather than resizing it.
-      text: surfaceText(verbText),
-      labelXYWH: edgyVerbLabelXYWH(verb),
-      labelOffset: { distance: t ?? EDGY_RELATION_LABEL_DISTANCE },
-    };
-  });
-  return out;
+  const props = edgyDynamicProps(
+    std ? (key, fallback) => translateKey(std, key, fallback) : undefined
+  );
+  return Object.fromEntries(
+    Object.entries(props).map(([id, element]) => [
+      id,
+      typeof element['text'] === 'string'
+        ? { ...element, text: surfaceText(element['text']) }
+        : element,
+    ])
+  );
 }
 
 const NAME = 'EDGY dynamic';
