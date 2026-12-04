@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import { getTranslationKeyManifest } from '../../translations.js';
-import { allSourceFiles, HERE, toRepoRelative } from './source-files.js';
+import { HERE, librarySources, toRepoRelative } from './source-files.js';
 
 /**
  * The literal ratchet: a ceiling on user-facing string literals that carry no
@@ -781,7 +781,7 @@ describe('literal translation guard', () => {
     );
   });
 
-  test('no new untranslated literal, no stale baseline entry', () => {
+  test('no new untranslated literal, no stale baseline entry', async () => {
     const manifest = getTranslationKeyManifest();
     const coveredFallbacks = new Set(
       manifest
@@ -790,12 +790,11 @@ describe('literal translation guard', () => {
         .map(normalizeFallback)
     );
 
-    const files = allSourceFiles();
+    const files = await librarySources();
     expect(files.length).toBeGreaterThan(100);
 
     const hitsByFile = new Map<string, string[]>();
-    for (const file of files) {
-      const src = readFileSync(file, 'utf8');
+    for (const { path: file, text: src } of files) {
       // A literal equal to a fallback is covered only in a file that goes
       // through the seam itself: the English identity kept beside its
       // `…Wording` (`name: 'Today'` + `nameWording`). Matching fallbacks
@@ -860,7 +859,7 @@ describe('literal translation guard', () => {
         'removed). Run `UPDATE_I18N_BASELINE=1 yarn vitest run literals` ' +
         'from packages/affine/all to drop it.'
     ).toEqual([]);
-  }, 90_000);
+  });
 
   /**
    * **Would have caught #390 (4) and S3-S6.** The minimal form of the "bare
@@ -893,12 +892,11 @@ describe('literal translation guard', () => {
       'EmbedIframeService or LinkPreviewService not found',
   ];
 
-  test('a displayed error names its own sentence (#390)', () => {
+  test('a displayed error names its own sentence (#390)', async () => {
     const offenders: string[] = [];
     let constructions = 0;
 
-    for (const file of allSourceFiles()) {
-      const src = readFileSync(file, 'utf8');
+    for (const { path: file, text: src } of await librarySources()) {
       for (const className of DISPLAYED_ERROR_CLASSES) {
         const opening = new RegExp(`new\\s+${className}\\s*\\(`, 'g');
         for (const match of src.matchAll(opening)) {
@@ -935,5 +933,5 @@ describe('literal translation guard', () => {
         'for a developer and the catch site should show its generic one — ' +
         'list it in ERRORS_WITHOUT_A_KEY_ON_PURPOSE with the reason.'
     ).toEqual(ERRORS_WITHOUT_A_KEY_ON_PURPOSE.sort());
-  }, 90_000);
+  });
 });

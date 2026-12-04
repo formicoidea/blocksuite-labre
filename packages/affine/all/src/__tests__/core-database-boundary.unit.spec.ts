@@ -12,7 +12,7 @@ import {
   FRAMEWORK_DESCRIPTORS,
 } from '../frameworks.js';
 import {
-  allSourceFiles,
+  librarySources,
   ROOT,
   sourceFiles,
   toRepoRelative,
@@ -85,20 +85,18 @@ describe('the core-database bundle boundary', () => {
     expect(editor?.dir).toBe('affine/database/editor');
   });
 
-  test('no library package imports it but the two assembly files the bundle script strips', () => {
+  test('no library package imports it but the two assembly files the bundle script strips', async () => {
     const allowed = new Set([
       'packages/affine/all/src/extensions/view.ts',
       'packages/affine/all/src/translations.ts',
     ]);
-    const offending = allSourceFiles()
-      .map(file => ({ file: toRepoRelative(file), source: file }))
+    const offending = (await librarySources())
+      .map(({ path, text }) => ({ file: toRepoRelative(path), source: text }))
       .filter(
         ({ file }) => !file.startsWith('packages/affine/database/editor/')
       )
       .filter(({ source }) =>
-        labreSpecifiers(readFileSync(source, 'utf8')).some(
-          spec => packageOf(spec) === EDITOR_PKG
-        )
+        labreSpecifiers(source).some(spec => packageOf(spec) === EDITOR_PKG)
       )
       .map(({ file }) => file)
       .filter(file => !allowed.has(file));

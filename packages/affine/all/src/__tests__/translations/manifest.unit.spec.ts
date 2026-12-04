@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { bpmnTranslationEntries } from '@labre/affine-gfx-bpmn';
@@ -8,7 +7,7 @@ import { slashMenuGroupWording } from '@labre/affine-widget-slash-menu/translati
 import { describe, expect, test } from 'vitest';
 
 import { getTranslationKeyManifest } from '../../translations.js';
-import { allSourceFiles } from './source-files.js';
+import { librarySources } from './source-files.js';
 
 /**
  * The exhaustiveness contract of `getTranslationKeyManifest`, in both
@@ -367,8 +366,8 @@ describe('getTranslationKeyManifest', () => {
     expect(byKey.get('com.labre.c4.role.board')?.fallback).toBe('C4 diagram');
   });
 
-  test('the manifest and the library source agree, in both directions', () => {
-    const files = allSourceFiles(SKIP_FILES);
+  test('the manifest and the library source agree, in both directions', async () => {
+    const files = await librarySources(SKIP_FILES);
     expect(files.length).toBeGreaterThan(100);
 
     /** Full keys seen as literals. */
@@ -380,9 +379,7 @@ describe('getTranslationKeyManifest', () => {
     /** Chrome keys whose WORDING the scan could confirm. */
     const confirmed = new Set<string>();
 
-    for (const file of files) {
-      const src = readFileSync(file, 'utf8');
-
+    for (const { path: file, text: src } of files) {
       for (const [, key] of src.matchAll(LITERAL)) {
         if (key.endsWith('.')) usedPrefixes.add(key);
         else usedKeys.add(key);
@@ -449,8 +446,7 @@ describe('getTranslationKeyManifest', () => {
         .sort(),
       'chrome wordings the scan could not pair with their call site'
     ).toEqual(UNPAIRABLE_CHROME_KEYS);
-    // ~2.8k files read synchronously: ~3s warm, but 20s+ on a cold NTFS cache.
-  }, 90_000);
+  });
 
   /**
    * **Would have caught #390 (1, 2).**
@@ -535,12 +531,10 @@ describe('getTranslationKeyManifest', () => {
      */
     const GROUP_DECLARATION = /['"`]\d+_([^'"`@\n]+)@/g;
 
-    test('every slash-menu group header has a wording', () => {
+    test('every slash-menu group header has a wording', async () => {
       const declared = new Set<string>();
-      for (const file of allSourceFiles()) {
-        for (const [, name] of readFileSync(file, 'utf8').matchAll(
-          GROUP_DECLARATION
-        )) {
+      for (const { text } of await librarySources()) {
+        for (const [, name] of text.matchAll(GROUP_DECLARATION)) {
           declared.add(name);
         }
       }
@@ -565,9 +559,7 @@ describe('getTranslationKeyManifest', () => {
           'SLASH_MENU_GROUP_WORDINGS (widgets/slash-menu/src/translations.ts), ' +
           'or, for a postponed surface, to SLASH_GROUPS_WITHOUT_A_WORDING here'
       ).toEqual([]);
-      // Same budget as the both-directions scan above: ~2.8k files read
-      // synchronously, seconds warm and far more on a cold NTFS cache.
-    }, 90_000);
+    });
   });
 
   test('one chrome word, one key (L7 dedupe)', () => {

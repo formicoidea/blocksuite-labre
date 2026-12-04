@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, test } from 'vitest';
 
-import { allSourceFiles, toRepoRelative } from './translations/source-files.js';
+import { librarySources, toRepoRelative } from './translations/source-files.js';
 
 /**
  * #679, third review: the discrete `affine-slider` became an ARIA slider and a
@@ -13,16 +11,15 @@ import { allSourceFiles, toRepoRelative } from './translations/source-files.js';
  * wording): this would have caught that one, and catches the next.
  */
 describe('every affine-slider is named', () => {
-  test('each <affine-slider ...> tag binds .label', () => {
-    const unnamed = allSourceFiles().flatMap(file => {
-      const source = readFileSync(file, 'utf8');
+  test('each <affine-slider ...> tag binds .label', async () => {
+    const unnamed = (await librarySources()).flatMap(({ path, text }) => {
       // A whole element, to its closing tag: a binding's arrow function
       // (`@select=${(e) => ...}`) holds a `>`.
       const tags =
-        source.match(/<affine-slider\b[\s\S]*?<\/affine-slider>/g) ?? [];
+        text.match(/<affine-slider\b[\s\S]*?<\/affine-slider>/g) ?? [];
       return tags
         .filter(tag => !/\s\.label=/.test(tag))
-        .map(() => toRepoRelative(file));
+        .map(() => toRepoRelative(path));
     });
     expect(unnamed).toEqual([]);
   });
