@@ -1179,6 +1179,22 @@ describe('removing a lane cuts nothing', () => {
     expect(below.xywh).toBe(new Bound(500, 230, 120, 40).serialize());
   });
 
+  it('leaves what encloses the pool alone, and still takes an empty lane away', () => {
+    // A frame drawn around the pool, its centre in `b`: in no lane.
+    const pool = placedPool(THREE(), tall);
+    const around = task('around', [-50, -50, 660, 400]);
+    const { std } = fakeStd([pool], {
+      elements: [around],
+      focus: { pool: 'b' },
+    });
+
+    removeBpmnLane(std);
+
+    expect(bpmnLanesOf(pool).map(lane => lane.id)).toEqual(['a', 'c']);
+    expect(pool.elementBound.h).toBe(200);
+    expect(around.xywh).toBe(new Bound(-50, -50, 660, 400).serialize());
+  });
+
   it('lifts a task overhanging the frame in a lane below an empty one', () => {
     const pool = placedPool(THREE(), tall);
     const below = task('below', [500, 230, 120, 40]);

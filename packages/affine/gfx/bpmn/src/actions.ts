@@ -449,7 +449,8 @@ export function removeBpmnLane(std: BlockStdScope): void {
     }).find(zone => zone.id === `${prefix}:${lanes[gone].id}`);
     // What is drawn in the pool, by the index of the lane its centre is in —
     // read BEFORE the write, like the move. By CENTRE, as `bpmnLaneOf` and the
-    // audit read it, so a task overhanging the frame's edge still counts.
+    // audit read it, so a task overhanging the frame's edge still counts; what
+    // encloses the pool (a frame drawn around it) is in no lane and stays.
     const matter = lanePoolMatter(std, model, false)
       .map(element => {
         const bound = Bound.deserialize(element.xywh);
@@ -460,7 +461,11 @@ export function removeBpmnLane(std: BlockStdScope): void {
           index: lane ? lanes.findIndex(entry => entry.id === lane.id) : -1,
         };
       })
-      .filter(entry => frame.containsPoint(entry.bound.center));
+      .filter(
+        entry =>
+          frame.containsPoint(entry.bound.center) &&
+          !entry.bound.contains(frame)
+      );
 
     // A lane the paint already drops (a size a peer wrote wrong) has no band
     // to take away: it goes, and nothing else changes.
