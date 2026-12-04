@@ -54,6 +54,9 @@ export {
   type BpmnNodePreset,
   NODE_PRESETS,
 } from './presets.js';
+// The size the toolbar, the importer and the builders give each kind, so a
+// host laying out a board of its own sizes it as the palette would.
+export { NODE_SIZE } from './consts.js';
 // The toolbar as pure builders (`docs/adr/0045`), also on `./interchange`.
 export {
   BPMN_TOOLBOX,

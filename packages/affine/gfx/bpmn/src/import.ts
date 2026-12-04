@@ -16,9 +16,11 @@ import { Bound } from '@labre/global/gfx';
 import type { ForeignInterchange } from '@labre/std/gfx';
 
 import {
+  BPMN_LABEL_GAP,
   bpmnLabelMode,
   NODE_SIZE,
   POOL_BAND_WIDTH,
+  POOL_LANE_BAND_WIDTH,
   POOL_REF_HEIGHT,
   POOL_REF_WIDTH,
 } from './consts.js';
@@ -107,7 +109,7 @@ export const BPMN_IMPORT_REMARKS = {
   ],
   inventedNodeLayout: [
     'com.labre.bpmn.import.remark.invented-node-layout',
-    "<{{tag}}> arrived with no diagram, so Labre placed it beside the drawing. Its position is Labre's and not the file's.",
+    "<{{tag}}> arrived with no diagram, so Labre placed it. Its position is Labre's and not the file's.",
   ],
   singleEndedFlow: [
     'com.labre.bpmn.import.remark.single-ended-flow',
@@ -827,6 +829,8 @@ const SWEEP_STEP = 200;
 const SWEEP_COLUMNS = 4;
 /** The margin between a minted pool's plot and the work inside it. */
 const MINTED_POOL_PADDING = 40;
+/** Between two nodes seated side by side in one lane. */
+const LANE_NODE_GAP = 60;
 
 /**
  * The connector a role is drawn as — the styles the tools arm, one table
@@ -869,12 +873,27 @@ function boundOf(draft: Draft): Bound {
  *
  * A shape with no `dc:Bounds` is still imported — it is in the model, and a
  * model element the reader can draw is not a thing to drop — but its position
- * is Labre's and the report says so. Swept onto a grid to the RIGHT of
- * everything the file did place, in document order, so the same file always
- * lands the same board and nothing an author drew is covered by something they
- * did not.
+ * is Labre's and the report says so.
+ *
+ * A node a lane names (`flowNodeRef`) is SEATED in that lane's band
+ * ({@link seatInLanes}): a pool's plot is what decides which lane an artefact is
+ * in, so a node swept beside the drawing would come back out of a file in no
+ * lane and outside its process (recette 2026-12-04). Every other undrawn shape
+ * is swept onto a grid to the RIGHT of everything the file did place, in
+ * document order, so the same file always lands the same board and nothing an
+ * author drew is covered by something they did not.
  */
-function layOutTheUndrawn(drafts: readonly Draft[], minted: Draft | undefined) {
+function layOutTheUndrawn(
+  drafts: readonly Draft[],
+  minted: Draft | undefined,
+  laneBands: ReadonlyMap<Draft, readonly Band[]>
+) {
+  const seats = lanesToSeat(drafts, laneBands);
+  const seated = new Set([...seats.values()].flat(2));
+  const awaitsSeat = (draft: Draft) =>
+    seated.has(draft) ||
+    (draft.follows !== undefined && seated.has(draft.follows));
+
   // A label counts as placed when its node was: it hangs under a box the file
   // drew, and the sweep must not land something on top of it. A group has no
   // box of its own, and an edge is routed between its ends.
@@ -900,7 +919,7 @@ function layOutTheUndrawn(drafts: readonly Draft[], minted: Draft | undefined) {
 
   let seat = 0;
   for (const draft of drafts) {
-    if (!draft.needsLayout) continue;
+    if (!draft.needsLayout || seated.has(draft)) continue;
     const column = seat % SWEEP_COLUMNS;
     const row = Math.floor(seat / SWEEP_COLUMNS);
     seat++;
@@ -911,9 +930,57 @@ function layOutTheUndrawn(drafts: readonly Draft[], minted: Draft | undefined) {
       draft.needsLayout.h
     ).serialize();
   }
+  followLabels(drafts);
 
-  // A label follows its node AFTER the sweep, so a swept event keeps its name
-  // under it rather than at the origin it was drafted at.
+  // The pool minted for a file that had no participant (D6) is sized to hold
+  // everything placed so far: a pool's plot is what decides which artefacts
+  // are in it, and an artefact drawn outside every plot would be exported back
+  // into a process of its own. The labels are inside too, or a name would hang
+  // below the frame of the process it names. What its lanes seat comes after,
+  // inside the frame this decides, which the seating then only grows.
+  const inside = minted
+    ? drafts
+        .filter(
+          draft =>
+            draft !== minted &&
+            !awaitsSeat(draft) &&
+            (draft.kind === 'node' || draft.kind === 'label')
+        )
+        .map(boundOf)
+    : [];
+  if (minted && inside.length > 0) {
+    const left =
+      inside.map(box => box.x).reduce((a, b) => Math.min(a, b), Infinity) -
+      MINTED_POOL_PADDING;
+    const top =
+      inside.map(box => box.y).reduce((a, b) => Math.min(a, b), Infinity) -
+      MINTED_POOL_PADDING;
+    const right =
+      inside
+        .map(box => box.x + box.w)
+        .reduce((a, b) => Math.max(a, b), -Infinity) + MINTED_POOL_PADDING;
+    const bottom =
+      inside
+        .map(box => box.y + box.h)
+        .reduce((a, b) => Math.max(a, b), -Infinity) + MINTED_POOL_PADDING;
+    minted.props.xywh = new Bound(
+      // The name band is drawn INSIDE the frame and is not part of the plot, so
+      // the frame starts a band's width further left than the work does.
+      left - POOL_BAND_WIDTH,
+      top,
+      right - left + POOL_BAND_WIDTH,
+      bottom - top
+    ).serialize();
+  }
+
+  for (const [pool, rows] of seats) {
+    seatInLanes(drafts, pool, laneBands.get(pool) ?? [], rows, minted, seated);
+  }
+  followLabels(drafts);
+}
+
+/** A label follows its node, so a laid-out event keeps its name under it. */
+function followLabels(drafts: readonly Draft[]) {
   for (const draft of drafts) {
     if (!draft.follows?.needsLayout) continue;
     const node = boundOf(draft.follows);
@@ -921,42 +988,208 @@ function layOutTheUndrawn(drafts: readonly Draft[], minted: Draft | undefined) {
     const label = boundOf(draft);
     draft.props.xywh = new Bound(x, y, label.w, label.h).serialize();
   }
+}
 
-  // The pool minted for a file that had no participant (D6) is sized LAST, to
-  // hold everything: a pool's plot is what decides which artefacts are in it,
-  // and an artefact drawn outside every plot would be exported back into a
-  // process of its own. The labels are inside too, or a name would hang below
-  // the frame of the process it names.
-  if (!minted) return;
-  const inside = drafts
+/**
+ * For each pool with lanes, the undrawn nodes each of its bands names, top to
+ * bottom. A node two lanes name is seated by the first, as the walk met them.
+ */
+function lanesToSeat(
+  drafts: readonly Draft[],
+  laneBands: ReadonlyMap<Draft, readonly Band[]>
+): Map<Draft, Draft[][]> {
+  const nodeOf = new Map(
+    drafts
+      .filter(draft => draft.kind === 'node' && draft.payload.id !== undefined)
+      .map(draft => [draft.payload.id as string, draft] as const)
+  );
+  const claimed = new Set<Draft>();
+  const seats = new Map<Draft, Draft[][]>();
+  for (const [pool, bands] of laneBands) {
+    const rows = bands.map(band =>
+      band.refs
+        .map(ref => nodeOf.get(ref))
+        .filter((draft): draft is Draft => {
+          if (!draft?.needsLayout || claimed.has(draft)) return false;
+          claimed.add(draft);
+          return true;
+        })
+    );
+    if (rows.some(row => row.length > 0)) seats.set(pool, rows);
+  }
+  return seats;
+}
+
+/**
+ * Seat the undrawn nodes of `pool`'s lanes in their bands, the way an author
+ * lays out a lane: each node centred on its band's centre line, so a row of
+ * events, tasks and gateways shares one axis and the flows between them run
+ * straight; after the last node already drawn in that band; and in the column
+ * of its rank along the sequence flows (its longest path from a node nothing
+ * flows into), so a task in one lane sits after the step in the lane above it
+ * that it follows. A node pushed right by its neighbour keeps its row.
+ *
+ * A pool whose frame Labre chose (minted, or a participant the file did not
+ * draw) grows to hold what it seats: a band as tall as its tallest node and
+ * that node's name, the frame as wide as its longest row. A frame the FILE
+ * drew is the file's and is not rewritten (D4): its bands seat what they can.
+ *
+ * ponytail: two nodes of one rank in one lane go side by side, not stacked,
+ * and there is no crossing reduction; the upgrade is a layered layout here,
+ * the one place an undrawn lane is laid out.
+ */
+function seatInLanes(
+  drafts: readonly Draft[],
+  pool: Draft,
+  bands: readonly Band[],
+  rows: readonly Draft[][],
+  minted: Draft | undefined,
+  seated: ReadonlySet<Draft>
+) {
+  const frame = boundOf(pool);
+  const grows = pool === minted || pool.needsLayout !== undefined;
+  const total = bands.reduce((sum, band) => sum + band.lane.size, 0);
+  if (!(total > 0) || !(frame.h > 0)) return;
+
+  const labelOf = new Map(
+    drafts
+      .filter(draft => draft.follows !== undefined)
+      .map(draft => [draft.follows as Draft, draft] as const)
+  );
+  // What a seated node needs above and below its centre line: half its height,
+  // and under it the name a gravitating label hangs there.
+  const below = (node: Draft) => {
+    const label = labelOf.get(node);
+    const room = label ? BPMN_LABEL_GAP + boundOf(label).h : 0;
+    return boundOf(node).h / 2 + room;
+  };
+  const heights = bands.map((band, i) => {
+    const share = (frame.h * band.lane.size) / total;
+    if (!grows) return share;
+    const need = (rows[i] ?? []).reduce(
+      (most, node) => Math.max(most, 2 * (below(node) + MINTED_POOL_PADDING)),
+      0
+    );
+    return Math.max(share, need);
+  });
+  const tops = heights.map((_, i) =>
+    heights.slice(0, i).reduce((sum, h) => sum + h, frame.y)
+  );
+
+  const pending = rows.flat();
+  const rank = flowRanks(drafts, pending);
+  const column =
+    pending.reduce((most, node) => Math.max(most, boundOf(node).w), 0) +
+    LANE_NODE_GAP;
+  const left =
+    frame.x + POOL_BAND_WIDTH + POOL_LANE_BAND_WIDTH + MINTED_POOL_PADDING;
+  // Whatever already has its place — drawn by the file, or swept — and not
+  // what a lane is still to seat, which waits at the origin.
+  const placedNodes = drafts.filter(
+    draft => draft.kind === 'node' && !seated.has(draft)
+  );
+
+  let right = frame.x + frame.w - MINTED_POOL_PADDING;
+  rows.forEach((row, i) => {
+    const top = tops[i] ?? frame.y;
+    const height = heights[i] ?? 0;
+    const centre = top + height / 2;
+    // After the last node already in the band: the row continues.
+    let cursor = placedNodes
+      .map(boundOf)
+      .filter(box => {
+        const cy = box.y + box.h / 2;
+        const cx = box.x + box.w / 2;
+        return (
+          cy >= top &&
+          cy <= top + height &&
+          cx >= frame.x &&
+          cx <= frame.x + frame.w
+        );
+      })
+      .reduce(
+        (most, box) => Math.max(most, box.x + box.w + LANE_NODE_GAP),
+        left
+      );
+    const ordered = row
+      .map((node, index) => ({ node, index }))
+      .sort(
+        (a, b) =>
+          (rank.get(a.node) ?? 0) - (rank.get(b.node) ?? 0) || a.index - b.index
+      )
+      .map(entry => entry.node);
+    for (const node of ordered) {
+      const box = boundOf(node);
+      const x = Math.max(
+        left +
+          (rank.get(node) ?? 0) * column +
+          (column - LANE_NODE_GAP - box.w) / 2,
+        cursor
+      );
+      node.props.xywh = new Bound(
+        x,
+        centre - box.h / 2,
+        box.w,
+        box.h
+      ).serialize();
+      cursor = x + box.w + LANE_NODE_GAP;
+      right = Math.max(right, x + box.w);
+    }
+  });
+
+  if (!grows) return;
+  bands.forEach((band, i) => {
+    band.lane.size = heights[i] ?? band.lane.size;
+  });
+  pool.props.xywh = new Bound(
+    frame.x,
+    frame.y,
+    right + MINTED_POOL_PADDING - frame.x,
+    heights.reduce((sum, h) => sum + h, 0)
+  ).serialize();
+}
+
+/**
+ * Each of `nodes`' rank along the sequence flows between them: its longest
+ * path from one nothing flows into. Bounded by the node count, so a loop
+ * ends.
+ */
+function flowRanks(
+  drafts: readonly Draft[],
+  nodes: readonly Draft[]
+): Map<Draft, number> {
+  const bySource = new Map(
+    nodes.map(node => [node.payload.id as string, node] as const)
+  );
+  const flows = drafts
     .filter(
       draft =>
-        draft !== minted && (draft.kind === 'node' || draft.kind === 'label')
+        draft.kind === 'edge' && draft.props.role === BPMN_ROLE.sequenceFlow
     )
-    .map(boundOf);
-  if (inside.length === 0) return;
-  const left =
-    inside.map(box => box.x).reduce((a, b) => Math.min(a, b), Infinity) -
-    MINTED_POOL_PADDING;
-  const top =
-    inside.map(box => box.y).reduce((a, b) => Math.min(a, b), Infinity) -
-    MINTED_POOL_PADDING;
-  const right =
-    inside
-      .map(box => box.x + box.w)
-      .reduce((a, b) => Math.max(a, b), -Infinity) + MINTED_POOL_PADDING;
-  const bottom =
-    inside
-      .map(box => box.y + box.h)
-      .reduce((a, b) => Math.max(a, b), -Infinity) + MINTED_POOL_PADDING;
-  minted.props.xywh = new Bound(
-    // The name band is drawn INSIDE the frame and is not part of the plot, so
-    // the frame starts a band's width further left than the work does.
-    left - POOL_BAND_WIDTH,
-    top,
-    right - left + POOL_BAND_WIDTH,
-    bottom - top
-  ).serialize();
+    .map(draft => {
+      const ends = draft.props as {
+        source?: { id?: string };
+        target?: { id?: string };
+      };
+      return [
+        bySource.get(ends.source?.id ?? ''),
+        bySource.get(ends.target?.id ?? ''),
+      ] as const;
+    })
+    .filter((ends): ends is readonly [Draft, Draft] =>
+      ends.every(end => end !== undefined)
+    );
+  const rank = new Map(nodes.map(node => [node, 0]));
+  for (let pass = 0; pass < nodes.length; pass++) {
+    const raised = flows.filter(([from, to]) => {
+      const next = (rank.get(from) ?? 0) + 1;
+      if ((rank.get(to) ?? 0) >= next) return false;
+      rank.set(to, next);
+      return true;
+    });
+    if (raised.length === 0) break;
+  }
+  return rank;
 }
 
 /* ── The reader ───────────────────────────────────────────────────────── */
@@ -1746,7 +1979,7 @@ export function importBpmnXml(
         sourceId,
         element: local,
         messageKey: BPMN_IMPORT_REMARKS.inventedNodeLayout[0],
-        message: `<${local}> arrived with no diagram, so Labre placed it beside the drawing. Its position is Labre's and not the file's.`,
+        message: `<${local}> arrived with no diagram, so Labre placed it. Its position is Labre's and not the file's.`,
         messageParams: { tag: local },
       });
     }
@@ -2068,7 +2301,7 @@ export function importBpmnXml(
 
   /* ── What the file did not place (D4) ──────────────────────────────── */
 
-  layOutTheUndrawn(drafts, mintedPool);
+  layOutTheUndrawn(drafts, mintedPool, laneBands);
 
   if (explicitRoutes > 0) {
     note({
