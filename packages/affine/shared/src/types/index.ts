@@ -65,6 +65,11 @@ export type AffineTextAttributes = AffineTextStyleAttributes & {
     notification?: string;
   } | null;
   [key: `comment-${string}`]: boolean | null;
+  /**
+   * Attributes of host inline specs (`HostInlineSpecExtension`): the host
+   * owns their shape; the library only carries them through.
+   */
+  [key: `host-${string}`]: unknown;
 };
 
 export type AffineInlineEditor = InlineEditor<AffineTextAttributes>;
