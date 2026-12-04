@@ -681,9 +681,20 @@ export class TableCell extends SignalWatcher(
     // Tab is the only key the cell still swallows: it would move the focus out
     // of the table. Everything else is left to propagate, so the table keymap
     // (see table-keymap.ts) can answer it.
-    if (e.key === 'Tab') {
-      e.preventDefault();
+    // Every cell listens on the same event source (`.inlineEventSource`), so
+    // the cell focused by this Tab sees the same keydown: an event already
+    // prevented has been handled (issue #764, upstream AFFiNE#15908).
+    if (e.key !== 'Tab' || e.defaultPrevented) {
+      return;
     }
+    e.preventDefault();
+    const cells = Array.from(
+      this.closest('affine-table')?.querySelectorAll<TableCell>(
+        'affine-table-cell'
+      ) ?? []
+    );
+    const target = cells[cells.indexOf(this) + (e.shiftKey ? -1 : 1)];
+    target?.inlineEditor?.focusEnd();
   };
 
   override connectedCallback() {
