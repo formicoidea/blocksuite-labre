@@ -1,7 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { RESERVED_EDGELESS_KEYS } from '@labre/affine-block-root';
 import {
   type AnyCommandDescriptor,
@@ -9,10 +5,15 @@ import {
   type FrameworkId,
 } from '@labre/std';
 import * as ts from 'typescript';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 
 import { getCommands } from '../../commands.js';
 import { FRAMEWORK_DESCRIPTORS } from '../../frameworks.js';
+import {
+  librarySources,
+  type SourceText,
+  toRepoRelative,
+} from '../translations/source-files.js';
 
 /**
  * The framework chord prefixes (`docs/adr/0055`), held by tests because the
@@ -32,10 +33,6 @@ import { FRAMEWORK_DESCRIPTORS } from '../../frameworks.js';
  * It replaces the two chord tests of `registry.unit.spec.ts`, which assumed
  * every prefix was unique: the two DDD boards share `d` by product decision.
  */
-const HERE = dirname(fileURLToPath(import.meta.url));
-// …/packages/affine/all/src/__tests__/shortcuts → repo root is 6 levels up.
-const ROOT = join(HERE, '..', '..', '..', '..', '..', '..');
-
 /**
  * The prefixes MEANT to be shared, and by whom. The only entry is the product
  * owner's "DDD: `d`", over the two DDD boards that ship chords; a third
@@ -45,26 +42,17 @@ const SHARED_PREFIXES: Record<string, readonly FrameworkId[]> = {
   d: ['ddd-context-map', 'ddd-core-domain'],
 };
 
-/** Every `src` of the library: where a canvas key can be taken. */
-const SOURCE_ROOTS = ['packages/affine', 'packages/framework'];
-
-function* sourceFiles(dir: string): Generator<string> {
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const path = join(dir, entry.name);
-    if (entry.isDirectory()) {
-      if (['node_modules', 'dist', '__tests__'].includes(entry.name)) continue;
-      yield* sourceFiles(path);
-    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.d.ts')) {
-      yield path;
-    }
-  }
-}
-
-/** Library sources, repo-relative with forward slashes, tests excluded. */
-const SOURCES = SOURCE_ROOTS.flatMap(dir => [...sourceFiles(join(ROOT, dir))])
-  .map(path => relative(ROOT, path).split('\\').join('/'))
-  .filter(path => path.includes('/src/'))
-  .map(path => ({ path, text: readFileSync(join(ROOT, path), 'utf8') }));
+/**
+ * Every `src` of the library, where a canvas key can be taken: repo-relative
+ * with forward slashes, tests excluded. Read once, concurrently, before the
+ * tests rather than at import (#779).
+ */
+let SOURCES: readonly SourceText[] = [];
+beforeAll(async () => {
+  SOURCES = (await librarySources())
+    .map(({ path, text }) => ({ path: toRepoRelative(path), text }))
+    .filter(({ path }) => path.includes('/src/'));
+});
 
 /**
  * The `bindHotKey` calls whose keymap cannot be read: the one override that

@@ -5,6 +5,7 @@ import { describe, expect, test } from 'vitest';
 
 import {
   HERE,
+  readSources,
   ROOT,
   sourceFiles,
   toRepoRelative,
@@ -57,12 +58,14 @@ function countChromeColours(source: string): number {
   );
 }
 
-function scan(): Record<string, number> {
+async function scan(): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
-  for (const file of sourceFiles(join(ROOT, 'packages/affine'))) {
-    const relative = toRepoRelative(file);
-    if (!SCOPE.test(relative)) continue;
-    const count = countChromeColours(readFileSync(file, 'utf8'));
+  const files = sourceFiles(join(ROOT, 'packages/affine')).filter(file =>
+    SCOPE.test(toRepoRelative(file))
+  );
+  for (const { path, text } of await readSources(files)) {
+    const relative = toRepoRelative(path);
+    const count = countChromeColours(text);
     if (count) counts[relative] = count;
   }
   return counts;
@@ -83,12 +86,12 @@ describe('dark chrome guard', () => {
     expect(countChromeColours(`const url = 'https://x.y/#abc';`)).toBe(1);
   });
 
-  test('no new raw colour in the chrome, no stale baseline entry', () => {
+  test('no new raw colour in the chrome, no stale baseline entry', async () => {
     const baseline = JSON.parse(readFileSync(BASELINE_PATH, 'utf8')) as Record<
       string,
       number
     >;
-    const counts = scan();
+    const counts = await scan();
 
     const grown = Object.entries(counts)
       .filter(([file, count]) => count > (baseline[file] ?? 0))
@@ -117,5 +120,5 @@ describe('dark chrome guard', () => {
       'Fewer literals than the baseline allows: lower it with ' +
         '`UPDATE_CHROME_COLOURS_BASELINE=1`.'
     ).toEqual([]);
-  }, 90_000);
+  });
 });

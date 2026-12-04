@@ -4,9 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
+  librarySources,
   ROOT,
-  SCAN_DIRS,
-  sourceFiles,
   toRepoRelative,
 } from './translations/source-files.js';
 
@@ -31,7 +30,6 @@ import {
  * review alone.
  */
 
-const SCAN_TIMEOUT_MS = 90_000;
 const RING_VARIABLE = '--affine-focus-ring-color';
 
 // A selector a focus outline hangs on. Matches ".x:focus-visible",
@@ -138,18 +136,13 @@ function offendersIn(
 }
 
 describe('focus ring colour', () => {
-  test(
-    'every focus ring reads --affine-focus-ring-color first',
-    () => {
-      const offenders = SCAN_DIRS.flatMap(dir =>
-        sourceFiles(join(ROOT, dir)).map(toRepoRelative)
-      )
-        .filter(file => !file.includes('__tests__'))
-        .flatMap(file => offendersIn(file));
-      expect(offenders).toEqual([]);
-    },
-    SCAN_TIMEOUT_MS
-  );
+  test('every focus ring reads --affine-focus-ring-color first', async () => {
+    const offenders = (await librarySources())
+      .map(({ path, text }) => ({ file: toRepoRelative(path), text }))
+      .filter(({ file }) => !file.includes('__tests__'))
+      .flatMap(({ file, text }) => offendersIn(file, text));
+    expect(offenders).toEqual([]);
+  });
 
   // The guard tests itself on rules written the ways the code base does.
   test.each([
