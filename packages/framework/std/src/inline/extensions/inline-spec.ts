@@ -47,3 +47,34 @@ export function InlineSpecExtension<TextAttributes extends BaseTextAttributes>(
     },
   };
 }
+
+/**
+ * Inline specs a HOST contributes (a mark or an embed whose data the host
+ * owns). Kept apart from `InlineSpecIdentifier` because an inline manager
+ * resolves its specs by an explicit list of identifiers: a host spec
+ * registered with `InlineSpecExtension` would never be looked up, and the
+ * manager's schema would strip its attribute. A manager built with
+ * `hostSpecs: true` (the default one in `@labre/affine-inline-preset`)
+ * appends every spec registered here after its built-in list.
+ */
+export const HostInlineSpecIdentifier = createIdentifier<unknown>(
+  'AffineHostInlineSpec'
+);
+
+export function HostInlineSpecExtension<
+  TextAttributes extends BaseTextAttributes,
+>(
+  name: string,
+  getSpec: (provider: ServiceProvider) => InlineSpecs<TextAttributes>
+): ExtensionType & {
+  identifier: ServiceIdentifier<InlineSpecs<TextAttributes>>;
+} {
+  const identifier =
+    HostInlineSpecIdentifier<InlineSpecs<TextAttributes>>(name);
+  return {
+    identifier,
+    setup: di => {
+      di.addImpl(identifier, provider => getSpec(provider));
+    },
+  };
+}

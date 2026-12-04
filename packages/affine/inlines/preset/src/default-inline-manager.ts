@@ -21,6 +21,10 @@ import {
 export const DefaultInlineManagerExtension =
   InlineManagerExtension<AffineTextAttributes>({
     id: 'DefaultInlineManager',
+    // The rich texts of paragraphs, lists, callouts, tables and database
+    // cells read this manager's schema: a host inline (HostInlineSpecExtension)
+    // only survives normalisation if it is appended here.
+    hostSpecs: true,
     specs: [
       BoldInlineSpecExtension.identifier,
       ItalicInlineSpecExtension.identifier,

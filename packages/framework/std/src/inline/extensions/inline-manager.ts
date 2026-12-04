@@ -11,6 +11,7 @@ import { StdIdentifier } from '../../identifier.js';
 import type { BlockStdScope } from '../../scope/index.js';
 import type { AttributeRenderer } from '../types.js';
 import { getDefaultAttributeRenderer } from '../utils/attribute-renderer.js';
+import { HostInlineSpecIdentifier } from './inline-spec.js';
 import { MarkdownMatcherIdentifier } from './markdown-matcher.js';
 import type { InlineMarkdownMatch, InlineSpecs } from './type.js';
 
@@ -90,6 +91,13 @@ export type InlineManagerExtensionConfig<
   id: string;
   enableMarkdown?: boolean;
   specs: ServiceIdentifier<InlineSpecs<TextAttributes>>[];
+  /**
+   * Append every spec registered with `HostInlineSpecExtension` after
+   * `specs`, in registration order. Appended, so the built-in order (and
+   * its priorities) is unchanged; a host spec ranks above the built-ins
+   * when the renderer picks one (later specs win).
+   */
+  hostSpecs?: boolean;
 };
 
 const InlineManagerIdentifier = createIdentifier<unknown>(
@@ -102,6 +110,7 @@ export function InlineManagerExtension<
   id,
   enableMarkdown = true,
   specs,
+  hostSpecs = false,
 }: InlineManagerExtensionConfig<TextAttributes>): ExtensionType & {
   identifier: ServiceIdentifier<InlineManager<TextAttributes>>;
 } {
@@ -112,7 +121,12 @@ export function InlineManagerExtension<
         return new InlineManager(
           provider.get(StdIdentifier),
           enableMarkdown,
-          ...specs.map(spec => provider.get(spec))
+          ...specs.map(spec => provider.get(spec)),
+          ...(hostSpecs
+            ? (Array.from(
+                provider.getAll(HostInlineSpecIdentifier).values()
+              ) as InlineSpecs<TextAttributes>[])
+            : [])
         );
       });
     },
