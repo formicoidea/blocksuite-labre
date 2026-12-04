@@ -645,6 +645,7 @@ const popMobileTagSelect = (target: PopupTarget, ops: TagSelectOptions) => {
                 @input="${onInput}"
                 placeholder="${say(TAG_SELECT_PLACEHOLDER)}"
                 type="text"
+                data-testid="tag-select-input"
                 style="outline: none;border: none;flex:1;min-width: 10px"
               />
             </div>
@@ -677,6 +678,7 @@ const popMobileTagSelect = (target: PopupTarget, ops: TagSelectOptions) => {
                       </div>
                     `;
                   },
+                  testId: option.isCreate ? 'tag-select-create' : undefined,
                   select: () => {
                     option.select();
                     return false;

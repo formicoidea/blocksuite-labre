@@ -219,6 +219,7 @@ const createSettingMenus = (
     menu.action({
       name: wording(DATA_VIEW_PROPERTIES),
       prefix: InfoIcon(),
+      testId: 'dv-view-properties',
       postfix: html` <div style="font-size: 14px;">
           ${wording(DATA_VIEW_PROPERTIES_SHOWN, {
             count: view.properties$.value.length,
@@ -441,6 +442,7 @@ export const popViewOptions = (
       },
       items,
       onClose: onClose,
+      testId: 'dv-view-settings',
     },
   });
 };

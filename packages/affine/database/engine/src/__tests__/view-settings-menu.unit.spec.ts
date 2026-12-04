@@ -166,6 +166,16 @@ describe('popViewOptions and ViewSettingsMenuIdentifier', () => {
     expect(items).toHaveBeenCalledTimes(2);
   });
 
+  it('names the menu and its "Properties" entry for a host (#760)', async () => {
+    await open();
+    expect(
+      document.querySelector('[data-testid="dv-view-settings"]')?.tagName
+    ).toBe('AFFINE-MENU');
+    expect(
+      document.querySelector('[data-testid="dv-view-properties"]')?.textContent
+    ).toContain('Properties');
+  });
+
   it('an extension answering undefined leaves the 0.61 menu', async () => {
     await open(stdWith({ items: () => undefined }));
     expect(named('Layout')).toBeTruthy();
