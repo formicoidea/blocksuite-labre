@@ -168,3 +168,15 @@ One more, specific to phase 2:
 block — that end is bound to, so a double-click beside an arrowhead reaches the
 end label instead of the editor's add-text-here handler; a connector with no
 role keeps the hairline hit test it has always had.
+
+**2026-12-04 (recette of the connector, UML import).** `connectorEndLabelBox`
+never anchors a box closer to its endpoint than half the box's extent along the
+line (`w / 2` on a horizontal stretch, `h / 2` on a vertical one), so a label
+wider than twice `distance` no longer straddles the endpoint and covers the
+element the line is attached to. A label up to 24 units wide keeps the default 12. Geometry only, and not a stored-format change: no field is added or read
+differently, a stored box is never moved, and only a box seeded from now on
+(the editor, an importer, a first measurement) is placed this way. The UML
+importers now hand the function the path the router draws — the segment
+between the two centres clipped to both boxes — instead of the bare
+centre-to-centre segment, and walk `distance` along it until the label clears
+both nodes.

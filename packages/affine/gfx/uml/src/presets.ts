@@ -16,6 +16,7 @@ import {
   type UmlBox,
   umlCompartmentBoxes,
   umlLabelRoleOf,
+  type UmlTierLines,
 } from './component.js';
 import {
   UML_BODY_FONT_SIZE,
@@ -472,12 +473,20 @@ export type UmlArtefactPart =
  * attributes, operations, group — and only for the elements written: the
  * importer mints its `uml-import-<n>` names in that order, the toolbox
  * prefixes a local name.
+ *
+ * ## Lines
+ *
+ * `lines` is what the compartments are laid out for, as the compartment
+ * watcher passes it to {@link umlCompartmentBoxes}: an importer that counted
+ * the file's members hands the counts over so each separator falls under its
+ * words; the toolbar seeds the stencil and passes none.
  */
 export function umlArtefactElements(
   kind: UmlNodeKind,
   box: UmlBox,
   tiers: UmlTierTexts,
-  id: (part: UmlArtefactPart) => string
+  id: (part: UmlArtefactPart) => string,
+  lines?: UmlTierLines
 ): SerializedElementProps[] {
   const shape = {
     // NO `text`: the words are the tiers below, and the shape is a body and
@@ -489,7 +498,7 @@ export function umlArtefactElements(
   };
   if (UML_UNLABELLED_KINDS.has(kind)) return [shape];
 
-  const boxes = umlCompartmentBoxes(kind, box.x, box.y, box.w, box.h);
+  const boxes = umlCompartmentBoxes(kind, box.x, box.y, box.w, box.h, lines);
   const compartmented = boxes.attributes !== undefined;
   const members: SerializedElementProps[] = [
     shape,

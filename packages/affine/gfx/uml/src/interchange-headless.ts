@@ -22,3 +22,9 @@ export {
   type UmlNodeTexts,
   umlRelationElement,
 } from './toolbox.js';
+
+// The sheet a diagram frame is drawn at and the margin an import keeps round
+// its drawing: what a host laying out an imported board beside others reads,
+// rather than copying the numbers.
+export { UML_DIAGRAM_BOX } from './consts.js';
+export { UML_IMPORT_MARGIN } from './import.js';

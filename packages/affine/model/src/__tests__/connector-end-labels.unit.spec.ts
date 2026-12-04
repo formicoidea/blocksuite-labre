@@ -297,16 +297,40 @@ describe('connectorEndLabelBox', () => {
   ];
 
   test('anchors each label its own distance from its own endpoint', () => {
-    expect(connectorEndLabelBox(horizontal, 'source', size)).toEqual([
+    const small = { w: 20, h: 20 };
+    expect(connectorEndLabelBox(horizontal, 'source', small)).toEqual([
       // Centred on x = 12 (the default distance along the path from the start)
       // and pushed half a height above the line.
-      -8, -20, 40, 20,
+      2, -20, 20, 20,
     ]);
-    expect(connectorEndLabelBox(horizontal, 'target', size)).toEqual([
+    expect(connectorEndLabelBox(horizontal, 'target', small)).toEqual([
       // Centred on x = 88, i.e. 12 back from the end.
-      68, -20, 40, 20,
+      78, -20, 20, 20,
     ]);
     expect(DEFAULT_CONNECTOR_END_LABEL_DISTANCE).toBe(12);
+  });
+
+  /**
+   * Recette of 2026-12-04: a label wider than twice the default distance was
+   * still centred 12 units from the endpoint, so on a horizontal end it reached
+   * back past the endpoint and over the element the line is attached to (a
+   * 32-unit `0..*` over its class by 4 units). The anchor now accounts for the
+   * box's extent along the line.
+   */
+  test('a label wider than twice the distance never reaches past its endpoint', () => {
+    expect(connectorEndLabelBox(horizontal, 'source', size)).toEqual([
+      0, -20, 40, 20,
+    ]);
+    expect(connectorEndLabelBox(horizontal, 'target', size)).toEqual([
+      60, -20, 40, 20,
+    ]);
+    const vertical = [
+      PointLocation.fromVec([0, 0]),
+      PointLocation.fromVec([0, 100]),
+    ];
+    const tall = { w: 20, h: 40 };
+    const [, top] = connectorEndLabelBox(vertical, 'source', tall);
+    expect(top).toBeGreaterThanOrEqual(0);
   });
 
   test('puts both ends on the SAME side of the line', () => {
