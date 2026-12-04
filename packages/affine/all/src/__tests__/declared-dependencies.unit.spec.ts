@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
+  readSources,
   ROOT,
   sourceFiles,
   toRepoRelative,
@@ -123,7 +124,7 @@ describe('declared dependencies guard', () => {
     ]);
   });
 
-  test('every package an src file imports is in its own manifest', () => {
+  test('every package an src file imports is in its own manifest', async () => {
     const missing: string[] = [];
     let scanned = 0;
     for (const dir of manifestDirs(join(ROOT, 'packages'))) {
@@ -137,8 +138,10 @@ describe('declared dependencies guard', () => {
         manifest.name,
       ]);
       scanned++;
-      for (const file of sourceFiles(join(dir, 'src'))) {
-        for (const name of importedPackages(readFileSync(file, 'utf8'))) {
+      for (const { path: file, text } of await readSources(
+        sourceFiles(join(dir, 'src'))
+      )) {
+        for (const name of importedPackages(text)) {
           if (declared.has(name) || declared.has(`@types/${name}`)) continue;
           missing.push(`${toRepoRelative(file)}: ${name}`);
         }
@@ -153,9 +156,7 @@ describe('declared dependencies guard', () => {
         'the other packages use for a third-party one), and a tsconfig ' +
         '`references` entry for a workspace package.'
     ).toEqual([]);
-    // Same ceiling as `brand-hex.unit.spec.ts`: this walks the whole
-    // workspace source, and under `yarn test:unit` workers share the disk.
-  }, 90_000);
+  });
 });
 
 /**
@@ -228,7 +229,7 @@ describe('published source guard', () => {
     ]);
   });
 
-  test('no shipped file or manifest pulls in react, react-dom, @blocksuite/icons/rc or vitest', () => {
+  test('no shipped file or manifest pulls in react, react-dom, @blocksuite/icons/rc or vitest', async () => {
     const umbrella = JSON.parse(
       readFileSync(join(ROOT, 'packages/affine/all/package.json'), 'utf8')
     );
@@ -256,10 +257,10 @@ describe('published source guard', () => {
           offending.push(`${toRepoRelative(dir)}/package.json: ${name}`);
         }
       }
-      for (const file of shippedFiles(join(dir, 'src'))) {
-        for (const specifier of importedSpecifiers(
-          readFileSync(file, 'utf8')
-        )) {
+      for (const { path: file, text } of await readSources(
+        shippedFiles(join(dir, 'src'))
+      )) {
+        for (const specifier of importedSpecifiers(text)) {
           if (isForbidden(specifier)) {
             offending.push(`${toRepoRelative(file)}: ${specifier}`);
           }
@@ -275,5 +276,5 @@ describe('published source guard', () => {
         'and their packages under `devDependencies`; icons come from ' +
         '`@blocksuite/icons/lit`.'
     ).toEqual([]);
-  }, 90_000);
+  });
 });

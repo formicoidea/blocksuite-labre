@@ -4,9 +4,8 @@ import { join } from 'node:path';
 import { describe, expect, test } from 'vitest';
 
 import {
+  librarySources,
   ROOT,
-  SCAN_DIRS,
-  sourceFiles,
   toRepoRelative,
 } from './translations/source-files.js';
 
@@ -31,16 +30,15 @@ const THE_ONE_MODULE = 'packages/framework/global/src/lit/style-map.ts';
 const LIT_STYLE_MAP = /['"](?:lit|lit-html)\/directives\/style-map\.js['"]/;
 
 describe('style-map boundary', () => {
-  test('only the library module imports the directive of Lit', () => {
-    const offenders = SCAN_DIRS.flatMap(dir =>
-      sourceFiles(join(ROOT, dir)).map(toRepoRelative)
-    ).filter(
-      file =>
-        file !== THE_ONE_MODULE &&
-        LIT_STYLE_MAP.test(readFileSync(join(ROOT, file), 'utf8'))
-    );
+  test('only the library module imports the directive of Lit', async () => {
+    const offenders = (await librarySources())
+      .map(({ path, text }) => ({ file: toRepoRelative(path), text }))
+      .filter(
+        ({ file, text }) => file !== THE_ONE_MODULE && LIT_STYLE_MAP.test(text)
+      )
+      .map(({ file }) => file);
     expect(offenders).toEqual([]);
-  }, 90_000);
+  });
 
   test('the module only takes a type from it', () => {
     const source = readFileSync(join(ROOT, THE_ONE_MODULE), 'utf8');

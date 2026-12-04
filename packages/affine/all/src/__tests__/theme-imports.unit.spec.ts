@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, test } from 'vitest';
 
-import { allSourceFiles, toRepoRelative } from './translations/source-files.js';
+import { librarySources, toRepoRelative } from './translations/source-files.js';
 
 /**
  * The theme contract: the exact set of names the library imports from
@@ -122,14 +120,13 @@ describe('theme contract guard', () => {
     });
   });
 
-  test('the library imports exactly the documented names from the theme package', () => {
-    const files = allSourceFiles();
+  test('the library imports exactly the documented names from the theme package', async () => {
+    const files = await librarySources();
     expect(files.length).toBeGreaterThan(100);
 
     const found = new Map<string, Set<string>>();
     const unrecognised: string[] = [];
-    for (const file of files) {
-      const source = readFileSync(file, 'utf8');
+    for (const { path: file, text: source } of files) {
       const references = source.match(ANY_REFERENCE)?.length ?? 0;
       if (references === 0) continue;
       const recognised = collectThemeImports(source, found);
@@ -154,7 +151,5 @@ describe('theme contract guard', () => {
         'update `THEME_CONTRACT`, `docs/integrate/01-install.md` (Styles) and ' +
         '`docs/integrate/04-host-seams.md` (Theme) in the same PR.'
     ).toEqual(THEME_CONTRACT);
-    // Same ceiling as `brand-hex.unit.spec.ts`: this walks the whole library
-    // source, and under `yarn test:unit` every package's workers share the disk.
-  }, 90_000);
+  });
 });
