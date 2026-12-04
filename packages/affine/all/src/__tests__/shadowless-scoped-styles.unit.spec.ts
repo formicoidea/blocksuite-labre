@@ -3,7 +3,11 @@ import { dirname, resolve } from 'node:path';
 
 import { describe, expect, test } from 'vitest';
 
-import { allSourceFiles, toRepoRelative } from './translations/source-files.js';
+import {
+  librarySources,
+  type SourceText,
+  toRepoRelative,
+} from './translations/source-files.js';
 
 /**
  * GUARD — the styles of a light-DOM element (`ShadowlessElement`) are scoped
@@ -77,10 +81,9 @@ function bareSelectors(source: string): string[] {
   return out;
 }
 
-function shadowlessStyleFiles(): string[] {
+function shadowlessStyleFiles(sources: readonly SourceText[]): string[] {
   const files = new Set<string>();
-  for (const file of allSourceFiles()) {
-    const source = readFileSync(file, 'utf8');
+  for (const { path: file, text: source } of sources) {
     if (!/extends\s[^{]*\bShadowlessElement\b/.test(source)) continue;
     files.add(file);
     for (const [, spec] of source.matchAll(
@@ -104,16 +107,21 @@ describe('light-DOM styles are scoped', () => {
     ).toEqual(['button:focus']);
   });
 
-  test('no ShadowlessElement styles a bare HTML element', () => {
-    const files = shadowlessStyleFiles();
+  test('no ShadowlessElement styles a bare HTML element', async () => {
+    const sources = await librarySources();
+    const texts = new Map(sources.map(({ path, text }) => [path, text]));
+    const files = shadowlessStyleFiles(sources);
     expect(files.length).toBeGreaterThan(20);
     const offenders: string[] = [];
     for (const file of files) {
-      let source: string;
-      try {
-        source = readFileSync(file, 'utf8');
-      } catch {
-        continue;
+      // A style module the walk skipped, or a specifier that names no file.
+      let source = texts.get(file);
+      if (source === undefined) {
+        try {
+          source = readFileSync(file, 'utf8');
+        } catch {
+          continue;
+        }
       }
       for (const selector of bareSelectors(source)) {
         offenders.push(`${toRepoRelative(file)}: ${selector}`);
@@ -124,5 +132,5 @@ describe('light-DOM styles are scoped', () => {
       'A light-DOM element styles every matching element of the host page. ' +
         "Prefix the selector with the element's own tag or class."
     ).toEqual([]);
-  }, 90_000);
+  });
 });

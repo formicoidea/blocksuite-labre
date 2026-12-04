@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
-
 import { describe, expect, test } from 'vitest';
 
-import { allSourceFiles, toRepoRelative } from './translations/source-files.js';
+import { librarySources, toRepoRelative } from './translations/source-files.js';
 
 /**
  * The brand-hex ratchet: no module of the library may spell the chrome accent
@@ -99,14 +97,14 @@ describe('brand hex guard', () => {
     expect(match(`rgb(30, 150, 200)`)).toHaveLength(0);
   });
 
-  test('no module spells the chrome accent out as a literal', () => {
-    const files = allSourceFiles();
+  test('no module spells the chrome accent out as a literal', async () => {
+    const files = await librarySources();
     expect(files.length).toBeGreaterThan(100);
 
     const offenders: string[] = [];
-    for (const file of files) {
-      const relative = toRepoRelative(file);
-      const hits = readFileSync(file, 'utf8').match(BRAND_HEX) ?? [];
+    for (const { path, text } of files) {
+      const relative = toRepoRelative(path);
+      const hits = text.match(BRAND_HEX) ?? [];
       const allowed = ALLOWED.get(relative) ?? 0;
       for (let i = allowed; i < hits.length; i++) {
         offenders.push(`${relative}: ${hits[i]}`);
@@ -122,9 +120,5 @@ describe('brand hex guard', () => {
         'Rule). A literal is only ever right where the value has to survive ' +
         'outside the editor; see `ALLOWED` in this spec.'
     ).toEqual([]);
-    // The 90s ceiling below is the one `literals.unit.spec.ts` uses, for the
-    // same reason: this walks the whole library source, and in the
-    // workspace-wide run every other package's workers compete for the disk
-    // (2.9s on its own, over 30s under `yarn test:unit`).
-  }, 90_000);
+  });
 });

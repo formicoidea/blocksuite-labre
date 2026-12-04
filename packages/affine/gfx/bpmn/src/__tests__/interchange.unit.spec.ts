@@ -10,10 +10,10 @@ import { Bound } from '@labre/global/gfx';
 import type { BlockStdScope } from '@labre/std';
 import type { GfxPrimitiveElementModel } from '@labre/std/gfx';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { exportBpmnXmlFile } from '../actions';
-import { exportBpmnXml } from '../export';
+import { type BpmnExportBoard, exportBpmnXml } from '../export';
 import { importBpmnXml } from '../import';
 import {
   BPMN_INTERCHANGE,
@@ -650,5 +650,100 @@ describe('a label moved by the user', () => {
 
     // And it stays there: the next export writes the very same file.
     expect(exportBpmnXml(boardFromProps(back))).toBe(first);
+  });
+});
+
+/**
+ * An arrow attached to a named node's GROUP is the node's flow (#776).
+ *
+ * A named event, gateway or data shape is three elements: the symbol, its
+ * `bpmn:label` and the native group binding them (R38). The group is what a
+ * user (or the workspace connector) can attach an arrow to; the export knew
+ * the binding for the NAME and not for the ENDS, so it found no node behind
+ * the group and dropped the flow as one the file cannot write. This would
+ * have caught that, and holds the limit: a group that binds no single node
+ * still names nothing.
+ */
+describe('an arrow attached to a named node', () => {
+  /** The `<bpmn:sequenceFlow …>` start tags the export wrote. */
+  const sequenceFlows = (text: string) =>
+    text.match(/<bpmn:sequenceFlow\b[^>]*>/g) ?? [];
+
+  it('is written between the nodes when both ends are their groups', () => {
+    const elements = [
+      ...fakeLabelledNode('ga', 'gatewayExclusive', [0, 0, 50, 50], 'Valid?'),
+      ...fakeLabelledNode('gb', 'gatewayExclusive', [200, 0, 50, 50], 'Paid?'),
+      fakeConnector('f', BPMN_ROLE.sequenceFlow, {
+        source: 'ga-group',
+        target: 'gb-group',
+      }),
+    ] as unknown as readonly GfxPrimitiveElementModel[];
+
+    const exported = runExport(elements, {});
+    const [flow, ...rest] = sequenceFlows(exported.text);
+    expect(rest).toEqual([]);
+    expect(flow).toContain('sourceRef="ga"');
+    expect(flow).toContain('targetRef="gb"');
+    expect(exported.warnings).toBeUndefined();
+  });
+
+  it('loops on its node when it runs from the group to its own node', () => {
+    // The same as an arrow drawn from the node back onto itself: one flow,
+    // both refs the node's.
+    const elements = [
+      ...fakeLabelledNode('ga', 'gatewayExclusive', [0, 0, 50, 50], 'Retry?'),
+      fakeConnector('loop', BPMN_ROLE.sequenceFlow, {
+        source: 'ga-group',
+        target: 'ga',
+      }),
+    ] as unknown as readonly GfxPrimitiveElementModel[];
+
+    const exported = runExport(elements, {});
+    const [flow] = sequenceFlows(exported.text);
+    expect(flow).toContain('sourceRef="ga"');
+    expect(flow).toContain('targetRef="ga"');
+    expect(exported.warnings).toBeUndefined();
+  });
+
+  it('stays left out when the group binds two nodes', () => {
+    // Two roled nodes in one group: the group is neither, so the arrow has
+    // no node to name and is reported, not guessed.
+    const a = fakeNode('a', 'task', [0, 0, 60, 40], 'A');
+    const b = fakeNode('b', 'task', [100, 0, 60, 40], 'B');
+    const label = fakeText('ab-label', 'Both', [0, 50, 120, 26]);
+    const elements = [
+      a,
+      b,
+      label,
+      fakeGroup('ab-group', [a.id, b.id, label.id]),
+      fakeNode('c', 'task', [300, 0, 60, 40], 'C'),
+      fakeConnector('f', BPMN_ROLE.sequenceFlow, {
+        source: 'ab-group',
+        target: 'c',
+      }),
+    ] as unknown as readonly GfxPrimitiveElementModel[];
+
+    expect(bpmnBoardFrom(elements).endAliases).toBeUndefined();
+    const exported = runExport(elements, {});
+    expect(sequenceFlows(exported.text)).toEqual([]);
+    expect(exported.warnings).toEqual([
+      expect.stringContaining('1 arrow(s) were left out'),
+    ]);
+  });
+
+  it('keeps the board shape a host built before the aliases', () => {
+    // The previous `BpmnExportBoard`, verbatim: `endAliases` is optional, so
+    // a host that builds a board by hand keeps compiling on a minor, and
+    // without it every end is read as given. `yarn build` typechecks this.
+    const before: BpmnExportBoard = {
+      pools: [],
+      nodes: [fakeNode('a', 'task', [0, 0, 60, 40], 'A')],
+      connectors: [],
+      labels: new Map([['a', 'A']]),
+      labelBounds: new Map([['a', { x: 0, y: 50, w: 60, h: 20 }]]),
+      leftOut: 0,
+    };
+    expectTypeOf(before).toMatchTypeOf<BpmnExportBoard>();
+    expect(exportBpmnXml(before)).toContain('name="A"');
   });
 });
