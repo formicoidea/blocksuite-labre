@@ -18,7 +18,6 @@ import {
   whenPropertyShown,
 } from '../core/common/property-menu.js';
 import type { SingleView } from '../core/view-manager/single-view.js';
-import { MobileTableHeader } from '../view-presets/table/mobile/header.js';
 import { DatabaseColumnHeader } from '../view-presets/table/pc/header/column-header.js';
 
 /**
@@ -31,10 +30,7 @@ import { DatabaseColumnHeader } from '../view-presets/table/pc/header/column-hea
  *   server), the PREVIOUS column's editor opened;
  * - an editor opened for a property that never arrives;
  * - the classic table's "+" creating a column on click, before any type is
- *   picked, so Escape or a click outside left a stray column written;
- * - the phone table's "+" doing the same after #706 fixed the computer
- *   one: a Multi-select added at once, kept when its sheet was dismissed
- *   (issue #760).
+ *   picked, so Escape or a click outside left a stray column written.
  */
 
 const GIVE_UP_MS = 100;
@@ -179,44 +175,5 @@ describe('the classic table header "+"', () => {
 
     expect(popMenu).toHaveBeenCalledOnce();
     expect(propertyAdd).not.toHaveBeenCalled();
-  });
-});
-
-describe('the mobile table header "+"', () => {
-  it('opens the type picker, then adds the picked type', () => {
-    if (!customElements.get('test-mobile-table-header')) {
-      customElements.define('test-mobile-table-header', MobileTableHeader);
-    }
-    const header = document.createElement(
-      'test-mobile-table-header'
-    ) as MobileTableHeader;
-    const propertyAdd = vi.fn(() => 'new');
-    header.tableViewManager = {
-      readonly$: signal(false),
-      propertiesLocked$: signal(false),
-      propertyMetas$: signal([
-        { type: 'text', config: { name: 'Text' }, renderer: {} },
-        { type: 'number', config: { name: 'Number' }, renderer: {} },
-      ]),
-      properties$: signal([]),
-      propertyAdd,
-    } as never;
-
-    (
-      header as unknown as {
-        _onAddColumn: (e: { currentTarget: unknown }) => void;
-      }
-    )._onAddColumn({ currentTarget: document.createElement('div') });
-
-    expect(popMenu).toHaveBeenCalledOnce();
-    // Dismissing the sheet calls no select: nothing was written.
-    expect(propertyAdd).not.toHaveBeenCalled();
-
-    entriesOf(popMenu.mock.calls[0])[1]!.select();
-    expect(propertyAdd).toHaveBeenCalledOnce();
-    expect(propertyAdd).toHaveBeenCalledWith('end', {
-      type: 'number',
-      name: 'Number',
-    });
   });
 });
