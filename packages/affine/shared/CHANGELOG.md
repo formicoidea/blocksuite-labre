@@ -1,5 +1,22 @@
 # @labre/affine-shared
 
+## 4.8.0
+
+### Minor Changes
+
+- 2564768: Hosts can add their own inline specs to rich text.
+
+  `HostInlineSpecExtension(name, provider => spec)` (`@labre/affine/std/inline`) registers an inline spec under `HostInlineSpecIdentifier`; the default inline manager, read by paragraphs, lists, callouts, tables and database cells, appends every host spec after its built-in list, so the host's attribute survives normalisation and its renderer is chosen. The built-in order is unchanged. `InlineManagerExtension` gains an optional `hostSpecs` flag (default `false`) for a manager of your own. `AffineTextAttributes` accepts `host-${string}` keys. Without a registered host spec, its inline degrades to the inserted plain text; keep the spec registered for as long as stored documents hold it (docs/integrate/04-host-seams.md).
+
+### Patch Changes
+
+- b687138: Copied text (`text/plain`) now writes inline atoms as words instead of blanks: an inline formula copies as its LaTeX, a doc reference as its title (and its link when the host sets a doc link base), and a host's own atom through its `InlineDeltaToPlainTextAdapterExtension`; a link still copies as its text alone. A whole table copies as its cells instead of nothing. Copying a range of table cells writes the same words, and its `text/html` part escapes the cells' text so it can no longer inject markup where it is pasted. The plain-text export of a doc reference with no doc link base now writes its title alone instead of "Title:". `createClipboardDeltaConverter` and `createPlainTextDeltaConverter` are exported from `@labre/affine-shared/adapters`, and a plain-text inline matcher now receives the provider as `toAST`'s third argument, as HTML matchers already do.
+- Updated dependencies [2564768]
+  - @labre/std@4.8.0
+  - @labre/affine-model@4.8.0
+  - @labre/global@4.8.0
+  - @labre/store@4.8.0
+
 ## 4.7.0
 
 ### Patch Changes
