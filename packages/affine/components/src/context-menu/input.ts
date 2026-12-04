@@ -4,6 +4,7 @@ import { cssVarV2 } from '@toeverything/theme/v2';
 import { css, html, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { type StyleInfo, styleMap } from '@labre/global/lit';
 
 import { MenuFocusable } from './focusable.js';
@@ -23,6 +24,8 @@ export type MenuInputData = {
    */
   onEnter?: (value: string) => boolean | void;
   disableAutoFocus?: boolean;
+  /** Names the field itself, for a host's end-to-end selectors. */
+  testId?: string;
 };
 
 export class MenuInput extends MenuFocusable {
@@ -137,6 +140,7 @@ export class MenuInput extends MenuFocusable {
       @paste="${this.stopPropagation}"
       @compositionend="${this.onCompositionEnd}"
       class="${classString}"
+      data-testid=${ifDefined(this.data.testId)}
       value="${this.data.initialValue ?? ''}"
       type="text"
     />`;
@@ -205,6 +209,7 @@ export class MobileMenuInput extends MenuFocusable {
       @paste="${this.stopPropagation}"
       @compositionend="${this.onCompositionEnd}"
       class="${classString}"
+      data-testid=${ifDefined(this.data.testId)}
       value="${this.data.initialValue ?? ''}"
       type="text"
     />`;
@@ -244,6 +249,7 @@ export const menuInputItems = {
       onEnter?: (value: string) => boolean | void;
       class?: string;
       style?: Readonly<StyleInfo>;
+      testId?: string;
     }) =>
     menu => {
       if (menu.showSearch$.value) {
@@ -257,6 +263,7 @@ export const menuInputItems = {
         onChange: config.onChange,
         onBlur: config.onBlur,
         onEnter: config.onEnter,
+        testId: config.testId,
       };
       const style = styleMap({
         display: 'flex',

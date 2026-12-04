@@ -47,4 +47,9 @@ describe('property menu input', () => {
     expect(config?.onComplete).toBeUndefined();
     expect(config?.initialValue).toBe('Old name');
   });
+
+  it("names the field for a host's end-to-end selectors (#760)", () => {
+    inputConfig(createProperty(vi.fn()));
+    expect(recordedInputConfigs.at(-1)?.testId).toBe('dv-property-name');
+  });
 });

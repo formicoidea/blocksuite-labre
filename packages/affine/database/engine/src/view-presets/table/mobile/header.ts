@@ -2,15 +2,22 @@ import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
 import { PlusIcon } from '@blocksuite/icons/lit';
 import { type BlockStdScope, ShadowlessElement, stdContext } from '@labre/std';
+import { popupTargetFromElement } from '@labre/affine-components/context-menu';
 import { consume } from '@lit/context';
 import { css, nothing, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { html } from 'lit/static-html.js';
 
-import { whenPropertyShown } from '../../../core/common/property-menu.js';
+import {
+  popNewPropertyMenu,
+  whenPropertyShown,
+} from '../../../core/common/property-menu.js';
 import { wordingOf } from '../../../core/utils/wording.js';
-import { DATA_VIEW_NEW_PROPERTY } from '../../../translations.js';
+import {
+  DATA_VIEW_NEW_PROPERTY,
+  DATA_VIEW_PROPERTY_TYPE,
+} from '../../../translations.js';
 import { cellDivider } from '../styles.js';
 import type { TableSingleView } from '../table-view-manager.js';
 import type { MobileTableColumnHeader } from './column-header.js';
@@ -37,25 +44,36 @@ export class MobileTableHeader extends SignalWatcher(
   accessor std!: BlockStdScope;
 
   /**
-   * "+" adds a property and opens ITS "Property settings" sheet. Up to 0.54
-   * the last header was looked up in the same tick, before the header had
-   * drawn the new column, so the sheet opened on the previous last property;
-   * up to 4.1 it waited one update only, too early for a host that applies
-   * the add asynchronously (whenPropertyShown).
+   * "+" opens the type picker first, as the computer header does (#706):
+   * on a phone `popMenu` draws it as a sheet, and dismissing the sheet
+   * creates nothing. Once a type is picked the property is added and ITS
+   * "Property settings" sheet opens, with the name field. Up to 4.7 the
+   * "+" added a Multi-select at once (#760); up to 0.54 the sheet opened on
+   * the previous last property, and up to 4.1 too early for a host that
+   * applies the add asynchronously (whenPropertyShown).
    */
-  private readonly _onAddColumn = () => {
+  private readonly _onAddColumn = (e: MouseEvent) => {
     if (this.readonly || this.tableViewManager.propertiesLocked$.value) return;
-    const id = this.tableViewManager.propertyAdd('end');
-    if (!id) return;
-    whenPropertyShown(this.tableViewManager, id, () => {
-      Array.from(
-        this.querySelectorAll<MobileTableColumnHeader>(
-          'mobile-table-column-header'
-        )
-      )
-        .find(header => header.column.id === id)
-        ?.editTitle();
-    });
+    const wording = wordingOf(this.std);
+    popNewPropertyMenu(
+      popupTargetFromElement(e.currentTarget as HTMLElement),
+      this.tableViewManager,
+      {
+        title: wording(DATA_VIEW_PROPERTY_TYPE),
+        wording,
+        onAdd: id => {
+          whenPropertyShown(this.tableViewManager, id, () => {
+            Array.from(
+              this.querySelectorAll<MobileTableColumnHeader>(
+                'mobile-table-column-header'
+              )
+            )
+              .find(header => header.column.id === id)
+              ?.editTitle();
+          });
+        },
+      }
+    );
   };
 
   private get readonly() {
