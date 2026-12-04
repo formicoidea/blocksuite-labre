@@ -128,11 +128,14 @@ function fakeStd(
   };
   const gfx = {
     selection: { selectedElements: pools },
-    // Every element WHOLLY inside the bound, as `strict: true` asks.
+    // Every element WHOLLY inside the bound when `strict`, every element it
+    // touches otherwise, as the grid answers.
     grid: {
-      search: (bound: Bound) =>
+      search: (bound: Bound, opts?: { strict?: boolean }) =>
         (options.elements ?? []).filter(element =>
-          bound.contains(Bound.deserialize(element.xywh))
+          opts?.strict
+            ? bound.contains(Bound.deserialize(element.xywh))
+            : bound.isOverlapWithBound(Bound.deserialize(element.xywh))
         ),
     },
     view: {
@@ -1155,6 +1158,40 @@ describe('removing a lane cuts nothing', () => {
     expect(pool.elementBound.h).toBe(300);
     expect(lockedInC.xywh).toBe(new Bound(100, 230, 60, 40).serialize());
     expect(laneIdOf(pool, lockedInC)).toBe('c');
+  });
+
+  it('counts a task overhanging the frame by its centre, as the audit does', () => {
+    // Centred in `b` on the pool's right edge, its box past it: still `b`'s.
+    const pool = placedPool(THREE(), tall);
+    const overhang = task('over', [500, 130, 120, 40]);
+    const below = task('below', [500, 230, 120, 40]);
+    expect(laneIdOf(pool, overhang)).toBe('b');
+    const { std } = fakeStd([pool], {
+      elements: [overhang, below],
+      focus: { pool: 'b' },
+    });
+
+    removeBpmnLane(std);
+
+    // `b` held the overhanging task, so it merged and nothing moved.
+    expect(pool.elementBound.h).toBe(300);
+    expect(laneIdOf(pool, overhang)).toBe('a');
+    expect(below.xywh).toBe(new Bound(500, 230, 120, 40).serialize());
+  });
+
+  it('lifts a task overhanging the frame in a lane below an empty one', () => {
+    const pool = placedPool(THREE(), tall);
+    const below = task('below', [500, 230, 120, 40]);
+    const { std } = fakeStd([pool], {
+      elements: [below],
+      focus: { pool: 'b' },
+    });
+
+    removeBpmnLane(std);
+
+    expect(pool.elementBound.h).toBe(200);
+    expect(below.xywh).toBe(new Bound(500, 130, 120, 40).serialize());
+    expect(laneIdOf(pool, below)).toBe('c');
   });
 
   it('drops a lane the paint already drops, and changes nothing else', () => {

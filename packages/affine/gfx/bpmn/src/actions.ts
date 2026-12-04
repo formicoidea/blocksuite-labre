@@ -448,16 +448,19 @@ export function removeBpmnLane(std: BlockStdScope): void {
       lanes,
     }).find(zone => zone.id === `${prefix}:${lanes[gone].id}`);
     // What is drawn in the pool, by the index of the lane its centre is in —
-    // read BEFORE the write, like the move.
-    const matter = lanePoolMatter(std, model).map(element => {
-      const bound = Bound.deserialize(element.xywh);
-      const lane = bpmnLaneOf(model, bound);
-      return {
-        element,
-        bound,
-        index: lane ? lanes.findIndex(entry => entry.id === lane.id) : -1,
-      };
-    });
+    // read BEFORE the write, like the move. By CENTRE, as `bpmnLaneOf` and the
+    // audit read it, so a task overhanging the frame's edge still counts.
+    const matter = lanePoolMatter(std, model, false)
+      .map(element => {
+        const bound = Bound.deserialize(element.xywh);
+        const lane = bpmnLaneOf(model, bound);
+        return {
+          element,
+          bound,
+          index: lane ? lanes.findIndex(entry => entry.id === lane.id) : -1,
+        };
+      })
+      .filter(entry => frame.containsPoint(entry.bound.center));
 
     // A lane the paint already drops (a size a peer wrote wrong) has no band
     // to take away: it goes, and nothing else changes.
@@ -465,11 +468,15 @@ export function removeBpmnLane(std: BlockStdScope): void {
       writeLanes(std, model, rest);
       continue;
     }
-    // Held: something in the lane itself, or a LOCKED artefact below it, which
-    // the shift would leave behind outside the shrunk pool.
+    // Held: something in the lane itself, or what the shift would leave
+    // behind below the band — a LOCKED artefact in a lane under it, or one in
+    // no lane at all (its centre on the participant band).
+    const bandTop = frame.y + plot.y0 + band.rect.y * plot.height;
     const held = matter.some(
       entry =>
-        entry.index === gone || (entry.index > gone && entry.element.isLocked())
+        entry.index === gone ||
+        (entry.index > gone && entry.element.isLocked()) ||
+        (entry.index === -1 && entry.bound.center[1] >= bandTop)
     );
     if (held) {
       const into = gone > 0 ? gone - 1 : 1;
@@ -508,14 +515,18 @@ export function removeBpmnLane(std: BlockStdScope): void {
 }
 
 /**
- * What a lane gesture carries: the artefacts wholly inside `pool`, without the
- * pool, the connectors (they follow their endpoints) and the groups and mind
- * maps (their bound derives from their children, which are moved on their
- * own).
+ * What a lane gesture carries: the artefacts on `pool` (wholly inside it when
+ * `strict`, touching it otherwise), without the pool, the connectors (they
+ * follow their endpoints) and the groups and mind maps (their bound derives
+ * from their children, which are moved on their own).
  */
-function lanePoolMatter(std: BlockStdScope, pool: BpmnPoolElementModel) {
+function lanePoolMatter(
+  std: BlockStdScope,
+  pool: BpmnPoolElementModel,
+  strict: boolean
+) {
   return gfxOf(std)
-    .grid.search(pool.elementBound, { strict: true })
+    .grid.search(pool.elementBound, { strict })
     .filter(
       element =>
         element !== pool &&
@@ -823,7 +834,7 @@ export function moveBpmnLane(
   // Membership BEFORE the write: once the array is reordered the bands are
   // where the lanes are going, and a centre would read the wrong lane.
   const moves: { id: string; xywh: string }[] = [];
-  for (const element of lanePoolMatter(std, pool)) {
+  for (const element of lanePoolMatter(std, pool, true)) {
     if (element.isLocked()) continue;
     const bound = Bound.deserialize(element.xywh);
     const lane = bpmnLaneOf(pool, bound);
