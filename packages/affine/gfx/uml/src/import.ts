@@ -4,6 +4,8 @@ import type {
 } from '@labre/affine-block-surface';
 import {
   connectorEndLabelBox,
+  DEFAULT_CONNECTOR_END_LABEL_DISTANCE,
+  TextAlign,
   UML_FRAME_BAND_HEIGHT,
   UML_LIFELINE_HEAD,
 } from '@labre/affine-model/headless';
@@ -12,11 +14,26 @@ import type {
   UmlFragmentOperator,
   UmlNodeKind,
 } from '@labre/affine-model';
-import { Bound, type IVec } from '@labre/global/gfx';
+import { Bound, type IVec, Vec, type XYWH } from '@labre/global/gfx';
 import type { ForeignInterchange } from '@labre/std/gfx';
 
-import type { UmlBox } from './component.js';
-import { UML_DIAGRAM_BOX, UML_FRAGMENT_BOX, UML_NODE_BOX } from './consts.js';
+import {
+  type UmlBox,
+  umlCompartmentBoxes,
+  umlStackHeight,
+  UML_TIER_LINE_HEIGHT,
+  UML_TIER_SIDE_INSET,
+  umlTierLineCount,
+  type UmlTierLines,
+  type UmlTierWrap,
+} from './component.js';
+import {
+  UML_BODY_FONT_SIZE,
+  UML_DIAGRAM_BOX,
+  UML_FRAGMENT_BOX,
+  UML_NAME_FONT_SIZE,
+  UML_NODE_BOX,
+} from './consts.js';
 import {
   type UmlAssociationEnd,
   formatActivityEdgeLabel,
@@ -39,7 +56,9 @@ import {
   umlArtefactElements,
   umlConnectorProps,
   umlFrameProps,
+  umlTextProps,
 } from './presets.js';
+import { UML_ROLE } from './roles.js';
 
 /**
  * The **one materializer** every UML importer ends on — a model in, the
@@ -278,9 +297,18 @@ export interface UmlLayoutNode {
  * (`model.ts`, `plantuml.ts`, `xmi.ts` all read it that way), so a layout that
  * placed a package's contents outside it would lose the nesting the file stated.
  *
- * Deterministic by construction: document order within a row, document order
- * inside a container, and no measurement that depends on anything but the sizes
- * handed in.
+ * ## Neighbours within a row
+ *
+ * A row is not read in document order but in RELATION order ({@link orderRow}):
+ * a straight line between two classes of one row crosses every class drawn
+ * between them, so `class Commande`, `class Client`, `class Ligne` with
+ * `Commande *-- Ligne` drew the composition through Client (recette of
+ * 2026-12-04). A row below the first is sorted under what it is related to
+ * above, then each class is followed by the ones it is related to.
+ *
+ * Deterministic by construction: relation order then document order within a
+ * row, document order inside a container, and no measurement that depends on
+ * anything but the sizes handed in.
  */
 export function umlInventLayout(
   nodes: readonly UmlLayoutNode[],
@@ -394,9 +422,27 @@ export function umlInventLayout(
   const levels = [...new Set(top.map(node => depth.get(node.id) ?? 0))].sort(
     (a, b) => a - b
   );
+  const linked = new Map<string, Set<string>>();
+  for (const { sourceId, targetId } of relations) {
+    if (sourceId === targetId) continue;
+    for (const [a, b] of [
+      [sourceId, targetId],
+      [targetId, sourceId],
+    ]) {
+      const set = linked.get(a);
+      if (set) set.add(b);
+      else linked.set(a, new Set([b]));
+    }
+  }
+  /** The centre of each node already placed in a row above. */
+  const placedAt = new Map<string, number>();
   let y = 0;
   for (const level of levels) {
-    const row = top.filter(node => (depth.get(node.id) ?? 0) === level);
+    const row = orderRow(
+      top.filter(node => (depth.get(node.id) ?? 0) === level),
+      linked,
+      placedAt
+    );
     let x = 0;
     let tallest: number = UML_IMPORT_SLOT.h;
     for (const node of row) {
@@ -405,12 +451,75 @@ export function umlInventLayout(
       // Centred in its slot, so a 16-unit port and a 220-unit cube in the same
       // row still line up on one axis.
       place(node, x + (cellW - size.w) / 2, y);
+      placedAt.set(node.id, x + cellW / 2);
       x += cellW + UML_IMPORT_GUTTER;
       tallest = Math.max(tallest, size.h);
     }
     y += tallest + UML_IMPORT_GUTTER;
   }
   return boxes;
+}
+
+/**
+ * The order one row of the layered layout is drawn in, so related classes are
+ * neighbours.
+ *
+ * Two passes, and nothing cleverer: sorted by the barycentre of what each node
+ * is related to in the rows above (a node related to nothing above keeps its
+ * document place, after the others), then walked so each node is followed by
+ * the not-yet-drawn nodes of its row it is related to. A chain of relations is
+ * then drawn as adjacent boxes, and no straight line between two of them
+ * crosses a third. A node related to three of its row still has one of them
+ * two places away; a layout library is the upgrade, and none is warranted for
+ * the sheets a `.puml` carries.
+ *
+ * Linear in the row and its relations, as every interchange reader must stay
+ * on a hostile file (`interchange-linear-time.unit.spec.ts`): each barycentre
+ * is computed once, and the walk looks only at a node's own neighbours.
+ */
+function orderRow(
+  row: readonly UmlLayoutNode[],
+  linked: ReadonlyMap<string, ReadonlySet<string>>,
+  placedAt: ReadonlyMap<string, number>
+): UmlLayoutNode[] {
+  const barycentre = new Map<string, number>();
+  for (const node of row) {
+    let sum = 0;
+    let count = 0;
+    for (const id of linked.get(node.id) ?? []) {
+      const x = placedAt.get(id);
+      if (x === undefined) continue;
+      sum += x;
+      count++;
+    }
+    barycentre.set(node.id, count > 0 ? sum / count : Infinity);
+  }
+  // `sort` is stable, so equal barycentres keep document order.
+  const sorted = [...row].sort((a, b) => {
+    const ba = barycentre.get(a.id)!;
+    const bb = barycentre.get(b.id)!;
+    return ba === bb ? 0 : ba < bb ? -1 : 1;
+  });
+  const rank = new Map(sorted.map((node, index) => [node.id, index]));
+  const drawn = new Set<string>();
+  const ordered: UmlLayoutNode[] = [];
+  for (const start of sorted) {
+    let next: UmlLayoutNode | undefined = start;
+    while (next && !drawn.has(next.id)) {
+      const last: UmlLayoutNode = next;
+      drawn.add(last.id);
+      ordered.push(last);
+      // The first not-yet-drawn neighbour of this row, in sorted order.
+      let best: number | undefined;
+      for (const id of linked.get(last.id) ?? []) {
+        const at = rank.get(id);
+        if (at === undefined || drawn.has(id)) continue;
+        if (best === undefined || at < best) best = at;
+      }
+      next = best === undefined ? undefined : sorted[best];
+    }
+  }
+  return ordered;
 }
 
 /* ── The words a tier carries ─────────────────────────────────────────── */
@@ -509,6 +618,8 @@ interface UmlDraft {
   operands?: UmlFragmentOperand[];
   /** The words of a node, by tier. `undefined` means "no such tier". */
   tiers?: { name: string; attributes?: string; operations?: string };
+  /** How many lines each tier holds, once {@link fitStack} has counted. */
+  lines?: UmlTierLines;
   size: { w: number; h: number };
   bounds?: UmlBox;
   /** Set when this glyph is drawn against another artefact, not beside it. */
@@ -1080,7 +1191,29 @@ export interface UmlMaterializeOptions {
    * checkable without one.
    */
   origin?: { x: number; y: number };
+  /**
+   * How the canvas renderer breaks one line of a tier, at a face and a width:
+   * `umlTierWrapper` (`node/tier-metrics.ts`, the renderer's own `wrapText`),
+   * which the editor's import commands pass. A class is then sized by what is
+   * PAINTED, exactly as the compartment watcher sizes it after an edit.
+   *
+   * Optional because this module is pure and runs where no canvas exists (a
+   * server, labre-mcp, a test): there a tier counts the file's own lines,
+   * which is what `umlTierLineCount` answers without a wrapper.
+   */
+  measure?: UmlTierMeasure;
 }
+
+/** A font face and a compartment width in, the renderer's line breaker out. */
+export type UmlTierMeasure = (
+  face: {
+    fontFamily?: string;
+    fontSize?: number;
+    fontStyle?: string;
+    fontWeight?: string;
+  },
+  width: number
+) => UmlTierWrap | undefined;
 
 export interface UmlMaterializeResult {
   elements: SerializedElementProps[];
@@ -1136,7 +1269,7 @@ export function umlElementsFromModel(
 
   for (const model of models) {
     const drafts = draftsOf(model);
-    const invented = placeDrafts(drafts, model, layout);
+    const invented = placeDrafts(drafts, model, layout, options.measure);
     if (invented > 0) {
       notes.push({
         kind: 'invented-layout',
@@ -1162,8 +1295,14 @@ export function umlElementsFromModel(
     // that keeps every artefact ATTRIBUTABLE: `umlModelFrom` reads membership as
     // a centre inside the frame's plot, so a sheet smaller than its own drawing
     // would export less than it shows.
+    //
+    // And no larger, since the recette of 2026-12-04: a sheet floored at the
+    // toolbar's 1400 × 900 held two classes in a mostly empty picture, and the
+    // host shrank it back after every import. The toolbar's size stays the
+    // size of a sheet with nothing on it. What is measured is what is
+    // PAINTED: a lifeline's head is wider than its spine.
     const drawn = drafts
-      .map(draft => draft.bounds)
+      .map(draft => paintedBox(draft))
       .filter((box): box is UmlBox => box !== undefined);
     const left =
       drawn.length > 0
@@ -1188,15 +1327,18 @@ export function umlElementsFromModel(
     const frame = {
       x: origin.x,
       y: frameTop,
-      w: Math.max(UML_DIAGRAM_BOX.w, right - left + UML_IMPORT_MARGIN * 2),
-      h: Math.max(
-        UML_DIAGRAM_BOX.h,
-        bottom -
-          top +
-          UML_FRAME_BAND_HEIGHT +
-          UML_IMPORT_CONTAINER_INSET +
-          UML_IMPORT_MARGIN
-      ),
+      w:
+        drawn.length > 0
+          ? right - left + UML_IMPORT_MARGIN * 2
+          : UML_DIAGRAM_BOX.w,
+      h:
+        drawn.length > 0
+          ? bottom -
+            top +
+            UML_FRAME_BAND_HEIGHT +
+            UML_IMPORT_CONTAINER_INSET +
+            UML_IMPORT_MARGIN
+          : UML_DIAGRAM_BOX.h,
     };
     // What moves the whole drawing onto the sheet: the plot origin is under the
     // heading band, never over it (`umlSheetOf`).
@@ -1276,7 +1418,8 @@ export function umlElementsFromModel(
         draft.kind!,
         placed,
         draft.tiers ?? { name: '' },
-        mint
+        mint,
+        draft.lines
       );
       if (!shape) continue;
       // An interface MARK answers for nothing: §10.4.4 draws it as the notation
@@ -1341,6 +1484,17 @@ export function umlElementsFromModel(
   return { elements, notes };
 }
 
+/**
+ * The box a draft is painted in: its bounds, widened to the head for a
+ * lifeline, whose element is the spine (`UML_LIFELINE_HEAD`).
+ */
+function paintedBox(draft: UmlDraft): UmlBox | undefined {
+  const box = draft.bounds;
+  if (!box || draft.kind !== 'lifeline') return box;
+  const overflow = Math.max(0, (UML_LIFELINE_HEAD.w - box.w) / 2);
+  return { ...box, x: box.x - overflow, w: box.w + overflow * 2 };
+}
+
 /* ── The two end labels a connector is created with (ADR 0020) ─────────── */
 
 /**
@@ -1352,6 +1506,16 @@ export function umlElementsFromModel(
  * they disagree.
  */
 const UML_END_LABEL_SIZE = { w: 60, h: 24 } as const;
+
+/** How far an end label's anchor walks per try while it overlaps a node. */
+const UML_END_LABEL_STEP = 4;
+
+/**
+ * How many tries the walk gets: 256 units along the line. The bound is what
+ * keeps a file with absurd coordinates (a line 1e300 long) from spinning the
+ * reader; past it the label stays where the last try put it.
+ */
+const UML_END_LABEL_TRIES = 64;
 
 /**
  * `sourceLabel` / `targetLabel` and their boxes, for a connector being created.
@@ -1365,20 +1529,27 @@ const UML_END_LABEL_SIZE = { w: 60, h: 24 } as const;
  * router — the element does not exist yet, so it has no path, and the path is
  * what an end label is positioned along.
  *
- * ## The approximation, and why it is honest
+ * ## The path, and why it is the router's
  *
- * The straight segment between the two node CENTRES, handed to the SAME
- * function the renderer and the editor anchor an end label with
- * ({@link connectorEndLabelBox}) — so an imported label starts exactly where a
+ * Every UML connector this materializer creates is `ConnectorMode.Straight`
+ * (see the call site's own note) with both ends attached at `[0.5, 0.5]`, so
+ * the path the router produces is the segment between the two node centres
+ * CLIPPED to the two boxes' perimeters (`_adjustCenterAnchorEndpoints`,
+ * `gfx/connector`). That clipped segment is handed to the SAME function the
+ * renderer and the editor anchor an end label with
+ * ({@link connectorEndLabelBox}), so an imported label starts exactly where a
  * label created by hand on the same line would.
  *
- * The segment is an approximation of the routed path and a close one: every UML
- * connector this materializer creates is `ConnectorMode.Straight` (see the call
- * site's own note) with both ends attached at `[0.5, 0.5]`, so the path the
- * router produces is that segment clipped to the two boxes' perimeters — the
- * same line, shorter at each end. The box therefore lands a little further in
- * from the endpoint than the router would put it, which §11.5.4 still calls
- * "near the end of the line", and which the first re-route corrects.
+ * Until the recette of 2026-12-04 the segment was not clipped: the "end" of the
+ * line was the node's centre, and every multiplicity was written inside its
+ * class.
+ *
+ * A line leaving a box OBLIQUELY through its top or bottom edge still has the
+ * box beside it for a while, and the label pushed off that side of the line
+ * can graze a corner. So the anchor walks further along the line, through the
+ * same function's `distance`, until the label clears both boxes, and stops at
+ * the middle of the line: two boxes that leave no room get the label the
+ * middle allows, which the author drags.
  *
  * No box is written when either node has no placed box — an end whose artefact
  * this sheet never drew. The label text is still written, but a label with no
@@ -1393,10 +1564,37 @@ function endLabelProps(
 ): Record<string, unknown> {
   if (!edge.sourceEnd && !edge.targetEnd) return {};
 
-  const centre = (box: UmlBox): IVec => [box.x + box.w / 2, box.y + box.h / 2];
-  const path = from && to ? [centre(from), centre(to)] : undefined;
-  const boxAt = (end: 'source' | 'target') =>
-    path ? connectorEndLabelBox(path, end, UML_END_LABEL_SIZE) : undefined;
+  const path =
+    from && to
+      ? [
+          perimeterToward(from, centreOf(to)),
+          perimeterToward(to, centreOf(from)),
+        ]
+      : undefined;
+  const half = path ? Vec.dist(path[0], path[1]) / 2 : 0;
+  const clear = (box: XYWH) =>
+    [from, to].every(
+      node =>
+        !node ||
+        box[0] >= node.x + node.w ||
+        node.x >= box[0] + box[2] ||
+        box[1] >= node.y + node.h ||
+        node.y >= box[1] + box[3]
+    );
+  const boxAt = (end: 'source' | 'target') => {
+    if (!path) return undefined;
+    let distance = DEFAULT_CONNECTOR_END_LABEL_DISTANCE;
+    let box = connectorEndLabelBox(path, end, UML_END_LABEL_SIZE, distance);
+    for (
+      let tries = 0;
+      tries < UML_END_LABEL_TRIES && !clear(box) && distance < half;
+      tries++
+    ) {
+      distance = Math.min(half, distance + UML_END_LABEL_STEP);
+      box = connectorEndLabelBox(path, end, UML_END_LABEL_SIZE, distance);
+    }
+    return box;
+  };
 
   const sourceBox = edge.sourceEnd ? boxAt('source') : undefined;
   const targetBox = edge.targetEnd ? boxAt('target') : undefined;
@@ -1406,6 +1604,25 @@ function endLabelProps(
     ...(edge.targetEnd ? { targetLabel: edge.targetEnd } : {}),
     ...(targetBox ? { targetLabelXYWH: targetBox } : {}),
   };
+}
+
+const centreOf = (box: UmlBox): IVec => [box.x + box.w / 2, box.y + box.h / 2];
+
+/**
+ * Where the line from `box`'s centre toward `point` leaves the box: the end a
+ * centre-anchored straight connector is drawn to on a rectangle. A point at the
+ * centre itself has no direction and answers the centre.
+ */
+function perimeterToward(box: UmlBox, point: IVec): IVec {
+  const [cx, cy] = centreOf(box);
+  const dx = point[0] - cx;
+  const dy = point[1] - cy;
+  const t = Math.min(
+    dx === 0 ? Infinity : box.w / 2 / Math.abs(dx),
+    dy === 0 ? Infinity : box.h / 2 / Math.abs(dy)
+  );
+  if (!Number.isFinite(t)) return [cx, cy];
+  return [cx + dx * t, cy + dy * t];
 }
 
 /** The foreign payload one element carries: its source id, and no more (D3). */
@@ -1419,6 +1636,87 @@ function payload(
 
 /** How far a lollipop or a socket sits from the box it names a contract of. */
 const UML_IMPORT_MARK_GAP = 12;
+
+/**
+ * Count a divided box's members and make it tall enough to hold them.
+ *
+ * A class read from a file is sized from its COMPARTMENTS, the way the
+ * compartment watcher sizes one an author typed into (`node/fit.ts`): the
+ * same painted line counts ({@link umlTierLineCount} with the renderer's
+ * wrapper, when the caller passed {@link UmlMaterializeOptions.measure}), the
+ * same stack ({@link umlStackHeight}), and the compartments then laid out for
+ * those counts. Until the recette of 2026-12-04 a draw.io class kept the file's
+ * height (86) and had its compartments laid out at the stencil's three
+ * attribute lines, so the operations were written below the box in a tier
+ * zero units tall.
+ *
+ * It grows and never shrinks, as the watcher does: a box the file drew taller
+ * was drawn taller for its operations. And a box whose STENCIL layout already
+ * holds every line is left to it, so a class with three attributes or fewer
+ * comes out exactly as the toolbar draws it (`toolbox.unit.spec.ts`); the
+ * counts are written only where the stencil would paint words through a
+ * separator.
+ *
+ * ponytail: with no `measure` (a headless caller, which has no canvas), a
+ * tier counts the file's own newlines, and a signature wider than its
+ * compartment comes out a line short until the first edit re-fits it.
+ * Upgrade path: a canvas-free text measurer in the headless graph.
+ */
+function fitStack(draft: UmlDraft, measure: UmlTierMeasure | undefined): void {
+  if (draft.element !== 'umlNode' || !draft.kind || !draft.tiers) return;
+  const box = draft.bounds ?? { x: 0, y: 0, ...draft.size };
+  // The faces the tiers are created with (`umlArtefactElements`), and the
+  // width they are wrapped at: the compartment's, as the watcher measures.
+  const width = box.w - box.w * UML_TIER_SIDE_INSET * 2;
+  const wrap = (role: string, fontSize: number, bold: boolean) =>
+    measure?.(
+      umlTextProps(role, box, {
+        fontSize,
+        align: TextAlign.Left,
+        bold,
+      }) as Parameters<UmlTierMeasure>[0],
+      width
+    );
+  const nameWrap = wrap(UML_ROLE.name, UML_NAME_FONT_SIZE, true);
+  const bodyWrap = wrap(UML_ROLE.attributes, UML_BODY_FONT_SIZE, false);
+  const { attributes, operations } = draft.tiers;
+  const lines: UmlTierLines = {
+    name: umlTierLineCount(draft.tiers.name, nameWrap),
+    ...(attributes === undefined
+      ? {}
+      : { attributes: umlTierLineCount(attributes, bodyWrap) }),
+    ...(operations === undefined
+      ? {}
+      : { operations: umlTierLineCount(operations, bodyWrap) }),
+  };
+  const stack = umlStackHeight(draft.kind, lines);
+  // A picture, not a divided box: nothing to count.
+  if (stack === null) return;
+  if (stencilHolds(draft.kind, box, lines)) return;
+  draft.lines = lines;
+  const grow = <T extends { h: number }>(b: T): T =>
+    b.h >= stack ? b : { ...b, h: Math.ceil(stack) };
+  draft.size = grow(draft.size);
+  if (draft.bounds) draft.bounds = grow(draft.bounds);
+}
+
+/** Whether the stencil's compartments, laid out in `box`, hold these lines. */
+function stencilHolds(
+  kind: UmlNodeKind,
+  box: UmlBox,
+  lines: UmlTierLines
+): boolean {
+  const tiers = umlCompartmentBoxes(kind, box.x, box.y, box.w, box.h);
+  const nameLine = UML_NAME_FONT_SIZE * UML_TIER_LINE_HEIGHT;
+  const bodyLine = UML_BODY_FONT_SIZE * UML_TIER_LINE_HEIGHT;
+  const holds = (tier: UmlBox | undefined, count = 1, line = bodyLine) =>
+    !tier || tier.h + 0.5 >= count * line;
+  return (
+    holds(tiers.name, lines.name, nameLine) &&
+    holds(tiers.attributes, lines.attributes) &&
+    holds(tiers.operations, lines.operations)
+  );
+}
 
 /**
  * Give every draft a box, and say how many of them Labre had to invent.
@@ -1436,7 +1734,8 @@ const UML_IMPORT_MARK_GAP = 12;
 function placeDrafts(
   drafts: UmlDraft[],
   model: UmlModel,
-  layout: UmlLayoutHints | undefined
+  layout: UmlLayoutHints | undefined,
+  measure: UmlTierMeasure | undefined
 ): number {
   const hinted = layout?.boxes;
   for (const draft of drafts) {
@@ -1449,6 +1748,7 @@ function placeDrafts(
         ? hinted[draft.sourceId]
         : undefined;
     if (hint) draft.bounds = hint;
+    fitStack(draft, measure);
   }
 
   const anchored = drafts.filter(
