@@ -53,7 +53,12 @@ import {
  * — answers truthfully, with own data properties shadowing the `@field()`
  * accessors so nothing reaches for a Y.Map that is not there.
  */
-function fakePool(id: string, lanes?: BpmnLane[], locked = false) {
+function fakePool(
+  id: string,
+  lanes?: BpmnLane[],
+  locked = false,
+  xywh: [number, number, number, number] = [0, 0, 560, 200]
+) {
   const pool = Object.create(BpmnPoolElementModel.prototype) as Record<
     string,
     unknown
@@ -62,6 +67,14 @@ function fakePool(id: string, lanes?: BpmnLane[], locked = false) {
   Object.defineProperties(pool, {
     id: { value: id, writable: true, enumerable: true },
     lanes: { value: lanes, writable: true, enumerable: true },
+    // The frame as the CRUD writes it, and the bound read back off it, so a
+    // gesture that resizes the pool is measured on the size it wrote.
+    xywh: {
+      value: new Bound(...xywh).serialize(),
+      writable: true,
+      enumerable: true,
+    },
+    elementBound: { get: () => Bound.deserialize(pool.xywh as string) },
     isLocked: { value: () => locked },
     clearField: {
       value: (prop: string) => {
@@ -115,11 +128,14 @@ function fakeStd(
   };
   const gfx = {
     selection: { selectedElements: pools },
-    // Every element WHOLLY inside the bound, as `strict: true` asks.
+    // Every element WHOLLY inside the bound when `strict`, every element it
+    // touches otherwise, as the grid answers.
     grid: {
-      search: (bound: Bound) =>
+      search: (bound: Bound, opts?: { strict?: boolean }) =>
         (options.elements ?? []).filter(element =>
-          bound.contains(Bound.deserialize(element.xywh))
+          opts?.strict
+            ? bound.contains(Bound.deserialize(element.xywh))
+            : bound.isOverlapWithBound(Bound.deserialize(element.xywh))
         ),
     },
     view: {
@@ -775,11 +791,14 @@ function placedPool(
   lanes: BpmnLane[],
   options: { locked?: boolean; xywh?: [number, number, number, number] } = {}
 ) {
-  const { model } = fakePool('pool', lanes, options.locked === true);
-  const xywh = options.xywh ?? [0, 0, 560, 200];
+  const { model } = fakePool(
+    'pool',
+    lanes,
+    options.locked === true,
+    options.xywh
+  );
   Object.defineProperties(model, {
-    elementBound: { get: () => new Bound(...xywh) },
-    deserializedXYWH: { value: xywh },
+    deserializedXYWH: { get: () => model.elementBound.toXYWH() },
   });
   return model;
 }
@@ -985,5 +1004,223 @@ describe('the focused lane', () => {
     }
     expect(up.telemetry?.element).toBe('pool:lane-move-up');
     expect(down.telemetry?.element).toBe('pool:lane-move-down');
+  });
+});
+
+/* ── Adding and removing keep every lane its height ─────────────────── */
+
+/**
+ * Why these specs exist: adding a lane shared the pool's height out again, so
+ * every lane shrank (recette 2026-12-04: three lanes of 66 units, a 108-unit
+ * task taller than its lane), and removing one handed its height to all the
+ * others, so every boundary moved and crossed what was drawn. These pin that a
+ * lane gesture moves no boundary through an artefact: the pool grows by one
+ * lane on an add; an empty lane takes its band away and what is below moves
+ * up; a lane that still holds something merges into its neighbour.
+ */
+
+/** Each lane's band height on the canvas, top to bottom. */
+const bandHeights = (pool: BpmnPoolElementModel) => {
+  const frame = pool.elementBound;
+  const plot = backgroundPlot(BPMN_POOL_BACKGROUND, frame.w, frame.h);
+  return backgroundInstanceZones(BPMN_POOL_BACKGROUND, {
+    lanes: bpmnLanesOf(pool),
+  }).map(zone => zone.rect.h * plot.height);
+};
+
+describe('adding a lane grows the pool by one lane', () => {
+  it('keeps the first lane the whole pool, at the pool’s size', () => {
+    const pool = placedPool([]);
+    const { std, updates } = fakeStd([pool]);
+
+    addBpmnLane(std);
+
+    expect(pool.elementBound.serialize()).toBe(
+      new Bound(0, 0, 560, 200).serialize()
+    );
+    expect(updates.every(update => update.props.xywh === undefined)).toBe(true);
+  });
+
+  it('keeps every lane already there its height', () => {
+    const pool = placedPool([
+      { id: 'a', size: 1 },
+      { id: 'b', size: 3 },
+    ]);
+    const inB = task('t', [100, 80, 180, 108]);
+    const { std } = fakeStd([pool], { elements: [inB] });
+
+    addBpmnLane(std);
+
+    // 50 and 150 before, 50 and 150 after, and the newcomer the average.
+    expect(bandHeights(pool)).toEqual([50, 150, 100]);
+    expect(pool.elementBound.serialize()).toBe(
+      new Bound(0, 0, 560, 300).serialize()
+    );
+    expect(laneIdOf(pool, inB)).toBe('b');
+  });
+
+  it('writes the lanes and the frame as ONE undo step', () => {
+    const pool = placedPool([{ id: 'a', size: 1 }]);
+    const { std, captures, transacts } = fakeStd([pool]);
+
+    addBpmnLane(std);
+
+    expect(captures()).toBe(1);
+    expect(transacts()).toBe(1);
+  });
+});
+
+describe('removing a lane cuts nothing', () => {
+  // Three lanes of 100 in a 300-unit pool: a 0–100, b 100–200, c 200–300.
+  const THREE = (): BpmnLane[] => [
+    { id: 'a', size: 1 },
+    { id: 'b', size: 1 },
+    { id: 'c', size: 1 },
+  ];
+  const tall = { xywh: [0, 0, 560, 300] as [number, number, number, number] };
+
+  it('takes an empty lane’s band away, and lifts what is below it', () => {
+    const pool = placedPool(THREE(), tall);
+    const inA = task('ta', [100, 20, 60, 40]);
+    const inC = task('tc', [100, 230, 60, 40]);
+    const { std, captures, transacts } = fakeStd([pool], {
+      elements: [inA, inC],
+      focus: { pool: 'b' },
+    });
+
+    removeBpmnLane(std);
+
+    expect(bpmnLanesOf(pool).map(lane => lane.id)).toEqual(['a', 'c']);
+    expect(pool.elementBound.serialize()).toBe(
+      new Bound(0, 0, 560, 200).serialize()
+    );
+    expect(bandHeights(pool)).toEqual([100, 100]);
+    expect(inA.xywh).toBe(new Bound(100, 20, 60, 40).serialize());
+    expect(inC.xywh).toBe(new Bound(100, 130, 60, 40).serialize());
+    expect(laneIdOf(pool, inC)).toBe('c');
+    expect(captures()).toBe(1);
+    expect(transacts()).toBe(1);
+  });
+
+  it('merges a lane that holds something into the lane above', () => {
+    const pool = placedPool(THREE(), tall);
+    const inB = task('tb', [100, 130, 60, 40]);
+    const inC = task('tc', [100, 230, 60, 40]);
+    const { std } = fakeStd([pool], {
+      elements: [inB, inC],
+      focus: { pool: 'b' },
+    });
+
+    removeBpmnLane(std);
+
+    // Nothing moved, the pool kept its size, and the boundary that was not
+    // removed is where it was.
+    expect(sizes(pool)).toEqual([2, 1]);
+    expect(pool.elementBound.serialize()).toBe(
+      new Bound(0, 0, 560, 300).serialize()
+    );
+    expect(bandHeights(pool)).toEqual([200, 100]);
+    expect(inB.xywh).toBe(new Bound(100, 130, 60, 40).serialize());
+    expect(laneIdOf(pool, inB)).toBe('a');
+    expect(laneIdOf(pool, inC)).toBe('c');
+  });
+
+  it('merges the FIRST lane, when it holds something, into the one below', () => {
+    const pool = placedPool(THREE(), tall);
+    const inA = task('ta', [100, 20, 60, 40]);
+    const { std } = fakeStd([pool], { elements: [inA], focus: { pool: 'a' } });
+
+    removeBpmnLane(std);
+
+    expect(bpmnLanesOf(pool)).toEqual([
+      { id: 'b', size: 2 },
+      { id: 'c', size: 1 },
+    ]);
+    expect(laneIdOf(pool, inA)).toBe('b');
+  });
+
+  it('merges instead when a LOCKED artefact sits below, which the shift would strand', () => {
+    // An empty lane above a locked task: shrinking the pool would leave the
+    // task, which never moves, below the frame and in no lane.
+    const pool = placedPool(THREE(), tall);
+    const lockedInC = {
+      ...task('lock', [100, 230, 60, 40]),
+      isLocked: () => true,
+    };
+    const { std } = fakeStd([pool], {
+      elements: [lockedInC],
+      focus: { pool: 'b' },
+    });
+
+    removeBpmnLane(std);
+
+    expect(sizes(pool)).toEqual([2, 1]);
+    expect(pool.elementBound.h).toBe(300);
+    expect(lockedInC.xywh).toBe(new Bound(100, 230, 60, 40).serialize());
+    expect(laneIdOf(pool, lockedInC)).toBe('c');
+  });
+
+  it('counts a task overhanging the frame by its centre, as the audit does', () => {
+    // Centred in `b` on the pool's right edge, its box past it: still `b`'s.
+    const pool = placedPool(THREE(), tall);
+    const overhang = task('over', [500, 130, 120, 40]);
+    const below = task('below', [500, 230, 120, 40]);
+    expect(laneIdOf(pool, overhang)).toBe('b');
+    const { std } = fakeStd([pool], {
+      elements: [overhang, below],
+      focus: { pool: 'b' },
+    });
+
+    removeBpmnLane(std);
+
+    // `b` held the overhanging task, so it merged and nothing moved.
+    expect(pool.elementBound.h).toBe(300);
+    expect(laneIdOf(pool, overhang)).toBe('a');
+    expect(below.xywh).toBe(new Bound(500, 230, 120, 40).serialize());
+  });
+
+  it('leaves what encloses the pool alone, and still takes an empty lane away', () => {
+    // A frame drawn around the pool, its centre in `b`: in no lane.
+    const pool = placedPool(THREE(), tall);
+    const around = task('around', [-50, -50, 660, 400]);
+    const { std } = fakeStd([pool], {
+      elements: [around],
+      focus: { pool: 'b' },
+    });
+
+    removeBpmnLane(std);
+
+    expect(bpmnLanesOf(pool).map(lane => lane.id)).toEqual(['a', 'c']);
+    expect(pool.elementBound.h).toBe(200);
+    expect(around.xywh).toBe(new Bound(-50, -50, 660, 400).serialize());
+  });
+
+  it('lifts a task overhanging the frame in a lane below an empty one', () => {
+    const pool = placedPool(THREE(), tall);
+    const below = task('below', [500, 230, 120, 40]);
+    const { std } = fakeStd([pool], {
+      elements: [below],
+      focus: { pool: 'b' },
+    });
+
+    removeBpmnLane(std);
+
+    expect(pool.elementBound.h).toBe(200);
+    expect(below.xywh).toBe(new Bound(500, 130, 120, 40).serialize());
+    expect(laneIdOf(pool, below)).toBe('c');
+  });
+
+  it('drops a lane the paint already drops, and changes nothing else', () => {
+    // A size a peer wrote wrong: the lane has no band, so there is nothing to
+    // take away and nothing to hand a neighbour.
+    const pool = placedPool([...THREE(), { id: 'bad', size: -1 }], tall);
+    const inC = task('tc', [100, 230, 60, 40]);
+    const { std } = fakeStd([pool], { elements: [inC] });
+
+    removeBpmnLane(std);
+
+    expect(bpmnLanesOf(pool)).toEqual(THREE());
+    expect(pool.elementBound.h).toBe(300);
+    expect(inC.xywh).toBe(new Bound(100, 230, 60, 40).serialize());
   });
 });
