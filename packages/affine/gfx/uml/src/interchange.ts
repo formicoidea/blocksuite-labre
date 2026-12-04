@@ -430,13 +430,8 @@ export const UML_DRAWIO_IMPORT: InterchangeImportCapability = {
   run: runUmlDrawioImport(),
 };
 
-/**
- * Everything UML registers, in one list the view extension can hand over.
- *
- * Sorted by capability id, which is the order `interchangeCapabilities` answers
- * in anyway — so a menu built from this list and a menu built from the registry
- * cannot come out in two different orders.
- */
+export type { UmlTierMeasure } from './import.js';
+
 /**
  * The three UML readers, sizing each class by what the canvas will PAINT:
  * the same capabilities (ids, formats, reports), their runs given the
@@ -452,6 +447,13 @@ export function umlMeasuredImports(measure: UmlTierMeasure) {
   } satisfies Record<string, InterchangeImportCapability>;
 }
 
+/**
+ * Everything UML registers, in one list the view extension can hand over.
+ *
+ * Sorted by capability id, which is the order `interchangeCapabilities` answers
+ * in anyway — so a menu built from this list and a menu built from the registry
+ * cannot come out in two different orders.
+ */
 export const UML_INTERCHANGE: readonly InterchangeCapability[] = [
   UML_DRAWIO_IMPORT,
   UML_PLANTUML_EXPORT,
