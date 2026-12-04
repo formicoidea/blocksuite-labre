@@ -1,5 +1,19 @@
 # @labre/affine-widget-thread-marks
 
+## 4.7.0
+
+### Patch Changes
+
+- Updated dependencies [14247c0]
+- Updated dependencies [5da6a9c]
+  - @labre/affine-block-surface@4.7.0
+  - @labre/affine-widget-edgeless-toolbar@4.7.0
+  - @labre/affine-shared@4.7.0
+  - @labre/affine-ext-loader@4.7.0
+  - @labre/global@4.7.0
+  - @labre/std@4.7.0
+  - @labre/store@4.7.0
+
 ## 4.6.1
 
 ### Patch Changes
