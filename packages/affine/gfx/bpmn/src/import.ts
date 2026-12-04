@@ -1066,7 +1066,7 @@ function seatInLanes(
   const heights = bands.map((band, i) => {
     const share = (frame.h * band.lane.size) / total;
     if (!grows) return share;
-    const need = (rows[i] ?? []).reduce(
+    const need = rows[i].reduce(
       (most, node) => Math.max(most, 2 * (below(node) + MINTED_POOL_PADDING)),
       0
     );
@@ -1091,8 +1091,8 @@ function seatInLanes(
 
   let right = frame.x + frame.w - MINTED_POOL_PADDING;
   rows.forEach((row, i) => {
-    const top = tops[i] ?? frame.y;
-    const height = heights[i] ?? 0;
+    const top = tops[i];
+    const height = heights[i];
     const centre = top + height / 2;
     // After the last node already in the band: the row continues.
     let cursor = placedNodes
@@ -1139,7 +1139,7 @@ function seatInLanes(
 
   if (!grows) return;
   bands.forEach((band, i) => {
-    band.lane.size = heights[i] ?? band.lane.size;
+    band.lane.size = heights[i];
   });
   pool.props.xywh = new Bound(
     frame.x,

@@ -417,7 +417,8 @@ export function addBpmnLane(std: BlockStdScope): void {
  *
  * The pool's only lane goes alone and the pool keeps its size, back to its
  * bytes before the first lane. One capture for the gesture, one transaction per
- * pool. A locked artefact counts as held, and is never moved.
+ * pool. A locked artefact is never moved: one in the removed lane, or in a
+ * lane below it, makes the lane held, so the merge applies.
  */
 export function removeBpmnLane(std: BlockStdScope): void {
   const pools = bpmnPoolsForLaneEdit(std);
@@ -458,7 +459,19 @@ export function removeBpmnLane(std: BlockStdScope): void {
       };
     });
 
-    if (!band || matter.some(entry => entry.index === gone)) {
+    // A lane the paint already drops (a size a peer wrote wrong) has no band
+    // to take away: it goes, and nothing else changes.
+    if (!band) {
+      writeLanes(std, model, rest);
+      continue;
+    }
+    // Held: something in the lane itself, or a LOCKED artefact below it, which
+    // the shift would leave behind outside the shrunk pool.
+    const held = matter.some(
+      entry =>
+        entry.index === gone || (entry.index > gone && entry.element.isLocked())
+    );
+    if (held) {
       const into = gone > 0 ? gone - 1 : 1;
       writeLanes(
         std,
@@ -485,7 +498,7 @@ export function removeBpmnLane(std: BlockStdScope): void {
         ).serialize(),
       });
       for (const { element, bound, index } of matter) {
-        if (index <= gone || element.isLocked()) continue;
+        if (index <= gone) continue;
         crud.updateElement(element.id, {
           xywh: bound.moveDelta(0, -height).serialize(),
         });

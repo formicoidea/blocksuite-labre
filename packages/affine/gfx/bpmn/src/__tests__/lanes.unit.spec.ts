@@ -1136,7 +1136,9 @@ describe('removing a lane cuts nothing', () => {
     expect(laneIdOf(pool, inA)).toBe('b');
   });
 
-  it('counts a locked artefact as held, and never moves one', () => {
+  it('merges instead when a LOCKED artefact sits below, which the shift would strand', () => {
+    // An empty lane above a locked task: shrinking the pool would leave the
+    // task, which never moves, below the frame and in no lane.
     const pool = placedPool(THREE(), tall);
     const lockedInC = {
       ...task('lock', [100, 230, 60, 40]),
@@ -1149,8 +1151,23 @@ describe('removing a lane cuts nothing', () => {
 
     removeBpmnLane(std);
 
-    // `b` was empty, so its band went, and the locked task stayed put.
-    expect(pool.elementBound.h).toBe(200);
+    expect(sizes(pool)).toEqual([2, 1]);
+    expect(pool.elementBound.h).toBe(300);
     expect(lockedInC.xywh).toBe(new Bound(100, 230, 60, 40).serialize());
+    expect(laneIdOf(pool, lockedInC)).toBe('c');
+  });
+
+  it('drops a lane the paint already drops, and changes nothing else', () => {
+    // A size a peer wrote wrong: the lane has no band, so there is nothing to
+    // take away and nothing to hand a neighbour.
+    const pool = placedPool([...THREE(), { id: 'bad', size: -1 }], tall);
+    const inC = task('tc', [100, 230, 60, 40]);
+    const { std } = fakeStd([pool], { elements: [inC] });
+
+    removeBpmnLane(std);
+
+    expect(bpmnLanesOf(pool)).toEqual(THREE());
+    expect(pool.elementBound.h).toBe(300);
+    expect(inC.xywh).toBe(new Bound(100, 230, 60, 40).serialize());
   });
 });
