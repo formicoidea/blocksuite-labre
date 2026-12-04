@@ -67,7 +67,9 @@ import {
  * apart is not guessed. A double circle is two events. A curved flow is read
  * from its two ends. A name is what the sketch wrote, joined line by line;
  * a text near two nodes goes to the closest. A rounded rectangle that was a
- * comment is a task. A picture with more than 500 outlines, or 2 000 strokes
+ * comment is a task. A `matrix(…)` transform is ignored, as the shared walk
+ * ignores it: an SVG exported by bpmn.io, which places every shape that
+ * way, is not a sketch this reads well. A picture with more than 500 outlines, or 2 000 strokes
  * and texts, is not recognised at all: it is the shared sketch, whole.
  *
  * **Everything else is the sketch's.** What the recogniser did not consume is
@@ -176,7 +178,8 @@ export function importBpmnSvg(
     ? scaled(drawn.pool, scale)
     : poolAround([...nodeBoxes.values(), ...lanes.map(lane => lane.box)]);
 
-  const poolName = drawn.title ?? drawn.poolName;
+  // The caller's name (the file's) only when the drawing names nothing.
+  const poolName = drawn.title ?? drawn.poolName ?? context.name;
   const xml = processXml(drawn, kinds, nodeBoxes, lanes, pool, poolName);
   const read = importBpmnXml(xml);
   const native = asPicture(read.elements);

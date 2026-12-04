@@ -1360,6 +1360,33 @@ export function svgPathPoints(d: string): number[][][] {
   return samplePath(d, new SvgSketchNotebook());
 }
 
+/** Containers whose children are templates or clips, never drawn in place. */
+const NOT_DRAWN_IN_PLACE = new Set([
+  'defs',
+  'marker',
+  'clippath',
+  'mask',
+  'symbol',
+  'pattern',
+]);
+
+/**
+ * Whether the walk would draw this element: it is not inside a template or a
+ * clip (`<defs>`, `<marker>`, `<clipPath>`…), and neither it nor an ancestor
+ * is `display:none` or `visibility:hidden`. A recogniser that picks shapes
+ * with `querySelectorAll` asks this first, so a marker's circle is not an
+ * event and a hidden measuring text is not a name. In silence: the walk says
+ * once what it skipped.
+ */
+export function svgIsDrawn(element: XmlElement): boolean {
+  const quiet = new SvgSketchNotebook();
+  for (let at: XmlElement | null = element; at; at = at.parentElement) {
+    if (NOT_DRAWN_IN_PLACE.has(at.localName.toLowerCase())) return false;
+    if (isHidden(at, quiet)) return false;
+  }
+  return true;
+}
+
 /* ── The capability's function ────────────────────────────────────────── */
 
 /**

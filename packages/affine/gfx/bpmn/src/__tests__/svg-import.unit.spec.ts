@@ -138,6 +138,40 @@ describe('a BPMN sketch is read as a process', () => {
     ).toBe(true);
   });
 
+  it('names an untitled pool after the file the caller read it from', () => {
+    const named = importBpmnSvg(
+      SKETCH.replace('<title>Order handling</title>', ''),
+      { name: 'orders.svg' }
+    );
+    const [pool] = ofType(named, 'bpmnPool');
+    expect(pool.name).toBe('orders.svg');
+    expect(
+      named.report.notes.some(
+        note => note.messageKey === 'com.labre.bpmn.import.svg.remark.untitled'
+      )
+    ).toBe(false);
+  });
+
+  it('reads only what is drawn: no event out of a marker, no hidden name', () => {
+    // bpmn.io's message-flow start marker is a circle inside `<defs>`; a
+    // measuring text is `display:none`. Neither draws where it is written.
+    const withScaffolding = SKETCH.replace(
+      '</svg>',
+      `<defs><marker id="m"><circle cx="5" cy="5" r="4"/></marker></defs>
+       <text x="700" y="300" display="none">Measure me</text></svg>`
+    );
+    const read = importBpmnSvg(withScaffolding);
+    const plain = importBpmnSvg(SKETCH);
+    const kinds = (result: ReturnType<typeof importBpmnSvg>) =>
+      result.elements
+        .map(
+          props =>
+            `${String(props.type)}:${String(props.kind ?? props.shapeType ?? '')}`
+        )
+        .sort();
+    expect(kinds(read)).toEqual(kinds(plain));
+  });
+
   it('draws a pool around a sketch that drew none', () => {
     const bare = importBpmnSvg(
       `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><title>Bare</title>

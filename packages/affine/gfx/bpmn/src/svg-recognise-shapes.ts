@@ -1,6 +1,7 @@
 import type { XmlElement } from '@labre/affine-block-surface/interchange';
 import {
   svgFrameOf,
+  svgIsDrawn,
   svgPathPoints,
   svgTextAnchorOf,
 } from '@labre/affine-block-surface/interchange';
@@ -275,19 +276,19 @@ export function recogniseBpmnShapes(
   const mint = () => `n${nodes.length + 1}`;
   const sharp: { element: XmlElement; box: SketchBox }[] = [];
 
-  const outlines = Array.from(
-    root.querySelectorAll('rect, circle, ellipse, polygon')
-  );
-  const strokes = Array.from(
-    root.querySelectorAll('line, polyline, path, polygon')
-  );
-  const texts = Array.from(root.querySelectorAll('text'));
+  const allOutlines = root.querySelectorAll('rect, circle, ellipse, polygon');
+  const allStrokes = root.querySelectorAll('line, polyline, path, polygon');
+  const allTexts = root.querySelectorAll('text');
   if (
-    outlines.length > MAX_OUTLINES ||
-    strokes.length + texts.length > MAX_MARKS
+    allOutlines.length > MAX_OUTLINES ||
+    allStrokes.length + allTexts.length > MAX_MARKS
   ) {
     return undefined;
   }
+  // Only what the walk would draw: a marker's circle is not an event.
+  const outlines = Array.from(allOutlines).filter(svgIsDrawn);
+  const strokes = Array.from(allStrokes).filter(svgIsDrawn);
+  const texts = Array.from(allTexts).filter(svgIsDrawn);
 
   for (const element of outlines) {
     const name = element.localName;
