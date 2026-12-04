@@ -5,6 +5,7 @@ import type {
 import {
   connectorEndLabelBox,
   DEFAULT_CONNECTOR_END_LABEL_DISTANCE,
+  TextAlign,
   UML_FRAME_BAND_HEIGHT,
   UML_LIFELINE_HEAD,
 } from '@labre/affine-model/headless';
@@ -21,8 +22,10 @@ import {
   umlCompartmentBoxes,
   umlStackHeight,
   UML_TIER_LINE_HEIGHT,
+  UML_TIER_SIDE_INSET,
   umlTierLineCount,
   type UmlTierLines,
+  type UmlTierWrap,
 } from './component.js';
 import {
   UML_BODY_FONT_SIZE,
@@ -53,7 +56,9 @@ import {
   umlArtefactElements,
   umlConnectorProps,
   umlFrameProps,
+  umlTextProps,
 } from './presets.js';
+import { UML_ROLE } from './roles.js';
 
 /**
  * The **one materializer** every UML importer ends on — a model in, the
@@ -467,34 +472,51 @@ export function umlInventLayout(
  * crosses a third. A node related to three of its row still has one of them
  * two places away; a layout library is the upgrade, and none is warranted for
  * the sheets a `.puml` carries.
+ *
+ * Linear in the row and its relations, as every interchange reader must stay
+ * on a hostile file (`interchange-linear-time.unit.spec.ts`): each barycentre
+ * is computed once, and the walk looks only at a node's own neighbours.
  */
 function orderRow(
   row: readonly UmlLayoutNode[],
   linked: ReadonlyMap<string, ReadonlySet<string>>,
   placedAt: ReadonlyMap<string, number>
 ): UmlLayoutNode[] {
-  const barycentre = (node: UmlLayoutNode): number => {
-    const xs = [...(linked.get(node.id) ?? [])]
-      .map(id => placedAt.get(id))
-      .filter((x): x is number => x !== undefined);
-    return xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : Infinity;
-  };
+  const barycentre = new Map<string, number>();
+  for (const node of row) {
+    let sum = 0;
+    let count = 0;
+    for (const id of linked.get(node.id) ?? []) {
+      const x = placedAt.get(id);
+      if (x === undefined) continue;
+      sum += x;
+      count++;
+    }
+    barycentre.set(node.id, count > 0 ? sum / count : Infinity);
+  }
   // `sort` is stable, so equal barycentres keep document order.
-  const rest = [...row].sort((a, b) => {
-    const ba = barycentre(a);
-    const bb = barycentre(b);
+  const sorted = [...row].sort((a, b) => {
+    const ba = barycentre.get(a.id)!;
+    const bb = barycentre.get(b.id)!;
     return ba === bb ? 0 : ba < bb ? -1 : 1;
   });
+  const rank = new Map(sorted.map((node, index) => [node.id, index]));
+  const drawn = new Set<string>();
   const ordered: UmlLayoutNode[] = [];
-  while (rest.length > 0) {
-    let last = rest.shift()!;
-    ordered.push(last);
-    for (;;) {
-      const near = linked.get(last.id);
-      const index = near ? rest.findIndex(node => near.has(node.id)) : -1;
-      if (index < 0) break;
-      last = rest.splice(index, 1)[0];
+  for (const start of sorted) {
+    let next: UmlLayoutNode | undefined = start;
+    while (next && !drawn.has(next.id)) {
+      const last: UmlLayoutNode = next;
+      drawn.add(last.id);
       ordered.push(last);
+      // The first not-yet-drawn neighbour of this row, in sorted order.
+      let best: number | undefined;
+      for (const id of linked.get(last.id) ?? []) {
+        const at = rank.get(id);
+        if (at === undefined || drawn.has(id)) continue;
+        if (best === undefined || at < best) best = at;
+      }
+      next = best === undefined ? undefined : sorted[best];
     }
   }
   return ordered;
@@ -1169,7 +1191,29 @@ export interface UmlMaterializeOptions {
    * checkable without one.
    */
   origin?: { x: number; y: number };
+  /**
+   * How the canvas renderer breaks one line of a tier, at a face and a width:
+   * `umlTierWrapper` (`node/tier-metrics.ts`, the renderer's own `wrapText`),
+   * which the editor's import commands pass. A class is then sized by what is
+   * PAINTED, exactly as the compartment watcher sizes it after an edit.
+   *
+   * Optional because this module is pure and runs where no canvas exists (a
+   * server, labre-mcp, a test): there a tier counts the file's own lines,
+   * which is what `umlTierLineCount` answers without a wrapper.
+   */
+  measure?: UmlTierMeasure;
 }
+
+/** A font face and a compartment width in, the renderer's line breaker out. */
+export type UmlTierMeasure = (
+  face: {
+    fontFamily?: string;
+    fontSize?: number;
+    fontStyle?: string;
+    fontWeight?: string;
+  },
+  width: number
+) => UmlTierWrap | undefined;
 
 export interface UmlMaterializeResult {
   elements: SerializedElementProps[];
@@ -1225,7 +1269,7 @@ export function umlElementsFromModel(
 
   for (const model of models) {
     const drafts = draftsOf(model);
-    const invented = placeDrafts(drafts, model, layout);
+    const invented = placeDrafts(drafts, model, layout, options.measure);
     if (invented > 0) {
       notes.push({
         kind: 'invented-layout',
@@ -1467,6 +1511,13 @@ const UML_END_LABEL_SIZE = { w: 60, h: 24 } as const;
 const UML_END_LABEL_STEP = 4;
 
 /**
+ * How many tries the walk gets: 256 units along the line. The bound is what
+ * keeps a file with absurd coordinates (a line 1e300 long) from spinning the
+ * reader; past it the label stays where the last try put it.
+ */
+const UML_END_LABEL_TRIES = 64;
+
+/**
  * `sourceLabel` / `targetLabel` and their boxes, for a connector being created.
  *
  * ## Why a box has to be computed at all
@@ -1534,7 +1585,11 @@ function endLabelProps(
     if (!path) return undefined;
     let distance = DEFAULT_CONNECTOR_END_LABEL_DISTANCE;
     let box = connectorEndLabelBox(path, end, UML_END_LABEL_SIZE, distance);
-    while (!clear(box) && distance < half) {
+    for (
+      let tries = 0;
+      tries < UML_END_LABEL_TRIES && !clear(box) && distance < half;
+      tries++
+    ) {
       distance = Math.min(half, distance + UML_END_LABEL_STEP);
       box = connectorEndLabelBox(path, end, UML_END_LABEL_SIZE, distance);
     }
@@ -1587,9 +1642,10 @@ const UML_IMPORT_MARK_GAP = 12;
  *
  * A class read from a file is sized from its COMPARTMENTS, the way the
  * compartment watcher sizes one an author typed into (`node/fit.ts`): the
- * same line counts ({@link umlTierLineCount}), the same stack
- * ({@link umlStackHeight}), and the compartments then laid out for those
- * counts. Until the recette of 2026-12-04 a draw.io class kept the file's
+ * same painted line counts ({@link umlTierLineCount} with the renderer's
+ * wrapper, when the caller passed {@link UmlMaterializeOptions.measure}), the
+ * same stack ({@link umlStackHeight}), and the compartments then laid out for
+ * those counts. Until the recette of 2026-12-04 a draw.io class kept the file's
  * height (86) and had its compartments laid out at the stencil's three
  * attribute lines, so the operations were written below the box in a tier
  * zero units tall.
@@ -1601,28 +1657,41 @@ const UML_IMPORT_MARK_GAP = 12;
  * counts are written only where the stencil would paint words through a
  * separator.
  *
- * ponytail: lines are the file's own newlines. A signature wider than its
- * compartment wraps when painted and the box comes out a line short until the
- * first edit re-fits it; measuring needs the renderer's `wrapText`, which a
- * pure reader cannot import (ADR 0012 P3). Upgrade path: a measure on
- * `UmlMaterializeOptions`, passed by the editor-side import command.
+ * ponytail: with no `measure` (a headless caller, which has no canvas), a
+ * tier counts the file's own newlines, and a signature wider than its
+ * compartment comes out a line short until the first edit re-fits it.
+ * Upgrade path: a canvas-free text measurer in the headless graph.
  */
-function fitStack(draft: UmlDraft): void {
+function fitStack(draft: UmlDraft, measure: UmlTierMeasure | undefined): void {
   if (draft.element !== 'umlNode' || !draft.kind || !draft.tiers) return;
+  const box = draft.bounds ?? { x: 0, y: 0, ...draft.size };
+  // The faces the tiers are created with (`umlArtefactElements`), and the
+  // width they are wrapped at: the compartment's, as the watcher measures.
+  const width = box.w - box.w * UML_TIER_SIDE_INSET * 2;
+  const wrap = (role: string, fontSize: number, bold: boolean) =>
+    measure?.(
+      umlTextProps(role, box, {
+        fontSize,
+        align: TextAlign.Left,
+        bold,
+      }) as Parameters<UmlTierMeasure>[0],
+      width
+    );
+  const nameWrap = wrap(UML_ROLE.name, UML_NAME_FONT_SIZE, true);
+  const bodyWrap = wrap(UML_ROLE.attributes, UML_BODY_FONT_SIZE, false);
   const { attributes, operations } = draft.tiers;
   const lines: UmlTierLines = {
-    name: umlTierLineCount(draft.tiers.name),
+    name: umlTierLineCount(draft.tiers.name, nameWrap),
     ...(attributes === undefined
       ? {}
-      : { attributes: umlTierLineCount(attributes) }),
+      : { attributes: umlTierLineCount(attributes, bodyWrap) }),
     ...(operations === undefined
       ? {}
-      : { operations: umlTierLineCount(operations) }),
+      : { operations: umlTierLineCount(operations, bodyWrap) }),
   };
   const stack = umlStackHeight(draft.kind, lines);
   // A picture, not a divided box: nothing to count.
   if (stack === null) return;
-  const box = draft.bounds ?? { x: 0, y: 0, ...draft.size };
   if (stencilHolds(draft.kind, box, lines)) return;
   draft.lines = lines;
   const grow = <T extends { h: number }>(b: T): T =>
@@ -1665,7 +1734,8 @@ function stencilHolds(
 function placeDrafts(
   drafts: UmlDraft[],
   model: UmlModel,
-  layout: UmlLayoutHints | undefined
+  layout: UmlLayoutHints | undefined,
+  measure: UmlTierMeasure | undefined
 ): number {
   const hinted = layout?.boxes;
   for (const draft of drafts) {
@@ -1678,7 +1748,7 @@ function placeDrafts(
         ? hinted[draft.sourceId]
         : undefined;
     if (hint) draft.bounds = hint;
-    fitStack(draft);
+    fitStack(draft, measure);
   }
 
   const anchored = drafts.filter(

@@ -24,11 +24,9 @@ import { decodeDrawio } from './drawio-decode.js';
 import type { UmlEdgeRole } from './edge-styles.js';
 import { umlSafeFilename } from './filename.js';
 import {
-  UML_DRAWIO_IMPORT,
   UML_PLANTUML_EXPORT,
-  UML_PLANTUML_IMPORT,
   UML_XMI_EXPORT,
-  UML_XMI_IMPORT,
+  umlMeasuredImports,
 } from './interchange.js';
 import {
   UML_NAME_SEED,
@@ -38,6 +36,7 @@ import {
   umlBodySeed,
   umlSeedKey,
 } from './keywords.js';
+import { umlTierWrapper } from './node/tier-metrics.js';
 import {
   umlConnectorProps,
   UML_FRAME_BOX,
@@ -736,9 +735,10 @@ export function exportUmlXmiFile(std: BlockStdScope): void {
  *
  * The whole gesture is {@link runInterchangeImportFile}, over the capability
  * UML declares: pick the file, run the DECLARED reader, write what it returned,
- * fit the drawing, report. `UML_PLANTUML_IMPORT.run` is the same function
- * labre-mcp calls, so the command and the registry cannot read the same file
- * differently — one door, and the registry is the label on it. The picker's
+ * fit the drawing, report. `UML_PLANTUML_IMPORT.run` is the same parser and
+ * materializer labre-mcp calls, so the command and the registry cannot read the
+ * same file differently — one door, and the registry is the label on it; the
+ * command only adds the canvas's measurement of the words. The picker's
  * filter comes off `UML_PLANTUML_FORMAT` rather than a table of file types, so
  * `.plantuml` is offered beside `.puml` because the declaration says both.
  *
@@ -748,14 +748,22 @@ export function exportUmlXmiFile(std: BlockStdScope): void {
  * command's own label and description before the picker ever opens (ADR 0012
  * P2) — two semantic readers that carry the model, and one visual reader that
  * recognises a drawing.
+ *
+ * Each runs the MEASURED reader ({@link umlMeasuredImports}): an editor has a
+ * canvas, so a class is sized by the renderer's own `wrapText`
+ * (`umlTierWrapper`), the measurement the compartment watcher makes after an
+ * edit, rather than by the file's line count.
  */
 export async function importUmlPlantumlFile(std: BlockStdScope): Promise<void> {
-  await runInterchangeImportFile(std, UML_PLANTUML_IMPORT);
+  await runInterchangeImportFile(
+    std,
+    umlMeasuredImports(umlTierWrapper).plantuml
+  );
 }
 
 /** Read an XMI 2.5.1 document the user picks. The same four steps. */
 export async function importUmlXmiFile(std: BlockStdScope): Promise<void> {
-  await runInterchangeImportFile(std, UML_XMI_IMPORT);
+  await runInterchangeImportFile(std, umlMeasuredImports(umlTierWrapper).xmi);
 }
 
 /**
@@ -775,7 +783,11 @@ export async function importUmlXmiFile(std: BlockStdScope): Promise<void> {
  * same path.
  */
 export async function importUmlDrawioFile(std: BlockStdScope): Promise<void> {
-  await runInterchangeImportFile(std, UML_DRAWIO_IMPORT, {
-    decode: decodeDrawio,
-  });
+  await runInterchangeImportFile(
+    std,
+    umlMeasuredImports(umlTierWrapper).drawio,
+    {
+      decode: decodeDrawio,
+    }
+  );
 }

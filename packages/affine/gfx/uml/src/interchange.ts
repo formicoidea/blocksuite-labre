@@ -14,7 +14,11 @@ import type { GfxPrimitiveElementModel } from '@labre/std/gfx';
 import { importDrawio, UML_DRAWIO_FORMAT_ID } from './drawio-import.js';
 import { exportUmlPlantuml, exportUmlXmi } from './export.js';
 import { umlSafeFilename } from './filename.js';
-import { umlDrawnEdges, umlElementsFromModel } from './import.js';
+import {
+  umlDrawnEdges,
+  umlElementsFromModel,
+  type UmlTierMeasure,
+} from './import.js';
 import { type UmlModel, type UmlSourceElement, umlModelFrom } from './model.js';
 import { importPlantuml } from './plantuml-import.js';
 import { importXmi, umlElementsWithForeign } from './xmi-import.js';
@@ -229,20 +233,23 @@ function umlMappedCount(model: UmlModel): number {
  * understand is in the notes, and the writer next door emits none of it because
  * it never understood it in the first place.
  */
-const runUmlPlantumlImport: InterchangeImporter = source => {
-  const { models, notes } = importPlantuml(source);
-  const materialized = umlElementsFromModel(models, {
-    formatId: UML_PLANTUML_FORMAT.id,
-  });
-  const all: InterchangeNote[] = [...notes, ...materialized.notes];
-  const report: InterchangeReport = {
-    mapped: models.reduce((total, model) => total + umlMappedCount(model), 0),
-    carried: all.filter(note => note.kind === 'carried').length,
-    quarantined: 0,
-    notes: all,
+const runUmlPlantumlImport =
+  (measure?: UmlTierMeasure): InterchangeImporter =>
+  source => {
+    const { models, notes } = importPlantuml(source);
+    const materialized = umlElementsFromModel(models, {
+      formatId: UML_PLANTUML_FORMAT.id,
+      measure,
+    });
+    const all: InterchangeNote[] = [...notes, ...materialized.notes];
+    const report: InterchangeReport = {
+      mapped: models.reduce((total, model) => total + umlMappedCount(model), 0),
+      carried: all.filter(note => note.kind === 'carried').length,
+      quarantined: 0,
+      notes: all,
+    };
+    return { elements: materialized.elements, report };
   };
-  return { elements: materialized.elements, report };
-};
 
 /** `uml:plantuml:import` — a `.puml` from a repository, read as sheets. */
 export const UML_PLANTUML_IMPORT: InterchangeImportCapability = {
@@ -250,7 +257,7 @@ export const UML_PLANTUML_IMPORT: InterchangeImportCapability = {
   framework: 'uml',
   format: UML_PLANTUML_FORMAT,
   direction: 'import',
-  run: runUmlPlantumlImport,
+  run: runUmlPlantumlImport(),
 };
 
 /**
@@ -303,31 +310,34 @@ export const UML_XMI_EXPORT: InterchangeExportCapability = {
  * second). The materializer's own notes — D4's `invented-layout`, which every
  * XMI file earns, because the format carries no coordinates — are appended.
  */
-const runUmlXmiImport: InterchangeImporter = (source, context) => {
-  const { models, layout, containment, foreign, report } = importXmi(
-    source,
-    context
-  );
-  const materialized = umlElementsFromModel(models, {
-    formatId: UML_XMI_FORMAT.id,
-    // The boxes AND the nesting: an XMI model states containment structurally
-    // and this canvas states it geometrically, so the invented layout is what
-    // turns `packagedElement` back into a class drawn inside its package
-    // (`import.ts`, `UmlLayoutHints.containment`).
-    layout: { boxes: layout, containment },
-  });
-  return {
-    elements: umlElementsWithForeign(
-      materialized.elements,
-      foreign,
-      UML_XMI_FORMAT.id
-    ),
-    report: {
-      ...report,
-      notes: [...report.notes, ...materialized.notes],
-    },
+const runUmlXmiImport =
+  (measure?: UmlTierMeasure): InterchangeImporter =>
+  (source, context) => {
+    const { models, layout, containment, foreign, report } = importXmi(
+      source,
+      context
+    );
+    const materialized = umlElementsFromModel(models, {
+      formatId: UML_XMI_FORMAT.id,
+      measure,
+      // The boxes AND the nesting: an XMI model states containment structurally
+      // and this canvas states it geometrically, so the invented layout is what
+      // turns `packagedElement` back into a class drawn inside its package
+      // (`import.ts`, `UmlLayoutHints.containment`).
+      layout: { boxes: layout, containment },
+    });
+    return {
+      elements: umlElementsWithForeign(
+        materialized.elements,
+        foreign,
+        UML_XMI_FORMAT.id
+      ),
+      report: {
+        ...report,
+        notes: [...report.notes, ...materialized.notes],
+      },
+    };
   };
-};
 
 /** `uml:xmi:import` — the file a modelling tool wrote, read back as sheets. */
 export const UML_XMI_IMPORT: InterchangeImportCapability = {
@@ -335,7 +345,7 @@ export const UML_XMI_IMPORT: InterchangeImportCapability = {
   framework: 'uml',
   format: UML_XMI_FORMAT,
   direction: 'import',
-  run: runUmlXmiImport,
+  run: runUmlXmiImport(),
 };
 
 /* ── The visual tier ──────────────────────────────────────────────────── */
@@ -380,31 +390,36 @@ export const UML_DRAWIO_FORMAT: InterchangeFormat = {
  * (`importUmlDrawioFile`), and a host calling the capability directly gets a
  * sentence it can act on instead of an empty drawing it cannot explain.
  */
-const runUmlDrawioImport: InterchangeImporter = (source, context) => {
-  const { model, notes, layout } = importDrawio(source, { name: context.name });
-  const materialized = umlElementsFromModel([model], {
-    formatId: UML_DRAWIO_FORMAT.id,
-    layout,
-  });
-  const all = [...notes, ...materialized.notes];
+const runUmlDrawioImport =
+  (measure?: UmlTierMeasure): InterchangeImporter =>
+  (source, context) => {
+    const { model, notes, layout } = importDrawio(source, {
+      name: context.name,
+    });
+    const materialized = umlElementsFromModel([model], {
+      formatId: UML_DRAWIO_FORMAT.id,
+      layout,
+      measure,
+    });
+    const all = [...notes, ...materialized.notes];
 
-  return {
-    elements: materialized.elements,
-    report: {
-      // What became a drawn, editable artefact — the shapes and the connectors
-      // the reader recognised, counted by the same function the two semantic
-      // readers use so three formats cannot report the same board differently.
-      mapped: umlMappedCount(model),
-      carried: all.filter(note => note.kind === 'carried').length,
-      // Nothing, ever, and it is a fact about the TIER rather than an omission.
-      // Quarantine means "kept in the document and deliberately not re-emitted"
-      // (D5), and it only means something for a format Labre writes back. There
-      // is no draw.io writer, so there is nothing a fragment could contradict.
-      quarantined: 0,
-      notes: all,
-    },
+    return {
+      elements: materialized.elements,
+      report: {
+        // What became a drawn, editable artefact — the shapes and the connectors
+        // the reader recognised, counted by the same function the two semantic
+        // readers use so three formats cannot report the same board differently.
+        mapped: umlMappedCount(model),
+        carried: all.filter(note => note.kind === 'carried').length,
+        // Nothing, ever, and it is a fact about the TIER rather than an omission.
+        // Quarantine means "kept in the document and deliberately not re-emitted"
+        // (D5), and it only means something for a format Labre writes back. There
+        // is no draw.io writer, so there is nothing a fragment could contradict.
+        quarantined: 0,
+        notes: all,
+      },
+    };
   };
-};
 
 /** `uml:drawio:import` — a draw.io drawing, read as UML. */
 export const UML_DRAWIO_IMPORT: InterchangeImportCapability = {
@@ -412,7 +427,7 @@ export const UML_DRAWIO_IMPORT: InterchangeImportCapability = {
   framework: 'uml',
   format: UML_DRAWIO_FORMAT,
   direction: 'import',
-  run: runUmlDrawioImport,
+  run: runUmlDrawioImport(),
 };
 
 /**
@@ -422,6 +437,21 @@ export const UML_DRAWIO_IMPORT: InterchangeImportCapability = {
  * in anyway — so a menu built from this list and a menu built from the registry
  * cannot come out in two different orders.
  */
+/**
+ * The three UML readers, sizing each class by what the canvas will PAINT:
+ * the same capabilities (ids, formats, reports), their runs given the
+ * renderer's line breaker (`UmlMaterializeOptions.measure`). What the editor's
+ * import commands run (`actions.ts`, with `umlTierWrapper`); a host with no
+ * canvas runs the plain capabilities above, which count the file's lines.
+ */
+export function umlMeasuredImports(measure: UmlTierMeasure) {
+  return {
+    plantuml: { ...UML_PLANTUML_IMPORT, run: runUmlPlantumlImport(measure) },
+    xmi: { ...UML_XMI_IMPORT, run: runUmlXmiImport(measure) },
+    drawio: { ...UML_DRAWIO_IMPORT, run: runUmlDrawioImport(measure) },
+  } satisfies Record<string, InterchangeImportCapability>;
+}
+
 export const UML_INTERCHANGE: readonly InterchangeCapability[] = [
   UML_DRAWIO_IMPORT,
   UML_PLANTUML_EXPORT,

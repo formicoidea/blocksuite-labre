@@ -43,6 +43,14 @@ vi.mock('@labre/affine-shared/utils', async importOriginal => {
   return { ...actual, openSingleFileWithSpec: picked.file };
 });
 
+// The commands measure with the renderer's `wrapText`, and happy-dom has no
+// 2D context to measure with: one line per author's line here, as a headless
+// reader counts. The real measurement is held where a canvas exists
+// (`compartment-watcher.unit.spec.ts` explains the same mock).
+vi.mock('../node/tier-metrics.js', () => ({
+  umlTierWrapper: () => () => 1,
+}));
+
 /* ── The corpus ───────────────────────────────────────────────────────── */
 
 const HERE = dirname(fileURLToPath(import.meta.url));

@@ -7,8 +7,16 @@ import { Bound } from '@labre/global/gfx';
 import { describe, expect, it } from 'vitest';
 
 import { UML_DIAGRAM_BOX } from '../consts';
-import { UML_IMPORT_MARGIN, umlElementsFromModel } from '../import';
-import { UML_DRAWIO_IMPORT, UML_PLANTUML_IMPORT } from '../interchange';
+import {
+  UML_IMPORT_MARGIN,
+  umlElementsFromModel,
+  umlInventLayout,
+} from '../import';
+import {
+  UML_DRAWIO_IMPORT,
+  UML_PLANTUML_IMPORT,
+  umlMeasuredImports,
+} from '../interchange';
 import * as headless from '../interchange-headless';
 import type { UmlModel } from '../model';
 import { UML_ROLE } from '../roles';
@@ -129,6 +137,32 @@ describe('a class read from a file is sized from its compartments', () => {
     const elements = drawio(cell('c', 0, 160, members(1, 1)));
     expect(boxOf(nodes(elements)[0]).h).toBe(160);
   });
+
+  it('counts the lines the renderer PAINTS when the editor passes its measure', () => {
+    // A stand-in for `umlTierWrapper`: every member wraps onto three lines at
+    // this width, which the file's own line count cannot know.
+    const faces: { fontSize?: number; width: number }[] = [];
+    const measured = umlMeasuredImports((face, width) => {
+      faces.push({ fontSize: face.fontSize, width });
+      return () => 3;
+    });
+    const { elements } = measured.drawio.run(
+      `<mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>${cell('c', 0, 160, members(1, 1))}</root></mxGraphModel>`,
+      {}
+    );
+    const box = boxOf(nodes(elements)[0]);
+    const operations = boxOf(
+      elements.find(element => element['role'] === UML_ROLE.operations)!
+    );
+
+    // Name 3 lines, attributes 3, operations 3: taller than the file's 160.
+    expect(box.h).toBeGreaterThan(160);
+    expect(operations.h).toBeGreaterThanOrEqual(3 * 13);
+    expect(operations.y + operations.h).toBeLessThanOrEqual(box.y + box.h);
+    // Measured at the tiers' own faces and at the compartment's width.
+    expect(new Set(faces.map(f => f.fontSize))).toEqual(new Set([16, 13]));
+    expect(faces.every(f => f.width > 0 && f.width < 160)).toBe(true);
+  });
 });
 
 describe('an end label is written beside its class, never inside it', () => {
@@ -155,6 +189,57 @@ describe('an end label is written beside its class, never inside it', () => {
     expect(distance(centre(target), centre(to))).toBeLessThan(
       distance(centre(target), centre(from))
     );
+  });
+
+  // Coordinates are the file's: a line 1e300 long walked the anchor 4 units
+  // at a time, and past 2^53 a step adds nothing, so the walk never ended.
+  it('places a label in bounded time on a line of absurd length', () => {
+    const model: UmlModel = {
+      diagram: { id: 'd', kind: 'class', name: 'Far', heading: 'class Far' },
+      classifiers: ['A', 'B'].map(id => ({
+        id,
+        name: id,
+        keywords: [],
+        isAbstract: false,
+        kind: 'class' as const,
+        attributes: [],
+        operations: [],
+        slots: [],
+        lines: { attributes: [], operations: [] },
+      })),
+      packages: [],
+      actors: [],
+      useCases: [],
+      subjects: [],
+      notes: [],
+      components: [],
+      ports: [],
+      artifacts: [],
+      nodes: [],
+      activities: [],
+      stateMachines: [],
+      interactions: [],
+      relations: [
+        {
+          kind: 'association',
+          sourceId: 'A',
+          targetId: 'B',
+          sourceEnd: { multiplicity: { lower: 1, upper: 1 }, raw: '1' },
+        },
+      ],
+      warnings: [],
+    };
+    // Overlapping the far class on purpose, so the label never clears it.
+    const { elements } = umlElementsFromModel([model], {
+      formatId: 'test',
+      layout: {
+        boxes: {
+          A: { x: 0, y: 0, w: 1e300, h: 1e300 },
+          B: { x: 1e299, y: 1e299, w: 200, h: 120 },
+        },
+      },
+    });
+    expect(connectors(elements)[0]['sourceLabelXYWH']).toHaveLength(4);
   });
 
   it('on draw.io’s own class example', () => {
@@ -222,6 +307,36 @@ describe('the invented layout draws related classes as neighbours', () => {
         ].join('\n')
       )
     );
+  });
+
+  // A reader runs on a server, on any file (`interchange-linear-time` in
+  // `affine/all`): a first ordering searched the rest of the row for each
+  // neighbour, and a chain whose links are declared far apart, with unrelated
+  // classes between them, was quadratic (16 000 classes: 1.5 s → 10.6 s).
+  it('orders a row in linear time, however far apart a chain is declared', () => {
+    const n = 15_000;
+    const id = (prefix: string, i: number) => `${prefix}${i}`;
+    const nodes = [
+      { id: id('C', 0), size: { w: 200, h: 120 } },
+      ...Array.from({ length: n }, (_, i) => ({
+        id: id('U', i),
+        size: { w: 200, h: 120 },
+      })),
+      ...Array.from({ length: n }, (_, i) => ({
+        id: id('C', i + 1),
+        size: { w: 200, h: 120 },
+      })),
+    ];
+    const relations = Array.from({ length: n }, (_, i) => ({
+      kind: 'association' as const,
+      sourceId: id('C', i),
+      targetId: id('C', i + 1),
+    }));
+    const started = performance.now();
+    const boxes = umlInventLayout(nodes, relations);
+    expect(performance.now() - started).toBeLessThan(1_500);
+    // The chain is drawn first, link by link, the unrelated classes after it.
+    expect(boxes.get('C1')!.x).toBeLessThan(boxes.get('U0')!.x);
   });
 });
 
