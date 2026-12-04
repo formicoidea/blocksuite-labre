@@ -67,4 +67,10 @@ describe('MenuInput', () => {
     expect(onBlur).toHaveBeenCalledWith('Typed then abandoned');
     element.remove();
   });
+
+  it("names the field with its testId, for a host's selectors (#760)", async () => {
+    const { element } = await mountInput({ testId: 'dv-property-name' });
+    expect(element.inputRef.dataset.testid).toBe('dv-property-name');
+    element.remove();
+  });
 });
