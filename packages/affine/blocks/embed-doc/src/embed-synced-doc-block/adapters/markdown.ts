@@ -4,6 +4,8 @@ import {
   type BlockMarkdownAdapterMatcher,
 } from '@labre/affine-shared/adapters';
 
+import { embedLinkedDocBlockMarkdownAdapterMatcher } from '../../embed-linked-doc-block/adapters/markdown.js';
+
 export const embedSyncedDocBlockMarkdownAdapterMatcher: BlockMarkdownAdapterMatcher =
   {
     flavour: EmbedSyncedDocBlockSchema.model.flavour,
@@ -27,27 +29,35 @@ export const embedSyncedDocBlockMarkdownAdapterMatcher: BlockMarkdownAdapterMatc
         ) as number;
         walkerContext.setGlobalContext('embed-synced-doc-counter', ++counter);
 
-        if (type === 'content') {
-          const syncedDocId = o.node.props.pageId as string;
-          const syncedDoc = job.docCRUD.get(syncedDocId);
-          if (!syncedDoc) return;
+        // Without the 'content' export, or when the page it shows is not
+        // loaded beside this one (a headless store), the block is written
+        // exactly as a linked doc card: a link under `docLinkBaseUrl`. It used
+        // to write nothing, and the synced page vanished from the export.
+        const syncedDoc =
+          type === 'content'
+            ? job.docCRUD.get(o.node.props.pageId as string)
+            : null;
+        if (!syncedDoc) {
+          await embedLinkedDocBlockMarkdownAdapterMatcher.fromBlockSnapshot.enter?.(
+            o,
+            context
+          );
+          return;
+        }
 
-          if (counter === 1) {
-            const syncedSnapshot = job.docToSnapshot(syncedDoc);
-            if (syncedSnapshot) {
-              await walker.walkONode(syncedSnapshot.blocks);
-            }
-          } else {
-            // TODO(@L-Sun) may be use the nested content
-            walkerContext
-              .openNode({
-                type: 'paragraph',
-                children: [
-                  { type: 'text', value: syncedDoc.meta?.title ?? '' },
-                ],
-              })
-              .closeNode();
+        if (counter === 1) {
+          const syncedSnapshot = job.docToSnapshot(syncedDoc);
+          if (syncedSnapshot) {
+            await walker.walkONode(syncedSnapshot.blocks);
           }
+        } else {
+          // TODO(@L-Sun) may be use the nested content
+          walkerContext
+            .openNode({
+              type: 'paragraph',
+              children: [{ type: 'text', value: syncedDoc.meta?.title ?? '' }],
+            })
+            .closeNode();
         }
       },
       leave: (_, context) => {

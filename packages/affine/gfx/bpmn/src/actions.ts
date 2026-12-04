@@ -332,6 +332,17 @@ function writeLanes(
  * in that language, and never re-resolved afterwards: a lane the author has
  * since renamed is document content, and nothing here revisits it. `{{n}}` is
  * the count AFTER this lane, so the first is `Lane 1`.
+ *
+ * ## The pool grows by one lane
+ *
+ * From the second lane on, the pool grows by the newcomer's band, so every lane
+ * already there keeps its height and what is drawn in it stays in it. Sharing
+ * the old height out instead shrank every lane (recette 2026-12-04: three lanes
+ * of 66 units in the toolbar's 200, a 108-unit task taller than its lane). The
+ * newcomer's weight is the average, so its band is the pool's height over the
+ * lane count, and the frame grows downwards by exactly that. The first lane is
+ * the whole pool and changes nothing of its size. Lanes and frame are written in
+ * one transaction, so a peer never sees one without the other.
  */
 export function addBpmnLane(std: BlockStdScope): void {
   const pools = bpmnPoolsForLaneEdit(std);
@@ -352,14 +363,27 @@ export function addBpmnLane(std: BlockStdScope): void {
       ? lanes.reduce((sum, lane) => sum + lane.size, 0) / lanes.length
       : 1;
     const n = lanes.length + 1;
-    writeLanes(std, model, [
+    const next = [
       ...lanes,
       {
         id: generateElementId(),
         name: translateKey(std, LANE_NAME_KEY, LANE_NAME_FALLBACK, { n }),
         size,
       },
-    ]);
+    ];
+    if (lanes.length === 0) {
+      writeLanes(std, model, next);
+      continue;
+    }
+    const frame = model.elementBound;
+    const plot = backgroundPlot(BPMN_POOL_BACKGROUND, frame.w, frame.h);
+    const grown = plot.height / lanes.length;
+    std.store.transact(() => {
+      writeLanes(std, model, next);
+      std.get(EdgelessCRUDIdentifier).updateElement(model.id, {
+        xywh: new Bound(frame.x, frame.y, frame.w, frame.h + grown).serialize(),
+      });
+    });
   }
 }
 
@@ -373,13 +397,28 @@ export function addBpmnLane(std: BlockStdScope): void {
  * ({@link bpmnFocusedLaneIndex}). With nothing focused, removing from the end
  * is the gesture that undoes the one that added it.
  *
- * ## Nothing moves
+ * ## The band goes, and nothing is cut
  *
- * Elements sitting in the removed lane do NOT move. Containment here is
- * geometric — a task is "in" a lane because its centre falls in that rectangle,
- * which is how the audit reports it — so the lane below simply grows over them
- * and they are in that one now. Nothing on the canvas jumps under the user's
- * hand, and the sequence flow they drew still lands where they drew it.
+ * Containment here is geometric — a task is "in" a lane because its centre
+ * falls in that rectangle, which is how the audit reports it — so a removal
+ * must leave every other boundary where it was, or it crosses what is drawn
+ * there. Sharing the removed height out among the lanes left did exactly that
+ * (recette 2026-12-04). Two cases, and no boundary moves through an artefact in
+ * either:
+ *
+ * - an EMPTY lane takes its band with it: the pool shrinks by its height, and
+ *   what is drawn in the lanes below moves up by as much, so it stays in its
+ *   lane (connectors follow their ends, as on any move);
+ * - a lane that still HOLDS something is merged into its neighbour — the lane
+ *   above, or the one below for the first — which takes its weight, so the
+ *   pool keeps its size, nothing moves and nothing it held is deleted or left
+ *   outside the pool. The neighbour's name is the one kept: it is the lane the
+ *   author did not remove.
+ *
+ * The pool's only lane goes alone and the pool keeps its size, back to its
+ * bytes before the first lane. One capture for the gesture, one transaction per
+ * pool. A locked artefact is never moved: one in the removed lane, or in a
+ * lane below it, makes the lane held, so the merge applies.
  */
 export function removeBpmnLane(std: BlockStdScope): void {
   const pools = bpmnPoolsForLaneEdit(std);
@@ -396,12 +435,109 @@ export function removeBpmnLane(std: BlockStdScope): void {
     // added.
     const focused = bpmnFocusedLaneIndex(std, model);
     const gone = focused ?? lanes.length - 1;
-    writeLanes(
-      std,
-      model,
-      lanes.filter((_, i) => i !== gone)
+    const rest = lanes.filter((_, i) => i !== gone);
+    if (rest.length === 0) {
+      writeLanes(std, model, rest);
+      continue;
+    }
+
+    const frame = model.elementBound;
+    const plot = backgroundPlot(BPMN_POOL_BACKGROUND, frame.w, frame.h);
+    const prefix = BPMN_POOL_BACKGROUND.instanceZones?.idPrefix ?? 'lane';
+    const band = backgroundInstanceZones(BPMN_POOL_BACKGROUND, {
+      lanes,
+    }).find(zone => zone.id === `${prefix}:${lanes[gone].id}`);
+    // What is drawn in the pool, by the index of the lane its centre is in —
+    // read BEFORE the write, like the move. By CENTRE, as `bpmnLaneOf` and the
+    // audit read it, so a task overhanging the frame's edge still counts; what
+    // encloses the pool (a frame drawn around it) is in no lane and stays.
+    const matter = lanePoolMatter(std, model, false)
+      .map(element => {
+        const bound = Bound.deserialize(element.xywh);
+        const lane = bpmnLaneOf(model, bound);
+        return {
+          element,
+          bound,
+          index: lane ? lanes.findIndex(entry => entry.id === lane.id) : -1,
+        };
+      })
+      .filter(
+        entry =>
+          frame.containsPoint(entry.bound.center) &&
+          !entry.bound.contains(frame)
+      );
+
+    // A lane the paint already drops (a size a peer wrote wrong) has no band
+    // to take away: it goes, and nothing else changes.
+    if (!band) {
+      writeLanes(std, model, rest);
+      continue;
+    }
+    // Held: something in the lane itself, or what the shift would leave
+    // behind below the band — a LOCKED artefact in a lane under it, or one in
+    // no lane at all (its centre on the participant band).
+    const bandTop = frame.y + plot.y0 + band.rect.y * plot.height;
+    const held = matter.some(
+      entry =>
+        entry.index === gone ||
+        (entry.index > gone && entry.element.isLocked()) ||
+        (entry.index === -1 && entry.bound.center[1] >= bandTop)
     );
+    if (held) {
+      const into = gone > 0 ? gone - 1 : 1;
+      writeLanes(
+        std,
+        model,
+        lanes
+          .map((lane, i) =>
+            i === into ? { ...lane, size: lane.size + lanes[gone].size } : lane
+          )
+          .filter((_, i) => i !== gone)
+      );
+      continue;
+    }
+
+    const height = band.rect.h * plot.height;
+    std.store.transact(() => {
+      writeLanes(std, model, rest);
+      const crud = std.get(EdgelessCRUDIdentifier);
+      crud.updateElement(model.id, {
+        xywh: new Bound(
+          frame.x,
+          frame.y,
+          frame.w,
+          frame.h - height
+        ).serialize(),
+      });
+      for (const { element, bound, index } of matter) {
+        if (index <= gone) continue;
+        crud.updateElement(element.id, {
+          xywh: bound.moveDelta(0, -height).serialize(),
+        });
+      }
+    });
   }
+}
+
+/**
+ * What a lane gesture carries: the artefacts on `pool` (wholly inside it when
+ * `strict`, touching it otherwise), without the pool, the connectors (they
+ * follow their endpoints) and the groups and mind maps (their bound derives
+ * from their children, which are moved on their own).
+ */
+function lanePoolMatter(
+  std: BlockStdScope,
+  pool: BpmnPoolElementModel,
+  strict: boolean
+) {
+  return gfxOf(std)
+    .grid.search(pool.elementBound, { strict })
+    .filter(
+      element =>
+        element !== pool &&
+        !(element instanceof ConnectorElementModel) &&
+        !(element instanceof GfxGroupLikeElementModel)
+    );
 }
 
 /* ── Export (BPMN 2.0 XML) ────────────────────────────────────────────── */
@@ -704,12 +840,8 @@ export function moveBpmnLane(
   // Membership BEFORE the write: once the array is reordered the bands are
   // where the lanes are going, and a centre would read the wrong lane.
   const moves: { id: string; xywh: string }[] = [];
-  for (const element of gfxOf(std).grid.search(frame, { strict: true })) {
-    if (element === pool || element.isLocked()) continue;
-    // A connector follows its endpoints; a group or a mind map derives its
-    // bound from its children, which are moved on their own.
-    if (element instanceof ConnectorElementModel) continue;
-    if (element instanceof GfxGroupLikeElementModel) continue;
+  for (const element of lanePoolMatter(std, pool, true)) {
+    if (element.isLocked()) continue;
     const bound = Bound.deserialize(element.xywh);
     const lane = bpmnLaneOf(pool, bound);
     if (!lane) continue;

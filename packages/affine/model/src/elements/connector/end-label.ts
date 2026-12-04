@@ -86,6 +86,12 @@ export function connectorEndNear(
  * same side of the line: a `0..*` above one end and a `1` below the other reads
  * as two unrelated notes.
  *
+ * The anchor is never closer to the endpoint than half the box's extent ALONG
+ * the line, so the box never reaches back past the end it annotates. A label
+ * wider than twice `distance` on a horizontal end used to straddle the endpoint
+ * and overlap the element the line is attached to (recette of 2026-12-04: a
+ * 32-unit `0..*` over its class by 4 units).
+ *
  * @param path the connector's path in the coordinate space the returned box
  *   belongs to — `absolutePath` for a persisted `labelXYWH`-style box. Accepts
  *   `PointLocation[]`; only the coordinates are read, never the tangents.
@@ -111,6 +117,28 @@ export function connectorEndLabelBox(
     return [-w / 2, -h / 2, w, h];
   }
 
+  const along = (reach: number) => anchorAlong(path, forward, reach);
+  let { anchor, tangent } = along(distance);
+  // Half the box's extent along the line it is anchored on: `w / 2` on a
+  // horizontal stretch, `h / 2` on a vertical one.
+  const halfExtent = (Math.abs(tangent[0]) * w + Math.abs(tangent[1]) * h) / 2;
+  if (halfExtent > distance) ({ anchor, tangent } = along(halfExtent));
+
+  const center = Vec.add(anchor, Vec.mul(Vec.per(tangent), h / 2));
+
+  return [center[0] - w / 2, center[1] - h / 2, w, h];
+}
+
+/**
+ * The point `distance` units along the path from one end, and the path's
+ * source → target tangent there.
+ */
+function anchorAlong(
+  path: readonly IVec[],
+  forward: boolean,
+  distance: number
+): { anchor: IVec; tangent: IVec } {
+  const count = path.length;
   const endpoint = path[forward ? 0 : count - 1];
   let anchor: IVec = [endpoint[0], endpoint[1]];
   // A degenerate path (one point, or every point coincident) has no direction
@@ -147,7 +175,5 @@ export function connectorEndLabelBox(
     anchor = [to[0], to[1]];
   }
 
-  const center = Vec.add(anchor, Vec.mul(Vec.per(tangent), h / 2));
-
-  return [center[0] - w / 2, center[1] - h / 2, w, h];
+  return { anchor, tangent };
 }

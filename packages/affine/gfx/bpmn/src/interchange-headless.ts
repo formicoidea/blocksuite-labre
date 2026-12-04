@@ -116,6 +116,9 @@ export const BPMN_SVG_IMPORT: InterchangeImportCapability = {
   run: importBpmnSvg,
 };
 
+// The size each kind is born at, which the builders below place: data a host
+// with no editor reads to lay out a board at the toolbar's sizes.
+export { NODE_SIZE } from './consts.js';
 // The toolbar as pure builders (`docs/adr/0045`): what a host with no editor
 // places to draw the very elements a user places from the toolbar.
 export {
