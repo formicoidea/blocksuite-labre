@@ -952,6 +952,19 @@ export interface BpmnExportBoard {
     { x: number; y: number; w: number; h: number }
   >;
   /**
+   * A connector end that is not a node, keyed by its surface id, mapped to
+   * the node it stands for: the native group binding a node to its
+   * `bpmn:label` (R38), the same binding {@link labels} reads (#776).
+   *
+   * An arrow attached to that group is attached, as far as the reader of the
+   * `.bpmn` is concerned, to the event or gateway the group IS; without this
+   * it found no node and was dropped as an arrow the file cannot write.
+   * Resolved by whoever picked the board (`bpmnBoardFrom`), like the labels.
+   * Optional, so a host that builds a board by hand keeps compiling; absent,
+   * every end is read as given, as before.
+   */
+  endAliases?: ReadonlyMap<string, string>;
+  /**
    * How many things drawn INSIDE a pool the picking left behind because they
    * carry no BPMN role — a free shape, a text, an artefact drawn before roles
    * existed (2026-08-26).
@@ -1533,6 +1546,8 @@ export function exportBpmnXmlWithWarnings(
   let unwritableEdges = 0;
   /** Message flows dropped for want of a collaboration. */
   let droppedMessageFlows = 0;
+  /** An end on a named node's group is an end on the node (#776). */
+  const nodeOf = (id: string) => byModelId.get(board.endAliases?.get(id) ?? id);
 
   for (const connector of board.connectors) {
     const element = EDGE_ELEMENT[String(connector.role ?? '')];
@@ -1549,8 +1564,8 @@ export function exportBpmnXmlWithWarnings(
       continue;
     }
 
-    const source = byModelId.get(ends.source);
-    const target = byModelId.get(ends.target);
+    const source = nodeOf(ends.source);
+    const target = nodeOf(ends.target);
     // An end attached to something that is not a BPMN artefact — a sticky note,
     // a plain rectangle — has no id in this document to point at.
     if (!source || !target) {
