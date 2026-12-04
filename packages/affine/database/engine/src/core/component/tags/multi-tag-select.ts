@@ -41,6 +41,7 @@ import {
   TAG_UNTITLED,
 } from '../../../translations.js';
 import type { SelectTag } from '../../logical/index.js';
+import { consumeTypingDraft } from '../../property/typing-draft.js';
 import { stopPropagation } from '../../utils/event.js';
 import { dragHandler } from '../../utils/wc-dnd/dnd-context.js';
 import { defaultActivators } from '../../utils/wc-dnd/sensors/index.js';
@@ -112,17 +113,15 @@ export type TagManagerOptions = {
 
 const englishWording = (wording: ChromeWording) => wording[1];
 
-// Parent elements that can hand over a tag draft typed in the table.
-const TABLE_CELL_HOST_SELECTOR =
-  'dv-table-view-cell-container, affine-database-virtual-cell-container';
-
+/**
+ * The draft typed on a selected table cell, for the tag cells. Kept because
+ * the engine entry exports it; the draft is now shared by every cell
+ * (`consumeTypingDraft`, issue #762).
+ */
 export function consumeTagDraftFromTableCellHost(
   fromElement: Element
 ): string | undefined {
-  const host = fromElement.closest(TABLE_CELL_HOST_SELECTOR) as {
-    consumeTagDraft?: () => string | undefined;
-  } | null;
-  return host?.consumeTagDraft?.();
+  return consumeTypingDraft(fromElement);
 }
 
 class TagManager {

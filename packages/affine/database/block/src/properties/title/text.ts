@@ -5,7 +5,10 @@ import {
   TelemetryProvider,
 } from '@labre/affine-shared/services';
 import { getViewportElement } from '@labre/affine-shared/utils';
-import { BaseCellRenderer } from '@labre/affine-database-engine';
+import {
+  BaseCellRenderer,
+  consumeTypingDraft,
+} from '@labre/affine-database-engine';
 import { IS_MAC } from '@labre/global/env';
 import { LinkedPageIcon } from '@blocksuite/icons/lit';
 import type { BlockSnapshot, DeltaInsert, Text } from '@labre/store';
@@ -254,7 +257,16 @@ export class HeaderAreaTextCell extends BaseCellRenderer<Text, string> {
   }
 
   override afterEnterEditingMode() {
-    this.inlineEditor?.focusEnd();
+    const editor = this.inlineEditor;
+    // The keys typed on the selected cell while this editor mounted replace
+    // its text, as a first key always has, in one write (#762). An editor
+    // that cannot write leaves the draft to the table.
+    const draft =
+      editor && !editor.isReadonly ? consumeTypingDraft(this) : undefined;
+    if (editor && draft !== undefined) {
+      editor.insertText({ index: 0, length: editor.yTextLength }, draft);
+    }
+    editor?.focusEnd();
   }
 
   protected override render(): unknown {

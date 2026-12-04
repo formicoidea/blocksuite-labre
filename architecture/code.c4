@@ -1558,13 +1558,13 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/engine
         metadata {
           path 'packages/affine/database/engine'
-          files '348'
+          files '349'
         }
         core = folder 'core/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/engine/src/core
           metadata {
             path 'packages/affine/database/engine/src/core'
-            files '173'
+            files '174'
           }
         }
         property-presets = folder 'property-presets/' {
@@ -5950,7 +5950,7 @@ model {
   features.database.engine.property-presets -[imports]-> features.components.context-menu '3 imports'
   features.database.engine.property-presets -[imports]-> features.components.date-picker '1 import'
   features.database.engine.property-presets -[imports]-> features.components.portal '1 import'
-  features.database.engine.property-presets -[imports]-> features.database.engine.core '53 imports, 2 type-only'
+  features.database.engine.property-presets -[imports]-> features.database.engine.core '55 imports, 2 type-only'
   features.database.engine.property-presets -[imports]-> features.database.engine.src '8 imports'
   features.database.engine.property-presets -[imports]-> features.shared.services '2 imports, 1 type-only'
   features.database.engine.property-presets -[imports]-> features.shared.styles '6 imports'
@@ -5966,7 +5966,7 @@ model {
   features.database.engine.src -[imports]-> features.shared.services '1 import, 1 type-only'
   features.database.engine.view-presets -[imports]-> features.components.context-menu '33 imports'
   features.database.engine.view-presets -[imports]-> features.components.src '5 imports'
-  features.database.engine.view-presets -[imports]-> features.database.engine.core '250 imports, 62 type-only'
+  features.database.engine.view-presets -[imports]-> features.database.engine.core '253 imports, 63 type-only'
   features.database.engine.view-presets -[imports]-> features.database.engine.property-presets '7 imports'
   features.database.engine.view-presets -[imports]-> features.database.engine.src '34 imports'
   features.database.engine.view-presets -[imports]-> features.database.engine.widget-presets '2 imports'

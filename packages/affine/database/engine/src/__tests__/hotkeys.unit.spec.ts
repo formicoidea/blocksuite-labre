@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { multiSelectPropertyType } from '../property-presets/multi-select/define.js';
 import { selectPropertyType } from '../property-presets/select/define.js';
+import { TypingDraft } from '../core/property/typing-draft.js';
 import { TableHotkeysController } from '../view-presets/table/pc/controller/hotkeys.js';
 import { TableHotkeysController as VirtualHotkeysController } from '../view-presets/table/pc-virtual/controller/hotkeys.js';
 import {
@@ -104,6 +105,7 @@ describe('TableHotkeysController', () => {
       rowId: 'r1',
       dataset: { rowId: 'r1', columnId: 'c1' },
       isEditing$: { value: true },
+      draft: new TypingDraft(),
       column: {
         valueSetFromString: vi.fn(),
         type$: { value: 'text' },
@@ -122,6 +124,10 @@ describe('TableHotkeysController', () => {
       preventDefault: vi.fn(),
     };
     logic.keyDown({ get: () => ({ raw: evt }) });
+    // The key opens the draft; nothing is written before the editor takes
+    // it, or before the table writes it once (#762).
+    expect(cell.column.valueSetFromString).not.toHaveBeenCalled();
+    cell.draft.flush();
     expect(cell.column.valueSetFromString).toHaveBeenCalledWith('r1', 'A');
     expect(view.lockRows).toHaveBeenCalledWith(true);
     expect(selectionController.selection.isEditing).toBe(true);
@@ -134,7 +140,6 @@ describe('TableHotkeysController', () => {
       const { logic, selectionController } = createLogic();
       const ctrl = new TableHotkeysController(logic as any);
       ctrl.hostConnected();
-      const setTagDraft = vi.fn();
       const cell = {
         rowId: 'r1',
         dataset: { rowId: 'r1', columnId: 'c1' },
@@ -142,7 +147,8 @@ describe('TableHotkeysController', () => {
           valueSetFromString: vi.fn(),
           type$: { value: columnType },
         },
-        setTagDraft,
+        isEditing$: { value: true },
+        draft: new TypingDraft(),
       };
       selectionController.getCellContainer.mockReturnValue(cell);
       selectionController.selection = TableViewAreaSelection.create({
@@ -158,7 +164,8 @@ describe('TableHotkeysController', () => {
       };
       logic.keyDown({ get: () => ({ raw: evt }) });
       expect(cell.column.valueSetFromString).not.toHaveBeenCalled();
-      expect(setTagDraft).toHaveBeenCalledWith('C');
+      // The tag picker takes the draft as it opens (#762).
+      expect(cell.draft.consume()).toBe('C');
       expect(selectionController.selection.isEditing).toBe(true);
     }
   );
@@ -196,6 +203,7 @@ describe('Virtual TableHotkeysController', () => {
       rowId: 'r1',
       dataset: { rowId: 'r1', columnId: 'c1' },
       isEditing$: { value: true },
+      draft: new TypingDraft(),
       column$: {
         value: {
           valueSetFromString: vi.fn(),
@@ -216,6 +224,10 @@ describe('Virtual TableHotkeysController', () => {
       preventDefault: vi.fn(),
     };
     logic.keyDown({ get: () => ({ raw: evt }) });
+    // The key opens the draft; nothing is written before the editor takes
+    // it, or before the table writes it once (#762).
+    expect(cell.column$.value.valueSetFromString).not.toHaveBeenCalled();
+    cell.draft.flush();
     expect(cell.column$.value.valueSetFromString).toHaveBeenCalledWith(
       'r1',
       'b'
@@ -231,7 +243,6 @@ describe('Virtual TableHotkeysController', () => {
       const { logic, selectionController } = createLogic();
       const ctrl = new VirtualHotkeysController(logic as any);
       ctrl.hostConnected();
-      const setTagDraft = vi.fn();
       const cell = {
         rowId: 'r1',
         dataset: { rowId: 'r1', columnId: 'c1' },
@@ -241,7 +252,8 @@ describe('Virtual TableHotkeysController', () => {
             type$: { value: columnType },
           },
         },
-        setTagDraft,
+        isEditing$: { value: true },
+        draft: new TypingDraft(),
       };
       selectionController.getCellContainer.mockReturnValue(cell);
       selectionController.selection = TableViewAreaSelection.create({
@@ -257,7 +269,8 @@ describe('Virtual TableHotkeysController', () => {
       };
       logic.keyDown({ get: () => ({ raw: evt }) });
       expect(cell.column$.value.valueSetFromString).not.toHaveBeenCalled();
-      expect(setTagDraft).toHaveBeenCalledWith('C');
+      // The tag picker takes the draft as it opens (#762).
+      expect(cell.draft.consume()).toBe('C');
       expect(selectionController.selection.isEditing).toBe(true);
     }
   );
