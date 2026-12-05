@@ -1,5 +1,19 @@
 # @labre/affine-database-editor
 
+## 4.8.1
+
+### Patch Changes
+
+- @labre/affine-database-block@4.8.1
+- @labre/affine-components@4.8.1
+- @labre/affine-database-engine@4.8.1
+- @labre/affine-ext-loader@4.8.1
+- @labre/affine-shared@4.8.1
+- @labre/affine-widget-slash-menu@4.8.1
+- @labre/global@4.8.1
+- @labre/std@4.8.1
+- @labre/store@4.8.1
+
 ## 4.8.0
 
 ### Patch Changes
