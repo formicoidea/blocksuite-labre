@@ -1,5 +1,25 @@
 # @labre/affine-gfx-ddd-context-map
 
+## 4.8.1
+
+### Patch Changes
+
+- @labre/affine-block-surface@4.8.1
+- @labre/affine-components@4.8.1
+- @labre/affine-ext-loader@4.8.1
+- @labre/affine-gfx-connector@4.8.1
+- @labre/affine-gfx-ddd-shared@4.8.1
+- @labre/affine-gfx-group@4.8.1
+- @labre/affine-gfx-pointer@4.8.1
+- @labre/affine-gfx-shape@4.8.1
+- @labre/affine-gfx-template@4.8.1
+- @labre/affine-model@4.8.1
+- @labre/affine-shared@4.8.1
+- @labre/affine-widget-edgeless-toolbar@4.8.1
+- @labre/global@4.8.1
+- @labre/std@4.8.1
+- @labre/store@4.8.1
+
 ## 4.8.0
 
 ### Patch Changes

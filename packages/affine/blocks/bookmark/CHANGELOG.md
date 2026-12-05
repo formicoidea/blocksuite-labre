@@ -1,5 +1,22 @@
 # @labre/affine-block-bookmark
 
+## 4.8.1
+
+### Patch Changes
+
+- @labre/affine-block-embed-doc@4.8.1
+- @labre/affine-block-attachment@4.8.1
+- @labre/affine-block-embed@4.8.1
+- @labre/affine-block-surface@4.8.1
+- @labre/affine-components@4.8.1
+- @labre/affine-ext-loader@4.8.1
+- @labre/affine-model@4.8.1
+- @labre/affine-shared@4.8.1
+- @labre/affine-widget-slash-menu@4.8.1
+- @labre/global@4.8.1
+- @labre/std@4.8.1
+- @labre/store@4.8.1
+
 ## 4.8.0
 
 ### Patch Changes

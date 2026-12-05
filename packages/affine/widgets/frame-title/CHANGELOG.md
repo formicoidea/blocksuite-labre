@@ -1,5 +1,18 @@
 # @labre/affine-widget-frame-title
 
+## 4.8.1
+
+### Patch Changes
+
+- @labre/affine-block-surface@4.8.1
+- @labre/affine-components@4.8.1
+- @labre/affine-ext-loader@4.8.1
+- @labre/affine-model@4.8.1
+- @labre/affine-rich-text@4.8.1
+- @labre/affine-shared@4.8.1
+- @labre/global@4.8.1
+- @labre/std@4.8.1
+
 ## 4.8.0
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # @labre/affine-inline-latex
 
+## 4.8.1
+
+### Patch Changes
+
+- 03806c4: Copied and exported HTML now writes an inline equation as its LaTeX instead of a blank, and a doc reference with no doc link base as its title alone instead of an empty `<a href="">`.
+  - @labre/affine-components@4.8.1
+  - @labre/affine-ext-loader@4.8.1
+  - @labre/affine-model@4.8.1
+  - @labre/affine-rich-text@4.8.1
+  - @labre/affine-shared@4.8.1
+  - @labre/global@4.8.1
+  - @labre/std@4.8.1
+  - @labre/store@4.8.1
+
 ## 4.8.0
 
 ### Patch Changes
