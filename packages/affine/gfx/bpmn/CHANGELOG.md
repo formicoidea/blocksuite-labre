@@ -1,5 +1,27 @@
 # @labre/affine-gfx-bpmn
 
+## 4.8.0
+
+### Patch Changes
+
+- 4cbfddb: The `.bpmn` export now keeps a sequence or message flow attached to a named event's, gateway's or data shape's group: the flow is written between the nodes the groups hold, instead of being left out as an arrow the file cannot name. `BpmnExportBoard` gains an optional `endAliases` map that `bpmnBoardFrom` fills.
+- Updated dependencies [b687138]
+- Updated dependencies [2564768]
+  - @labre/affine-shared@4.8.0
+  - @labre/std@4.8.0
+  - @labre/affine-block-surface@4.8.0
+  - @labre/affine-components@4.8.0
+  - @labre/affine-gfx-connector@4.8.0
+  - @labre/affine-gfx-group@4.8.0
+  - @labre/affine-gfx-pointer@4.8.0
+  - @labre/affine-gfx-shape@4.8.0
+  - @labre/affine-gfx-template@4.8.0
+  - @labre/affine-widget-edgeless-toolbar@4.8.0
+  - @labre/affine-model@4.8.0
+  - @labre/affine-ext-loader@4.8.0
+  - @labre/global@4.8.0
+  - @labre/store@4.8.0
+
 ## 4.7.0
 
 ### Minor Changes

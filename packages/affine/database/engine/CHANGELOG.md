@@ -1,5 +1,20 @@
 # @labre/data-view
 
+## 4.8.0
+
+### Patch Changes
+
+- d923fac: On a phone, the table header's "+" asks for the column's type first, as on a computer: dismissing the sheet creates nothing, and the column is added only once a type is picked. The database chrome also names parts a host's end-to-end specs reach: `dv-view-settings` (the view settings menu or sheet), `dv-view-properties` (its "Properties" entry), `dv-property-name` (a property's name field, through a new optional `testId` on `menu.input`), `tag-select-input` and `tag-select-create` (the phone "Tags" sheet's field and its "Create" entry).
+- c40b037: Typing fast on a selected table cell keeps every key: the keys pressed before the cell's editor takes the focus are no longer dropped, and the first key is no longer written on its own.
+- Updated dependencies [b687138]
+- Updated dependencies [2564768]
+  - @labre/affine-shared@4.8.0
+  - @labre/std@4.8.0
+  - @labre/affine-components@4.8.0
+  - @labre/affine-model@4.8.0
+  - @labre/global@4.8.0
+  - @labre/store@4.8.0
+
 ## 4.7.0
 
 ### Minor Changes

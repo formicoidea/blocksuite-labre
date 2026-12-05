@@ -1,5 +1,27 @@
 # @labre/affine-block-code
 
+## 4.8.0
+
+### Patch Changes
+
+- 2466588: Typing a code fence with a hyphenated language (` ```ts-tags `, ` ```objective-c `) followed by a space now turns the line into a code block.
+- Updated dependencies [b687138]
+- Updated dependencies [2564768]
+  - @labre/affine-shared@4.8.0
+  - @labre/std@4.8.0
+  - @labre/affine-inline-preset@4.8.0
+  - @labre/affine-components@4.8.0
+  - @labre/affine-inline-comment@4.8.0
+  - @labre/affine-inline-latex@4.8.0
+  - @labre/affine-inline-link@4.8.0
+  - @labre/affine-rich-text@4.8.0
+  - @labre/affine-widget-slash-menu@4.8.0
+  - @labre/affine-gfx-turbo-renderer@4.8.0
+  - @labre/affine-model@4.8.0
+  - @labre/affine-ext-loader@4.8.0
+  - @labre/global@4.8.0
+  - @labre/store@4.8.0
+
 ## 4.7.0
 
 ### Patch Changes

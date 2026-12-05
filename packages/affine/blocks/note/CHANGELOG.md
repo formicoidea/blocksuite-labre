@@ -1,5 +1,27 @@
 # @labre/affine-block-note
 
+## 4.8.0
+
+### Patch Changes
+
+- 79ba768: Indenting or dedenting numbered list items through the note commands (selected blocks, Shift+Tab to root) now renumbers the moved item and the list it left, instead of keeping stale numbers.
+- Updated dependencies [b687138]
+- Updated dependencies [2564768]
+  - @labre/affine-shared@4.8.0
+  - @labre/std@4.8.0
+  - @labre/affine-inline-preset@4.8.0
+  - @labre/affine-block-embed@4.8.0
+  - @labre/affine-block-surface@4.8.0
+  - @labre/affine-components@4.8.0
+  - @labre/affine-fragment-doc-title@4.8.0
+  - @labre/affine-rich-text@4.8.0
+  - @labre/affine-widget-slash-menu@4.8.0
+  - @labre/affine-gfx-turbo-renderer@4.8.0
+  - @labre/affine-model@4.8.0
+  - @labre/affine-ext-loader@4.8.0
+  - @labre/global@4.8.0
+  - @labre/store@4.8.0
+
 ## 4.7.0
 
 ### Patch Changes
