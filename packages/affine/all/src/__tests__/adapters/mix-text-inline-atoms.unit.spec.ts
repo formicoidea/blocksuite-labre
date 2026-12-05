@@ -5,8 +5,8 @@
  * inline plain-text matchers. Every embed atom stores a single space, so an
  * inline latex, a doc reference or a host's own atom (labre's
  * property mention, #786) copied as a blank — `Note : <atom>` pasted as
- * `"Note :  "` — while the `text/html` part, which asks its matchers, was
- * right. A table, which MixText had no rule for, copied as nothing at all.
+ * `"Note :  "`. (The `text/html` part asks its matchers; its own gaps, the
+ * inline latex and a reference with no base, are #805.) A table, which MixText had no rule for, copied as nothing at all.
  *
  * What it would have caught: a copy that reads `delta.insert` instead of the
  * matchers, a host matcher (`InlineDeltaToPlainTextAdapterExtension`) the
