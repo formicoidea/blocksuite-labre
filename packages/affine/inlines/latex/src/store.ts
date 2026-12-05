@@ -5,6 +5,7 @@ import {
 
 import {
   latexDeltaMarkdownAdapterMatch,
+  latexDeltaToHtmlAdapterMatcher,
   latexDeltaToMarkdownAdapterMatcher,
   markdownInlineMathToDeltaMatcher,
 } from './adapters';
@@ -15,6 +16,7 @@ export class LatexStoreExtension extends StoreExtensionProvider {
   override setup(context: StoreExtensionContext) {
     super.setup(context);
     context.register(latexDeltaMarkdownAdapterMatch);
+    context.register(latexDeltaToHtmlAdapterMatcher);
     context.register(latexDeltaToMarkdownAdapterMatcher);
     context.register(markdownInlineMathToDeltaMatcher);
   }

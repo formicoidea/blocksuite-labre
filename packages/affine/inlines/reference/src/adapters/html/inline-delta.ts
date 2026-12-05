@@ -28,6 +28,11 @@ export const referenceDeltaToHtmlAdapterMatcher =
       if (title) {
         hast.value = title;
       }
+      // No doc link base (the library's clipboard sets none, #805): the
+      // reference writes its title alone, never an `<a href="">`.
+      if (!url) {
+        return hast;
+      }
       hast = {
         type: 'element',
         tagName: 'a',

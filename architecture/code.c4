@@ -2647,13 +2647,13 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/inlines/latex
         metadata {
           path 'packages/affine/inlines/latex'
-          files '15'
+          files '16'
         }
         adapters = folder 'adapters/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/inlines/latex/src/adapters
           metadata {
             path 'packages/affine/inlines/latex/src/adapters'
-            files '4'
+            files '5'
           }
         }
         latex-node = folder 'latex-node/' {
@@ -4074,7 +4074,7 @@ model {
   features.inlines.latex -[uses]-> features.components '1 import'
   features.inlines.latex -[uses]-> features.ext-loader '2 imports'
   features.inlines.latex -[uses]-> features.rich-text '2 imports, 2 type-only'
-  features.inlines.latex -[uses]-> features.shared '16 imports, 7 type-only'
+  features.inlines.latex -[uses]-> features.shared '17 imports, 7 type-only'
   features.inlines.latex -[uses]-> framework.global_ '5 imports'
   features.inlines.latex -[uses]-> framework.std '12 imports, 3 type-only'
   features.inlines.latex -[uses]-> framework.store '2 imports, 2 type-only'
@@ -6984,7 +6984,7 @@ model {
   features.inlines.footnote.src -[imports]-> framework.std.inline '1 import'
   features.inlines.footnote.src -[imports]-> framework.std.src '1 import'
   features.inlines.footnote.src -[imports]-> model_.model_.src '1 import'
-  features.inlines.latex.adapters -[imports]-> features.shared.adapters '3 imports'
+  features.inlines.latex.adapters -[imports]-> features.shared.adapters '4 imports'
   features.inlines.latex.latex-node -[imports]-> features.components.portal '1 import'
   features.inlines.latex.latex-node -[imports]-> features.inlines.latex.src '2 imports'
   features.inlines.latex.latex-node -[imports]-> features.rich-text.src '1 import, 1 type-only'
