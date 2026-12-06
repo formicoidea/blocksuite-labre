@@ -4,17 +4,25 @@ import type { SlashMenuConfig } from '@labre/affine-widget-slash-menu';
 import { FigmaDuotoneIcon } from '@blocksuite/icons/lit';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 
+import {
+  EMBED_FIGMA_SLASH_CAPTION,
+  EMBED_FIGMA_SLASH_DESCRIPTION,
+  EMBED_FIGMA_SLASH_NAME,
+} from '../../translations';
 import { FigmaTooltip } from './tooltips';
 
 export const embedFigmaSlashMenuConfig: SlashMenuConfig = {
   items: [
     {
       name: 'Figma',
+      nameWording: EMBED_FIGMA_SLASH_NAME,
       description: 'Embed a Figma document.',
+      descriptionWording: EMBED_FIGMA_SLASH_DESCRIPTION,
       icon: FigmaDuotoneIcon(),
       tooltip: {
         figure: FigmaTooltip,
         caption: 'Figma',
+        captionWording: EMBED_FIGMA_SLASH_CAPTION,
       },
       group: '4_Content & Media@8',
       when: ({ model }) =>

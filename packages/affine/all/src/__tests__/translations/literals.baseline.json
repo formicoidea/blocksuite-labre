@@ -115,11 +115,6 @@
     ]
   },
   "deferred": {
-    "packages/affine/blocks/embed/src/embed-figma-block/configs/slash-menu.ts": [
-      "Embed a Figma document.",
-      "Figma",
-      "Figma"
-    ],
     "packages/affine/blocks/embed/src/embed-figma-block/configs/tooltips.ts": [
       "AFFiNE Design System - Jul 2077",
       "Edited just now",
@@ -128,11 +123,6 @@
     "packages/affine/blocks/embed/src/embed-figma-block/embed-figma-block.ts": [
       "Figma",
       "Figma"
-    ],
-    "packages/affine/blocks/embed/src/embed-github-block/configs/slash-menu.ts": [
-      "GitHub",
-      "GitHub Repo",
-      "Link to a GitHub repository."
     ],
     "packages/affine/blocks/embed/src/embed-github-block/configs/tooltips.ts": [
       "AFFiNE",
@@ -145,10 +135,6 @@
       "No one",
       "banner"
     ],
-    "packages/affine/blocks/embed/src/embed-loom-block/configs/slash-menu.ts": [
-      "Embed a Loom video.",
-      "Loom"
-    ],
     "packages/affine/blocks/embed/src/embed-loom-block/configs/tooltips.ts": [
       "1 min",
       "AFFiNE Team",
@@ -156,11 +142,6 @@
     ],
     "packages/affine/blocks/embed/src/embed-loom-block/embed-loom-block.ts": [
       "banner"
-    ],
-    "packages/affine/blocks/embed/src/embed-youtube-block/configs/slash-menu.ts": [
-      "Embed a YouTube video.",
-      "YouTube",
-      "YouTube Video"
     ],
     "packages/affine/blocks/embed/src/embed-youtube-block/configs/tooltips.ts": [
       "Embed a YouTube video."
@@ -179,11 +160,6 @@
       "Red",
       "Teal",
       "Yellow"
-    ],
-    "packages/affine/blocks/table/src/configs/slash-menu.ts": [
-      "Create a simple table.",
-      "Table",
-      "Table"
     ],
     "packages/affine/blocks/table/src/configs/tooltips.ts": [
       "&#x1f947; First",
@@ -264,7 +240,6 @@
       "Default Color",
       "Document Group&Frame",
       "Embeds",
-      "Figma",
       "Frame:",
       "Github",
       "Group:",
@@ -272,7 +247,6 @@
       "InlineTex",
       "Kanban view",
       "LinkedPage",
-      "Loom",
       "NewPage",
       "NumberedList",
       "Redo",

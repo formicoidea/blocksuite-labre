@@ -5,6 +5,11 @@ import type { SlashMenuConfig } from '@labre/affine-widget-slash-menu';
 import { TableIcon } from '@blocksuite/icons/lit';
 
 import { insertTableBlockCommand } from '../commands';
+import {
+  TABLE_SLASH_CAPTION,
+  TABLE_SLASH_DESCRIPTION,
+  TABLE_SLASH_NAME,
+} from '../translations';
 import { tableTooltip } from './tooltips';
 
 export const tableSlashMenuConfig: SlashMenuConfig = {
@@ -12,11 +17,14 @@ export const tableSlashMenuConfig: SlashMenuConfig = {
   items: [
     {
       name: 'Table',
+      nameWording: TABLE_SLASH_NAME,
       description: 'Create a simple table.',
+      descriptionWording: TABLE_SLASH_DESCRIPTION,
       icon: TableIcon(),
       tooltip: {
         figure: tableTooltip,
         caption: 'Table',
+        captionWording: TABLE_SLASH_CAPTION,
       },
       group: '4_Content & Media@0',
       when: ({ model }) =>
