@@ -22,7 +22,6 @@ export default [
   'packages/affine/blocks/surface-ref/vitest.config.ts',
   'packages/affine/blocks/table/vitest.config.ts',
   'packages/affine/components/vitest.config.ts',
-  'packages/affine/components/vitest.browser.config.ts',
   'packages/affine/database/block/vitest.config.ts',
   'packages/affine/database/editor/vitest.config.ts',
   'packages/affine/database/engine/vitest.config.ts',

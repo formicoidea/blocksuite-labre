@@ -12,42 +12,49 @@
  *   (391, 383, 383, 375 and 373px before the fix);
  * - "Done" as a 20px line of text instead of a 44px touch target.
  *
- * Why a browser-mode spec that mounts the sheet itself: the layout needs a
- * real engine (happy-dom computes no boxes), and the phone path of
- * `popMenu` is chosen by the module-level `IS_MOBILE`, which only a module
- * mock can flip; the integration suite shares one page across specs, where
- * a mock is order-dependent and leaks. The sheet and its rows are the
- * phone components themselves (`mobile-menu`, `mobile-menu-button`), drawn
- * in a 375px box with no global reset, which is what a phone host without
- * one sees.
+ * The phone components themselves (`mobile-menu`, `mobile-menu-button`) are
+ * mounted in a 375px box on this page, which sets no global border box:
+ * what a phone host without one sees. They are mounted directly because
+ * `popMenu` picks its phone path from the module-level `IS_MOBILE`, which
+ * only a module mock could flip, and a mock in this suite (one page shared
+ * by every spec) is order-dependent and leaks into the specs after it. The
+ * fixture is removed after each test; an editor is set up first only for
+ * the elements its view extensions define.
  */
+import {
+  Menu,
+  type MobileMenuButton,
+  type MobileMenuComponent,
+} from '@labre/affine/components/context-menu';
 import { html } from 'lit';
-import { afterEach, beforeAll, describe, expect, test } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 
-import type { MobileMenuButton } from '../context-menu/button.js';
-import { effects } from '../context-menu/index.js';
-import { Menu } from '../context-menu/menu.js';
-import type { MobileMenuComponent } from '../context-menu/menu-renderer.js';
-import { ToggleSwitch } from '../toggle-switch/index.js';
+import { setupEditor } from '../utils/setup.js';
 
 const PHONE_WIDTH = 375;
 const PHONE_HEIGHT = 812;
 const TOUCH_TARGET = 44;
 
-beforeAll(() => {
-  if (!customElements.get('mobile-menu')) effects();
-  if (!customElements.get('toggle-switch')) {
-    customElements.define('toggle-switch', ToggleSwitch);
-  }
+let screen: HTMLElement | undefined;
+let cleanupEditor: (() => void) | undefined;
+
+// The editor's view extensions define the phone menu's elements.
+beforeAll(async () => {
+  cleanupEditor = await setupEditor('page');
+});
+
+afterAll(() => {
+  cleanupEditor?.();
 });
 
 afterEach(() => {
-  document.body.replaceChildren();
+  screen?.remove();
+  screen = undefined;
 });
 
 /** A phone screen: the sheet is absolute, at the bottom of this box. */
 const phoneScreen = () => {
-  const screen = document.createElement('div');
+  screen = document.createElement('div');
   screen.style.cssText = `position: relative; width: ${PHONE_WIDTH}px; height: ${PHONE_HEIGHT}px;`;
   document.body.append(screen);
   return screen;
@@ -80,7 +87,9 @@ const openSheet = async () => {
   return sheet;
 };
 
-const right = (el: Element) => el.getBoundingClientRect().right;
+/** A right edge measured from the phone screen's left edge. */
+const right = (el: Element) =>
+  el.getBoundingClientRect().right - screen!.getBoundingClientRect().left;
 
 describe('#802 the mobile sheet on a 375px screen', () => {
   test('fits the screen without a global border box', async () => {
@@ -90,7 +99,7 @@ describe('#802 the mobile sheet on a 375px screen', () => {
     const toggle = sheet.querySelector('toggle-switch')!;
     const done = sheet.querySelector('[data-testid="mobile-menu-done"]')!;
 
-    expect(getComputedStyle(document.body).boxSizing).toBe('content-box');
+    expect(getComputedStyle(screen!).boxSizing).toBe('content-box');
     expect(getComputedStyle(sheet).boxSizing).toBe('border-box');
     expect(getComputedStyle(row).boxSizing).toBe('border-box');
     expect(right(sheet)).toBeLessThanOrEqual(PHONE_WIDTH);
