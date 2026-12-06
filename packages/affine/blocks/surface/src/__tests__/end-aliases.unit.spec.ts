@@ -180,6 +180,41 @@ describe('the engines read an arrow on a group as an arrow on its node', () => {
   });
 });
 
+/**
+ * `verdictDirtyIds` runs on every editor for every membership change, remote
+ * ones included: a quadratic dedupe made a 30,000-member group cost seconds per
+ * update. Linear now; the bound is generous on purpose (best of three, so a
+ * loaded runner does not flip it), the old cost was over an order above it.
+ */
+describe('verdictDirtyIds on a huge group', () => {
+  it('lists every member it had and has, in linear time', () => {
+    const MEMBERS = 30_000;
+    const BUDGET_MS = 100;
+    const before = Array.from({ length: MEMBERS }, (_, i) => `m${i}`);
+    // Half stay, half leave, as many join: 1.5 × MEMBERS distinct ids.
+    const after = [
+      ...before.slice(MEMBERS / 2),
+      ...Array.from({ length: MEMBERS / 2 }, (_, i) => `j${i}`),
+    ];
+    const payload = {
+      id: 'huge-group',
+      props: { childIds: after },
+      oldValues: { childIds: before },
+    };
+
+    let ids: string[] = [];
+    let best = Infinity;
+    for (let sample = 0; sample < 3; sample++) {
+      const start = performance.now();
+      ids = verdictDirtyIds(payload);
+      best = Math.min(best, performance.now() - start);
+    }
+    expect(ids.length).toBe(1 + MEMBERS + MEMBERS / 2);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(best).toBeLessThan(BUDGET_MS);
+  });
+});
+
 describe('an incremental pass agrees with a full one across a group change', () => {
   /** The manager's path: `previous` is the full verdict on `before`. */
   function agree(

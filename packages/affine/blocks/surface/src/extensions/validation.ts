@@ -7192,20 +7192,24 @@ export function verdictPropsOf(
  * one of them, and `dirtyClosure` only sees the surface as it is now. The
  * departed member is only in `oldValues.childIds`, which `setChildIds` fills
  * for a local and a remote change alike.
+ *
+ * Deduplicated through a `Set`: this runs on every editor for every remote
+ * membership change, and an array `includes` made a 30,000-member group cost
+ * seconds per update.
  */
 export function verdictDirtyIds(payload: {
   id: string;
   props?: Record<string, unknown>;
   oldValues?: Record<string, unknown>;
 }): string[] {
-  const ids = [payload.id];
+  const ids = new Set<string>([payload.id]);
   for (const list of [payload.props?.childIds, payload.oldValues?.childIds]) {
     if (!Array.isArray(list)) continue;
     for (const id of list) {
-      if (typeof id === 'string' && !ids.includes(id)) ids.push(id);
+      if (typeof id === 'string') ids.add(id);
     }
   }
-  return ids;
+  return [...ids];
 }
 
 export function touchesVerdict(
