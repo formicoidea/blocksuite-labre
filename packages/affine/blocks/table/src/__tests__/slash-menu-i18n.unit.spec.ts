@@ -5,35 +5,64 @@
  * `captionWording` (the widget falls back to the literal,
  * `widgets/slash-menu/src/utils.ts`). The literal ratchet did not catch it:
  * the whole `packages/affine/blocks/table/` directory is a `deferred` surface
- * (`DEFERRED_DIRS` in affine/all `literals.unit.spec.ts`). The item now
- * mirrors the callout's: English `name` kept as the search key, every
- * displayed word resolved through a `com.labre.table.slash-menu.*` wording.
+ * (`DEFERRED_DIRS` in affine/all `literals.unit.spec.ts`).
+ *
+ * Asserted on what the menu DISPLAYS: the item goes through the widget's own
+ * resolvers, with a host catalogue and without one.
  */
+import {
+  TranslationProvider,
+  type TranslationService,
+} from '@labre/affine-shared/services';
+import {
+  resolveSlashItemDescription,
+  resolveSlashItemName,
+  resolveSlashTooltipCaption,
+  type SlashMenuActionItem,
+} from '@labre/affine-widget-slash-menu';
+import type { BlockStdScope } from '@labre/std';
 import { describe, expect, test } from 'vitest';
 
 import { tableSlashMenuConfig } from '../configs/slash-menu.js';
 
-describe('#804 table slash item is keyed', () => {
-  test('name, description and tooltip caption carry com.labre.* keys', () => {
-    const [item] = tableSlashMenuConfig.items as unknown as [
-      {
-        name: string;
-        nameWording?: readonly string[];
-        descriptionWording?: readonly string[];
-        tooltip?: { captionWording?: readonly string[] };
-      },
-    ];
+const FRENCH: Record<string, string> = {
+  'com.labre.table.slash-menu.name': 'Tableau',
+  'com.labre.table.slash-menu.description': 'Créer un tableau simple.',
+};
 
+const stdWith = (service?: TranslationService) =>
+  ({
+    getOptional: (id: unknown) =>
+      id === TranslationProvider ? (service ?? null) : null,
+  }) as unknown as BlockStdScope;
+
+const french: TranslationService = { t: key => FRENCH[key] ?? '' };
+
+const [item] = tableSlashMenuConfig.items as unknown as [SlashMenuActionItem];
+
+function displayed(std: BlockStdScope) {
+  return {
+    name: resolveSlashItemName(std, item),
+    description: resolveSlashItemDescription(std, item),
+    caption: item.tooltip && resolveSlashTooltipCaption(std, item.tooltip),
+  };
+}
+
+describe('#804 table slash item is displayed through the catalogue', () => {
+  test('a French host sees French words', () => {
+    expect(displayed(stdWith(french))).toEqual({
+      name: 'Tableau',
+      description: 'Créer un tableau simple.',
+      caption: 'Tableau',
+    });
+  });
+
+  test('no catalogue keeps the English fallback, and the search key', () => {
+    expect(displayed(stdWith())).toEqual({
+      name: 'Table',
+      description: 'Create a simple table.',
+      caption: 'Table',
+    });
     expect(item.name).toBe('Table');
-    expect(item.nameWording).toEqual([
-      'com.labre.table.slash-menu.name',
-      'Table',
-    ]);
-    expect(item.descriptionWording).toEqual([
-      'com.labre.table.slash-menu.description',
-      'Create a simple table.',
-    ]);
-    // The caption repeats the name, as the callout's does.
-    expect(item.tooltip?.captionWording).toBe(item.nameWording);
   });
 });

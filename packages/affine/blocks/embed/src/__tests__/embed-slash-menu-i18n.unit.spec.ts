@@ -5,54 +5,89 @@
  * English (the widget falls back to the literal,
  * `widgets/slash-menu/src/utils.ts`). Their folders are `deferred` surfaces of
  * the literal ratchet (`DEFERRED_DIRS` in affine/all `literals.unit.spec.ts`),
- * which is why nothing failed. Each item now resolves every displayed word
- * through a `com.labre.embed.<service>.slash.*` wording, its English `name`
- * kept as the search key.
+ * which is why nothing failed.
+ *
+ * Asserted on what the menu DISPLAYS: each item goes through the widget's own
+ * resolvers, with a host catalogue and without one.
  */
+import {
+  TranslationProvider,
+  type TranslationService,
+} from '@labre/affine-shared/services';
+import {
+  resolveSlashItemDescription,
+  resolveSlashItemName,
+  resolveSlashTooltipCaption,
+  type SlashMenuActionItem,
+  type SlashMenuConfig,
+} from '@labre/affine-widget-slash-menu';
+import type { BlockStdScope } from '@labre/std';
 import { describe, expect, test } from 'vitest';
 
 import { embedFigmaSlashMenuConfig } from '../embed-figma-block/configs/slash-menu.js';
 import { embedGithubSlashMenuConfig } from '../embed-github-block/configs/slash-menu.js';
 import { embedLoomSlashMenuConfig } from '../embed-loom-block/configs/slash-menu.js';
 import { embedYoutubeSlashMenuConfig } from '../embed-youtube-block/configs/slash-menu.js';
-import { EMBED_WORDINGS } from '../translations.js';
 
-type KeyedItem = {
-  name: string;
-  nameWording?: readonly string[];
-  descriptionWording?: readonly string[];
-  tooltip?: { captionWording?: readonly string[] };
-};
+/** A fake catalogue: every key reads back as "FR <key>". */
+const french: TranslationService = { t: key => `FR ${key}` };
+
+const stdWith = (service?: TranslationService) =>
+  ({
+    getOptional: (id: unknown) =>
+      id === TranslationProvider ? (service ?? null) : null,
+  }) as unknown as BlockStdScope;
+
+function displayed(config: SlashMenuConfig, std: BlockStdScope) {
+  const [item] = config.items as unknown as [SlashMenuActionItem];
+  return [
+    resolveSlashItemName(std, item),
+    resolveSlashItemDescription(std, item),
+    item.tooltip && resolveSlashTooltipCaption(std, item.tooltip),
+  ];
+}
 
 const CASES = [
-  ['figma', embedFigmaSlashMenuConfig],
-  ['github', embedGithubSlashMenuConfig],
-  ['loom', embedLoomSlashMenuConfig],
-  ['youtube', embedYoutubeSlashMenuConfig],
+  [
+    'figma',
+    embedFigmaSlashMenuConfig,
+    ['Figma', 'Embed a Figma document.', 'Figma'],
+    ['name', 'description', 'name'],
+  ],
+  [
+    'github',
+    embedGithubSlashMenuConfig,
+    ['GitHub', 'Link to a GitHub repository.', 'GitHub Repo'],
+    ['name', 'description', 'caption'],
+  ],
+  [
+    'loom',
+    embedLoomSlashMenuConfig,
+    ['Loom', 'Embed a Loom video.', 'Loom'],
+    ['name', 'description', 'name'],
+  ],
+  [
+    'youtube',
+    embedYoutubeSlashMenuConfig,
+    ['YouTube', 'Embed a YouTube video.', 'YouTube Video'],
+    ['name', 'description', 'caption'],
+  ],
 ] as const;
 
-describe('#804 embed slash items are keyed', () => {
+describe('#804 embed slash items are displayed through the catalogue', () => {
   test.each(CASES)(
-    '%s: name, description and caption carry keys',
-    (service, config) => {
-      const [item] = config.items as unknown as [KeyedItem];
-      const wordings = [
-        item.nameWording,
-        item.descriptionWording,
-        item.tooltip?.captionWording,
-      ];
-      const prefix = `com.labre.embed.${service}.slash.`;
+    '%s: a French host sees catalogue words',
+    (service, config, _english, keys) => {
+      expect(displayed(config, stdWith(french))).toEqual(
+        keys.map(key => `FR com.labre.embed.${service}.slash.${key}`)
+      );
+    }
+  );
 
-      expect(wordings.filter(w => !w?.[0]?.startsWith(prefix))).toEqual([]);
-      // Declared in the package's manifest contribution, so the host's
-      // catalogue can find it.
-      expect(
-        wordings.filter(
-          w => !(EMBED_WORDINGS as readonly unknown[]).includes(w)
-        )
-      ).toEqual([]);
-      // The English name stays the search key and equals the name's fallback.
-      expect(item.nameWording?.[1]).toBe(item.name);
+  test.each(CASES)(
+    '%s: no catalogue keeps the English fallback',
+    (_service, config, english) => {
+      expect(displayed(config, stdWith())).toEqual(english);
     }
   );
 });
