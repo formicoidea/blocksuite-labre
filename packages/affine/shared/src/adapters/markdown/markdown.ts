@@ -208,7 +208,8 @@ export class MarkdownAdapter extends BaseAdapter<Markdown> {
       job.adapterConfigs,
       inlineDeltaToMarkdownAdapterMatchers,
       markdownInlineToDeltaMatchers,
-      htmlDeltaConverter
+      htmlDeltaConverter,
+      provider
     );
     this.preprocessorManager = new MarkdownPreprocessorManager(provider);
   }

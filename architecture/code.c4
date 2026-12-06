@@ -78,13 +78,13 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/framework/std
       metadata {
         path 'packages/framework/std'
-        files '157'
+        files '158'
       }
       clipboard = folder 'clipboard/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/framework/std/src/clipboard
         metadata {
           path 'packages/framework/std/src/clipboard'
-          files '4'
+          files '5'
         }
       }
       command = folder 'command/' {
@@ -2703,13 +2703,20 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/inlines/mention
         metadata {
           path 'packages/affine/inlines/mention'
-          files '6'
+          files '12'
+        }
+        adapters = folder 'adapters/' {
+          link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/inlines/mention/src/adapters
+          metadata {
+            path 'packages/affine/inlines/mention/src/adapters'
+            files '5'
+          }
         }
         src = folder 'src/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/inlines/mention/src
           metadata {
             path 'packages/affine/inlines/mention/src'
-            files '6'
+            files '7'
           }
         }
       }
@@ -3266,7 +3273,7 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/all
       metadata {
         path 'packages/affine/all'
-        files '233'
+        files '234'
       }
       blocks = folder 'blocks/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/all/src/blocks
@@ -3335,7 +3342,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/all/src/inlines
         metadata {
           path 'packages/affine/all/src/inlines'
-          files '18'
+          files '19'
         }
       }
       model_ = folder 'model/' {
@@ -3504,7 +3511,7 @@ model {
   assembly.all -[uses]-> features.inlines.footnote '5 imports'
   assembly.all -[uses]-> features.inlines.latex '6 imports'
   assembly.all -[uses]-> features.inlines.link_ '6 imports'
-  assembly.all -[uses]-> features.inlines.mention '4 imports'
+  assembly.all -[uses]-> features.inlines.mention '6 imports'
   assembly.all -[uses]-> features.inlines.preset '6 imports'
   assembly.all -[uses]-> features.inlines.reference '6 imports'
   assembly.all -[uses]-> features.rich-text '3 imports, 1 type-only'
@@ -4087,9 +4094,9 @@ model {
   features.inlines.link_ -[uses]-> framework.std '14 imports, 4 type-only'
   features.inlines.link_ -[uses]-> framework.store '1 import, 1 type-only'
   features.inlines.link_ -[uses]-> model_.model_ '1 import, 1 type-only'
-  features.inlines.mention -[uses]-> features.ext-loader '1 import'
-  features.inlines.mention -[uses]-> features.shared '5 imports, 2 type-only'
-  features.inlines.mention -[uses]-> framework.global_ '1 import'
+  features.inlines.mention -[uses]-> features.ext-loader '2 imports'
+  features.inlines.mention -[uses]-> features.shared '10 imports, 2 type-only'
+  features.inlines.mention -[uses]-> framework.global_ '2 imports, 1 type-only'
   features.inlines.mention -[uses]-> framework.std '4 imports'
   features.inlines.mention -[uses]-> framework.store '1 import, 1 type-only'
   features.inlines.preset -[uses]-> features.components '1 import'
@@ -4269,7 +4276,7 @@ model {
   features.widgets.viewport-overlay -[uses]-> framework.global_ '1 import'
   features.widgets.viewport-overlay -[uses]-> framework.std '1 import'
   features.widgets.viewport-overlay -[uses]-> model_.model_ '1 import, 1 type-only'
-  framework.std -[uses]-> framework.global_ '108 imports, 16 type-only'
+  framework.std -[uses]-> framework.global_ '109 imports, 16 type-only'
   framework.std -[uses]-> framework.store '58 imports, 41 type-only'
   framework.store -[uses]-> framework.global_ '30 imports, 3 type-only'
   framework.store -[uses]-> framework.sync '2 imports, 1 type-only'
@@ -4396,7 +4403,7 @@ model {
   assembly.all.extensions -[imports]-> features.inlines.footnote.src '2 imports'
   assembly.all.extensions -[imports]-> features.inlines.latex.src '2 imports'
   assembly.all.extensions -[imports]-> features.inlines.link_.src '2 imports'
-  assembly.all.extensions -[imports]-> features.inlines.mention.src '1 import'
+  assembly.all.extensions -[imports]-> features.inlines.mention.src '2 imports'
   assembly.all.extensions -[imports]-> features.inlines.preset.src '2 imports'
   assembly.all.extensions -[imports]-> features.inlines.reference.src '2 imports'
   assembly.all.extensions -[imports]-> features.shared.services '2 imports'
@@ -4448,7 +4455,7 @@ model {
   assembly.all.inlines -[imports]-> features.inlines.footnote.src '3 imports'
   assembly.all.inlines -[imports]-> features.inlines.latex.src '3 imports'
   assembly.all.inlines -[imports]-> features.inlines.link_.src '3 imports'
-  assembly.all.inlines -[imports]-> features.inlines.mention.src '2 imports'
+  assembly.all.inlines -[imports]-> features.inlines.mention.src '3 imports'
   assembly.all.inlines -[imports]-> features.inlines.preset.src '3 imports'
   assembly.all.inlines -[imports]-> features.inlines.reference.src '3 imports'
   assembly.all.model_ -[imports]-> model_.model_.src '2 imports'
@@ -7029,7 +7036,12 @@ model {
   features.inlines.link_.src -[imports]-> features.shared.types '3 imports, 3 type-only'
   features.inlines.link_.src -[imports]-> framework.std.inline '3 imports'
   features.inlines.link_.src -[imports]-> framework.std.src '3 imports, 1 type-only'
-  features.inlines.mention.src -[imports]-> features.ext-loader.src '1 import'
+  features.inlines.mention.adapters -[imports]-> features.inlines.mention.src '1 import'
+  features.inlines.mention.adapters -[imports]-> features.shared.adapters '4 imports'
+  features.inlines.mention.adapters -[imports]-> features.shared.services '1 import'
+  features.inlines.mention.adapters -[imports]-> framework.global_.di '1 import, 1 type-only'
+  features.inlines.mention.src -[imports]-> features.ext-loader.src '2 imports'
+  features.inlines.mention.src -[imports]-> features.inlines.mention.adapters '1 import'
   features.inlines.mention.src -[imports]-> features.shared.services '2 imports'
   features.inlines.mention.src -[imports]-> features.shared.theme '1 import'
   features.inlines.mention.src -[imports]-> features.shared.types '2 imports, 2 type-only'
@@ -7544,7 +7556,7 @@ model {
   features.widgets.viewport-overlay.src -[imports]-> model_.model_.src '1 import, 1 type-only'
   framework.global_.lit -[imports]-> framework.global_.disposable '1 import'
   framework.global_.lit -[imports]-> framework.global_.utils '1 import, 1 type-only'
-  framework.std.clipboard -[imports]-> framework.global_.di '1 import'
+  framework.std.clipboard -[imports]-> framework.global_.di '2 imports'
   framework.std.clipboard -[imports]-> framework.global_.exceptions '1 import'
   framework.std.clipboard -[imports]-> framework.std.extension '1 import'
   framework.std.clipboard -[imports]-> framework.store.src '2 imports, 2 type-only'
