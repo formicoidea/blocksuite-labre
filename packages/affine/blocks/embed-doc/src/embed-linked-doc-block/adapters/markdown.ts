@@ -90,6 +90,20 @@ export const embedLinkedDocBlockMarkdownAdapterMatcher: BlockMarkdownAdapterMatc
           String(o.node.props.pageId),
           o.node.props.params ?? Object.create(null)
         );
+        // No doc link base (the host set none, #806): a paragraph holding the
+        // title alone, never a `[Title]()` that no reader resolves.
+        if (!url) {
+          walkerContext
+            .openNode(
+              {
+                type: 'paragraph',
+                children: [{ type: 'text', value: title }],
+              },
+              'children'
+            )
+            .closeNode();
+          return;
+        }
         walkerContext
           .openNode(
             {

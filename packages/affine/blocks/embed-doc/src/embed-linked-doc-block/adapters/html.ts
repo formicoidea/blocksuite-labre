@@ -23,19 +23,24 @@ export const embedLinkedDocBlockHtmlAdapterMatcher: BlockHtmlAdapterMatcher = {
         String(o.node.props.pageId),
         o.node.props.params ?? Object.create(null)
       );
+      const text = { type: 'text' as const, value: title };
+      const block = (children: (typeof text)[]) => ({
+        type: 'element' as const,
+        tagName: 'div',
+        properties: {
+          className: ['affine-paragraph-block-container'],
+        },
+        children,
+      });
 
+      // No doc link base (the host set none, #806): the title alone, as the
+      // inline reference since #807, never an `<a href="">`.
+      if (!url) {
+        walkerContext.openNode(block([text]), 'children').closeNode();
+        return;
+      }
       walkerContext
-        .openNode(
-          {
-            type: 'element',
-            tagName: 'div',
-            properties: {
-              className: ['affine-paragraph-block-container'],
-            },
-            children: [],
-          },
-          'children'
-        )
+        .openNode(block([]), 'children')
         .openNode(
           {
             type: 'element',
@@ -43,12 +48,7 @@ export const embedLinkedDocBlockHtmlAdapterMatcher: BlockHtmlAdapterMatcher = {
             properties: {
               href: url,
             },
-            children: [
-              {
-                type: 'text',
-                value: title,
-              },
-            ],
+            children: [text],
           },
           'children'
         )
