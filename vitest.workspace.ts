@@ -25,7 +25,6 @@ export default [
   'packages/affine/database/block/vitest.config.ts',
   'packages/affine/database/editor/vitest.config.ts',
   'packages/affine/database/engine/vitest.config.ts',
-  'packages/affine/database/engine/vitest.browser.config.ts',
   'packages/affine/database/view-block/vitest.config.ts',
   'packages/affine/ext-loader/vitest.config.ts',
   'packages/affine/fragments/doc-title/vitest.config.ts',
