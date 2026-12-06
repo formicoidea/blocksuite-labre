@@ -3,7 +3,7 @@ import { DisposableGroup } from '@labre/global/disposable';
 import type { ReactiveController } from 'lit';
 
 import { TableViewAreaSelection, TableViewRowSelection } from '../../selection';
-import { handleCharStartEdit } from '../../utils.js';
+import { handleCharStartEdit, handleDraftBackspace } from '../../utils.js';
 import type { DatabaseCellContainer } from '../row/cell.js';
 import { popRowMenu } from '../row/menu';
 import type { VirtualTableViewUILogic } from '../table-view-ui-logic';
@@ -71,8 +71,20 @@ export class TableHotkeysController implements ReactiveController {
   hostConnected() {
     this.disposables.add(
       this.logic.bindHotkey({
-        Backspace: () => {
+        Backspace: context => {
+          if (
+            handleDraftBackspace<DatabaseCellContainer>({
+              selection: this.selectionController.selection,
+              getCellContainer: this.selectionController.getCellContainer.bind(
+                this.selectionController
+              ),
+            })
+          ) {
+            context.get('keyboardState').raw.preventDefault();
+            return true;
+          }
           this._handleDeleteOrBackspace();
+          return;
         },
         Delete: () => {
           this._handleDeleteOrBackspace();

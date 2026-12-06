@@ -14,6 +14,7 @@ import { html } from 'lit';
 
 import { BaseCellRenderer } from '../../core/property/index.js';
 import { createFromBaseCellRenderer } from '../../core/property/renderer.js';
+import { consumeTypingDraft } from '../../core/property/typing-draft.js';
 import { createIcon } from '../../core/utils/uni-icon.js';
 import {
   dateCellStyle,
@@ -33,14 +34,15 @@ export class DateCell extends BaseCellRenderer<number, number> {
     return datePicker;
   }
 
-  private readonly openDatePicker = () => {
+  private readonly openDatePicker = (typed?: Date) => {
     if (
       this._prevPortalAbortController &&
       !this._prevPortalAbortController.signal.aborted
     )
       return;
 
-    this.tempValue$.value = this.value ? new Date(this.value) : undefined;
+    this.tempValue$.value =
+      typed ?? (this.value ? new Date(this.value) : undefined);
 
     this._prevPortalAbortController?.abort();
     const abortController = new AbortController();
@@ -166,7 +168,22 @@ export class DateCell extends BaseCellRenderer<number, number> {
   });
 
   override afterEnterEditingMode() {
-    this.openDatePicker();
+    // A date typed at once on the selected cell (#798) opens the picker on
+    // that date: written by the table, it was then overwritten on exit by
+    // the stored value the picker had copied into `tempValue$`. Leaving
+    // the picker (Escape, a click away) commits it, in one write. A draft
+    // that parses as no date is dropped: nothing is written and the picker
+    // shows the stored value.
+    const draft = this.readonly$.peek() ? undefined : consumeTypingDraft(this);
+    const typed =
+      draft === undefined
+        ? undefined
+        : this.property.parseValueFromString(draft)?.value;
+    this.openDatePicker(
+      typeof typed === 'number' && Number.isFinite(typed)
+        ? new Date(typed)
+        : undefined
+    );
   }
 
   override beforeExitEditingMode() {

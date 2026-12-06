@@ -22,6 +22,8 @@ export type ColumnAccessor<T extends TableCell> = (cell: T) =>
   | {
       valueSetFromString(rowId: string, value: string): void;
       type$: ReadonlySignal<string>;
+      /** The column's, which already includes the view's (`PropertyBase`). */
+      readonly$: ReadonlySignal<boolean>;
     }
   | undefined;
 
@@ -86,14 +88,28 @@ export function handleCharStartEdit<T extends TableCell>(
     return true;
   }
   const column = getColumn(cell);
+  // A readonly view or column opens no edit mode and drafts nothing (#797):
+  // every mutation entry point checks readonly first. A checkbox, which
+  // toggles as it enters the edit mode, is held by the same return.
+  if (!column || column.readonly$.peek()) {
+    return false;
+  }
   // A tag cell has no free-text value to write into: the tag picker opens
   // searching for the draft, and a draft it never took is dropped.
-  const isTag = !!column && TAG_COLUMN_TYPES.has(column.type$.value);
+  const isTag = TAG_COLUMN_TYPES.has(column.type$.value);
   // Nothing is written yet: the cell's editor opens with the whole draft,
   // or the draft is written once when no editor took it (#762).
   cell.draft.open(
     event.key,
-    isTag ? undefined : text => column?.valueSetFromString(cell.rowId, text)
+    isTag
+      ? undefined
+      : text => {
+          // Written a frame later at the earliest: the store may have
+          // turned readonly since the key, as for any deferred write
+          // (`_writeDeferred`, `core/property/base-cell.ts`, #797).
+          if (column.readonly$.peek()) return;
+          column.valueSetFromString(cell.rowId, text);
+        }
   );
   updateSelection({ ...selection, isEditing: true });
   if (!isTag) {
@@ -109,5 +125,41 @@ export function handleCharStartEdit<T extends TableCell>(
     cell.draft.flush();
   }
   event.preventDefault();
+  return true;
+}
+
+/**
+ * A Backspace typed in a burst, before the cell's editor takes the draft
+ * (#798): it reached no editor and was lost, so "Alq", Backspace, "pha"
+ * landed as "Alqpha". It now drops the last key of the draft. Called from the
+ * tables' Backspace hotkey, which otherwise clears a selected cell; once the
+ * editor holds the draft, the key is the editor's.
+ * ponytail: Backspace only. Delete and the arrows typed in the same window
+ * are still lost; a draft would need a caret to replay them, add one if a
+ * burst ever carries them.
+ *
+ * Returns whether the draft took the key; the caller then prevents its
+ * default.
+ */
+export function handleDraftBackspace<T extends TableCell>(
+  options: Pick<StartEditOptions<T>, 'selection' | 'getCellContainer'>
+): boolean {
+  const { selection, getCellContainer } = options;
+  if (
+    !selection ||
+    TableViewRowSelection.is(selection) ||
+    !selection.isEditing
+  ) {
+    return false;
+  }
+  const cell = getCellContainer(
+    selection.groupKey,
+    selection.focus.rowIndex,
+    selection.focus.columnIndex
+  );
+  if (!cell?.draft.pending) {
+    return false;
+  }
+  cell.draft.backspace();
   return true;
 }

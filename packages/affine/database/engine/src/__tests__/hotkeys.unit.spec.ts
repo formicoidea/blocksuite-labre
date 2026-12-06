@@ -109,6 +109,7 @@ describe('TableHotkeysController', () => {
       column: {
         valueSetFromString: vi.fn(),
         type$: { value: 'text' },
+        readonly$: { peek: () => false },
       },
     };
     selectionController.getCellContainer.mockReturnValue(cell);
@@ -146,6 +147,7 @@ describe('TableHotkeysController', () => {
         column: {
           valueSetFromString: vi.fn(),
           type$: { value: columnType },
+          readonly$: { peek: () => false },
         },
         isEditing$: { value: true },
         draft: new TypingDraft(),
@@ -208,6 +210,7 @@ describe('Virtual TableHotkeysController', () => {
         value: {
           valueSetFromString: vi.fn(),
           type$: { value: 'text' },
+          readonly$: { peek: () => false },
         },
       },
     };
@@ -250,6 +253,7 @@ describe('Virtual TableHotkeysController', () => {
           value: {
             valueSetFromString: vi.fn(),
             type$: { value: columnType },
+            readonly$: { peek: () => false },
           },
         },
         isEditing$: { value: true },
