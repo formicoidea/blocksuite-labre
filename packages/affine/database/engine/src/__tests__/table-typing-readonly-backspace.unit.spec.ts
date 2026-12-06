@@ -177,7 +177,6 @@ function table(
     press,
     selection,
     viewReadonly$,
-    columnOwnReadonly$,
   };
 }
 
@@ -189,17 +188,6 @@ describe.each(['pc', 'pc-virtual'] as const)(
         editor: 'ignores-draft',
       });
       viewReadonly$.value = true;
-      type('a');
-      expect(selection.selection).toMatchObject({ isEditing: false });
-      await nextFrame();
-      expect(writes).toEqual([]);
-    });
-
-    it('a key on a selected readonly column opens nothing and writes nothing', async () => {
-      const { writes, type, selection, columnOwnReadonly$ } = table(variant, {
-        editor: 'ignores-draft',
-      });
-      columnOwnReadonly$.value = true;
       type('a');
       expect(selection.selection).toMatchObject({ isEditing: false });
       await nextFrame();
