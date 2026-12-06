@@ -90,13 +90,16 @@ export function handleCharStartEdit<T extends TableCell>(
   const column = getColumn(cell);
   // A readonly view or column opens no edit mode and drafts nothing (#797):
   // every mutation entry point checks readonly first. A checkbox, which
-  // toggles as it enters the edit mode, is held by the same return.
-  if (!column || column.readonly$.peek()) {
+  // toggles as it enters the edit mode, is held by the same return. A cell
+  // whose column is not there yet (the virtual table's `column$` can be
+  // briefly undefined) still enters the edit mode, as before: its draft
+  // has nothing to be written to.
+  if (column?.readonly$.peek()) {
     return false;
   }
   // A tag cell has no free-text value to write into: the tag picker opens
   // searching for the draft, and a draft it never took is dropped.
-  const isTag = TAG_COLUMN_TYPES.has(column.type$.value);
+  const isTag = !!column && TAG_COLUMN_TYPES.has(column.type$.value);
   // Nothing is written yet: the cell's editor opens with the whole draft,
   // or the draft is written once when no editor took it (#762).
   cell.draft.open(
@@ -107,7 +110,7 @@ export function handleCharStartEdit<T extends TableCell>(
           // Written a frame later at the earliest: the store may have
           // turned readonly since the key, as for any deferred write
           // (`_writeDeferred`, `core/property/base-cell.ts`, #797).
-          if (column.readonly$.peek()) return;
+          if (!column || column.readonly$.peek()) return;
           column.valueSetFromString(cell.rowId, text);
         }
   );
