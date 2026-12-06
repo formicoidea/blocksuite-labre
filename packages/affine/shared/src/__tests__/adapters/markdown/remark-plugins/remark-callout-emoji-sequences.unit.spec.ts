@@ -8,8 +8,9 @@
  * picker failed: variation selectors, ZWJ sequences, skin tones, flags,
  * keycaps, tag sequences.
  *
- * GitHub alerts (`[!WARNING]`) stay out of scope, and a bare digit is not a
- * keycap, so both stay quotes.
+ * GitHub alerts (`[!WARNING]`) stay out of scope, a bare digit is not a
+ * keycap, and the marker holds ONE emoji: two pictographs with no ZWJ
+ * between them (`[!💡💡]`) stay a quote, as they did before #809.
  */
 import type { Root } from 'mdast';
 import remarkParse from 'remark-parse';
@@ -37,6 +38,9 @@ describe('callout marker with a multi-code-point emoji (#809)', () => {
     ['🇫🇷 flag', '🇫🇷'],
     ['1️⃣ keycap', '1️⃣'],
     ['🏴󠁧󠁢󠁥󠁮󠁧󠁿 tag sequence', '🏴󠁧󠁢󠁥󠁮󠁧󠁿'],
+    ['❤️‍🔥 FE0F then ZWJ', '❤️‍🔥'],
+    ['🧑🏽‍💻 skin tone then ZWJ', '🧑🏽‍💻'],
+    ['⚠ bare, no FE0F', '⚠'],
     ['empty marker', ''],
   ])('%s is a callout', (_, emoji) => {
     const root = process(`> [!${emoji}]\n>\n> Body`);
@@ -46,7 +50,10 @@ describe('callout marker with a multi-code-point emoji (#809)', () => {
     });
   });
 
-  it.each(['[!WARNING]', '[!1]', '[!a💡]'])('%s stays a quote', marker => {
-    expect(process(`> ${marker}\n> Body`).children[0].data).toBeUndefined();
-  });
+  it.each(['[!WARNING]', '[!1]', '[!a💡]', '[!💡💡]', '[!🇫]'])(
+    '%s stays a quote',
+    marker => {
+      expect(process(`> ${marker}\n> Body`).children[0].data).toBeUndefined();
+    }
+  );
 });

@@ -15,13 +15,18 @@ import { visit } from 'unist-util-visit';
  *
  * `u`, not `v` with `\p{RGI_Emoji}`: the bundles target ES2022, TypeScript
  * rejects `v` below ES2024, and RGI_Emoji would refuse a bare ⚠ (no FE0F)
- * that this marker always accepted. A sequence starts with a pictograph, a
- * regional indicator or a keycap base followed by U+20E3, so `[!1]` and
- * `[!WARNING]` stay quotes.
+ * that this marker always accepted.
+ *
+ * ONE emoji, never a run of them: a flag is two regional indicators; a keycap
+ * is `#`, `*` or a digit, an optional U+FE0F, then U+20E3; anything else is a
+ * pictograph with an optional skin tone or U+FE0F and optional tag
+ * characters, then any number of `U+200D pictograph (skin tone | U+FE0F)?`
+ * links. So `[!💡💡]`, `[!1]` and `[!WARNING]` stay quotes. Code points that
+ * render invisibly are written as escapes.
  */
 const calloutRegex =
-  // Matches "[!⚠️]", "[!👩‍💻]", "[!]"; rejects "[!WARNING]", "[!1]".
-  /^\[!((?:(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[#*0-9]️?⃣)[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}️‍⃣\u{E0020}-\u{E007F}]*)?)\]/u;
+  // Matches "[!⚠️]", "[!👩‍💻]", "[!]"; rejects "[!WARNING]", "[!1]", "[!💡💡]".
+  /^\[!((?:\p{Regional_Indicator}{2}|[#*0-9]\u{FE0F}?\u{20E3}|\p{Extended_Pictographic}[\p{Emoji_Modifier}\u{FE0F}]?[\u{E0020}-\u{E007F}]*(?:\u{200D}\p{Extended_Pictographic}[\p{Emoji_Modifier}\u{FE0F}]?)*)?)\]/u;
 
 export const remarkCallout: Plugin<[], Root> = () => {
   return tree => {
