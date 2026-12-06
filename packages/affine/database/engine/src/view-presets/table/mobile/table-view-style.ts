@@ -36,6 +36,15 @@ export const mobileTableViewHost = css({
  * the same width and the columns stay aligned. The container is the host,
  * not the scroller: a box's own properties never resolve `cqw` against
  * itself, and the scroller's `scroll-padding-left` needs the same cap.
+ *
+ * `container-type: inline-size` contains the host, with two constraints:
+ * - its inline size no longer depends on its content: it holds only because
+ *   the host is a block at `width: 100%`; inside a shrink-to-fit parent (a
+ *   float, an inline-block, a `width: max-content` box) it would collapse
+ *   to 0;
+ * - it becomes the containing block of `position: fixed` descendants: a
+ *   fixed child added later would be placed against the host and clipped by
+ *   its `overflow: hidden`, so a popup must portal out (as menus do).
  */
 const MOBILE_FROZEN_TITLE_MAX = '50cqw';
 
