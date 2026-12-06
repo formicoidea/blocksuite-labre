@@ -3,16 +3,25 @@ import type { Plugin } from 'unified';
 import { visit } from 'unist-util-visit';
 
 /**
- * The regex for the callout
- * The emoji is optional, so we use `[\p{Extended_Pictographic}]?` to match it
- * The `u` flag is for Unicode support
- * And only match the line start
- * @example
- * ```md
- * [!💡]
- * ```
+ * The callout marker at the start of a quote's first line: `[!💡]`, or `[!]`
+ * for a callout with no emoji (the `?` sits inside the group, which then
+ * captures `''`).
+ *
+ * The emoji is a whole sequence, as a reader sees one, not one code point: a
+ * variation selector (⚠️ is U+26A0 U+FE0F), a skin tone (👍🏽), a ZWJ sequence
+ * (👩‍💻), a flag (🇫🇷), a keycap (1️⃣), a tag sequence (🏴󠁧󠁢󠁥󠁮󠁧󠁿). The export writes
+ * `> [!${emoji}]` with whatever the picker stored, and a marker limited to one
+ * code point read about 700 of the picker's emojis back as a quote (#809).
+ *
+ * `u`, not `v` with `\p{RGI_Emoji}`: the bundles target ES2022, TypeScript
+ * rejects `v` below ES2024, and RGI_Emoji would refuse a bare ⚠ (no FE0F)
+ * that this marker always accepted. A sequence starts with a pictograph, a
+ * regional indicator or a keycap base followed by U+20E3, so `[!1]` and
+ * `[!WARNING]` stay quotes.
  */
-const calloutRegex = /^\[!([\p{Extended_Pictographic}]?)\]/u;
+const calloutRegex =
+  // Matches "[!⚠️]", "[!👩‍💻]", "[!]"; rejects "[!WARNING]", "[!1]".
+  /^\[!((?:(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[#*0-9]️?⃣)[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}️‍⃣\u{E0020}-\u{E007F}]*)?)\]/u;
 
 export const remarkCallout: Plugin<[], Root> = () => {
   return tree => {
