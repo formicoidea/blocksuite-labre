@@ -8,6 +8,7 @@ import {
   TOOLBAR_DELETE,
   TOOLBAR_DUPLICATE,
 } from '@labre/affine-shared/services';
+import type { InsertToPosition } from '@labre/affine-shared/utils';
 import { DeleteIcon, DuplicateIcon, ViewIcon } from '@blocksuite/icons/lit';
 import { autoPlacement, offset, shift } from '@floating-ui/dom';
 import { html } from 'lit/static-html.js';
@@ -274,18 +275,26 @@ export const whenPropertyShown = (
 };
 
 /**
- * The type picker of a new property, as the table header's "+" and the
- * properties list draw it: one entry
+ * The type picker of a new property, as the table header's "+", a column's
+ * "Insert left / right", the properties list and the record detail draw
+ * it: one entry
  * per type the source offers, named after the type. Nothing is written until
  * a type is picked: Escape or a click outside closes the menu and creates
- * nothing. The property is added at the end of the source (every view),
- * under the type's own name, and `onAdd` gets its id so the opener can open
- * its menu for the rename.
+ * nothing. The property is added at `position` (the end of the source by
+ * default, every view), under the type's own name, and `onAdd` gets its id
+ * so the opener can open its menu for the rename. Insert left / right and
+ * the record detail had each their own path, which added a Multi-select at
+ * once or copied this picker (#796).
  */
 export const popNewPropertyMenu = (
   target: PopupTarget,
   view: SingleView,
-  options: { title: string; onAdd: (id: string) => void; wording?: Wording }
+  options: {
+    title: string;
+    onAdd?: (id: string) => void;
+    wording?: Wording;
+    position?: InsertToPosition;
+  }
 ) => {
   const wording = options.wording ?? englishWording;
   return popMenu(target, {
@@ -299,11 +308,11 @@ export const popNewPropertyMenu = (
               prefix: renderUniLit(meta.renderer.icon),
               select: () => {
                 // Written resolved: a stored name is never re-translated.
-                const id = view.propertyAdd('end', {
+                const id = view.propertyAdd(options.position ?? 'end', {
                   type: meta.type,
                   name: propertyTypeName(wording, meta.config),
                 });
-                if (id) options.onAdd(id);
+                if (id) options.onAdd?.(id);
               },
             })
           ),

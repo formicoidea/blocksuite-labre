@@ -17,6 +17,7 @@ import {
   popNewPropertyMenu,
   whenPropertyShown,
 } from '../core/common/property-menu.js';
+import { RecordDetail } from '../core/detail/detail.js';
 import type { SingleView } from '../core/view-manager/single-view.js';
 import { DatabaseColumnHeader } from '../view-presets/table/pc/header/column-header.js';
 
@@ -30,7 +31,10 @@ import { DatabaseColumnHeader } from '../view-presets/table/pc/header/column-hea
  *   server), the PREVIOUS column's editor opened;
  * - an editor opened for a property that never arrives;
  * - the classic table's "+" creating a column on click, before any type is
- *   picked, so Escape or a click outside left a stray column written.
+ *   picked, so Escape or a click outside left a stray column written;
+ * - the record detail's own copy of the type picker, and a picker that
+ *   could only add at the end, so "Insert left / right" added a
+ *   Multi-select instead of asking (#796).
  */
 
 const GIVE_UP_MS = 100;
@@ -142,6 +146,64 @@ describe('the new property type picker', () => {
       name: 'Number',
     });
     expect(onAdd).toHaveBeenCalledWith('new');
+  });
+
+  // #796: "Insert left / right" goes through this picker, beside its column.
+  it('adds the picked type at the position given', () => {
+    const propertyAdd = vi.fn(() => 'new');
+    const view = {
+      propertyMetas$: signal([
+        { type: 'text', config: { name: 'Text' }, renderer: {} },
+      ]),
+      propertyAdd,
+    } as unknown as SingleView;
+    const position = { id: 'note', before: true };
+    popNewPropertyMenu({} as never, view, {
+      title: 'Type',
+      position,
+      onAdd: vi.fn(),
+    });
+    entriesOf(popMenu.mock.calls[0])[0]!.select();
+    expect(propertyAdd).toHaveBeenCalledWith(position, {
+      type: 'text',
+      name: 'Text',
+    });
+  });
+});
+
+describe('the record detail "Add property"', () => {
+  // #796: it drew its own copy of the picker; it now opens the shared one,
+  // under its own title.
+  it('opens the shared type picker', () => {
+    if (!customElements.get('test-record-detail')) {
+      customElements.define('test-record-detail', RecordDetail);
+    }
+    const propertyAdd = vi.fn(() => 'new');
+    const view = {
+      propertyMetas$: signal([
+        { type: 'text', config: { name: 'Text' }, renderer: {} },
+        { type: 'number', config: { name: 'Number' }, renderer: {} },
+      ]),
+      propertyAdd,
+    } as unknown as SingleView;
+    const detail = document.createElement('test-record-detail') as RecordDetail;
+    detail.view = view;
+
+    detail._clickAddProperty();
+    expect(popMenu).toHaveBeenCalledOnce();
+    popNewPropertyMenu({} as never, view, { title: 'Add property' });
+    const [fromDetail, shared] = popMenu.mock.calls;
+    expect(fromDetail![1]).toMatchObject({
+      options: { title: { text: 'Add property' } },
+    });
+    expect(entriesOf(fromDetail).map(e => e.name)).toEqual(
+      entriesOf(shared).map(e => e.name)
+    );
+    entriesOf(fromDetail)[1]!.select();
+    expect(propertyAdd).toHaveBeenCalledWith('end', {
+      type: 'number',
+      name: 'Number',
+    });
   });
 });
 

@@ -1,8 +1,4 @@
-import {
-  menu,
-  popMenu,
-  popupTargetFromElement,
-} from '@labre/affine-components/context-menu';
+import { popupTargetFromElement } from '@labre/affine-components/context-menu';
 import type { UniComponent } from '@labre/affine-shared/types';
 import { SignalWatcher, WithDisposable } from '@labre/global/lit';
 import {
@@ -20,10 +16,11 @@ import { repeat } from 'lit/directives/repeat.js';
 import { html } from 'lit/static-html.js';
 
 import { dataViewCommonStyle } from '../common/css-variable.js';
+import { popNewPropertyMenu } from '../common/property-menu.js';
 import { renderUniLit } from '../utils/uni-component/uni-component.js';
 import type { SingleView } from '../view-manager/single-view.js';
 import { DetailSelection } from './selection.js';
-import { propertyTypeName, wordingFrom } from '../utils/wording.js';
+import { wordingFrom } from '../utils/wording.js';
 import { DATA_VIEW_ADD_PROPERTY } from '../../translations.js';
 
 export type DetailSlotProps = {
@@ -111,31 +108,14 @@ export class RecordDetail extends SignalWatcher(
 ) {
   static override styles = styles;
 
+  // The shared type picker, under its own title (#796).
   _clickAddProperty = () => {
     const wording = wordingFrom(this);
-    popMenu(popupTargetFromElement(this.addPropertyButton), {
-      options: {
-        title: {
-          text: wording(DATA_VIEW_ADD_PROPERTY),
-        },
-        items: [
-          menu.group({
-            items: this.view.propertyMetas$.value.map(meta => {
-              return menu.action({
-                name: propertyTypeName(wording, meta.config),
-                prefix: renderUniLit(meta.renderer.icon),
-                select: () => {
-                  this.view.propertyAdd('end', {
-                    type: meta.type,
-                    name: propertyTypeName(wording, meta.config),
-                  });
-                },
-              });
-            }),
-          }),
-        ],
-      },
-    });
+    popNewPropertyMenu(
+      popupTargetFromElement(this.addPropertyButton),
+      this.view,
+      { title: wording(DATA_VIEW_ADD_PROPERTY), wording }
+    );
   };
 
   @property({ attribute: false })
