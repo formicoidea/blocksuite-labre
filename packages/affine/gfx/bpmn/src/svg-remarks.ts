@@ -12,6 +12,10 @@ export const BPMN_SVG_IMPORT_REMARKS = {
     'com.labre.bpmn.import.svg.remark.sketched-remainder',
     '{{count}} shape(s) were not recognised as BPMN and arrive as a sketch.',
   ],
+  throughEvents: [
+    'com.labre.bpmn.import.svg.remark.through-events',
+    '{{count}} circle(s) are both reached and left by a flow. Labre has no intermediate event yet, so they and their flows arrive as a sketch.',
+  ],
   untitled: [
     'com.labre.bpmn.import.svg.remark.untitled',
     'This SVG has no title, so its pool arrives unnamed.',

@@ -46,6 +46,11 @@ export interface DrawnBpmnProcess {
   nodes: DrawnBpmnNode[];
   /** Consumer first: the end a line starts on, then the end it arrives at. */
   flows: { from: string; to: string }[];
+  /**
+   * How many circles were both reached and left by a flow, and went back to
+   * the sketch with their flows: the pack has no intermediate event (#783).
+   */
+  throughEvents?: number;
   /** Every node turned into the above; the sketch walk skips them. */
   consumed: Set<XmlElement>;
 }
@@ -116,6 +121,24 @@ function strokeWidthOf(element: XmlElement): number {
     if (Number.isFinite(value)) return value;
   }
   return 1;
+}
+
+/**
+ * Whether an element is outlined: its own `stroke`, or the nearest
+ * ancestor's, from the `style` or the attribute, is a paint and not `none`.
+ * SVG's initial stroke is `none`, so a rect that names none has no outline.
+ */
+function strokedOf(element: XmlElement): boolean {
+  for (let at: XmlElement | null = element; at; at = at.parentElement) {
+    // `fill:#fff; stroke: #000` gives `#000`; `stroke-width:2` gives nothing.
+    const style = /(?:^|;)\s*stroke\s*:\s*([^;]+)/.exec(
+      at.getAttribute('style') ?? ''
+    );
+    const raw = (style?.[1] ?? at.getAttribute('stroke'))?.trim();
+    if (raw === undefined || raw === null || raw === 'inherit') continue;
+    return raw !== 'none' && raw !== 'transparent' && strokeWidthOf(at) > 0;
+  }
+  return false;
 }
 
 const centreOf = (box: SketchBox) => ({
@@ -272,7 +295,7 @@ export function recogniseBpmnShapes(
   const consume = (element: XmlElement) => {
     consumed.add(element);
   };
-  const nodes: (DrawnBpmnNode & { element: XmlElement })[] = [];
+  let nodes: (DrawnBpmnNode & { element: XmlElement })[] = [];
   const mint = () => `n${nodes.length + 1}`;
   const sharp: { element: XmlElement; box: SketchBox }[] = [];
 
@@ -333,8 +356,11 @@ export function recogniseBpmnShapes(
         };
         return d(a) - d(b);
       })[0];
-  const flows: { from: string; to: string }[] = [];
-  const joined = new Set<string>();
+  let flows: { from: string; to: string; elements: XmlElement[] }[] = [];
+  const flowOf = new Map<string, (typeof flows)[number]>();
+  // Each arrowhead, with the nodes it touches, so one beside a node the
+  // reader gives back to the sketch goes back with it.
+  const heads: { element: XmlElement; touches: DrawnBpmnNode[] }[] = [];
   for (const element of strokes) {
     if (consumed.has(element)) continue;
     const points = strokesOf(element).flat();
@@ -345,9 +371,13 @@ export function recogniseBpmnShapes(
     const to = touched(last.x, last.y);
     if (element.localName !== 'polygon' && from && to && from !== to) {
       const pair = `${from.id}>${to.id}`;
-      if (!joined.has(pair)) {
-        joined.add(pair);
-        flows.push({ from: from.id, to: to.id });
+      const flow = flowOf.get(pair);
+      if (flow) {
+        flow.elements.push(element);
+      } else {
+        const fresh = { from: from.id, to: to.id, elements: [element] };
+        flowOf.set(pair, fresh);
+        flows.push(fresh);
       }
       consumed.add(element);
       continue;
@@ -357,13 +387,65 @@ export function recogniseBpmnShapes(
     const [left, right] = extent(xs);
     const [top, bottom] = extent(ys);
     const short = right - left <= HEAD && bottom - top <= HEAD;
-    if (short && (from || to)) consumed.add(element);
+    if (short && (from || to)) {
+      consumed.add(element);
+      heads.push({
+        element,
+        touches: [from, to].filter(node => node !== undefined),
+      });
+    }
+  }
+
+  /*
+   * An event both reached and left by a flow is an intermediate event, which
+   * the pack does not have (#783): typed a start event, the BPMN rules then
+   * flag it. So it goes back to the sketch, with the flows and the arrowheads
+   * that touch it, and the importer says so. Adding the kind is a change to
+   * the stored format, an ADR first.
+   */
+  const through = new Set(
+    nodes
+      .filter(
+        node =>
+          node.shape === 'event' &&
+          flows.some(flow => flow.to === node.id) &&
+          flows.some(flow => flow.from === node.id)
+      )
+      .map(node => node.id)
+  );
+  if (through.size > 0) {
+    for (const node of nodes) {
+      if (through.has(node.id)) consumed.delete(node.element);
+    }
+    for (const flow of flows) {
+      if (!through.has(flow.from) && !through.has(flow.to)) continue;
+      for (const element of flow.elements) consumed.delete(element);
+    }
+    for (const head of heads) {
+      if (head.touches.every(node => through.has(node.id))) {
+        consumed.delete(head.element);
+      }
+    }
+    flows = flows.filter(
+      flow => !through.has(flow.from) && !through.has(flow.to)
+    );
+    nodes = nodes.filter(node => !through.has(node.id));
+    if (nodes.length === 0) return undefined;
   }
 
   /* Pool and lanes: the sharp frames the process is drawn in. */
   const centres = nodes.map(node => centreOf(node.box));
-  const containers = sharp
-    .filter(frame => centres.every(c => holds(frame.box, c.x, c.y)))
+  // A frame around every node with no outline is the picture's background,
+  // filled and never stroked (#783): never the pool, nor a lane. It goes
+  // with the process, which paints its own pool: left to the sketch, it
+  // would be a filled rectangle stacked over the pool.
+  const around = sharp.filter(frame =>
+    centres.every(c => holds(frame.box, c.x, c.y))
+  );
+  const backgrounds = around.filter(frame => !strokedOf(frame.element));
+  for (const frame of backgrounds) consume(frame.element);
+  const containers = around
+    .filter(frame => !backgrounds.includes(frame))
     .sort((a, b) => b.box.w * b.box.h - a.box.w * a.box.h);
   const poolFrame = containers[0];
   let lanes: { element: XmlElement; box: SketchBox }[];
@@ -393,11 +475,25 @@ export function recogniseBpmnShapes(
     }
   } else {
     // No frame around everything: frames holding nodes, side by side, are
-    // lanes when there are two or more of them.
-    const holding = sharp.filter(frame =>
-      centres.some(c => holds(frame.box, c.x, c.y))
+    // lanes when there are two or more of them — the outermost only, as the
+    // pool's lanes are, so a group box drawn inside a lane is not a third
+    // lane overlapping it (#783). Of two frames drawn on top of each other,
+    // the first is kept.
+    const holding = sharp.filter(
+      frame =>
+        !backgrounds.includes(frame) &&
+        centres.some(c => holds(frame.box, c.x, c.y))
     );
-    lanes = holding.length >= 2 ? holding : [];
+    const outermost = holding.filter(
+      (frame, index) =>
+        !holding.some(
+          (other, at) =>
+            other !== frame &&
+            encloses(other.box, frame.box) &&
+            (!encloses(frame.box, other.box) || at < index)
+        )
+    );
+    lanes = outermost.length >= 2 ? outermost : [];
   }
   if (lanes.length === 1 && !poolFrame) lanes = [];
   lanes.sort((a, b) => a.box.y - b.box.y);
@@ -493,7 +589,8 @@ export function recogniseBpmnShapes(
       box: lane.box,
     })),
     nodes: nodes.map(({ element: _, ...node }) => node),
-    flows,
+    flows: flows.map(({ from, to }) => ({ from, to })),
+    ...(through.size > 0 ? { throughEvents: through.size } : {}),
     consumed,
   };
 }

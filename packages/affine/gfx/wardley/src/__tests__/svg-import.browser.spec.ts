@@ -577,7 +577,9 @@ describe('an SVG no producer marked', () => {
     // ADR 0032 §4.4, confirmed at acceptance: bare geometry never becomes a
     // pipeline, an inertia bar or an evolve arrow — the curved link, the
     // dashed red arrow, the thick bar, the pipeline-like rect, the unnamed
-    // circle and the legend outside the plot all arrive as a sketch.
+    // circle and the legend outside the plot all arrive as a sketch. The
+    // three dashed phase lines do not: they are stage separators, consumed
+    // with the axes (#783).
     const result = read(SVG_CORPUS.heuristic);
     const roles = new Set(
       result.elements.map(props => props.role).filter(Boolean)
@@ -593,7 +595,7 @@ describe('an SVG no producer marked', () => {
         note.messageKey ===
         'com.labre.wardley.import.svg.remark.sketched-remainder'
     );
-    expect(remark?.messageParams?.count).toBeGreaterThanOrEqual(8);
+    expect(remark?.messageParams?.count).toBe(7);
   });
 
   it('draws nothing native from a picture that is not a map, and says so', () => {
