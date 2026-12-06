@@ -5,7 +5,7 @@ import {
   getTargetIndexByDraggingOffset,
 } from '@labre/affine-shared/utils';
 import { IS_MOBILE } from '@labre/global/env';
-import type { UIEventStateContext } from '@labre/std';
+import { ClipboardAdapterProvider, type UIEventStateContext } from '@labre/std';
 import type { DeltaInsert } from '@labre/store';
 import { computed } from '@preact/signals-core';
 import type { ReactiveController } from 'lit';
@@ -413,8 +413,13 @@ export class SelectionController implements ReactiveController {
         meta => [`title:${meta.id}`, meta.title] as const
       )
     );
+    // The same provider the clipboard gives its adapters (#795): matchers
+    // from the store, the host's services (users, catalogue) from the editor.
     const { text, html: htmlTable } = cellRangeClipboardItems(
-      this.host.std.store.provider,
+      new ClipboardAdapterProvider(
+        this.host.std.provider,
+        this.host.std.store.provider
+      ),
       configs,
       cells
     );

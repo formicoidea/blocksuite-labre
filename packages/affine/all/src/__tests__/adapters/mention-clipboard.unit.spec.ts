@@ -17,6 +17,11 @@
  *    `ClipboardAdapterProvider`: services from the editor, lists from the
  *    store. The last group copies a latex atom AND a mention through that
  *    provider, so a lost matcher or a lost service both show.
+ *
+ * A deliberate side effect of 2, pinned in the last test: every editor-side
+ * service now reaches a copy, so the host's `ThemeProvider` makes a copied
+ * highlight write its colour into `text/html` (`<mark style=…>`), where it
+ * used to write a bare `<span>`.
  */
 import {
   HtmlAdapter,
@@ -25,6 +30,7 @@ import {
 } from '@labre/affine-shared/adapters';
 import {
   type AffineUserInfo,
+  ThemeProvider,
   TranslationExtension,
   UserServiceExtension,
 } from '@labre/affine-shared/services';
@@ -195,5 +201,34 @@ describe('#795 the clipboard hands adapters both sides', () => {
     // The latex matcher comes from the store, the member's name and the
     // host's wording from the editor side.
     expect(file).toBe('E=mc^2 @Ana @Ancien');
+  });
+
+  test("a copied highlight writes the host theme's colour in text/html", async () => {
+    // What the theme service does: a `--` name is looked up.
+    const theme: ExtensionType = {
+      setup: di => {
+        di.addImpl(
+          ThemeProvider,
+          () =>
+            ({
+              getCssVariableColor: (name: string) =>
+                name.startsWith('--') ? '#123456' : name,
+            }) as never
+        );
+      },
+    };
+    const p = await clipboardProvider(theme);
+    const snapshot = sliceOf([
+      {
+        insert: 'hot',
+        attributes: { background: 'var(--affine-text-highlight-red)' },
+      },
+    ]);
+    const { file } = await new HtmlAdapter(createJob(), p).fromSliceSnapshot({
+      snapshot,
+    });
+    expect(file).toContain(
+      '<mark style="background-color: #123456;">hot</mark>'
+    );
   });
 });
