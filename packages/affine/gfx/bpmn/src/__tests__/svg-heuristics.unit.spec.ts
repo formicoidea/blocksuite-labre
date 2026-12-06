@@ -161,9 +161,10 @@ describe('a circle both reached and left by flows stays a sketch (#783)', () => 
 
   it('gives the circle and its two flows back to the sketch, and says why', () => {
     const result = importBpmnSvg(SKETCH);
-    // The circle and the two lines; the arrowhead touches the task too, so
-    // it stays with the process.
-    expect(leftovers(result)).toHaveLength(3);
+    // The circle, the two lines and the arrowhead of the flow into the
+    // task: drawn at the task, which stays, the head still goes with its
+    // flow, so the sketched flow keeps its direction (review of #783).
+    expect(leftovers(result)).toHaveLength(4);
     const note = result.report.notes.find(
       ({ messageKey }) =>
         messageKey === BPMN_SVG_IMPORT_REMARKS.throughEvents[0]

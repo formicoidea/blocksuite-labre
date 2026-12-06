@@ -127,6 +127,11 @@ function strokeWidthOf(element: XmlElement): number {
  * Whether an element is outlined: its own `stroke`, or the nearest
  * ancestor's, from the `style` or the attribute, is a paint and not `none`.
  * SVG's initial stroke is `none`, so a rect that names none has no outline.
+ * ponytail: a stroke set through a `class` and a `<style>` sheet (which the
+ * sanitizer keeps and the shared walk skips) is not seen, so a pool outlined
+ * that way is read as a background and the pool is drawn around the nodes
+ * instead. Upgrade: resolve the computed stroke from the sanitized sheet,
+ * once the walk itself reads sheets.
  */
 function strokedOf(element: XmlElement): boolean {
   for (let at: XmlElement | null = element; at; at = at.parentElement) {
@@ -356,11 +361,23 @@ export function recogniseBpmnShapes(
         };
         return d(a) - d(b);
       })[0];
-  let flows: { from: string; to: string; elements: XmlElement[] }[] = [];
+  interface Point {
+    x: number;
+    y: number;
+  }
+  let flows: {
+    from: string;
+    to: string;
+    /** The strokes drawing it, its arrowheads included once attached. */
+    elements: XmlElement[];
+    /** Where its strokes start and end, to attach an arrowhead to. */
+    ends: Point[];
+  }[] = [];
   const flowOf = new Map<string, (typeof flows)[number]>();
-  // Each arrowhead, with the nodes it touches, so one beside a node the
-  // reader gives back to the sketch goes back with it.
-  const heads: { element: XmlElement; touches: DrawnBpmnNode[] }[] = [];
+  // Each arrowhead, where it is and the nodes it touches: attached below to
+  // the flow it points along, so it goes wherever that flow goes.
+  const heads: { element: XmlElement; at: Point; touches: DrawnBpmnNode[] }[] =
+    [];
   for (const element of strokes) {
     if (consumed.has(element)) continue;
     const points = strokesOf(element).flat();
@@ -374,8 +391,14 @@ export function recogniseBpmnShapes(
       const flow = flowOf.get(pair);
       if (flow) {
         flow.elements.push(element);
+        flow.ends.push(first, last);
       } else {
-        const fresh = { from: from.id, to: to.id, elements: [element] };
+        const fresh = {
+          from: from.id,
+          to: to.id,
+          elements: [element],
+          ends: [first, last],
+        };
         flowOf.set(pair, fresh);
         flows.push(fresh);
       }
@@ -391,9 +414,24 @@ export function recogniseBpmnShapes(
       consumed.add(element);
       heads.push({
         element,
+        at: { x: (left + right) / 2, y: (top + bottom) / 2 },
         touches: [from, to].filter(node => node !== undefined),
       });
     }
+  }
+  // An arrowhead belongs to the flow, among those joining a node it
+  // touches, whose stroke ends closest to it: a flow given back to the
+  // sketch takes its head with it, whichever node the head is drawn at.
+  for (const head of heads) {
+    const ids = new Set(head.touches.map(node => node.id));
+    const near = (flow: (typeof flows)[number]) =>
+      extent(
+        flow.ends.map(end => Math.hypot(end.x - head.at.x, end.y - head.at.y))
+      )[0];
+    const owner = flows
+      .filter(flow => ids.has(flow.from) || ids.has(flow.to))
+      .sort((a, b) => near(a) - near(b))[0];
+    owner?.elements.push(head.element);
   }
 
   /*
@@ -420,11 +458,6 @@ export function recogniseBpmnShapes(
     for (const flow of flows) {
       if (!through.has(flow.from) && !through.has(flow.to)) continue;
       for (const element of flow.elements) consumed.delete(element);
-    }
-    for (const head of heads) {
-      if (head.touches.every(node => through.has(node.id))) {
-        consumed.delete(head.element);
-      }
     }
     flows = flows.filter(
       flow => !through.has(flow.from) && !through.has(flow.to)
