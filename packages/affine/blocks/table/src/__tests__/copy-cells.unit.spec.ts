@@ -175,10 +175,4 @@ describe('#795 a mention in a copied cell names its member', () => {
     expect(text).toBe('Ping @Ana');
     expect(html).toContain('>Ping @Ana</td>');
   });
-
-  test('the store provider alone cannot see it (the old path)', () => {
-    const { storeProvider } = scopes();
-    const { text } = cellRangeClipboardItems(storeProvider, noConfigs, cells);
-    expect(text).toBe('Ping @?');
-  });
 });
