@@ -32,9 +32,8 @@ import { DatabaseColumnHeader } from '../view-presets/table/pc/header/column-hea
  * - an editor opened for a property that never arrives;
  * - the classic table's "+" creating a column on click, before any type is
  *   picked, so Escape or a click outside left a stray column written;
- * - the record detail's own copy of the type picker, and a picker that
- *   could only add at the end, so "Insert left / right" added a
- *   Multi-select instead of asking (#796).
+ * - the record detail's own copy of the type picker (#796; "Insert left /
+ *   right" through the same picker is `insert-column-type.unit.spec.ts`).
  */
 
 const GIVE_UP_MS = 100;
@@ -146,28 +145,6 @@ describe('the new property type picker', () => {
       name: 'Number',
     });
     expect(onAdd).toHaveBeenCalledWith('new');
-  });
-
-  // #796: "Insert left / right" goes through this picker, beside its column.
-  it('adds the picked type at the position given', () => {
-    const propertyAdd = vi.fn(() => 'new');
-    const view = {
-      propertyMetas$: signal([
-        { type: 'text', config: { name: 'Text' }, renderer: {} },
-      ]),
-      propertyAdd,
-    } as unknown as SingleView;
-    const position = { id: 'note', before: true };
-    popNewPropertyMenu({} as never, view, {
-      title: 'Type',
-      position,
-      onAdd: vi.fn(),
-    });
-    entriesOf(popMenu.mock.calls[0])[0]!.select();
-    expect(propertyAdd).toHaveBeenCalledWith(position, {
-      type: 'text',
-      name: 'Text',
-    });
   });
 });
 
