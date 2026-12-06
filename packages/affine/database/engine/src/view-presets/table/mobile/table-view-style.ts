@@ -15,11 +15,39 @@ import { ROW_COLOR_PROPERTY } from '../../../core/view/color-rules.js';
  * fallback is a paged column switcher, not `hidden` again.
  */
 export const mobileTableViewHost = css({
+  display: 'block',
   position: 'relative',
   width: '100%',
   overflowX: 'hidden',
   overflowY: 'hidden',
+  // The query container the frozen title's cap reads (#803).
+  containerType: 'inline-size',
 });
+
+/**
+ * The share of the visible table the frozen title may take on a phone
+ * (#803): at its stored 260px it took 261 of a 327px scroller and covered
+ * the column being edited. The cap is a view rule only; the stored width
+ * is untouched and shows again on a wider screen.
+ *
+ * A container query unit rather than a measured cap: `cqw` follows the
+ * host's width through rotation and resizing with no observer, and the
+ * header cell and the row cells read the same container, so they cap to
+ * the same width and the columns stay aligned. The container is the host,
+ * not the scroller: a box's own properties never resolve `cqw` against
+ * itself, and the scroller's `scroll-padding-left` needs the same cap.
+ */
+const MOBILE_FROZEN_TITLE_MAX = '50cqw';
+
+/** The divider drawn right of every cell (`cellDivider`), frozen with it. */
+export const MOBILE_FROZEN_DIVIDER_WIDTH = 1;
+
+/**
+ * The frozen title cell's rendered width: its stored width, capped so the
+ * cell and its divider together take at most half the table.
+ */
+export const mobileFrozenTitleWidth = (storedWidth: number) =>
+  `min(${storedWidth}px, ${MOBILE_FROZEN_TITLE_MAX} - ${MOBILE_FROZEN_DIVIDER_WIDTH}px)`;
 
 export const mobileTableViewWrapper = css({
   position: 'relative',

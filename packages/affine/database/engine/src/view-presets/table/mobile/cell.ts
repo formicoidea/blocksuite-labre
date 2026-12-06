@@ -105,6 +105,17 @@ export class MobileTableCell extends SignalWatcher(
     return this.closest('mobile-table-group')?.group?.key;
   }
 
+  /**
+   * A cell scrolled under the frozen title would be edited out of sight
+   * (#803): it scrolls the table until it sits beside the title, which the
+   * scroller's `scroll-padding-left` reserves. The title itself (the row's
+   * `.mobile-row-title`) is frozen and never scrolls.
+   */
+  private revealBesideFrozenTitle() {
+    if (!this.isConnected || this.closest('.mobile-row-title')) return;
+    this.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  }
+
   override connectedCallback() {
     super.connectedCallback();
     if (this.column.readonly$.value) return;
@@ -115,6 +126,7 @@ export class MobileTableCell extends SignalWatcher(
           this.isEditing$.value = true;
           const cell = this._cell.value;
           requestAnimationFrame(() => {
+            this.revealBesideFrozenTitle();
             cell?.afterEnterEditingMode();
           });
         } else if (!isEditing && this.isEditing$.peek()) {
