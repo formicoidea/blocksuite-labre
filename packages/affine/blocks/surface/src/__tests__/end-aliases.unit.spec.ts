@@ -3,7 +3,6 @@ import type { GfxPrimitiveElementModel, RoleDefs } from '@labre/std/gfx';
 import { describe, expect, it } from 'vitest';
 
 import { endAliases } from '../extensions/end-aliases.js';
-import { type ReadingProfile, readElement } from '../extensions/reading.js';
 import {
   evaluateRules,
   verdictDirtyIds,
@@ -20,8 +19,10 @@ import {
  * the artefact the user sees is stored against the group. The `.bpmn` export
  * resolved that since #791; the rules engine and the reading read the raw end,
  * so an end event reached that way was reported unreached and the reading
- * named the group. This would have caught both, framework-neutral: the only
- * input is the declared role `kind`, never a framework's name.
+ * named the group. This would have caught the rules half, framework-neutral:
+ * the only input is the declared role `kind`, never a framework's name. The
+ * reading half is held per framework (`group-ends.unit.spec.ts` in `gfx/bpmn`,
+ * the C4 and Wardley reading specs).
  *
  * It also holds the incremental contract: grouping, a member joining a group
  * and ungrouping must leave the debounced pass agreeing with a full one, since
@@ -176,26 +177,6 @@ describe('the engines read an arrow on a group as an arrow on its node', () => {
     expect(said(evaluateRules([END_REACHED], elements))).toEqual([
       'test.end-reached|end',
     ]);
-  });
-
-  it('lists the node, not the group, in the reading', () => {
-    const profile: ReadingProfile = {
-      id: 'test',
-      framework: 'bpmn',
-      roles: ROLES,
-      appliesTo: 'test:task',
-      relation: {
-        edgeRole: 'test:flow',
-        sides: {
-          consumer: { labelKey: 'k.in', labelFallback: 'From' },
-          supplier: { labelKey: 'k.out', labelFallback: 'To' },
-        },
-      },
-    } as ReadingProfile;
-    const elements = board();
-    const task = elements.find(el => el.id === 'task')!;
-    const reading = readElement(task, elements, profile)!;
-    expect(reading.relations.map(r => r.otherId)).toEqual(['end']);
   });
 });
 
