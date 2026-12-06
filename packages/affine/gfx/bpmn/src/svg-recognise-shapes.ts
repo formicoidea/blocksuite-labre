@@ -422,15 +422,21 @@ export function recogniseBpmnShapes(
   // An arrowhead belongs to the flow, among those joining a node it
   // touches, whose stroke ends closest to it: a flow given back to the
   // sketch takes its head with it, whichever node the head is drawn at.
+  // One pass per head, no array built: heads × flow ends, both under the
+  // stroke cap (`interchange-linear-time.unit.spec.ts`).
   for (const head of heads) {
-    const ids = new Set(head.touches.map(node => node.id));
-    const near = (flow: (typeof flows)[number]) =>
-      extent(
-        flow.ends.map(end => Math.hypot(end.x - head.at.x, end.y - head.at.y))
-      )[0];
-    const owner = flows
-      .filter(flow => ids.has(flow.from) || ids.has(flow.to))
-      .sort((a, b) => near(a) - near(b))[0];
+    let owner: (typeof flows)[number] | undefined;
+    let best = Infinity;
+    for (const flow of flows) {
+      const joins = head.touches.some(
+        node => node.id === flow.from || node.id === flow.to
+      );
+      if (!joins) continue;
+      for (const end of flow.ends) {
+        const distance = Math.hypot(end.x - head.at.x, end.y - head.at.y);
+        if (distance < best) [best, owner] = [distance, flow];
+      }
+    }
     owner?.elements.push(head.element);
   }
 
