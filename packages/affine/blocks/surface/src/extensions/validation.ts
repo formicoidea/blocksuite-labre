@@ -6531,6 +6531,17 @@ function runRules(
   const chosen = index ? readChosenProfiles(elements) : null;
 
   /**
+   * What a connector end on a composite's group stands for (#794), built ONCE
+   * for the pass and read by every family that follows a relation and by the
+   * closure, so all of them agree on which artefact an arrow touches. Against
+   * every registered vocabulary at once: role ids are namespaced, and a rule
+   * reading another framework's group would otherwise disagree with its own.
+   */
+  const aliases = endAliases(elements, [
+    ...new Set(rules.map(rule => rule.roles)),
+  ]);
+
+  /**
    * What this pass may build on, which is `incremental` unless the LEVELS in
    * force may have moved under it.
    *
@@ -6546,17 +6557,6 @@ function runRules(
    * A board with no profile registered has no regime to change and pays nothing
    * for the question.
    */
-  /**
-   * What a connector end on a composite's group stands for (#794), built ONCE
-   * for the pass and read by every family that follows a relation and by the
-   * closure, so all of them agree on which artefact an arrow touches. Against
-   * every registered vocabulary at once: role ids are namespaced, and a rule
-   * reading another framework's group would otherwise disagree with its own.
-   */
-  const aliases = endAliases(elements, [
-    ...new Set(rules.map(rule => rule.roles)),
-  ]);
-
   const context =
     incremental !== undefined &&
     index !== null &&
@@ -7180,6 +7180,34 @@ export function verdictPropsOf(
  * cost of a spurious re-evaluation is a debounce tick, the cost of a missed one
  * is a board that lies.
  */
+/**
+ * The ids an `elementUpdated` payload makes dirty: the element itself, and —
+ * when it is a group whose members changed — every member it HAD and every
+ * member it HAS (#794).
+ *
+ * An arrow on a group stands for the group's one node (`endAliases`). When
+ * that node leaves a group that survives, the arrow stops touching it, and
+ * the node's own verdicts ("never reached") change without the node being
+ * touched. The current members are not enough to find it: it is no longer
+ * one of them, and `dirtyClosure` only sees the surface as it is now. The
+ * departed member is only in `oldValues.childIds`, which `setChildIds` fills
+ * for a local and a remote change alike.
+ */
+export function verdictDirtyIds(payload: {
+  id: string;
+  props?: Record<string, unknown>;
+  oldValues?: Record<string, unknown>;
+}): string[] {
+  const ids = [payload.id];
+  for (const list of [payload.props?.childIds, payload.oldValues?.childIds]) {
+    if (!Array.isArray(list)) continue;
+    for (const id of list) {
+      if (typeof id === 'string' && !ids.includes(id)) ids.push(id);
+    }
+  }
+  return ids;
+}
+
 export function touchesVerdict(
   payload: {
     props?: Record<string, unknown>;
@@ -7497,7 +7525,7 @@ export class ValidationManager extends InteractivityExtension {
       surface.elementUpdated.subscribe(payload => {
         // A prop that cannot change a verdict must not even rearm the timer.
         if (!touchesVerdict(payload, this._watchedProps)) return;
-        this._schedule(payload.id);
+        for (const id of verdictDirtyIds(payload)) this._schedule(id);
       })
     );
     // A new surface knows nothing about the last one: judge it in full.

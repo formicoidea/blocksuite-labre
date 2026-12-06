@@ -826,6 +826,9 @@ function readRelations(
   if (defs.length === 0) return [];
 
   const byId = new Map(elements.map(el => [el.id, el]));
+  // This profile's vocabulary only, where the rules engine reads every
+  // registered one: a roleless group mixing two frameworks' nodes can resolve
+  // here and not there. Rare, and accepted (#794).
   const aliases = endAliases(elements, profile.roles);
   const [, subjectY] = centreOf(element.elementBound);
   const relations: ReadingRelation[] = [];

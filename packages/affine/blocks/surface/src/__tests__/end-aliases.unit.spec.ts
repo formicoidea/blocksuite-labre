@@ -6,6 +6,7 @@ import { endAliases } from '../extensions/end-aliases.js';
 import { type ReadingProfile, readElement } from '../extensions/reading.js';
 import {
   evaluateRules,
+  verdictDirtyIds,
   type ValidationRule,
   type Violation,
 } from '../extensions/validation.js';
@@ -215,6 +216,59 @@ describe('an incremental pass agrees with a full one across a group change', () 
     );
     return said(incremental);
   }
+
+  /** What the manager schedules when `setChildIds` rewrites a group. */
+  const membersChanged = (id: string, from: string[], to: string[]) =>
+    verdictDirtyIds({
+      id,
+      props: { childIds: to },
+      oldValues: { childIds: from },
+    });
+
+  it('the node leaving a group that survives is re-judged', () => {
+    // The group keeps a label and a neutral shape, so it is not removed: the
+    // arrow on it now touches nothing, and the end event is unreached. The
+    // node is no longer a member, so only the payload's OLD members find it.
+    const shape = element('shape');
+    const before = [
+      ...board().map(el =>
+        el.id === 'end-group'
+          ? group('end-group', ['end', 'end-label', 'shape'])
+          : el
+      ),
+      shape,
+    ];
+    const after = before.map(el =>
+      el.id === 'end-group' ? group('end-group', ['end-label', 'shape']) : el
+    );
+    const dirty = membersChanged(
+      'end-group',
+      ['end', 'end-label', 'shape'],
+      ['end-label', 'shape']
+    );
+    expect(dirty).toContain('end');
+    expect(agree(before, after, dirty)).toEqual(['test.end-reached|end']);
+
+    // The gap the payload's old members close: the group id alone keeps a
+    // stale "reached" verdict for the departed node.
+    const groupOnly = evaluateRules([END_REACHED], after, [], {
+      dirty: new Set(['end-group']),
+      previous: evaluateRules([END_REACHED], before),
+    });
+    expect(said(groupOnly)).toEqual([]);
+  });
+
+  it('a node joining a group an arrow targets is re-judged', () => {
+    const before = board().map(el =>
+      el.id === 'end-group' ? group('end-group', ['end-label']) : el
+    );
+    const dirty = membersChanged(
+      'end-group',
+      ['end-label'],
+      ['end-label', 'end']
+    );
+    expect(agree(before, board(), dirty)).toEqual([]);
+  });
 
   it('a second node joining the group un-resolves the arrow', () => {
     const before = board();
