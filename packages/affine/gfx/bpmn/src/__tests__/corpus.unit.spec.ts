@@ -1284,3 +1284,54 @@ describe('congruence · one board, one answer to "which pool is this on"', () =>
     ).toEqual([]);
   });
 });
+
+/**
+ * A NAMED end event is three elements: the symbol, its `bpmn:label` and the
+ * native group binding them (R38). The connector tool binds what is under the
+ * pointer, so a flow released on the event the user sees is stored against the
+ * GROUP. The engine read that raw end and reported the end event unreached on a
+ * board that plainly reaches it (#794); the `.bpmn` export had resolved the same
+ * end since #791. This is the board of the issue, and its limit: a group that
+ * binds two nodes names neither, so the event really is unreached there.
+ */
+describe('a flow attached to a named node group (#794)', () => {
+  const namedEnd = (members: string[] = ['done', 'done-label']) => {
+    // A shape without text: its name is the grouped label, which
+    // `label-presence` reads through `group.childElements`.
+    const done = element('done', BPMN_ROLE.endEvent, [480, 130, 40, 40]);
+    const label = element('done-label', BPMN_ROLE.label, [460, 175, 80, 20], {
+      text: 'Done',
+    });
+    const group = element('done-group', undefined, [460, 130, 80, 65], {
+      childIds: members,
+      childElements: [done, label],
+    });
+    Object.assign(done, { group });
+    Object.assign(label, { group });
+    return [
+      pool('pool', [0, 0, 800, 300]),
+      start('start', 100, 150),
+      task('work', 300, 150),
+      done,
+      label,
+      group,
+      flow('f1', 'start', 'work'),
+      flow('f2', 'work', 'done-group'),
+    ];
+  };
+
+  it('says nothing: the end event is reached through its group', () => {
+    expect(said(evaluate(namedEnd()))).toEqual([]);
+    expect(said(checkup(namedEnd()))).toEqual([]);
+  });
+
+  it('still catches the end event when its group binds a second node', () => {
+    const board = [
+      ...namedEnd(['done', 'done-label', 'other']),
+      task('other', 300, 250),
+    ];
+    expect(told(evaluate(board))).toContain(
+      'bpmn.end-event-must-be-reached done'
+    );
+  });
+});
