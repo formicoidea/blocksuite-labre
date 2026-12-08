@@ -22,6 +22,7 @@ import { createRef, ref } from 'lit/directives/ref.js';
 import { html } from 'lit/static-html.js';
 
 import {
+  popNewPropertyMenu,
   popPropertyMenu,
   whenPropertyShown,
 } from '../../../../core/common/property-menu.js';
@@ -61,6 +62,7 @@ import {
   DATA_VIEW_SORT_DESCENDING,
   DATA_VIEW_INSERT_LEFT,
   DATA_VIEW_INSERT_RIGHT,
+  DATA_VIEW_PROPERTY_TYPE,
   VIEWS_BAR_MOVE_LEFT,
   VIEWS_BAR_MOVE_RIGHT,
 } from '../../../../translations.js';
@@ -174,6 +176,21 @@ export class DatabaseHeaderColumn extends SignalWatcher(
   editTitle = () => {
     this._clickColumn();
   };
+
+  /**
+   * "Insert left / right" asks the type, as the header's "+" does: the
+   * column is added beside this one only once a type is picked, then its
+   * title editor opens. Up to 4.8.1 it added a Multi-select at once (#796).
+   */
+  private insertColumn(before: boolean) {
+    const wording = wordingFrom(this);
+    popNewPropertyMenu(popupTargetFromElement(this), this.tableViewManager, {
+      title: wording(DATA_VIEW_PROPERTY_TYPE),
+      wording,
+      position: { id: this.column.id, before },
+      onAdd: id => this.editTitleWhenShown(id),
+    });
+  }
 
   private get readonly() {
     return this.tableViewManager.readonly$.value;
@@ -303,25 +320,13 @@ export class DatabaseHeaderColumn extends SignalWatcher(
               name: wordingFrom(this)(DATA_VIEW_INSERT_LEFT),
               hide: () => this.tableViewManager.propertiesLocked$.value,
               prefix: InsertLeftIcon(),
-              select: () => {
-                const id = this.tableViewManager.propertyAdd({
-                  id: this.column.id,
-                  before: true,
-                });
-                if (id) this.editTitleWhenShown(id);
-              },
+              select: () => this.insertColumn(true),
             }),
             menu.action({
               name: wordingFrom(this)(DATA_VIEW_INSERT_RIGHT),
               hide: () => this.tableViewManager.propertiesLocked$.value,
               prefix: InsertRightIcon(),
-              select: () => {
-                const id = this.tableViewManager.propertyAdd({
-                  id: this.column.id,
-                  before: false,
-                });
-                if (id) this.editTitleWhenShown(id);
-              },
+              select: () => this.insertColumn(false),
             }),
             menu.action({
               name: wordingFrom(this)(VIEWS_BAR_MOVE_LEFT),
