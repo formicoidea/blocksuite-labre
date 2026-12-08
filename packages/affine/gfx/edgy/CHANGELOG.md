@@ -1,5 +1,25 @@
 # @labre/affine-gfx-edgy
 
+## 4.10.0
+
+### Patch Changes
+
+- Updated dependencies [0c97886]
+  - @labre/affine-gfx-connector@4.10.0
+  - @labre/affine-gfx-shape@4.10.0
+  - @labre/affine-block-surface@4.10.0
+  - @labre/affine-components@4.10.0
+  - @labre/affine-ext-loader@4.10.0
+  - @labre/affine-gfx-group@4.10.0
+  - @labre/affine-gfx-pointer@4.10.0
+  - @labre/affine-gfx-template@4.10.0
+  - @labre/affine-model@4.10.0
+  - @labre/affine-shared@4.10.0
+  - @labre/affine-widget-edgeless-toolbar@4.10.0
+  - @labre/global@4.10.0
+  - @labre/std@4.10.0
+  - @labre/store@4.10.0
+
 ## 4.9.0
 
 ### Patch Changes

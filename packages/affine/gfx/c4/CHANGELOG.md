@@ -1,5 +1,31 @@
 # @labre/affine-gfx-c4
 
+## 4.10.0
+
+### Minor Changes
+
+- a90e1b0: The C4 mermaid export (`c4:mermaid:export`) no longer drops C4 elements drawn outside every board: they export as one more, untitled document, read by the board rules (nesting in the smallest boundary, `Rel` when both ends are there, level from the deepest node). With no board on the surface it is the only document; with boards it follows them under the `%% ──` separator. The "Export as mermaid" command still exports the selected boards alone. A host that scopes the capability by leaving boards out of the element list must now leave out the C4 elements drawn on them too.
+
+  Minor rather than major: the capability's output only gains a document for elements it used to drop, and the one host-side caller hands over the whole surface.
+
+### Patch Changes
+
+- Updated dependencies [0c97886]
+  - @labre/affine-gfx-connector@4.10.0
+  - @labre/affine-gfx-shape@4.10.0
+  - @labre/affine-block-surface@4.10.0
+  - @labre/affine-components@4.10.0
+  - @labre/affine-ext-loader@4.10.0
+  - @labre/affine-gfx-ddd-shared@4.10.0
+  - @labre/affine-gfx-pointer@4.10.0
+  - @labre/affine-gfx-template@4.10.0
+  - @labre/affine-gfx-text@4.10.0
+  - @labre/affine-model@4.10.0
+  - @labre/affine-shared@4.10.0
+  - @labre/affine-widget-edgeless-toolbar@4.10.0
+  - @labre/global@4.10.0
+  - @labre/std@4.10.0
+
 ## 4.9.0
 
 ### Patch Changes
