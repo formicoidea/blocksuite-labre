@@ -1,5 +1,35 @@
 # @labre/affine-widget-keyboard-toolbar
 
+## 4.10.0
+
+### Patch Changes
+
+- @labre/affine-block-image@4.10.0
+- @labre/affine-block-attachment@4.10.0
+- @labre/affine-block-embed@4.10.0
+- @labre/affine-block-latex@4.10.0
+- @labre/affine-block-list@4.10.0
+- @labre/affine-block-note@4.10.0
+- @labre/affine-block-paragraph@4.10.0
+- @labre/affine-block-surface@4.10.0
+- @labre/affine-block-surface-ref@4.10.0
+- @labre/affine-components@4.10.0
+- @labre/affine-database-block@4.10.0
+- @labre/affine-database-engine@4.10.0
+- @labre/affine-ext-loader@4.10.0
+- @labre/affine-fragment-doc-title@4.10.0
+- @labre/affine-inline-latex@4.10.0
+- @labre/affine-inline-link@4.10.0
+- @labre/affine-inline-preset@4.10.0
+- @labre/affine-inline-reference@4.10.0
+- @labre/affine-model@4.10.0
+- @labre/affine-rich-text@4.10.0
+- @labre/affine-shared@4.10.0
+- @labre/affine-widget-linked-doc@4.10.0
+- @labre/global@4.10.0
+- @labre/std@4.10.0
+- @labre/store@4.10.0
+
 ## 4.9.0
 
 ### Patch Changes
