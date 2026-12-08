@@ -24,7 +24,10 @@ import {
   ROW_THREAD_MARK_ROOM,
   rowThreadMarkStyles,
 } from '../../../core/view/row-thread-mark.js';
-import { mobileStickyTitle } from './table-view-style.js';
+import {
+  mobileFrozenTitleWidth,
+  mobileStickyTitle,
+} from './table-view-style.js';
 import type { MobileTableViewUILogic } from './table-view-ui-logic.js';
 
 /** The "Open" chip's widest drawing. */
@@ -261,7 +264,10 @@ export class MobileTableRow extends SignalWatcher(
               <mobile-table-cell
                 class="mobile-table-cell"
                 style=${styleMap({
-                  width: `${column.width$.value}px`,
+                  // Frozen, the title is capped to half the table (#803).
+                  width: isTitle
+                    ? mobileFrozenTitleWidth(column.width$.value)
+                    : `${column.width$.value}px`,
                   border: i === 0 ? 'none' : undefined,
                   // Room for the "Open" chip drawn over its right end.
                   paddingRight: isTitle ? `${titleRoom}px` : undefined,

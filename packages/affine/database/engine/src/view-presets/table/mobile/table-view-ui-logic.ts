@@ -28,6 +28,8 @@ import {
 } from '../selection';
 import type { TableSingleView } from '../table-view-manager.js';
 import {
+  MOBILE_FROZEN_DIVIDER_WIDTH,
+  mobileFrozenTitleWidth,
   mobileTableViewContainer,
   mobileTableViewHost,
   mobileTableViewWrapper,
@@ -167,9 +169,17 @@ export class MobileTableViewUI extends DataViewUIBase<MobileTableViewUILogic> {
 
   override render(): TemplateResult {
     const vPadding = this.logic.root.config.virtualPadding$.value;
+    const view = this.logic.view;
+    const titleColumn = view.mainProperties$.value.titleColumn;
+    const frozen = view.properties$.value.find(p => p.id === titleColumn);
     const wrapperStyle = styleMap({
       marginLeft: `-${vPadding}px`,
       marginRight: `-${vPadding}px`,
+      // The frozen title and its divider: a cell scrolled into view stops
+      // beside it, never under it (#803).
+      scrollPaddingLeft: frozen
+        ? `calc(${mobileFrozenTitleWidth(frozen.width$.value)} + ${MOBILE_FROZEN_DIVIDER_WIDTH}px)`
+        : undefined,
     });
     const containerStyle = styleMap({
       paddingLeft: `${vPadding}px`,

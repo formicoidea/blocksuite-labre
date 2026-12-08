@@ -105,6 +105,30 @@ export class MobileTableCell extends SignalWatcher(
     return this.closest('mobile-table-group')?.group?.key;
   }
 
+  /**
+   * A cell scrolled under the frozen title would be edited out of sight
+   * (#803): it scrolls the table until it sits beside the title, which the
+   * scroller's `scroll-padding-left` reserves. The title itself (the row's
+   * `.mobile-row-title`) is frozen and never scrolls.
+   *
+   * A covered cell aligns to the start, never to the nearest edge: a column
+   * wider than the room beside the title is larger than the scrollport, and
+   * `nearest` then picks an edge from where the scroll started, which can
+   * leave the cell's start under the title.
+   */
+  private revealBesideFrozenTitle() {
+    if (!this.isConnected || this.closest('.mobile-row-title')) return;
+    const title =
+      this.closest('mobile-table-row')?.querySelector('.mobile-row-title');
+    const covered =
+      !!title &&
+      this.getBoundingClientRect().left < title.getBoundingClientRect().right;
+    this.scrollIntoView({
+      inline: covered ? 'start' : 'nearest',
+      block: 'nearest',
+    });
+  }
+
   override connectedCallback() {
     super.connectedCallback();
     if (this.column.readonly$.value) return;
@@ -115,6 +139,7 @@ export class MobileTableCell extends SignalWatcher(
           this.isEditing$.value = true;
           const cell = this._cell.value;
           requestAnimationFrame(() => {
+            this.revealBesideFrozenTitle();
             cell?.afterEnterEditingMode();
           });
         } else if (!isEditing && this.isEditing$.peek()) {

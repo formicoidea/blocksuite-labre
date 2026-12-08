@@ -21,7 +21,10 @@ import {
 import { cellDivider } from '../styles.js';
 import type { TableSingleView } from '../table-view-manager.js';
 import type { MobileTableColumnHeader } from './column-header.js';
-import { mobileStickyTitle } from './table-view-style.js';
+import {
+  mobileFrozenTitleWidth,
+  mobileStickyTitle,
+} from './table-view-style.js';
 
 export class MobileTableHeader extends SignalWatcher(
   WithDisposable(ShadowlessElement)
@@ -88,13 +91,16 @@ export class MobileTableHeader extends SignalWatcher(
           this.tableViewManager.properties$.value,
           column => column.id,
           (column, index) => {
-            const style = styleMap({
-              width: `${column.width$.value}px`,
-              border: index === 0 ? 'none' : undefined,
-            });
             const isTitle =
               this.tableViewManager.mainProperties$.value.titleColumn ===
               column.id;
+            // Frozen, the title is capped like its row cells (#803).
+            const style = styleMap({
+              width: isTitle
+                ? mobileFrozenTitleWidth(column.width$.value)
+                : `${column.width$.value}px`,
+              border: index === 0 ? 'none' : undefined,
+            });
             return html`
               <div
                 class="${isTitle ? mobileStickyTitle : ''}"
