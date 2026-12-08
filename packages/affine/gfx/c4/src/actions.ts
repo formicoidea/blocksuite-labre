@@ -2,8 +2,10 @@ import { DefaultTool } from '@labre/affine-block-surface';
 import { ConnectorTool } from '@labre/affine-gfx-connector';
 import {
   C4BoardElementModel,
+  C4BoundaryElementModel,
   type C4BoundaryVariant,
   type C4NodeKind,
+  C4NodeElementModel,
   ConnectorMode,
   PointStyle,
   StrokeStyle,
@@ -32,7 +34,7 @@ import {
   RELATIONSHIP_STROKE,
   RELATIONSHIP_WIDTH,
 } from './consts';
-import type { C4ExportBoard } from './export';
+import { type C4ExportBoard, isOnC4Board } from './export';
 import { C4_MERMAID_EXPORT, c4BoardFrom, c4SafeFilename } from './interchange';
 import { C4_BOUNDARY_ROLE, C4_ROLE, c4BoardRoleKey } from './roles';
 import { c4BoardElement, c4BoundaryElement, c4NodeElements } from './toolbox';
@@ -327,9 +329,20 @@ function c4ExportElementsOf(
   std: BlockStdScope
 ): readonly GfxPrimitiveElementModel[] {
   const elements = gfxOf(std).surface?.elementModels ?? [];
+  const boards = c4BoardsForExport(std);
+  // A C4 node or boundary off every selected board is left out: the export
+  // reads such elements as a sheet of their own, and this command exports the
+  // boards the user picked, not the rest of the surface.
+  const offSelection = (element: GfxPrimitiveElementModel) =>
+    (element instanceof C4NodeElementModel ||
+      element instanceof C4BoundaryElementModel) &&
+    !boards.some(board => isOnC4Board(board, element));
   return [
-    ...c4BoardsForExport(std),
-    ...elements.filter(element => !(element instanceof C4BoardElementModel)),
+    ...boards,
+    ...elements.filter(
+      element =>
+        !(element instanceof C4BoardElementModel) && !offSelection(element)
+    ),
   ];
 }
 

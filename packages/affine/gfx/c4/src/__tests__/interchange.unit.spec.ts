@@ -178,14 +178,26 @@ describe('the capability resolves and runs', () => {
     expect(withForeign.text).toBe(runExport(elements, { name: 'B' }).text);
   });
 
-  it('scopes to the boards the caller put in the list', () => {
-    // The selection contract: a board left out of the list is a board left out
-    // of the file — that is how a caller says "just this one".
+  it('scopes to the boards the caller put in the list, with their elements', () => {
+    // The selection contract: a board left out of the list, WITH what is drawn
+    // on it, is left out of the file — that is how a caller says "just this
+    // one". A C4 element whose board is missing reads as drawn on no board.
+    const onBoard = new Set<unknown>([
+      ...composed.boards,
+      ...composed.nodes,
+      ...composed.boundaries,
+    ]);
     const withoutBoards = runExport(
-      elements.filter(element => !composed.boards.includes(element as never)),
+      elements.filter(element => !onBoard.has(element)),
       {}
     );
     expect(withoutBoards.text).toBe('C4Context\n');
+
+    const boardOnly = runExport(
+      elements.filter(element => !composed.boards.includes(element as never)),
+      {}
+    );
+    expect(boardOnly.text).toContain('Person(customer, "Customer"');
   });
 
   it('gives a headless host every board it was handed, one document each', () => {

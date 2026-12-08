@@ -45,9 +45,12 @@ export {
  * caller through which boards it includes in the element list. A C4 board is
  * one level of one model, so `exportC4Mermaid` scopes to the boards it is
  * given — every `c4Board` in the list becomes a document, and the caller that
- * wants only the selected ones simply leaves the others out. A headless host
- * that hands over the whole surface gets every board, one document each, which
- * is the honest whole-surface answer for this framework.
+ * wants only the selected ones leaves the others out, with the C4 elements drawn
+ * on them (`c4ExportElementsOf` does). A C4 element on no board in the list is
+ * read as drawn on bare canvas: one more, untitled document. A headless host
+ * that hands over the whole surface gets every board, one document each, plus
+ * that untitled one when C4 elements sit outside every board — the honest
+ * whole-surface answer for this framework.
  */
 
 /* ── Pure board helpers ───────────────────────────────────────────────── */
