@@ -1,5 +1,26 @@
 # @labre/affine-widget-slash-menu
 
+## 4.9.0
+
+### Patch Changes
+
+- e032f67: The "/" menu's Table, Figma, GitHub, Loom and YouTube items now resolve their name, description and tooltip caption through the translation seam. New keys: `com.labre.table.slash-menu.name`, `com.labre.table.slash-menu.description`, and `com.labre.embed.{figma,github,loom,youtube}.slash.{name,description}` plus `com.labre.embed.github.slash.caption` and `com.labre.embed.youtube.slash.caption`.
+
+  `@labre/affine-widget-slash-menu` now exports `resolveSlashItemName`, `resolveSlashItemDescription` and `resolveSlashTooltipCaption`, the resolvers the menu displays an item through.
+
+- Updated dependencies [b28f9e0]
+- Updated dependencies [bff537a]
+- Updated dependencies [bb2c36b]
+- Updated dependencies [37b0fca]
+  - @labre/affine-shared@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-components@4.9.0
+  - @labre/affine-rich-text@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/affine-ext-loader@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

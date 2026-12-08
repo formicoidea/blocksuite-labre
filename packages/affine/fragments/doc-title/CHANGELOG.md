@@ -1,5 +1,30 @@
 # @labre/affine-fragment-doc-title
 
+## 4.9.0
+
+### Patch Changes
+
+- Updated dependencies [b28f9e0]
+- Updated dependencies [3c98c60]
+- Updated dependencies [bff537a]
+- Updated dependencies [7fdf502]
+- Updated dependencies [bb2c36b]
+- Updated dependencies [429d2d4]
+- Updated dependencies [37b0fca]
+- Updated dependencies [ece6a19]
+- Updated dependencies [8b487f9]
+  - @labre/affine-shared@4.9.0
+  - @labre/affine-inline-reference@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-database-engine@4.9.0
+  - @labre/affine-components@4.9.0
+  - @labre/affine-block-surface@4.9.0
+  - @labre/affine-rich-text@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/affine-ext-loader@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

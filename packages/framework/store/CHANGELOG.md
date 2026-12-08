@@ -1,5 +1,12 @@
 # @labre/store
 
+## 4.9.0
+
+### Patch Changes
+
+- @labre/global@4.9.0
+- @labre/sync@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

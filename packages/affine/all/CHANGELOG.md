@@ -1,5 +1,107 @@
 # @labre/affine
 
+## 4.9.0
+
+### Patch Changes
+
+- bb2c36b: A copied or exported @-mention now writes the words its chip shows instead of a blank: `@Name` when the host's `UserProvider` knows the member, the inactive-member wording for a removed one, the unknown-member wording otherwise, in `text/plain`, `text/html` and Markdown. The mention package gains a `./store` entry (`MentionStoreExtension`, registered by `getInternalStoreExtensions()`). The clipboard now hands its adapters a provider that resolves single services on the editor side, so a host's `UserServiceExtension` and `TranslationExtension` reach the copy; `MarkdownDeltaConverter` takes an optional `provider` and passes it to inline matchers, as the HTML and plain-text converters already did.
+
+  The table's cell-range copy uses the same provider, exported from `@labre/std` as `ClipboardAdapterProvider`. Two visible effects of the host's services now reaching every copy: with a `ThemeProvider`, copied highlighted or coloured text writes its colour into `text/html` (`<mark style="background-color:…">`, coloured spans) instead of a bare `<span>`; with a `NotificationProvider`, a `ClipboardAdapter` error (file too large, size limit) now toasts.
+
+- Updated dependencies [b28f9e0]
+- Updated dependencies [3c98c60]
+- Updated dependencies [bff537a]
+- Updated dependencies [7fdf502]
+- Updated dependencies [bb2c36b]
+- Updated dependencies [429d2d4]
+- Updated dependencies [37b0fca]
+- Updated dependencies [ece6a19]
+- Updated dependencies [e032f67]
+- Updated dependencies [4aa1037]
+- Updated dependencies [8b487f9]
+  - @labre/affine-shared@4.9.0
+  - @labre/affine-block-embed-doc@4.9.0
+  - @labre/affine-inline-reference@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-block-root@4.9.0
+  - @labre/affine-database-engine@4.9.0
+  - @labre/affine-inline-mention@4.9.0
+  - @labre/affine-block-table@4.9.0
+  - @labre/affine-components@4.9.0
+  - @labre/affine-block-surface@4.9.0
+  - @labre/affine-gfx-bpmn@4.9.0
+  - @labre/affine-block-embed@4.9.0
+  - @labre/affine-widget-slash-menu@4.9.0
+  - @labre/affine-gfx-wardley@4.9.0
+  - @labre/affine-block-attachment@4.9.0
+  - @labre/affine-block-bookmark@4.9.0
+  - @labre/affine-block-callout@4.9.0
+  - @labre/affine-block-code@4.9.0
+  - @labre/affine-block-divider@4.9.0
+  - @labre/affine-block-edgeless-text@4.9.0
+  - @labre/affine-block-frame@4.9.0
+  - @labre/affine-block-image@4.9.0
+  - @labre/affine-block-latex@4.9.0
+  - @labre/affine-block-list@4.9.0
+  - @labre/affine-block-note@4.9.0
+  - @labre/affine-block-paragraph@4.9.0
+  - @labre/affine-block-surface-ref@4.9.0
+  - @labre/affine-database-block@4.9.0
+  - @labre/affine-database-editor@4.9.0
+  - @labre/affine-database-view-block@4.9.0
+  - @labre/affine-foundation@4.9.0
+  - @labre/affine-fragment-adapter-panel@4.9.0
+  - @labre/affine-fragment-doc-title@4.9.0
+  - @labre/affine-fragment-frame-panel@4.9.0
+  - @labre/affine-fragment-outline@4.9.0
+  - @labre/affine-gfx-brush@4.9.0
+  - @labre/affine-gfx-c4@4.9.0
+  - @labre/affine-gfx-connector@4.9.0
+  - @labre/affine-gfx-cynefin-estuarine@4.9.0
+  - @labre/affine-gfx-ddd-aggregate@4.9.0
+  - @labre/affine-gfx-ddd-context-map@4.9.0
+  - @labre/affine-gfx-ddd-core-domain@4.9.0
+  - @labre/affine-gfx-ddd-event-storming@4.9.0
+  - @labre/affine-gfx-ddd-shared@4.9.0
+  - @labre/affine-gfx-edgy@4.9.0
+  - @labre/affine-gfx-group@4.9.0
+  - @labre/affine-gfx-link@4.9.0
+  - @labre/affine-gfx-mindmap@4.9.0
+  - @labre/affine-gfx-note@4.9.0
+  - @labre/affine-gfx-pointer@4.9.0
+  - @labre/affine-gfx-shape@4.9.0
+  - @labre/affine-gfx-template@4.9.0
+  - @labre/affine-gfx-text@4.9.0
+  - @labre/affine-gfx-uml@4.9.0
+  - @labre/affine-inline-comment@4.9.0
+  - @labre/affine-inline-footnote@4.9.0
+  - @labre/affine-inline-latex@4.9.0
+  - @labre/affine-inline-link@4.9.0
+  - @labre/affine-inline-preset@4.9.0
+  - @labre/affine-rich-text@4.9.0
+  - @labre/affine-widget-drag-handle@4.9.0
+  - @labre/affine-widget-edgeless-auto-connect@4.9.0
+  - @labre/affine-widget-edgeless-dragging-area@4.9.0
+  - @labre/affine-widget-edgeless-selected-rect@4.9.0
+  - @labre/affine-widget-edgeless-toolbar@4.9.0
+  - @labre/affine-widget-edgeless-zoom-toolbar@4.9.0
+  - @labre/affine-widget-frame-title@4.9.0
+  - @labre/affine-widget-keyboard-toolbar@4.9.0
+  - @labre/affine-widget-linked-doc@4.9.0
+  - @labre/affine-widget-note-slicer@4.9.0
+  - @labre/affine-widget-page-dragging-area@4.9.0
+  - @labre/affine-widget-remote-selection@4.9.0
+  - @labre/affine-widget-scroll-anchoring@4.9.0
+  - @labre/affine-widget-thread-marks@4.9.0
+  - @labre/affine-widget-toolbar@4.9.0
+  - @labre/affine-widget-viewport-overlay@4.9.0
+  - @labre/affine-gfx-turbo-renderer@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/affine-ext-loader@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+  - @labre/sync@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

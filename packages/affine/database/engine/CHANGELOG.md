@@ -1,5 +1,23 @@
 # @labre/data-view
 
+## 4.9.0
+
+### Patch Changes
+
+- 7fdf502: "Insert left" and "Insert right" in a column's menu now ask for the property type, as the header's "+" does, and add the column only once a type is picked; the record detail's "Add property" opens the same type picker.
+- 429d2d4: In a base's table on a phone, the frozen title column now takes at most half the table's visible width (its stored width is unchanged and shows again on a wider screen), so the next columns stay visible when the table scrolls sideways. A cell that enters editing scrolls itself beside the frozen title instead of being edited under it.
+- 8b487f9: Typing on a selected table cell respects readonly: a readonly view or column no longer enters the edit mode, and keys typed just before the store turned readonly are not written. A Backspace typed in a fast burst, before the cell's editor opens, now removes the last key instead of being lost, and a date typed at once on a date cell is kept after Escape.
+- Updated dependencies [b28f9e0]
+- Updated dependencies [bff537a]
+- Updated dependencies [bb2c36b]
+- Updated dependencies [37b0fca]
+  - @labre/affine-shared@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-components@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes
