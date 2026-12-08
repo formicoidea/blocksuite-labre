@@ -344,6 +344,37 @@ describe('the interchange readers stay linear on hostile files', () => {
     expect(lanesMs).toBeLessThan(BUDGET_MS);
   });
 
+  // B2. Each arrowhead is attached to the flow whose stroke ends closest to
+  // it (#783), and the first version sorted the flows of each head with a
+  // comparator that rebuilt an array per comparison: heads × flows × log.
+  // Worst case under the caps: 499 events in a ring around one task, each
+  // reached from it and leaving to it (998 flows), and 1 002 arrowheads at
+  // the task, so each head weighs every flow. Was about 260 ms for the
+  // matching alone; one pass per head now.
+  it('attaches every arrowhead to its flow in one pass per head', async () => {
+    const ring = Array.from({ length: 499 }, (_, i) => {
+      const angle = (2 * Math.PI * i) / 499;
+      const x = 5_000 + 2_000 * Math.cos(angle);
+      const y = 5_000 + 2_000 * Math.sin(angle);
+      return (
+        `<circle cx="${x}" cy="${y}" r="15"/>` +
+        `<line x1="5050" y1="5030" x2="${x}" y2="${y}"/>` +
+        `<line x1="${x}" y1="${y}" x2="5050" y2="5030"/>`
+      );
+    }).join('');
+    const task = '<rect x="5000" y="5000" width="100" height="60" rx="10"/>';
+    const heads = '<line x1="4980" y1="5030" x2="4990" y2="5030"/>'.repeat(
+      1_002
+    );
+    const source = `<svg xmlns="${SVG_NS}">${task}${ring}${heads}</svg>`;
+    const [read, ms] = timed(() => BPMN_SVG_IMPORT.run(source, {}));
+    expect(ms).toBeLessThan(BUDGET_MS);
+    // Every ring event is both reached and left: back to the sketch, flows
+    // and heads with them.
+    const notes = (await read).report.notes.map(note => note.messageKey);
+    expect(notes).toContain('com.labre.bpmn.import.svg.remark.through-events');
+  });
+
   // U6. A `querySelector('tspan')` per `<text>` rebuilt its subtree each time.
   it("finds each Wardley text's first span in one pass", async () => {
     const texts = '<text x="1" y="1"><tspan>a</tspan></text>'.repeat(200);

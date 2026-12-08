@@ -30,7 +30,9 @@ import {
  * frame's wording (the stages, "Evolution", "Value chain", a turned label
  * included, read where its turn draws it), so it is consumed with the axes: the
  * native board paints its own. The PLACE decides, never the words, so a
- * French or a Spanish map loses its axis labels the same way.
+ * French or a Spanish map loses its axis labels the same way. So do the stage
+ * separators: a vertical line strictly inside the plot, at least nine tenths
+ * of its height, that ends on no component, dashed or not (#783).
  *
  * **Then two things, and only two.** Inside the plot, a circle (radius 20 or
  * less) with a `<text>` beside it — within four radii or 40 units, closest
@@ -57,6 +59,8 @@ const END_SLACK = 3;
 const AXIS_LABEL_REACH = 40;
 /** …and as a share of the plot's longer side, for a map drawn large. */
 const AXIS_LABEL_SHARE = 0.1;
+/** A vertical line at least this share of the plot's height is a stage edge. */
+const SEPARATOR_SHARE = 0.9;
 
 interface Segment {
   element: XmlElement;
@@ -357,6 +361,26 @@ export function recogniseByShape(
     const [from, to] = a.y <= b.y ? [a, b] : [b, a];
     drawn.links.push({ from: from.id, to: to.id });
     drawn.consumed.add(segment.element);
+  }
+
+  /*
+   * Stage separators: the vertical lines a map draws between its evolution
+   * stages are the frame's too, and the native board paints its own (#783).
+   * The PLACE decides, as for the axis labels: strictly inside the plot,
+   * nearly its whole height, and not ending on a component. Dashed or not.
+   */
+  for (const segment of segments) {
+    if (axes.includes(segment) || drawn.consumed.has(segment.element)) {
+      continue;
+    }
+    if (Math.abs(segment.x1 - segment.x2) >= 1) continue;
+    const strictlyInside =
+      segment.x1 > plot.x0 && segment.x1 < plot.x0 + plot.width;
+    const tall =
+      Math.abs(segment.y2 - segment.y1) >= SEPARATOR_SHARE * plot.height;
+    const onAComponent =
+      nodeAt(segment.x1, segment.y1) || nodeAt(segment.x2, segment.y2);
+    if (strictlyInside && tall && !onAComponent) consume(segment.element);
   }
 
   return drawn;
