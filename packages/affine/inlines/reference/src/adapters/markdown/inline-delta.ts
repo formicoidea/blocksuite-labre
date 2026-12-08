@@ -26,6 +26,12 @@ export const referenceDeltaToMarkdownAdapterMatcher =
         String(reference.pageId),
         params
       );
+      // No doc link base (the host set none, #806): the title alone, as the
+      // HTML writer does since #807, never a `[Title]()` that no reader
+      // resolves (it re-imports as plain text anyway).
+      if (!url) {
+        return { type: 'text', value: title || delta.insert };
+      }
       mdast = {
         type: 'link',
         url,

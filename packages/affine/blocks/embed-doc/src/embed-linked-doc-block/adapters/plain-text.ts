@@ -24,7 +24,10 @@ export const embedLinkedDocBlockPlainTextAdapterMatcher: BlockPlainTextAdapterMa
           String(o.node.props.pageId),
           o.node.props.params ?? Object.create(null)
         );
-        textBuffer.content += `${title}: ${url}\n`;
+        // No doc link base (the host set none, #806): the title alone, never
+        // "Title: ", the inline reference's rule.
+        const line = title && url ? `${title}: ${url}` : title || url;
+        textBuffer.content += `${line}\n`;
       },
     },
   };
