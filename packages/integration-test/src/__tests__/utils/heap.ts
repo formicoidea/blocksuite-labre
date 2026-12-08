@@ -12,11 +12,6 @@ declare module '@vitest/browser/context' {
   }
 }
 
-/** Run a full garbage collection of the page's isolate. */
-export function collectGarbage(): Promise<void> {
-  return commands.collectGarbage();
-}
-
 /** The used JS heap of the page's isolate, in bytes, after a collection. */
 export async function usedHeapAfterGc(): Promise<number> {
   await commands.collectGarbage();
