@@ -110,10 +110,23 @@ export class MobileTableCell extends SignalWatcher(
    * (#803): it scrolls the table until it sits beside the title, which the
    * scroller's `scroll-padding-left` reserves. The title itself (the row's
    * `.mobile-row-title`) is frozen and never scrolls.
+   *
+   * A covered cell aligns to the start, never to the nearest edge: a column
+   * wider than the room beside the title is larger than the scrollport, and
+   * `nearest` then picks an edge from where the scroll started, which can
+   * leave the cell's start under the title.
    */
   private revealBesideFrozenTitle() {
     if (!this.isConnected || this.closest('.mobile-row-title')) return;
-    this.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    const title =
+      this.closest('mobile-table-row')?.querySelector('.mobile-row-title');
+    const covered =
+      !!title &&
+      this.getBoundingClientRect().left < title.getBoundingClientRect().right;
+    this.scrollIntoView({
+      inline: covered ? 'start' : 'nearest',
+      block: 'nearest',
+    });
   }
 
   override connectedCallback() {

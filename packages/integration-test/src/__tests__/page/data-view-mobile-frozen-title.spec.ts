@@ -146,18 +146,23 @@ describe('#803 the frozen title column on a phone', () => {
     );
   });
 
-  test('scrolls an edited cell out from under the title', async () => {
-    const { rowSecond, stickyTitle, scroller } = await mountPhoneTable();
-    scroller.scrollLeft = COLUMN_WIDTH;
-    await wait(SETTLE_MS);
-    rowSecond.click();
-    // The reveal runs in the frame after editing starts; under the full
-    // suite's load that frame can come late, so wait for the outcome.
-    await vi.waitFor(() => {
-      expect(rowSecond.dataset['editing']).toBe('true');
-      expect(rect(rowSecond).left).toBeGreaterThanOrEqual(
-        rect(stickyTitle).right - EPSILON
-      );
-    });
-  });
+  // From a cell fully under the title and from one half under it: with
+  // `inline: nearest` the half-covered cell stayed 16px under the title.
+  test.each([COLUMN_WIDTH, HALF_COLUMN])(
+    'scrolls an edited cell out from under the title (scrolled %ipx)',
+    async scrollLeft => {
+      const { rowSecond, stickyTitle, scroller } = await mountPhoneTable();
+      scroller.scrollLeft = scrollLeft;
+      await wait(SETTLE_MS);
+      rowSecond.click();
+      // The reveal runs in the frame after editing starts; under the full
+      // suite's load that frame can come late, so wait for the outcome.
+      await vi.waitFor(() => {
+        expect(rowSecond.dataset['editing']).toBe('true');
+        expect(rect(rowSecond).left).toBeGreaterThanOrEqual(
+          rect(stickyTitle).right - EPSILON
+        );
+      });
+    }
+  );
 });
