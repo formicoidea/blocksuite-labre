@@ -28,6 +28,7 @@ import { TextStoreExtension } from '@labre/affine-gfx-text/store';
 import { FootnoteStoreExtension } from '@labre/affine-inline-footnote/store';
 import { LatexStoreExtension as InlineLatexStoreExtension } from '@labre/affine-inline-latex/store';
 import { LinkStoreExtension } from '@labre/affine-inline-link/store';
+import { MentionStoreExtension } from '@labre/affine-inline-mention/store';
 import { InlinePresetStoreExtension } from '@labre/affine-inline-preset/store';
 import { ReferenceStoreExtension } from '@labre/affine-inline-reference/store';
 
@@ -72,6 +73,7 @@ export function getInternalStoreExtensions(_flags?: LabreFlags) {
     ReferenceStoreExtension,
     InlineLatexStoreExtension,
     InlinePresetStoreExtension,
+    MentionStoreExtension,
 
     BrushStoreExtension,
     ShapeStoreExtension,

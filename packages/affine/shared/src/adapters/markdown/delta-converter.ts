@@ -1,4 +1,8 @@
-import { createIdentifier, type ServiceIdentifier } from '@labre/global/di';
+import {
+  createIdentifier,
+  type ServiceIdentifier,
+  type ServiceProvider,
+} from '@labre/global/di';
 import type { DeltaInsert, ExtensionType } from '@labre/store';
 import type { Root } from 'hast';
 import type { PhrasingContent } from 'mdast';
@@ -151,7 +155,10 @@ export class MarkdownDeltaConverter extends DeltaASTConverter<
     readonly configs: Map<string, string>,
     readonly inlineDeltaMatchers: InlineDeltaToMarkdownAdapterMatcher[],
     readonly markdownASTToDeltaMatchers: MarkdownASTToDeltaMatcher[],
-    readonly htmlDeltaConverter?: HtmlDeltaConverter
+    readonly htmlDeltaConverter?: HtmlDeltaConverter,
+    // Handed to every inline matcher, as the HTML and plain-text converters
+    // do: a mention names its member from the host's `UserProvider` (#795).
+    readonly provider?: ServiceProvider
   ) {
     super();
   }
@@ -193,7 +200,7 @@ export class MarkdownDeltaConverter extends DeltaASTConverter<
     };
     for (const matcher of this.inlineDeltaMatchers) {
       if (matcher.match(delta)) {
-        mdast = matcher.toAST(delta, context);
+        mdast = matcher.toAST(delta, context, this.provider);
         context.current = mdast;
       }
     }

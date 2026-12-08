@@ -12,6 +12,7 @@ import rehypeParse from 'rehype-parse';
 import { unified } from 'unified';
 
 import { LifeCycleWatcher } from '../extension/index.js';
+import { ClipboardAdapterProvider } from './adapter-provider.js';
 import { ClipboardAdapterConfigIdentifier } from './clipboard-adapter.js';
 import { escapeHTML, onlyContainImgElement } from './utils.js';
 
@@ -100,7 +101,7 @@ export class Clipboard extends LifeCycleWatcher {
       }
       if (item && !defer?.(getItem)) {
         const job = this._getJob();
-        const adapterInstance = new adapter(job, this.std.store.provider);
+        const adapterInstance = new adapter(job, this._adapterProvider);
         const payload = {
           file: item,
           assets: job.assetsManager,
@@ -246,6 +247,14 @@ export class Clipboard extends LifeCycleWatcher {
     this._jobMiddlewares.push(middleware);
   };
 
+  /** Single services from the editor, matcher lists from the store (#795). */
+  private get _adapterProvider() {
+    return new ClipboardAdapterProvider(
+      this.std.provider,
+      this.std.store.provider
+    );
+  }
+
   get configs() {
     return this._getJob().adapterConfigs;
   }
@@ -259,7 +268,7 @@ export class Clipboard extends LifeCycleWatcher {
       return;
     }
     const { adapter } = adapterItem;
-    const adapterInstance = new adapter(job, this.std.store.provider);
+    const adapterInstance = new adapter(job, this._adapterProvider);
     const result = await adapterInstance.fromSlice(slice);
     if (!result) {
       return;

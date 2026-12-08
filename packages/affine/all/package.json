@@ -200,6 +200,7 @@
     "./inlines/latex/store": "./src/inlines/latex/store.ts",
     "./inlines/latex/view": "./src/inlines/latex/view.ts",
     "./inlines/mention": "./src/inlines/mention/index.ts",
+    "./inlines/mention/store": "./src/inlines/mention/store.ts",
     "./inlines/mention/view": "./src/inlines/mention/view.ts",
     "./widgets/drag-handle": "./src/widgets/drag-handle/index.ts",
     "./widgets/drag-handle/view": "./src/widgets/drag-handle/view.ts",

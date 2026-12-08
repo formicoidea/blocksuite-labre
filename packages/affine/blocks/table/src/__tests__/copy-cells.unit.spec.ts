@@ -12,7 +12,13 @@
  * and a cell's text written into the HTML table unescaped.
  */
 import { InlineDeltaToPlainTextAdapterExtension } from '@labre/affine-shared/adapters';
+import {
+  UserProvider,
+  UserServiceExtension,
+} from '@labre/affine-shared/services';
 import { Container } from '@labre/global/di';
+import { ClipboardAdapterProvider } from '@labre/std';
+import { signal } from '@preact/signals-core';
 import { describe, expect, test } from 'vitest';
 
 import { cellRangeClipboardItems } from '../copy-cells.js';
@@ -105,5 +111,68 @@ describe('copy of a range of table cells', () => {
     expect(text).toBe('<b>x</b> & "y"');
     expect(html).toContain('>&lt;b&gt;x&lt;/b&gt; &amp; &quot;y&quot;</td>');
     expect(html).not.toContain('<b>');
+  });
+});
+
+/**
+ * #795: the table's range copy built its converter with the store's
+ * provider, which never sees a service the host registers on the editor
+ * side, so a mention in a cell could not name its member. The range copy now
+ * takes the clipboard's `ClipboardAdapterProvider`: matchers from the store,
+ * single services from the editor. The real mention matcher is held by
+ * affine/all `mention-clipboard.unit.spec.ts`; this stand-in reads the
+ * `UserProvider` the same way, through the provider it is handed.
+ */
+describe('#795 a mention in a copied cell names its member', () => {
+  const mention = InlineDeltaToPlainTextAdapterExtension({
+    name: 'mention',
+    match: delta => !!delta.attributes?.mention,
+    toAST: (delta, _context, provider) => {
+      const member = delta.attributes?.mention?.member ?? '';
+      const info = provider
+        ?.getOptional(UserProvider)
+        ?.userInfo$(member)
+        .peek();
+      return { content: info && !info.removed ? `@${info.name}` : '@?' };
+    },
+  });
+  const users = UserServiceExtension({
+    userInfo$: id => signal(id === 'u1' ? { id: 'u1', name: 'Ana' } : null),
+    isLoading$: () => signal(false),
+    error$: () => signal(null),
+    revalidateUserInfo: () => {},
+  });
+
+  /** Store container (parent) and editor container (child), as BlockStdScope builds them. */
+  function scopes() {
+    const store = new Container();
+    mention.setup(store);
+    const storeProvider = store.provider();
+    const view = new Container();
+    users.setup(view);
+    return {
+      storeProvider,
+      viewProvider: view.provider(undefined, storeProvider),
+    };
+  }
+
+  const cells = [
+    [
+      [
+        { insert: 'Ping ' },
+        { insert: ' ', attributes: { mention: { member: 'u1' } } },
+      ],
+    ],
+  ];
+
+  test('through the clipboard provider: the host user service is reached', () => {
+    const { storeProvider, viewProvider } = scopes();
+    const { text, html } = cellRangeClipboardItems(
+      new ClipboardAdapterProvider(viewProvider, storeProvider),
+      noConfigs,
+      cells
+    );
+    expect(text).toBe('Ping @Ana');
+    expect(html).toContain('>Ping @Ana</td>');
   });
 });
