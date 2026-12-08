@@ -15,7 +15,7 @@ import {
   wrapTextDeltas,
 } from '@labre/affine-gfx-text';
 import {
-  type ConnectorElementModel,
+  ConnectorElementModel,
   type ConnectorLabelConstraintsProps,
   ConnectorMode,
   DefaultTheme,
@@ -31,10 +31,8 @@ import {
 import { deltaInsertsToChunks } from '@labre/std/inline';
 import type * as Y from 'yjs';
 
-import {
-  isConnectorWithEndLabel,
-  isConnectorWithLabel,
-} from '../connector-manager.js';
+import { isConnectorWithEndLabel } from '../connector-manager.js';
+import { paintedCentreLabelXYWH } from '../text/label-box.js';
 import {
   DEFAULT_ARROW_SIZE,
   getArrowOptions,
@@ -67,12 +65,16 @@ function paintedLabels(
 ): PaintedLabel[] {
   const labels: PaintedLabel[] = [];
 
-  if (isConnectorWithLabel(model)) {
-    const { text, labelXYWH, labelStyle, labelConstraints } =
+  const centre =
+    model instanceof ConnectorElementModel
+      ? paintedCentreLabelXYWH(model)
+      : null;
+  if (centre) {
+    const { text, labelStyle, labelConstraints } =
       model as ConnectorElementModel;
     labels.push({
       text: text!,
-      xywh: labelXYWH!,
+      xywh: centre,
       style: labelStyle,
       constraints: labelConstraints,
     });
