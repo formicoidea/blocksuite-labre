@@ -263,6 +263,13 @@ ADR 0020 are fields of the connector, because a label that must follow a moving
 endpoint cannot be a sibling in a group. Amended 2026-09-24 (ADR
 [0029](../adr/0029-label-mode-by-symbol-size.md)): the rule used to read as
 "every label is free text"; a label that fits its symbol is now inscribed.
+Because the label role is kind `text`, the group holds exactly one `node`
+member, and that is what makes an arrow attached to the GROUP an arrow on the
+symbol: the rules engine, the reading and the `.bpmn` export resolve such an
+end through `endAliases` (`blocks/surface/src/extensions/end-aliases.ts`,
+#794). A group with two node members names neither. Held by
+`end-aliases.unit.spec.ts` in `blocks/surface` and `group-ends.unit.spec.ts`
+in `gfx/bpmn`.
 
 **R17. One preset per artefact**, in `presets.ts`, read by creation and by
 morph. Creation sites and morphs never restate sizes or fonts.

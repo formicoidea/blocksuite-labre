@@ -676,7 +676,7 @@ model {
     metadata {
       domain ['canvas', 'file', 'layer']
       domain_canvas '0.54'
-      domain_file '0.29'
+      domain_file '0.28'
       domain_layer '0.12'
     }
   }

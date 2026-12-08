@@ -41,6 +41,7 @@ import {
   backgroundZones,
   containingFrame,
 } from '../framework-background/facts.js';
+import { type EndAliases, endAliases, resolveEnd } from './end-aliases.js';
 
 /**
  * **The reversed reading** (MF3): what the tool can say about a component the
@@ -758,9 +759,15 @@ function readPhase(
   };
 }
 
-/** The two ends of a connector, when both are bound to an element. */
+/**
+ * The two ends of a connector, when both are bound to an element — each read
+ * through `aliases`, so an arrow on a composite's group (a named BPMN event, a
+ * Wardley node) relates the artefact and not the group (#794), exactly as the
+ * rules engine reads it.
+ */
 function endpointsOf(
-  element: GfxPrimitiveElementModel
+  element: GfxPrimitiveElementModel,
+  aliases: EndAliases
 ): { source: string; target: string } | null {
   const source = (element as { source?: { id?: unknown } }).source;
   const target = (element as { target?: { id?: unknown } }).target;
@@ -768,7 +775,10 @@ function endpointsOf(
     return null;
   }
   if (!source.id || !target.id) return null;
-  return { source: source.id, target: target.id };
+  return {
+    source: resolveEnd(aliases, source.id),
+    target: resolveEnd(aliases, target.id),
+  };
 }
 
 /**
@@ -816,6 +826,10 @@ function readRelations(
   if (defs.length === 0) return [];
 
   const byId = new Map(elements.map(el => [el.id, el]));
+  // This profile's vocabulary only, where the rules engine reads every
+  // registered one: a roleless group mixing two frameworks' nodes can resolve
+  // here and not there. Rare, and accepted (#794).
+  const aliases = endAliases(elements, profile.roles);
   const [, subjectY] = centreOf(element.elementBound);
   const relations: ReadingRelation[] = [];
 
@@ -824,7 +838,7 @@ function readRelations(
       if (edge.role === undefined) continue;
       if (!roleIsA(edge.role, relation.edgeRole, profile.roles)) continue;
 
-      const ends = endpointsOf(edge);
+      const ends = endpointsOf(edge, aliases);
       if (!ends) continue;
 
       const isSource = ends.source === element.id;

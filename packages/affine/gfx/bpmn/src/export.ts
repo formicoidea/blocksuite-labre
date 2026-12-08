@@ -954,7 +954,9 @@ export interface BpmnExportBoard {
   /**
    * A connector end that is not a node, keyed by its surface id, mapped to
    * the node it stands for: the native group binding a node to its
-   * `bpmn:label` (R38), the same binding {@link labels} reads (#776).
+   * `bpmn:label` (R38) (#776). `bpmnBoardFrom` fills it with the shared
+   * `endAliases` the rules engine and the reading follow ends with (#794): a
+   * roleless group holding exactly one node-role member.
    *
    * An arrow attached to that group is attached, as far as the reader of the
    * `.bpmn` is concerned, to the event or gateway the group IS; without this

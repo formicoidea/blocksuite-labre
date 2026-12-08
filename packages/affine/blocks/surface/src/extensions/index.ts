@@ -7,6 +7,7 @@ export * from './drawio-export';
 export * from './edit-props-middleware-builder';
 export * from './editor-anchored-panel';
 export * from './element-renderer';
+export { type EndAliases, endAliases, resolveEnd } from './end-aliases';
 export * from './export-manager';
 export * from './export-svg';
 export * from './interchange';

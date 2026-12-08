@@ -290,3 +290,46 @@ describe('the naming convention, as data', () => {
     }
   });
 });
+
+/**
+ * A Wardley node is an ellipse and its `wardley:label`, grouped; one click
+ * selects the group and the connector tool binds what is under the pointer,
+ * so a dependency released on a node can be stored against the group. The
+ * reading named the group as the supplier (#794): it now reads the end through
+ * `endAliases`, the way the rules engine and the `.bpmn` export do.
+ */
+describe('a dependency attached to a node group (#794)', () => {
+  it('reads the component inside the group as the supplier', () => {
+    const consumer = node('user', 0.5, 0.2);
+    const supplier = node('db', 0.8, 0.7);
+    const label = element({
+      id: 'db-label',
+      role: WARDLEY_ROLE.label,
+      bound: new Bound(1280, 640, 120, 24),
+      text: 'Database',
+    });
+    const group = element({
+      id: 'db-group',
+      bound: new Bound(1270, 620, 140, 50),
+    });
+    Object.defineProperty(group, 'childIds', { value: ['db', 'db-label'] });
+    const dependency = element({
+      id: 'dep',
+      role: WARDLEY_ROLE.dependency,
+      bound: new Bound(0, 0, 1, 1),
+      source: 'user',
+      target: 'db-group',
+    });
+
+    const reading = read(consumer, [
+      map(),
+      supplier,
+      label,
+      group,
+      dependency,
+    ])!;
+    expect(reading.relations.map(r => [r.otherId, r.side])).toEqual([
+      ['db', 'supplier'],
+    ]);
+  });
+});

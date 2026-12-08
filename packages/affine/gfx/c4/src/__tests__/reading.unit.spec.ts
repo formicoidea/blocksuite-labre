@@ -209,3 +209,36 @@ describe('what a C4 diagram is read as', () => {
     expect(reading.phase).toBeUndefined();
   });
 });
+
+/**
+ * A C4 component is one shape carrying the role and three texts (title, type
+ * line, description), grouped. A relationship released on it can be stored
+ * against the group, and the reading named the group as what is used (#794):
+ * it now reads the end through `endAliases`, which resolves a group holding
+ * exactly one node-kind member — the three texts are `kind: 'text'`.
+ */
+describe('a relationship attached to a component group (#794)', () => {
+  it('reads the component inside the group as what is used', () => {
+    const api = element({ id: 'api', role: C4_ROLE.container, text: 'API' });
+    const store = element({ id: 'store', role: C4_ROLE.container });
+    const texts = [
+      element({ id: 'store-title', role: C4_ROLE.title, text: 'Store' }),
+      element({ id: 'store-type', role: C4_ROLE['type-line'], text: '[DB]' }),
+      element({ id: 'store-desc', role: C4_ROLE.description, text: 'Orders' }),
+    ];
+    const group = element({ id: 'store-group', children: [store, ...texts] });
+    Object.defineProperty(group, 'childIds', {
+      value: [store.id, ...texts.map(t => t.id)],
+    });
+    const uses = element({
+      id: 'uses',
+      role: C4_ROLE.relationship,
+      source: 'api',
+      target: 'store-group',
+    });
+
+    const elements = [api, store, ...texts, group, uses];
+    const reading = readElement(api, elements, C4_CONTAINER_READING)!;
+    expect(reading.relations.map(r => r.otherId)).toEqual(['store']);
+  });
+});

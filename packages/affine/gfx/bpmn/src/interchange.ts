@@ -4,6 +4,7 @@ import type {
   InterchangeExporter,
 } from '@labre/affine-block-surface';
 import {
+  endAliases,
   interchangeCapabilityId,
   LEGEND_ROLE,
 } from '@labre/affine-block-surface';
@@ -28,7 +29,7 @@ import {
   BPMN_XML_IMPORT,
   BPMN_XML_MIME,
 } from './interchange-headless.js';
-import { BPMN_ROLE, BPMN_ROLE_OF_KIND } from './roles.js';
+import { BPMN_ROLE, BPMN_ROLE_OF_KIND, BPMN_ROLES } from './roles.js';
 
 export {
   BPMN_SVG_FORMAT,
@@ -115,12 +116,6 @@ function legendMemberIds(
  * as the shape's `BPMNLabel` (ADR 0029, amendment of 2026-11-04): a label the
  * user dragged beside its event goes out beside it.
  *
- * `ends` maps each such group to its node, so an arrow attached to the GROUP
- * (the shape the user sees as the event) is written as the node's flow
- * (#776). Same condition as the name, on purpose: a group the file reads as
- * one named node is one end; a group holding two picked nodes names neither,
- * and an arrow on it stays one the file cannot write.
- *
  * Direct children only, read defensively: they came out of a Y.Map.
  */
 function gravitatingLabels(
@@ -130,13 +125,11 @@ function gravitatingLabels(
   labels: Map<string, string>;
   labelBounds: Map<string, Bound>;
   consumed: Set<string>;
-  ends: Map<string, string>;
 } {
   const byId = new Map(elements.map(element => [element.id, element]));
   const labels = new Map<string, string>();
   const labelBounds = new Map<string, Bound>();
   const consumed = new Set<string>();
-  const ends = new Map<string, string>();
   const isLabel = (element: GfxPrimitiveElementModel | undefined) =>
     element instanceof TextElementModel && element.role === BPMN_ROLE.label;
 
@@ -158,7 +151,6 @@ function gravitatingLabels(
       labels.set(nodes[0].id, texts[0].text?.toString() ?? '');
       labelBounds.set(nodes[0].id, texts[0].elementBound);
       consumed.add(texts[0].id);
-      ends.set(group.id, nodes[0].id);
     }
     if (
       members.length > 0 &&
@@ -169,7 +161,7 @@ function gravitatingLabels(
       consumed.add(group.id);
     }
   }
-  return { labels, labelBounds, consumed, ends };
+  return { labels, labelBounds, consumed };
 }
 
 /**
@@ -245,10 +237,18 @@ export function bpmnBoardFrom(
   // audit and the serializer use, so what is reported left out is what the rest
   // of the framework agrees is in there.
   const legend = legendMemberIds(elements);
-  const { labels, labelBounds, consumed, ends } = gravitatingLabels(
+  const { labels, labelBounds, consumed } = gravitatingLabels(
     elements,
     new Set(nodes.map(node => node.id))
   );
+  // An arrow attached to a named node's GROUP is the node's flow (#776). The
+  // group is resolved by the SAME rule the rules engine and the reading follow
+  // relations with (`endAliases`, #794): one roleless group, exactly one
+  // member whose role is a node. So the file writes the flow the check-up
+  // judged and the panel read; a group holding two nodes names neither, and an
+  // arrow on it stays one the file cannot write. Wider than the gravitating
+  // name on purpose: a group of one node and no label is still that node.
+  const ends = endAliases(elements, BPMN_ROLES);
   const leftOut = roleless.filter(
     element =>
       !legend.has(element.id) &&

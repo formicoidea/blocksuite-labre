@@ -33,6 +33,12 @@ import { backgroundInVariant } from '../framework-background/labels.js';
 import type { CanvasRenderer } from '../renderer/canvas-renderer.js';
 import { Overlay, OverlayIdentifier } from '../renderer/overlay.js';
 import type { RoughCanvas } from '../utils/rough/canvas.js';
+import {
+  type EndAliases,
+  endAliases,
+  rolelessGroupMembers,
+  resolveEnd,
+} from './end-aliases.js';
 import { type QualityNudge, QualityNudgeIdentifier } from './map-quality.js';
 import { ViolationTimeline } from './violation-timeline.js';
 
@@ -3597,13 +3603,20 @@ function evaluateMajorityFact(
  *
  * Whether a SELF-LOOP is one of the answers is a policy, and each family states
  * its own on top of this: see {@link boundEnds} and {@link endpointIds}.
+ *
+ * `aliases` is the pass's {@link endAliases}: an end bound to the native group
+ * of a composite artefact (a named BPMN event, a Wardley node) is read as the
+ * artefact itself (#794). Absent, every end is read as stored.
  */
-function rawEndpointIds(el: unknown): [string, string] | null {
+function rawEndpointIds(
+  el: unknown,
+  aliases?: EndAliases
+): [string, string] | null {
   const edge = el as { source?: { id?: unknown }; target?: { id?: unknown } };
   const source = edge.source?.id;
   const target = edge.target?.id;
   if (typeof source !== 'string' || typeof target !== 'string') return null;
-  return [source, target];
+  return [resolveEnd(aliases, source), resolveEnd(aliases, target)];
 }
 
 /**
@@ -3613,8 +3626,8 @@ function rawEndpointIds(el: unknown): [string, string] | null {
  * itself, and no move can ever resolve the finding — so the families that read
  * a layout treat it exactly like an edge that relates nothing.
  */
-function boundEnds(el: unknown): [string, string] | null {
-  const ends = rawEndpointIds(el);
+function boundEnds(el: unknown, aliases?: EndAliases): [string, string] | null {
+  const ends = rawEndpointIds(el, aliases);
   if (ends === null || ends[0] === ends[1]) return null;
   return ends;
 }
@@ -3657,7 +3670,8 @@ function boundEnds(el: unknown): [string, string] | null {
 function evaluateRelativeOrder(
   rule: ValidationRule,
   elements: readonly GfxPrimitiveElementModel[],
-  incremental?: IncrementalContext
+  incremental?: IncrementalContext,
+  aliases?: EndAliases
 ): Violation[] {
   const order = rule.relativeOrder;
   const def = rule.background;
@@ -3700,7 +3714,7 @@ function evaluateRelativeOrder(
   const violations: Violation[] = [];
   for (const edge of edges) {
     if (judged !== undefined && !judged.has(edge.id)) continue;
-    const ends = boundEnds(edge);
+    const ends = boundEnds(edge, aliases);
     if (ends === null) continue;
     const [sourceId, targetId] = ends;
     const source = byId.get(sourceId);
@@ -3866,7 +3880,8 @@ function namedElements(ids: readonly string[]): string[] {
 function evaluateRelationEndpoints(
   rule: ValidationRule,
   elements: readonly GfxPrimitiveElementModel[],
-  incremental?: IncrementalContext
+  incremental?: IncrementalContext,
+  aliases?: EndAliases
 ): Violation[] {
   const endpoints = rule.endpoints;
   if (endpoints === undefined) return [];
@@ -3967,7 +3982,7 @@ function evaluateRelationEndpoints(
 
   for (const { el: edge, role } of edges) {
     if (judged !== undefined && !judged.has(edge.id)) continue;
-    const ends = endpointIds(edge);
+    const ends = endpointIds(edge, aliases);
     if (ends === null) continue;
     const [sourceId, targetId] = ends;
     const source = byId.get(sourceId);
@@ -4059,7 +4074,7 @@ function evaluateRelationEndpoints(
   // relation was meant.
   for (const el of neutral) {
     if (judged !== undefined && !judged.has(el.id)) continue;
-    const ends = boundEnds(el);
+    const ends = boundEnds(el, aliases);
     if (ends === null) continue;
     const [sourceId, targetId] = ends;
     const source = byId.get(sourceId);
@@ -4696,7 +4711,8 @@ function evaluateViewAdmissibility(
 function evaluateEdgeDegree(
   rule: ValidationRule,
   elements: readonly GfxPrimitiveElementModel[],
-  incremental?: IncrementalContext
+  incremental?: IncrementalContext,
+  aliases?: EndAliases
 ): Violation[] {
   const subjectRole = rule.appliesTo;
   const degree = rule.degree;
@@ -4765,7 +4781,7 @@ function evaluateEdgeDegree(
   if (subjects.length === 0) return [];
 
   for (const edge of edges) {
-    const ends = rawEndpointIds(edge);
+    const ends = rawEndpointIds(edge, aliases);
     if (ends === null) continue;
     const source = bySubjectId.get(ends[0]);
     if (source !== undefined) source.out += 1;
@@ -4982,7 +4998,8 @@ function evaluateRoleCount(
 function evaluateEdgeLocality(
   rule: ValidationRule,
   elements: readonly GfxPrimitiveElementModel[],
-  incremental?: IncrementalContext
+  incremental?: IncrementalContext,
+  aliases?: EndAliases
 ): Violation[] {
   const locality = rule.locality;
   if (locality === undefined) return [];
@@ -5009,7 +5026,7 @@ function evaluateEdgeLocality(
   const violations: Violation[] = [];
   for (const edge of edges) {
     if (judged !== undefined && !judged.has(edge.id)) continue;
-    const ends = boundEnds(edge);
+    const ends = boundEnds(edge, aliases);
     if (ends === null) continue;
     const [sourceId, targetId] = ends;
     const source = byId.get(sourceId);
@@ -5090,7 +5107,9 @@ function evaluateEdgeLocality(
  */
 function evaluateReachability(
   rule: ValidationRule,
-  elements: readonly GfxPrimitiveElementModel[]
+  elements: readonly GfxPrimitiveElementModel[],
+  _incremental?: IncrementalContext,
+  aliases?: EndAliases
 ): Violation[] {
   const def = rule.reachability;
   if (def === undefined) return [];
@@ -5128,7 +5147,7 @@ function evaluateReachability(
   // reading allocates nothing.
   const pointedAt = implicit ? new Set<string>() : null;
   for (const edge of edges) {
-    const ends = rawEndpointIds(edge);
+    const ends = rawEndpointIds(edge, aliases);
     if (ends === null) continue;
     const outgoing = next.get(ends[0]);
     if (outgoing === undefined) next.set(ends[0], [ends[1]]);
@@ -5647,7 +5666,8 @@ const RULE_FAMILIES: Record<
   (
     rule: ValidationRule,
     elements: readonly GfxPrimitiveElementModel[],
-    incremental?: IncrementalContext
+    incremental?: IncrementalContext,
+    aliases?: EndAliases
   ) => Violation[]
 > = {
   'element-in-background': evaluateElementInBackground,
@@ -5946,6 +5966,10 @@ export interface DirtyClosure {
  * {@link backgroundsOf}, ends only through {@link rawEndpointIds}, and geometry
  * only through `elementBound`. It never asks what anything IS.
  *
+ * `aliases` is the pass's {@link endAliases} — the same map the families read
+ * ends through, so the closure indexes the edges the families will judge
+ * (#794). Absent, every end is read as stored.
+ *
  * ## The three closures
  *
  * - `'element'` — the dirty set itself. A verdict about an element's own props
@@ -5985,7 +6009,8 @@ export function dirtyClosure(
   elements: readonly GfxPrimitiveElementModel[],
   dirty: ReadonlySet<string>,
   previous: readonly Violation[],
-  wasIn?: ReadonlyMap<string, readonly string[]>
+  wasIn?: ReadonlyMap<string, readonly string[]>,
+  aliases?: EndAliases
 ): DirtyClosure {
   const alive = new Set<string>();
   for (const el of elements) alive.add(el.id);
@@ -6047,17 +6072,24 @@ export function dirtyClosure(
     // One pass, two indexes: what each edge binds, and which edges name each
     // element. Self-loops included — a loop IS a sentence about its node, and
     // it counts on both sides of a degree.
+    //
+    // An edge is indexed under its RESOLVED ends, which are the ones its
+    // findings name, and under its stored ones too: an arrow on a group that
+    // stops resolving (a second node joined it) is found from the group (#794).
     const endsOf = new Map<string, [string, string]>();
     const incident = new Map<string, string[]>();
+    const index = (end: string, edgeId: string) => {
+      const held = incident.get(end);
+      if (held === undefined) incident.set(end, [edgeId]);
+      else if (!held.includes(edgeId)) held.push(edgeId);
+    };
     for (const el of elements) {
-      const ends = rawEndpointIds(el);
-      if (ends === null) continue;
+      const stored = rawEndpointIds(el);
+      if (stored === null) continue;
+      const ends = rawEndpointIds(el, aliases)!;
       endsOf.set(el.id, ends);
-      for (const end of ends) {
-        const held = incident.get(end);
-        if (held === undefined) incident.set(end, [el.id]);
-        else if (!held.includes(el.id)) held.push(el.id);
-      }
+      for (const end of ends) index(end, el.id);
+      for (const end of stored) index(end, el.id);
     }
 
     /**
@@ -6095,6 +6127,28 @@ export function dirtyClosure(
       if (ends === undefined) continue;
       visit(ends[0]);
       visit(ends[1]);
+    }
+    // A change to a group, or to one of its members, can move what an end on
+    // that group stands for (#794): grouping, a member joining or leaving, a
+    // member's role turning it into a node. The previous alias is not on the
+    // surface any more, so the whole neighbourhood is seeded — the group and
+    // every direct member — and the walk below brings in every edge on any of
+    // them. Roleless groups only, the ones {@link endAliases} reads.
+    const membersOf = new Map<string, string[]>();
+    const groupOf = new Map<string, string>();
+    for (const el of elements) {
+      const ids = rolelessGroupMembers(el);
+      if (ids === null) continue;
+      membersOf.set(el.id, ids);
+      for (const id of ids) groupOf.set(id, el.id);
+    }
+    if (membersOf.size > 0) {
+      for (const id of dirty) {
+        const group = membersOf.has(id) ? id : groupOf.get(id);
+        if (group === undefined) continue;
+        visit(group);
+        for (const member of membersOf.get(group)!) visit(member);
+      }
     }
     // `head` walks the queue rather than shifting it: a shift is O(n) on a real
     // array, which would turn this linear walk quadratic.
@@ -6477,6 +6531,17 @@ function runRules(
   const chosen = index ? readChosenProfiles(elements) : null;
 
   /**
+   * What a connector end on a composite's group stands for (#794), built ONCE
+   * for the pass and read by every family that follows a relation and by the
+   * closure, so all of them agree on which artefact an arrow touches. Against
+   * every registered vocabulary at once: role ids are namespaced, and a rule
+   * reading another framework's group would otherwise disagree with its own.
+   */
+  const aliases = endAliases(elements, [
+    ...new Set(rules.map(rule => rule.roles)),
+  ]);
+
+  /**
    * What this pass may build on, which is `incremental` unless the LEVELS in
    * force may have moved under it.
    *
@@ -6511,7 +6576,13 @@ function runRules(
   const closure =
     context === undefined || context.dirty.size * 2 >= elements.length
       ? null
-      : dirtyClosure(elements, context.dirty, context.previous, context.wasIn);
+      : dirtyClosure(
+          elements,
+          context.dirty,
+          context.previous,
+          context.wasIn,
+          aliases
+        );
 
   const violations: Violation[] = [];
   for (const rule of rules) {
@@ -6530,7 +6601,8 @@ function runRules(
     let raised = RULE_FAMILIES[rule.family](
       rule,
       elements,
-      subjects === null ? context : { ...context!, subjects }
+      subjects === null ? context : { ...context!, subjects },
+      aliases
     );
     if (index && chosen && raised.length > 0) {
       raised = applyProfiles(rule, raised, chosen, index);
@@ -7003,6 +7075,10 @@ export const VERDICT_PROPS = [
   // unrelated drag woke the engine.
   'source',
   'target',
+  // Who a group holds decides which artefact an arrow on that group touches
+  // (`endAliases`, #794): a member joining or leaving re-points the relation
+  // exactly as rewriting `target` would. Written by `setChildIds` only.
+  'childIds',
   // A user exception changes a verdict as much as a move does: without this,
   // granting one on a peer's tab would leave the mark up until the next drag.
   'validationExceptions',
@@ -7104,6 +7180,38 @@ export function verdictPropsOf(
  * cost of a spurious re-evaluation is a debounce tick, the cost of a missed one
  * is a board that lies.
  */
+/**
+ * The ids an `elementUpdated` payload makes dirty: the element itself, and —
+ * when it is a group whose members changed — every member it HAD and every
+ * member it HAS (#794).
+ *
+ * An arrow on a group stands for the group's one node (`endAliases`). When
+ * that node leaves a group that survives, the arrow stops touching it, and
+ * the node's own verdicts ("never reached") change without the node being
+ * touched. The current members are not enough to find it: it is no longer
+ * one of them, and `dirtyClosure` only sees the surface as it is now. The
+ * departed member is only in `oldValues.childIds`, which `setChildIds` fills
+ * for a local and a remote change alike.
+ *
+ * Deduplicated through a `Set`: this runs on every editor for every remote
+ * membership change, and an array `includes` made a 30,000-member group cost
+ * seconds per update.
+ */
+export function verdictDirtyIds(payload: {
+  id: string;
+  props?: Record<string, unknown>;
+  oldValues?: Record<string, unknown>;
+}): string[] {
+  const ids = new Set<string>([payload.id]);
+  for (const list of [payload.props?.childIds, payload.oldValues?.childIds]) {
+    if (!Array.isArray(list)) continue;
+    for (const id of list) {
+      if (typeof id === 'string') ids.add(id);
+    }
+  }
+  return [...ids];
+}
+
 export function touchesVerdict(
   payload: {
     props?: Record<string, unknown>;
@@ -7421,7 +7529,7 @@ export class ValidationManager extends InteractivityExtension {
       surface.elementUpdated.subscribe(payload => {
         // A prop that cannot change a verdict must not even rearm the timer.
         if (!touchesVerdict(payload, this._watchedProps)) return;
-        this._schedule(payload.id);
+        for (const id of verdictDirtyIds(payload)) this._schedule(id);
       })
     );
     // A new surface knows nothing about the last one: judge it in full.
