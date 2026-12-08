@@ -28,7 +28,7 @@ import { DatabaseBlockDataSource } from '@labre/affine/blocks/database';
 import type { DatabaseBlockModel } from '@labre/affine/model';
 import { Text } from '@labre/store';
 import { signal } from '@preact/signals-core';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';
 import { setupEditor } from '../utils/setup.js';
@@ -151,10 +151,13 @@ describe('#803 the frozen title column on a phone', () => {
     scroller.scrollLeft = COLUMN_WIDTH;
     await wait(SETTLE_MS);
     rowSecond.click();
-    await wait(SETTLE_MS);
-    expect(rowSecond.dataset['editing']).toBe('true');
-    expect(rect(rowSecond).left).toBeGreaterThanOrEqual(
-      rect(stickyTitle).right - EPSILON
-    );
+    // The reveal runs in the frame after editing starts; under the full
+    // suite's load that frame can come late, so wait for the outcome.
+    await vi.waitFor(() => {
+      expect(rowSecond.dataset['editing']).toBe('true');
+      expect(rect(rowSecond).left).toBeGreaterThanOrEqual(
+        rect(stickyTitle).right - EPSILON
+      );
+    });
   });
 });
