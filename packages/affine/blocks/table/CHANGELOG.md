@@ -1,5 +1,33 @@
 # @labre/affine-block-table
 
+## 4.9.0
+
+### Patch Changes
+
+- bb2c36b: A copied or exported @-mention now writes the words its chip shows instead of a blank: `@Name` when the host's `UserProvider` knows the member, the inactive-member wording for a removed one, the unknown-member wording otherwise, in `text/plain`, `text/html` and Markdown. The mention package gains a `./store` entry (`MentionStoreExtension`, registered by `getInternalStoreExtensions()`). The clipboard now hands its adapters a provider that resolves single services on the editor side, so a host's `UserServiceExtension` and `TranslationExtension` reach the copy; `MarkdownDeltaConverter` takes an optional `provider` and passes it to inline matchers, as the HTML and plain-text converters already did.
+
+  The table's cell-range copy uses the same provider, exported from `@labre/std` as `ClipboardAdapterProvider`. Two visible effects of the host's services now reaching every copy: with a `ThemeProvider`, copied highlighted or coloured text writes its colour into `text/html` (`<mark style="background-color:…">`, coloured spans) instead of a bare `<span>`; with a `NotificationProvider`, a `ClipboardAdapter` error (file too large, size limit) now toasts.
+
+- e032f67: The "/" menu's Table, Figma, GitHub, Loom and YouTube items now resolve their name, description and tooltip caption through the translation seam. New keys: `com.labre.table.slash-menu.name`, `com.labre.table.slash-menu.description`, and `com.labre.embed.{figma,github,loom,youtube}.slash.{name,description}` plus `com.labre.embed.github.slash.caption` and `com.labre.embed.youtube.slash.caption`.
+
+  `@labre/affine-widget-slash-menu` now exports `resolveSlashItemName`, `resolveSlashItemDescription` and `resolveSlashTooltipCaption`, the resolvers the menu displays an item through.
+
+- Updated dependencies [b28f9e0]
+- Updated dependencies [bff537a]
+- Updated dependencies [bb2c36b]
+- Updated dependencies [37b0fca]
+- Updated dependencies [e032f67]
+  - @labre/affine-shared@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-components@4.9.0
+  - @labre/affine-widget-slash-menu@4.9.0
+  - @labre/affine-inline-preset@4.9.0
+  - @labre/affine-rich-text@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/affine-ext-loader@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

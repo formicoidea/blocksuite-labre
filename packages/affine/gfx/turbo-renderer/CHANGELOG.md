@@ -1,5 +1,15 @@
 # @labre/affine-gfx-turbo-renderer
 
+## 4.9.0
+
+### Patch Changes
+
+- Updated dependencies [bff537a]
+- Updated dependencies [bb2c36b]
+  - @labre/std@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

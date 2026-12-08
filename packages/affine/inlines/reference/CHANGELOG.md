@@ -1,5 +1,22 @@
 # @labre/affine-inline-reference
 
+## 4.9.0
+
+### Patch Changes
+
+- 3c98c60: With no doc link base set by the host, a linked doc card now exports its title alone (HTML, Markdown, plain text) instead of an empty `<a href="">`, `[Title]()` or `Title: `, and an inline doc reference exports its title alone in Markdown instead of `[Title]()`. With a base set, the links are unchanged.
+- Updated dependencies [b28f9e0]
+- Updated dependencies [bff537a]
+- Updated dependencies [bb2c36b]
+- Updated dependencies [37b0fca]
+  - @labre/affine-shared@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-components@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/affine-ext-loader@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

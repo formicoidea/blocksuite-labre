@@ -1,5 +1,23 @@
 # @labre/affine-components
 
+## 4.9.0
+
+### Patch Changes
+
+- 37b0fca: The mobile bottom sheet of a context menu (a base's property and view menus on a phone) now fits the screen width on a host that sets no global `box-sizing: border-box`: it no longer overflows by 16px, and "Done" and the toggle rows are no longer cut. "Done" is a full 44px touch target.
+
+  The sheet and every light-DOM descendant of it (`mobile-menu *`, `::before`, `::after`) are now drawn in the border box. On a host without a global reset, an item rendered inside a phone sheet that sets both a width and a padding or border becomes narrower by that padding and border.
+
+- Updated dependencies [b28f9e0]
+- Updated dependencies [bff537a]
+- Updated dependencies [bb2c36b]
+  - @labre/affine-shared@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+  - @labre/sync@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

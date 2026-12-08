@@ -1,5 +1,22 @@
 # @labre/affine-widget-edgeless-auto-connect
 
+## 4.9.0
+
+### Patch Changes
+
+- Updated dependencies [b28f9e0]
+- Updated dependencies [bff537a]
+- Updated dependencies [bb2c36b]
+- Updated dependencies [37b0fca]
+- Updated dependencies [ece6a19]
+  - @labre/affine-shared@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-components@4.9.0
+  - @labre/affine-block-surface@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/affine-ext-loader@4.9.0
+  - @labre/global@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

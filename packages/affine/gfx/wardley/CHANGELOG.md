@@ -1,5 +1,30 @@
 # @labre/affine-gfx-wardley
 
+## 4.9.0
+
+### Patch Changes
+
+- 4aa1037: Sketch SVG imports guess better. BPMN: an exported picture's filled background is no longer taken for the pool (it goes with the process), every node belongs to the lane it is drawn in (one drawn past every lane joins the nearest), a circle both reached and left by flows stays a sketch with its flows and the import report says why (new key `com.labre.bpmn.import.svg.remark.through-events`), and a group box drawn inside a lane is no longer read as a third lane. Wardley: the vertical stage separators of a sketched map go with the axes instead of arriving as sketch strokes.
+- Updated dependencies [b28f9e0]
+- Updated dependencies [bff537a]
+- Updated dependencies [bb2c36b]
+- Updated dependencies [37b0fca]
+- Updated dependencies [ece6a19]
+  - @labre/affine-shared@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-components@4.9.0
+  - @labre/affine-block-surface@4.9.0
+  - @labre/affine-gfx-connector@4.9.0
+  - @labre/affine-gfx-group@4.9.0
+  - @labre/affine-gfx-pointer@4.9.0
+  - @labre/affine-gfx-shape@4.9.0
+  - @labre/affine-gfx-template@4.9.0
+  - @labre/affine-widget-edgeless-toolbar@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/affine-ext-loader@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

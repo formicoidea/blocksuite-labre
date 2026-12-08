@@ -1,5 +1,26 @@
 # @labre/affine-block-latex
 
+## 4.9.0
+
+### Patch Changes
+
+- Updated dependencies [b28f9e0]
+- Updated dependencies [bff537a]
+- Updated dependencies [bb2c36b]
+- Updated dependencies [37b0fca]
+- Updated dependencies [e032f67]
+  - @labre/affine-shared@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-components@4.9.0
+  - @labre/affine-widget-slash-menu@4.9.0
+  - @labre/affine-block-note@4.9.0
+  - @labre/affine-inline-latex@4.9.0
+  - @labre/affine-rich-text@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/affine-ext-loader@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes

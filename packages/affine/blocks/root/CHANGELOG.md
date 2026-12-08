@@ -1,5 +1,51 @@
 # @labre/affine-block-root
 
+## 4.9.0
+
+### Patch Changes
+
+- bff537a: Raise the dompurify floor to ^3.5.1 (from ^3.4.16) for GHSA-hrxw-jjj6-2g2j. Same major; the library never sets `SAFE_FOR_TEMPLATES`, the option the advisory concerns. dompurify is a peer-level dependency hosts also import, so dedupe it to 3.5.1 or later on the host side.
+- Updated dependencies [b28f9e0]
+- Updated dependencies [bff537a]
+- Updated dependencies [7fdf502]
+- Updated dependencies [bb2c36b]
+- Updated dependencies [429d2d4]
+- Updated dependencies [37b0fca]
+- Updated dependencies [ece6a19]
+- Updated dependencies [e032f67]
+- Updated dependencies [8b487f9]
+  - @labre/affine-shared@4.9.0
+  - @labre/std@4.9.0
+  - @labre/affine-database-engine@4.9.0
+  - @labre/affine-components@4.9.0
+  - @labre/affine-block-surface@4.9.0
+  - @labre/affine-block-embed@4.9.0
+  - @labre/affine-block-attachment@4.9.0
+  - @labre/affine-block-bookmark@4.9.0
+  - @labre/affine-block-edgeless-text@4.9.0
+  - @labre/affine-block-frame@4.9.0
+  - @labre/affine-block-image@4.9.0
+  - @labre/affine-block-note@4.9.0
+  - @labre/affine-block-paragraph@4.9.0
+  - @labre/affine-database-block@4.9.0
+  - @labre/affine-gfx-brush@4.9.0
+  - @labre/affine-gfx-connector@4.9.0
+  - @labre/affine-gfx-group@4.9.0
+  - @labre/affine-gfx-mindmap@4.9.0
+  - @labre/affine-gfx-note@4.9.0
+  - @labre/affine-gfx-pointer@4.9.0
+  - @labre/affine-gfx-shape@4.9.0
+  - @labre/affine-gfx-text@4.9.0
+  - @labre/affine-inline-link@4.9.0
+  - @labre/affine-inline-preset@4.9.0
+  - @labre/affine-rich-text@4.9.0
+  - @labre/affine-widget-edgeless-toolbar@4.9.0
+  - @labre/affine-widget-linked-doc@4.9.0
+  - @labre/affine-model@4.9.0
+  - @labre/affine-ext-loader@4.9.0
+  - @labre/global@4.9.0
+  - @labre/store@4.9.0
+
 ## 4.8.1
 
 ### Patch Changes
