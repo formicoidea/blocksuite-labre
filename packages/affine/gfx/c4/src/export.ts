@@ -387,6 +387,9 @@ function isC4Node(model: C4NodeElementModel): boolean {
 /**
  * Serialize the selected C4 board(s) as mermaid C4 source.
  *
+ * C4 nodes and boundaries drawn on NO board make one more, untitled document —
+ * the only one when there is no board — read exactly as a board would be.
+ *
  * ## The shape of one document
  *
  * ```
@@ -416,24 +419,68 @@ function isC4Node(model: C4NodeElementModel): boolean {
  * file cannot carry them.
  */
 export function exportC4Mermaid(board: C4ExportBoard): string {
-  // No board is not an error, it is a selection nobody made a statement with:
-  // the honest answer is the smallest valid document, which says nothing.
-  if (board.boards.length === 0) return 'C4Context\n';
+  const sheets: Sheet[] = board.boards.map(frame => ({
+    name: frame.name,
+    inScope: (element: Placed) => isOnC4Board(frame, element),
+  }));
 
-  const many = board.boards.length > 1;
-  return board.boards.map(frame => oneBoard(frame, board, many)).join('\n');
+  // C4 elements drawn on no board are one more sheet, untitled, as if the
+  // surface itself were a board: an agent that writes a context diagram straight
+  // onto the canvas has drawn a diagram, and an empty `C4Context` would say it
+  // had not.
+  // Off every board's whole frame, not merely its plot: a node parked in a
+  // board's title band or margin is drawn on that board (and left out of it, as
+  // before), not on bare canvas.
+  const free = (element: Placed) =>
+    !board.boards.some(frame =>
+      frame.elementBound.containsPoint(element.elementBound.center)
+    );
+  const anyFree =
+    board.nodes.some(model => isC4Node(model) && free(model)) ||
+    board.boundaries.some(model => isC4Boundary(model) && free(model));
+  if (anyFree) sheets.push({ name: undefined, inScope: free });
+
+  // Nothing at all is not an error, it is a selection nobody made a statement
+  // with: the honest answer is the smallest valid document, which says nothing.
+  if (sheets.length === 0) return 'C4Context\n';
+
+  const many = sheets.length > 1;
+  return sheets.map(sheet => oneSheet(sheet, board, many)).join('\n');
 }
 
-/** One board, as one complete mermaid document (trailing newline included). */
-function oneBoard(
+type Placed = { elementBound: Bound };
+
+/**
+ * Whether an element is drawn on this board: its centre inside the board's plot,
+ * the attribution every sheet of the export uses.
+ */
+export function isOnC4Board(
   frame: C4BoardElementModel,
+  element: Placed
+): boolean {
+  return centreInPlot(
+    C4_BOARD_BACKGROUND,
+    frame.elementBound,
+    element.elementBound
+  );
+}
+
+/** What one document speaks about: a board, or the surface outside every board. */
+interface Sheet {
+  name: string | undefined;
+  inScope: (element: Placed) => boolean;
+}
+
+function isC4Boundary(model: C4BoundaryElementModel): boolean {
+  return roleIsA(model.role, C4_ROLE.boundary, C4_ROLES);
+}
+
+/** One sheet, as one complete mermaid document (trailing newline included). */
+function oneSheet(
+  { name: sheetName, inScope }: Sheet,
   board: C4ExportBoard,
   announce: boolean
 ): string {
-  const bound = frame.elementBound;
-  const inScope = (element: { elementBound: Bound }) =>
-    centreInPlot(C4_BOARD_BACKGROUND, bound, element.elementBound);
-
   /* ── Who is on this sheet ────────────────────────────────────────── */
 
   const nodes = board.nodes.filter(model => isC4Node(model) && inScope(model));
@@ -444,7 +491,7 @@ function oneBoard(
   // — the role split changed which frames this filter has to recognise, not what
   // the file says about any of them.
   const boundaries = board.boundaries.filter(
-    model => roleIsA(model.role, C4_ROLE.boundary, C4_ROLES) && inScope(model)
+    model => isC4Boundary(model) && inScope(model)
   );
 
   /* ── Aliases ─────────────────────────────────────────────────────── */
@@ -608,7 +655,7 @@ function oneBoard(
   /* ── The document ────────────────────────────────────────────────── */
 
   const lines: string[] = [];
-  const name = labelOf(frame.name);
+  const name = labelOf(sheetName);
   // Only when there are several: a single document needs no signpost, and a
   // comment nobody asked for is a line to scroll past.
   if (announce) lines.push(`%% ── ${name || UNNAMED}`);

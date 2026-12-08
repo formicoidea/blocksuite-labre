@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 import {
   c4BoardsForExport,
   c4BoardsSelected,
+  c4ExportBoardOf,
   c4ExportFilename,
 } from '../actions';
 import { c4Commands } from '../commands';
@@ -84,10 +85,9 @@ describe('a whole C4 board, as mermaid', () => {
   });
 
   it('says nothing the author did not declare', () => {
-    // The neutral connector, the shape with no role, and the element on another
-    // sheet. Each is on the canvas; none of them is a C4 statement.
+    // The neutral connector and the shape with no role. Each is on the canvas;
+    // neither is a C4 statement.
     expect(source).not.toContain('Looks like a system');
-    expect(source).not.toContain('Somewhere else');
     expect(source).not.toContain('Also uses');
     expect(source).not.toContain('Wonders about');
     expect(source).not.toContain('Trusts');
@@ -760,6 +760,90 @@ describe('a selection holding no board', () => {
   });
 });
 
+/* ── Elements on no board ─────────────────────────────────────────────── */
+
+/**
+ * C4 elements drawn straight on the canvas, with no board around them — what an
+ * agent writing a context diagram produces. They are one more sheet, untitled,
+ * read by the same rules as a board; without it, a canvas with no board exports
+ * an empty `C4Context` for a diagram that is plainly there (connector ticket of
+ * 08/12/2026).
+ */
+describe('elements on no board', () => {
+  it('are the document when there is no board', () => {
+    const words = new Components();
+    const free = surface({
+      nodes: [
+        words.with(fakeNode('agent', 'person', [100, 260, 60, 60]), {
+          title: 'Agent',
+          description: 'Répond aux clients',
+        }),
+        words.with(fakeNode('support', 'system', [460, 300, 60, 60]), {
+          title: 'Support client',
+          description: 'Gère les tickets',
+        }),
+      ],
+      connectors: [
+        fakeConnector(
+          'rel',
+          C4_ROLE.relationship,
+          { source: 'agent', target: 'support' },
+          'Traite les tickets'
+        ),
+      ],
+      texts: words.texts,
+      groups: words.groups,
+    });
+    expect(exportC4Mermaid(free)).toBe(
+      `C4Context
+  Person(agent, "Agent", "Répond aux clients")
+  System(support_client, "Support client", "Gère les tickets")
+  Rel(agent, support_client, "Traite les tickets")
+`
+    );
+  });
+
+  it('leave out a node in a board’s margin, which is on that board', () => {
+    // Inside the frame, outside its plot: dropped from the board as always, and
+    // not mistaken for a node on bare canvas either.
+    const margin = surface({
+      boards: [fakeBoard('b', [0, 0, 1400, 900], 'Context')],
+      nodes: [fakeNode('m', 'person', [2, 2, 4, 4], { text: 'Margin' })],
+    });
+    expect(exportC4Mermaid(margin)).toBe('C4Context\n  title Context\n');
+  });
+
+  it('are one more, untitled document beside the boards', () => {
+    const mixed = surface({
+      boards: [fakeBoard('b', [0, 0, 1400, 900], 'Context')],
+      nodes: [
+        fakeNode('on', 'person', [600, 400, 60, 60], { text: 'Customer' }),
+        fakeNode('off', 'container', [3000, 400, 60, 60], { text: 'API' }),
+      ],
+      // Across the board's edge: two documents, and neither holds both ends.
+      connectors: [
+        fakeConnector(
+          'c',
+          C4_ROLE.relationship,
+          { source: 'on', target: 'off' },
+          'Calls'
+        ),
+      ],
+    });
+    expect(exportC4Mermaid(mixed)).toBe(
+      `%% ── Context
+C4Context
+  title Context
+  Person(customer, "Customer")
+
+%% ── ?
+C4Container
+  Container(api, "API")
+`
+    );
+  });
+});
+
 /* ── The command ──────────────────────────────────────────────────────── */
 
 /**
@@ -836,6 +920,33 @@ describe('the export command', () => {
     // `c4BoardsForExport` accepts, on the very same selection.
     expect(c4BoardsForExport(std)).toHaveLength(1);
     expect(c4BoardsSelected(std)).toHaveLength(0);
+  });
+
+  it('exports the selected board alone, not the C4 elements off it', () => {
+    // The whole-surface reading adds a sheet for elements on no board; the
+    // command exports what the user selected, so that sheet stays out of it.
+    const picked = fakeBoard('b1', [0, 0, 1400, 900], 'Picked');
+    const elementModels = [
+      picked,
+      fakeBoard('b2', [2000, 0, 1400, 900], 'Other'),
+      fakeNode('on', 'person', [600, 400, 60, 60], { text: 'Customer' }),
+      fakeNode('other', 'system', [2600, 400, 60, 60], { text: 'Other' }),
+      fakeNode('free', 'container', [5000, 400, 60, 60], { text: 'Free' }),
+    ];
+    const gfx = {
+      selection: { selectedElements: [picked] },
+      surface: { elementModels },
+    };
+    const std = {
+      ...fakeStd([picked]),
+      get: () => gfx,
+    } as unknown as BlockStdScope;
+    expect(exportC4Mermaid(c4ExportBoardOf(std))).toBe(
+      `C4Context
+  title Picked
+  Person(customer, "Customer")
+`
+    );
   });
 
   it('sits in the board toolbar’s "⋮" and invokes the command by id', () => {

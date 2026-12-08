@@ -323,11 +323,6 @@ export function composedBoard(): C4ExportBoard {
       text: 'Looks like a system',
       role: undefined,
     }),
-    // …and a properly stamped system drawn OFF the board: a second diagram's
-    // element, or a note parked on bare canvas.
-    fakeNode('n-offboard', 'system', [2000, 300, 60, 60], {
-      text: 'Somewhere else',
-    }),
   ];
 
   const connectors = [
@@ -355,7 +350,7 @@ export function composedBoard(): C4ExportBoard {
       source: 'n-customer',
       target: 'n-banking',
     }),
-    // A relationship whose far end is off the board — no alias in this document
+    // A relationship whose far end is in no document of this file — no alias
     // to point at.
     fakeConnector(
       'c-away',
