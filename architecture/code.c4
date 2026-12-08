@@ -1013,7 +1013,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/surface
         metadata {
           path 'packages/affine/blocks/surface'
-          files '150'
+          files '151'
         }
         adapters = folder 'adapters/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/surface/src/adapters
@@ -1040,7 +1040,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/surface/src/extensions
           metadata {
             path 'packages/affine/blocks/surface/src/extensions'
-            files '68'
+            files '69'
           }
         }
         framework-background = folder 'framework-background/' {
@@ -3716,7 +3716,7 @@ model {
   features.blocks.surface -[uses]-> features.ext-loader '2 imports'
   features.blocks.surface -[uses]-> features.shared '67 imports, 14 type-only'
   features.blocks.surface -[uses]-> framework.global_ '55 imports, 8 type-only'
-  features.blocks.surface -[uses]-> framework.std '100 imports, 38 type-only'
+  features.blocks.surface -[uses]-> framework.std '101 imports, 39 type-only'
   features.blocks.surface -[uses]-> framework.store '26 imports, 20 type-only'
   features.blocks.surface -[uses]-> model_.model_ '31 imports, 10 type-only'
   features.blocks.surface-ref -[uses]-> features.blocks.frame '3 imports'
@@ -5495,7 +5495,7 @@ model {
   features.blocks.surface.extensions -[imports]-> framework.global_.exceptions '2 imports'
   features.blocks.surface.extensions -[imports]-> framework.global_.gfx '10 imports, 3 type-only'
   features.blocks.surface.extensions -[imports]-> framework.global_.lit '2 imports'
-  features.blocks.surface.extensions -[imports]-> framework.std.gfx '35 imports, 7 type-only'
+  features.blocks.surface.extensions -[imports]-> framework.std.gfx '36 imports, 8 type-only'
   features.blocks.surface.extensions -[imports]-> framework.std.src '32 imports, 16 type-only'
   features.blocks.surface.extensions -[imports]-> framework.store.src '15 imports, 12 type-only'
   features.blocks.surface.extensions -[imports]-> model_.model_.src '18 imports, 6 type-only'
