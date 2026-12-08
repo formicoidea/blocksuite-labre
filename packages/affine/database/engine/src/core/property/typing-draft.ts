@@ -39,6 +39,16 @@ export class TypingDraft {
     this._text += key;
   }
 
+  /**
+   * Drops the last character typed (a code point, so an emoji goes whole,
+   * #798). A draft emptied stays pending: the cell's value is still
+   * replaced, by an empty one, as a key then Backspace in an editor does.
+   */
+  backspace() {
+    if (this._text === undefined) return;
+    this._text = Array.from(this._text).slice(0, -1).join('');
+  }
+
   /** Hands the draft to the cell's editor, once. */
   consume(): string | undefined {
     const text = this._text;

@@ -91,6 +91,7 @@ function table(
   const writes: string[] = [];
   const column = {
     type$: signal(type),
+    readonly$: signal(false),
     valueSetFromString: (_rowId: string, value: string) => {
       writes.push(value);
     },

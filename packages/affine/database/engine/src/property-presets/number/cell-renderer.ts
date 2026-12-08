@@ -143,10 +143,12 @@ export class NumberCell extends BaseCellRenderer<
     // always has: a draft that is not a number ("q") clears the cell, which
     // the typing commit would leave untouched and the exit would revert
     // (#762; held by `database-toolbar-pointer.spec.ts`, recorded on
-    // 4.0.0). Without an input, the table writes the draft itself.
+    // 4.0.0). Without an input, the table writes the draft itself. A store
+    // turned readonly since the key drops the draft, as it drops any
+    // deferred write (`_writeDeferred`, #797).
     const input = this._inputEle;
     const draft = input ? consumeTypingDraft(this) : undefined;
-    if (input && draft !== undefined) {
+    if (input && draft !== undefined && !this.readonly$.peek()) {
       input.value = draft;
       this.property.valueSetFromString(this.cell.rowId, draft);
     }

@@ -2,7 +2,7 @@ import { popupTargetFromElement } from '@labre/affine-components/context-menu';
 import type { ReactiveController } from 'lit';
 
 import { TableViewAreaSelection, TableViewRowSelection } from '../../selection';
-import { handleCharStartEdit } from '../../utils.js';
+import { handleCharStartEdit, handleDraftBackspace } from '../../utils.js';
 import type { TableViewCellContainer } from '../cell.js';
 import { popRowMenu } from '../menu.js';
 import type { TableViewUILogic } from '../table-view-ui-logic';
@@ -69,8 +69,20 @@ export class TableHotkeysController implements ReactiveController {
   hostConnected() {
     this.host?.disposables.add(
       this.logic.bindHotkey({
-        Backspace: () => {
+        Backspace: context => {
+          if (
+            handleDraftBackspace<TableViewCellContainer>({
+              selection: this.selectionController.selection,
+              getCellContainer: this.selectionController.getCellContainer.bind(
+                this.selectionController
+              ),
+            })
+          ) {
+            context.get('keyboardState').raw.preventDefault();
+            return true;
+          }
           this._handleDeleteOrBackspace();
+          return;
         },
         Delete: () => {
           this._handleDeleteOrBackspace();

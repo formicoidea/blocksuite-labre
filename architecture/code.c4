@@ -5961,7 +5961,7 @@ model {
   features.database.engine.property-presets -[imports]-> features.components.context-menu '3 imports'
   features.database.engine.property-presets -[imports]-> features.components.date-picker '1 import'
   features.database.engine.property-presets -[imports]-> features.components.portal '1 import'
-  features.database.engine.property-presets -[imports]-> features.database.engine.core '55 imports, 2 type-only'
+  features.database.engine.property-presets -[imports]-> features.database.engine.core '56 imports, 2 type-only'
   features.database.engine.property-presets -[imports]-> features.database.engine.src '8 imports'
   features.database.engine.property-presets -[imports]-> features.shared.services '2 imports, 1 type-only'
   features.database.engine.property-presets -[imports]-> features.shared.styles '6 imports'

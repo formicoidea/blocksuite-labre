@@ -57,7 +57,7 @@ const meta =
   propertyPresets.numberPropertyConfig as unknown as PropertyMetaConfig;
 
 /** A number cell holding `OPENED`, in a table cell container with `typed` drafted. */
-async function numberCell(typed: string) {
+async function numberCell(typed: string, { readonly = false } = {}) {
   const value$ = signal<unknown>(OPENED);
   const fromString = meta.config.rawValue.fromString as (config: {
     value: string;
@@ -73,7 +73,7 @@ async function numberCell(typed: string) {
     },
     property: {
       type$: signal(meta.type),
-      readonly$: signal(false),
+      readonly$: signal(readonly),
       data$: signal({}),
       valueSetFromString: (_rowId: string, text: string) => {
         value$.value = fromString({ value: text }).value;
@@ -119,5 +119,16 @@ describe('a draft typed on a selected number cell (#762)', () => {
     element.beforeExitEditingMode();
     await frame();
     expect(value$.value).toBe(Number(DIGITS));
+  });
+
+  // #797: the draft is written a frame after the key; a store turned
+  // readonly in between drops it, as any deferred write.
+  it('drops the draft when the store turned readonly before the frame', async () => {
+    const { element, value$, draft } = await numberCell(DIGITS, {
+      readonly: true,
+    });
+    element.afterEnterEditingMode();
+    expect(draft.pending).toBe(false);
+    expect(value$.value).toBe(OPENED);
   });
 });

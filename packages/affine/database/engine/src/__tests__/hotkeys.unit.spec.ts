@@ -109,6 +109,7 @@ describe('TableHotkeysController', () => {
       column: {
         valueSetFromString: vi.fn(),
         type$: { value: 'text' },
+        readonly$: { peek: () => false },
       },
     };
     selectionController.getCellContainer.mockReturnValue(cell);
@@ -146,6 +147,7 @@ describe('TableHotkeysController', () => {
         column: {
           valueSetFromString: vi.fn(),
           type$: { value: columnType },
+          readonly$: { peek: () => false },
         },
         isEditing$: { value: true },
         draft: new TypingDraft(),
@@ -208,6 +210,7 @@ describe('Virtual TableHotkeysController', () => {
         value: {
           valueSetFromString: vi.fn(),
           type$: { value: 'text' },
+          readonly$: { peek: () => false },
         },
       },
     };
@@ -250,6 +253,7 @@ describe('Virtual TableHotkeysController', () => {
           value: {
             valueSetFromString: vi.fn(),
             type$: { value: columnType },
+            readonly$: { peek: () => false },
           },
         },
         isEditing$: { value: true },
@@ -274,4 +278,36 @@ describe('Virtual TableHotkeysController', () => {
       expect(selectionController.selection.isEditing).toBe(true);
     }
   );
+});
+
+describe('a key on a cell whose column is not there yet (#797)', () => {
+  // The virtual table's `column$` can be briefly undefined: the readonly
+  // early return must not turn that into a refused edit mode, which it was
+  // not before #797; the draft has nothing to be written to.
+  it('still enters the edit mode and writes nothing', () => {
+    const { logic, selectionController } = createLogic();
+    new VirtualHotkeysController(logic as never).hostConnected();
+    const cell = {
+      rowId: 'r1',
+      dataset: { rowId: 'r1', columnId: 'c1' },
+      column$: { value: undefined },
+      isEditing$: { value: true },
+      draft: new TypingDraft(),
+    };
+    selectionController.getCellContainer.mockReturnValue(cell);
+    selectionController.selection = TableViewAreaSelection.create({
+      focus: { rowIndex: 0, columnIndex: 0 },
+      isEditing: false,
+    });
+    const evt = {
+      key: 'x',
+      metaKey: false,
+      ctrlKey: false,
+      altKey: false,
+      preventDefault: vi.fn(),
+    };
+    logic.keyDown({ get: () => ({ raw: evt }) });
+    expect(selectionController.selection.isEditing).toBe(true);
+    expect(() => cell.draft.flush()).not.toThrow();
+  });
 });
