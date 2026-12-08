@@ -1906,7 +1906,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/connector
         metadata {
           path 'packages/affine/gfx/connector'
-          files '35'
+          files '36'
         }
         adapter = folder 'adapter/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/connector/src/adapter
@@ -1954,7 +1954,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/connector/src/text
           metadata {
             path 'packages/affine/gfx/connector/src/text'
-            files '3'
+            files '4'
           }
         }
         toolbar = folder 'toolbar/' {
@@ -3871,14 +3871,14 @@ model {
   features.gfx.connector -[uses]-> features.blocks.surface '12 imports, 2 type-only'
   features.gfx.connector -[uses]-> features.components '3 imports, 1 type-only'
   features.gfx.connector -[uses]-> features.ext-loader '2 imports'
-  features.gfx.connector -[uses]-> features.gfx.text '4 imports'
+  features.gfx.connector -[uses]-> features.gfx.text '5 imports'
   features.gfx.connector -[uses]-> features.rich-text '1 import, 1 type-only'
   features.gfx.connector -[uses]-> features.shared '14 imports, 1 type-only'
   features.gfx.connector -[uses]-> features.widgets.edgeless-toolbar '5 imports, 1 type-only'
-  features.gfx.connector -[uses]-> framework.global_ '21 imports, 1 type-only'
+  features.gfx.connector -[uses]-> framework.global_ '22 imports, 2 type-only'
   features.gfx.connector -[uses]-> framework.std '24 imports, 8 type-only'
   features.gfx.connector -[uses]-> framework.store '2 imports, 2 type-only'
-  features.gfx.connector -[uses]-> model_.model_ '19 imports, 3 type-only'
+  features.gfx.connector -[uses]-> model_.model_ '20 imports, 4 type-only'
   features.gfx.cynefin-estuarine -[uses]-> features.blocks.surface '18 imports, 5 type-only'
   features.gfx.cynefin-estuarine -[uses]-> features.components '2 imports, 1 type-only'
   features.gfx.cynefin-estuarine -[uses]-> features.ext-loader '1 import'
@@ -6315,7 +6315,8 @@ model {
   features.gfx.connector.direction -[imports]-> framework.std.src '3 imports, 2 type-only'
   features.gfx.connector.direction -[imports]-> model_.model_.src '4 imports, 3 type-only'
   features.gfx.connector.element-renderer -[imports]-> features.blocks.surface.src '4 imports, 2 type-only'
-  features.gfx.connector.element-renderer -[imports]-> features.gfx.connector.src '2 imports'
+  features.gfx.connector.element-renderer -[imports]-> features.gfx.connector.src '1 import'
+  features.gfx.connector.element-renderer -[imports]-> features.gfx.connector.text '2 imports'
   features.gfx.connector.element-renderer -[imports]-> features.gfx.text.src '2 imports'
   features.gfx.connector.element-renderer -[imports]-> features.shared.consts '1 import'
   features.gfx.connector.element-renderer -[imports]-> framework.global_.gfx '3 imports'
@@ -6330,7 +6331,7 @@ model {
   features.gfx.connector.src -[imports]-> features.gfx.connector.direction '2 imports'
   features.gfx.connector.src -[imports]-> features.gfx.connector.element-renderer '2 imports'
   features.gfx.connector.src -[imports]-> features.gfx.connector.element-transform '1 import'
-  features.gfx.connector.src -[imports]-> features.gfx.connector.text '1 import'
+  features.gfx.connector.src -[imports]-> features.gfx.connector.text '2 imports'
   features.gfx.connector.src -[imports]-> features.gfx.connector.toolbar '4 imports'
   features.gfx.connector.src -[imports]-> features.gfx.connector.view_ '1 import'
   features.gfx.connector.src -[imports]-> features.shared.services '3 imports'
@@ -6342,17 +6343,17 @@ model {
   features.gfx.connector.src -[imports]-> model_.model_.src '4 imports'
   features.gfx.connector.text -[imports]-> features.blocks.surface.src '1 import'
   features.gfx.connector.text -[imports]-> features.gfx.connector.src '1 import'
-  features.gfx.connector.text -[imports]-> features.gfx.text.src '1 import'
+  features.gfx.connector.text -[imports]-> features.gfx.text.src '2 imports'
   features.gfx.connector.text -[imports]-> features.rich-text.src '1 import, 1 type-only'
   features.gfx.connector.text -[imports]-> features.shared.services '1 import'
   features.gfx.connector.text -[imports]-> features.shared.utils '1 import'
   features.gfx.connector.text -[imports]-> framework.global_.exceptions '1 import'
-  features.gfx.connector.text -[imports]-> framework.global_.gfx '1 import'
+  features.gfx.connector.text -[imports]-> framework.global_.gfx '2 imports, 1 type-only'
   features.gfx.connector.text -[imports]-> framework.global_.lit '1 import'
   features.gfx.connector.text -[imports]-> framework.std.gfx '1 import'
   features.gfx.connector.text -[imports]-> framework.std.inline '1 import'
   features.gfx.connector.text -[imports]-> framework.std.src '1 import'
-  features.gfx.connector.text -[imports]-> model_.model_.src '1 import'
+  features.gfx.connector.text -[imports]-> model_.model_.src '2 imports, 1 type-only'
   features.gfx.connector.toolbar -[imports]-> features.blocks.surface.src '1 import'
   features.gfx.connector.toolbar -[imports]-> features.components.color-picker '1 import'
   features.gfx.connector.toolbar -[imports]-> features.components.context-menu '1 import'
