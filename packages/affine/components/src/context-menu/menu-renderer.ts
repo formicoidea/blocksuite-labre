@@ -308,6 +308,18 @@ export class MobileMenuComponent
   accessor std!: BlockStdScope;
 
   static override styles = css`
+    /* The sheet portals out of the editor and its rows are width: 100% with
+       a padding: without its own border box it is 16px wider than a phone
+       screen, and "Done" and the row ends are cut (#802). Upstream and the
+       playground only escape it because their page sets a global border box;
+       a library component never relies on host CSS. */
+    mobile-menu,
+    mobile-menu *,
+    mobile-menu *::before,
+    mobile-menu *::after {
+      box-sizing: border-box;
+    }
+
     /* A bottom action sheet, not a full-screen page: the view stays visible
        above it and a tap on the scrim closes it (popMobileMenu). */
     mobile-menu {
@@ -370,7 +382,9 @@ export class MobileMenuComponent
   /**
    * Back, title, "Done": the two ends share what the title leaves, so the
    * title stays centred, and "Done" is never cut, whatever its translation
-   * ("Terminé" overflowed the 50px it had).
+   * ("Terminé" overflowed the 50px it had). "Done" stretches to the header's
+   * 44px height so its tap target is a full touch target, not its 22px line
+   * of text (#802).
    */
   renderTitle() {
     const title = this.menu.options.title;
@@ -418,6 +432,8 @@ export class MobileMenuComponent
           data-testid="mobile-menu-done"
           style="
           display:flex;
+          align-self: stretch;
+          align-items: center;
           justify-content: flex-end;
           font-weight: 500;
           font-size: 17px;
