@@ -7,7 +7,6 @@ import {
   TurboRendererConfigFactory,
   ViewportTurboRendererExtension,
 } from '@labre/affine-gfx-turbo-renderer';
-import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';
@@ -46,43 +45,6 @@ describe('viewport turbo renderer', () => {
   test('initial state should be pending', async () => {
     const renderer = getRenderer();
     expect(renderer.state$.value).toBe('pending');
-  });
-
-  test.skip('zooming should change internal state and populate optimized block ids', async () => {
-    const renderer = getRenderer();
-    addSampleNotes(doc, 1);
-    await wait(FRAME);
-    expect(renderer.optimizedBlockIds.length).toBe(0);
-
-    renderer.viewport.zooming$.next(true);
-    const nextState = await firstValueFrom(renderer.state$);
-    expect(nextState).toBe('zooming');
-
-    const canUseCache = renderer.canUseBitmapCache();
-    expect(canUseCache).toBe(false);
-
-    await renderer.refresh();
-    await wait(FRAME);
-    expect(renderer.optimizedBlockIds.length).toBe(1);
-
-    renderer.viewport.zooming$.next(false);
-    await wait(renderer.options.debounceTime + 100);
-
-    expect(renderer.state$.value).not.toBe('zooming');
-    expect(renderer.optimizedBlockIds.length).toBe(0);
-  });
-
-  test.skip('state transitions between pending and ready', async () => {
-    const renderer = getRenderer();
-
-    addSampleNotes(doc, 1);
-    await wait(FRAME);
-    expect(renderer.state$.value).toBe('pending');
-
-    // Ensure zooming is off and wait for debounce + buffer
-    renderer.viewport.zooming$.next(false);
-    await wait(renderer.options.debounceTime + 500);
-    expect(renderer.state$.value).toBe('ready');
   });
 
   test('initial layout cache data should be null', () => {

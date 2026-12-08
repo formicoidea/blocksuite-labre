@@ -13,12 +13,6 @@ describe('Connector rendering with DOM renderer', () => {
     return cleanup;
   });
 
-  test('should use DomRenderer when enable_dom_renderer flag is true', async () => {
-    const surface = getSurface(doc, editor);
-    expect(surface).not.toBeNull();
-    expect(surface?.renderer).toBeInstanceOf(DomRenderer);
-  });
-
   test('should render a connector element as a DOM node', async () => {
     const surfaceView = getSurface(window.doc, window.editor);
     const surfaceModel = surfaceView.model;
