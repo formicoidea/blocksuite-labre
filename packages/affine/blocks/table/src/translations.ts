@@ -18,10 +18,29 @@ export const TABLE_HEADER_COLUMN: ChromeWording = [
 ];
 
 /**
+ * The "/" menu's Table item (#804), declared the way the callout's is: the
+ * item keeps `name: 'Table'` as its search key and resolves these for display.
+ */
+export const TABLE_SLASH_NAME: ChromeWording = [
+  'com.labre.table.slash-menu.name',
+  'Table',
+];
+
+export const TABLE_SLASH_DESCRIPTION: ChromeWording = [
+  'com.labre.table.slash-menu.description',
+  'Create a simple table.',
+];
+
+/** The tooltip caption repeats the item's name, as the callout's does. */
+export const TABLE_SLASH_CAPTION = TABLE_SLASH_NAME;
+
+/**
  * Every wording declared above, in declaration order — walked by
  * `PACKAGE_WORDINGS` in `packages/affine/all/src/translations.ts`.
  */
 export const TABLE_WORDINGS: readonly ChromeWording[] = [
   TABLE_HEADER_ROW,
   TABLE_HEADER_COLUMN,
+  TABLE_SLASH_NAME,
+  TABLE_SLASH_DESCRIPTION,
 ];

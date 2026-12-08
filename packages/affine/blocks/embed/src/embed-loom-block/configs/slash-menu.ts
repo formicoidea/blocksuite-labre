@@ -4,17 +4,25 @@ import type { SlashMenuConfig } from '@labre/affine-widget-slash-menu';
 import { LoomLogoDuotoneIcon } from '@blocksuite/icons/lit';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 
+import {
+  EMBED_LOOM_SLASH_CAPTION,
+  EMBED_LOOM_SLASH_DESCRIPTION,
+  EMBED_LOOM_SLASH_NAME,
+} from '../../translations';
 import { LoomTooltip } from './tooltips';
 
 export const embedLoomSlashMenuConfig: SlashMenuConfig = {
   items: [
     {
       name: 'Loom',
+      nameWording: EMBED_LOOM_SLASH_NAME,
       icon: LoomLogoDuotoneIcon(),
       description: 'Embed a Loom video.',
+      descriptionWording: EMBED_LOOM_SLASH_DESCRIPTION,
       tooltip: {
         figure: LoomTooltip,
-        caption: 'loom',
+        caption: 'Loom',
+        captionWording: EMBED_LOOM_SLASH_CAPTION,
       },
       group: '4_Content & Media@9',
       when: ({ model }) =>

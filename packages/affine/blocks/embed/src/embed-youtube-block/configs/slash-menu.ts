@@ -4,17 +4,25 @@ import type { SlashMenuConfig } from '@labre/affine-widget-slash-menu';
 import { YoutubeDuotoneIcon } from '@blocksuite/icons/lit';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 
+import {
+  EMBED_YOUTUBE_SLASH_CAPTION,
+  EMBED_YOUTUBE_SLASH_DESCRIPTION,
+  EMBED_YOUTUBE_SLASH_NAME,
+} from '../../translations';
 import { YoutubeVideoTooltip } from './tooltips';
 
 export const embedYoutubeSlashMenuConfig: SlashMenuConfig = {
   items: [
     {
       name: 'YouTube',
+      nameWording: EMBED_YOUTUBE_SLASH_NAME,
       description: 'Embed a YouTube video.',
+      descriptionWording: EMBED_YOUTUBE_SLASH_DESCRIPTION,
       icon: YoutubeDuotoneIcon(),
       tooltip: {
         figure: YoutubeVideoTooltip,
         caption: 'YouTube Video',
+        captionWording: EMBED_YOUTUBE_SLASH_CAPTION,
       },
       group: '4_Content & Media@6',
       when: ({ model }) =>

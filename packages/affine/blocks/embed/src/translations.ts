@@ -151,6 +151,67 @@ export const EMBED_IFRAME_NO_LINK_MESSAGE: ChromeWording = [
   'Please set a link to the block',
 ];
 
+/* ── The "/" menu items of the four service embeds (#804) ─────────────────
+ *
+ * Declared the way the callout's item is: each item keeps its English `name`
+ * as the search key and resolves these for display. A caption that only
+ * repeats the name aliases the name's wording.
+ */
+
+export const EMBED_FIGMA_SLASH_NAME: ChromeWording = [
+  'com.labre.embed.figma.slash.name',
+  'Figma',
+];
+
+export const EMBED_FIGMA_SLASH_DESCRIPTION: ChromeWording = [
+  'com.labre.embed.figma.slash.description',
+  'Embed a Figma document.',
+];
+
+export const EMBED_FIGMA_SLASH_CAPTION = EMBED_FIGMA_SLASH_NAME;
+
+export const EMBED_GITHUB_SLASH_NAME: ChromeWording = [
+  'com.labre.embed.github.slash.name',
+  'GitHub',
+];
+
+export const EMBED_GITHUB_SLASH_DESCRIPTION: ChromeWording = [
+  'com.labre.embed.github.slash.description',
+  'Link to a GitHub repository.',
+];
+
+export const EMBED_GITHUB_SLASH_CAPTION: ChromeWording = [
+  'com.labre.embed.github.slash.caption',
+  'GitHub Repo',
+];
+
+export const EMBED_LOOM_SLASH_NAME: ChromeWording = [
+  'com.labre.embed.loom.slash.name',
+  'Loom',
+];
+
+export const EMBED_LOOM_SLASH_DESCRIPTION: ChromeWording = [
+  'com.labre.embed.loom.slash.description',
+  'Embed a Loom video.',
+];
+
+export const EMBED_LOOM_SLASH_CAPTION = EMBED_LOOM_SLASH_NAME;
+
+export const EMBED_YOUTUBE_SLASH_NAME: ChromeWording = [
+  'com.labre.embed.youtube.slash.name',
+  'YouTube',
+];
+
+export const EMBED_YOUTUBE_SLASH_DESCRIPTION: ChromeWording = [
+  'com.labre.embed.youtube.slash.description',
+  'Embed a YouTube video.',
+];
+
+export const EMBED_YOUTUBE_SLASH_CAPTION: ChromeWording = [
+  'com.labre.embed.youtube.slash.caption',
+  'YouTube Video',
+];
+
 /**
  * This package's contribution to the translation-key manifest, listed in
  * `PACKAGE_WORDINGS` under source `chrome`
@@ -180,4 +241,14 @@ export const EMBED_WORDINGS: readonly ChromeWording[] = [
   EMBED_IFRAME_LINK_POPUP_PLACEHOLDER,
   EMBED_IFRAME_TOOLBAR_ORIGINAL,
   EMBED_IFRAME_NO_LINK_MESSAGE,
+  EMBED_FIGMA_SLASH_NAME,
+  EMBED_FIGMA_SLASH_DESCRIPTION,
+  EMBED_GITHUB_SLASH_NAME,
+  EMBED_GITHUB_SLASH_DESCRIPTION,
+  EMBED_GITHUB_SLASH_CAPTION,
+  EMBED_LOOM_SLASH_NAME,
+  EMBED_LOOM_SLASH_DESCRIPTION,
+  EMBED_YOUTUBE_SLASH_NAME,
+  EMBED_YOUTUBE_SLASH_DESCRIPTION,
+  EMBED_YOUTUBE_SLASH_CAPTION,
 ];

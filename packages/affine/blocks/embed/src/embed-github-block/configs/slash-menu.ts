@@ -4,17 +4,25 @@ import type { SlashMenuConfig } from '@labre/affine-widget-slash-menu';
 import { GithubDuotoneIcon } from '@blocksuite/icons/lit';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 
+import {
+  EMBED_GITHUB_SLASH_CAPTION,
+  EMBED_GITHUB_SLASH_DESCRIPTION,
+  EMBED_GITHUB_SLASH_NAME,
+} from '../../translations';
 import { GithubRepoTooltip } from './tooltips';
 
 export const embedGithubSlashMenuConfig: SlashMenuConfig = {
   items: [
     {
       name: 'GitHub',
+      nameWording: EMBED_GITHUB_SLASH_NAME,
       description: 'Link to a GitHub repository.',
+      descriptionWording: EMBED_GITHUB_SLASH_DESCRIPTION,
       icon: GithubDuotoneIcon(),
       tooltip: {
         figure: GithubRepoTooltip,
         caption: 'GitHub Repo',
+        captionWording: EMBED_GITHUB_SLASH_CAPTION,
       },
       group: '4_Content & Media@7',
       when: ({ model }) =>
