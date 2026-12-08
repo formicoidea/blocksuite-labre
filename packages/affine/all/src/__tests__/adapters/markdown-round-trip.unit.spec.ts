@@ -8,6 +8,8 @@
  *   as a callout through a parser that resolves the escape; GFM / Obsidian
  *   readers, and an agent rewriting what `readDocMarkdown` showed it, see a
  *   quote with the text `[!💡]`;
+ * - #809: a callout whose emoji is several code points (⚠️, 👩‍💻) exported
+ *   fine but read back as a quote, the marker accepting one code point;
  * - #521: a standalone image (mdast wraps it in a paragraph) imported with an
  *   empty `affine:paragraph` above the image block;
  * - the same empty paragraph above an image written by the workspace
@@ -119,6 +121,23 @@ describe('callout marker (#520)', () => {
       },
     ]);
   });
+
+  test.each(['⚠️', '👩‍💻'])(
+    'a multi-code-point emoji %s survives export then import (#809)',
+    async emoji => {
+      const { file } = await new MarkdownAdapter(
+        createJob(),
+        provider
+      ).fromBlockSnapshot({ snapshot: noteWith(callout(emoji, 'Idea')) });
+      const snapshot = await new MarkdownAdapter(
+        createJob(),
+        provider
+      ).toSliceSnapshot({ file, workspaceId: '', pageId: '' });
+      const [block] = snapshot!.content.flatMap(note => note.children);
+      expect(block.flavour).toBe('affine:callout');
+      expect(block.props.emoji).toBe(emoji);
+    }
+  );
 
   test('a link text starting with `[!` is still escaped', async () => {
     const { file } = await new MarkdownAdapter(
