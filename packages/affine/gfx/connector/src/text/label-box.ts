@@ -48,8 +48,11 @@ export function measuredLabelSize(model: ConnectorElementModel): {
  * written: opening a document writes nothing, a readonly viewer included.
  * The first local gesture that routes the connector records it.
  *
- * ponytail: measures the text on every paint of such a connector; cache by
- * text and style if a board with hundreds of them shows in a profile.
+ * ponytail: until that gesture the label is painted only — `elementBound`,
+ * `includesPoint`, the view's label hit target and the toolbar's text styles
+ * still read the stored box, so it cannot be clicked or styled yet. Have them
+ * read this box if a host reports it. It also measures the text on every
+ * paint; cache by text and style if a board with hundreds shows in a profile.
  */
 export function paintedCentreLabelXYWH(
   model: ConnectorElementModel

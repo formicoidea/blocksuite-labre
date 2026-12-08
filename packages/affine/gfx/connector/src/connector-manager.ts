@@ -1630,6 +1630,10 @@ export class ConnectorPathGenerator extends PathGenerator {
       mayPersist &&
       connector instanceof ConnectorElementModel &&
       connector.labelXYWH === undefined &&
+      // Seeded only where the block below centres it: a hidden label or an
+      // open editor would leave the box at the origin.
+      connector.labelDisplay &&
+      !connector.labelEditing &&
       connector.text?.toString().trim()
     ) {
       const { w, h } = measuredLabelSize(connector);

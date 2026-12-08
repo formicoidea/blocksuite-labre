@@ -5,6 +5,7 @@ import {
   getLineWidth,
   getTextWidth,
   measureTextInDOM,
+  parseTokens,
   type TextDelta,
   wrapText,
   wrapTextDeltas,
@@ -300,9 +301,10 @@ export const MIN_CONTAINED_FONT_SIZE = 8;
  *
  * "Fits" includes the widest word: the wrapper breaks a word longer than the
  * line, so a height test alone accepted « Command / er au / fournisseur » in a
- * 140px BPMN task at 18px (connector bench, 08/12). Shrinking until every word
- * fits a line is what a contained text means; only at the floor size may a
- * word still be broken.
+ * 140px BPMN task at 18px (connector bench, 08/12). Words are the wrapper's own
+ * tokens (`parseTokens`: a hyphen is a break). When the widest one cannot fit
+ * even at the floor size — a run with no space, a URL, CJK — the word test is
+ * dropped and the text breaks as before rather than shrinking to the floor.
  */
 export function effectiveShapeFontSize(
   model: ShapeElementModel | LocalShapeElementModel
@@ -317,22 +319,27 @@ export function effectiveShapeFontSize(
   const availableW = model.w - horiPadding * 2;
   const availableH = model.h - verticalPadding * 2;
 
+  const fontAt = (fontSize: number) =>
+    getFontString({
+      fontStyle: model.fontStyle,
+      fontWeight: model.fontWeight,
+      fontSize,
+      fontFamily: model.fontFamily,
+    });
   const words = text
     .toString()
     .split('\n')
-    .flatMap(line => line.split(' '))
+    .flatMap(parseTokens)
     .filter(Boolean);
+  const wordsFit = (font: string) =>
+    words.every(word => getTextWidth(word, font) <= availableW);
+  const keepWords = wordsFit(fontAt(MIN_CONTAINED_FONT_SIZE));
 
   // Linear scan from the configured size down: shape text is short, so the
   // handful of measure passes is cheap and keeps the logic obvious.
   for (let size = model.fontSize; size > MIN_CONTAINED_FONT_SIZE; size--) {
-    const font = getFontString({
-      fontStyle: model.fontStyle,
-      fontWeight: model.fontWeight,
-      fontSize: size,
-      fontFamily: model.fontFamily,
-    });
-    if (words.some(word => getTextWidth(word, font) > availableW)) continue;
+    const font = fontAt(size);
+    if (keepWords && !wordsFit(font)) continue;
     const lines = deltaInsertsToChunks(wrapTextDeltas(text, font, availableW));
     const lineHeight = getLineHeight(model.fontFamily, size, model.fontWeight);
     if (lineHeight * lines.length <= availableH) {

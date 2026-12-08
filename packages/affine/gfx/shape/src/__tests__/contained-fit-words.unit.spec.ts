@@ -8,7 +8,9 @@
  *
  * What it would have caught:
  * - a contained font size at which a word is wider than the text area;
- * - a shrink applied to a text whose words already fit.
+ * - a shrink applied to a text whose words already fit;
+ * - words split otherwise than the wrapper splits them (a hyphen breaks);
+ * - a run that fits no line even at the floor shrunk to the floor for nothing.
  *
  * @vitest-environment happy-dom
  */
@@ -80,6 +82,22 @@ describe('a contained shape text', () => {
     expect('Commander'.length * size * CHAR_EM).toBeLessThanOrEqual(
       textWidth(task)
     );
+  });
+
+  test('breaks a hyphenated word at its hyphen, as the wrapper does', () => {
+    // « Order-to-fulfil » is one run of 16 characters but the wrapper's
+    // tokens are « Order- », « to- », « fulfil »: they fit at 18px.
+    expect(effectiveShapeFontSize(buildTask('Order-to-fulfil'))).toBe(
+      FONT_SIZE
+    );
+  });
+
+  test('does not shrink a run that fits no line even at the floor', () => {
+    // A URL or a CJK run: shrinking to the floor would not keep it whole, so
+    // it breaks as before, at the configured size.
+    expect(
+      effectiveShapeFontSize(buildTask('https://example.com/a/very/long/path'))
+    ).toBe(FONT_SIZE);
   });
 
   test('keeps its size when every word already fits', () => {

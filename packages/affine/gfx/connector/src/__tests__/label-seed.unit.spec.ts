@@ -107,6 +107,14 @@ describe('a centre label stored without its box', () => {
     expect(connector.labelXYWH).toBeUndefined();
   });
 
+  test('is not seeded while the label is hidden', () => {
+    const connector = buildConnector('Oui');
+    connector.labelDisplay = false;
+    ConnectorPathGenerator.updatePath(connector, null);
+    expect(connector.labelXYWH).toBeUndefined();
+    expect(paintedCentreLabelXYWH(connector)).toBeNull();
+  });
+
   test('is not created for an empty or absent text', () => {
     const blank = buildConnector('  ');
     const none = buildConnector(undefined);
