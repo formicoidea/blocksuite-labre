@@ -43,6 +43,8 @@ import type {
 import { effect } from '@preact/signals-core';
 import last from 'lodash-es/last';
 
+import { measuredLabelSize } from './text/label-box.js';
+
 export type Connectable = Exclude<
   GfxModel,
   ConnectorElementModel | BrushElementModel | GroupElementModel
@@ -1616,12 +1618,28 @@ export class ConnectorPathGenerator extends PathGenerator {
     connector.xywh = bound.serialize();
     connector.path = relativePoints;
 
+    const mayPersist =
+      (options?.persistLabelXYWH ?? true) &&
+      !(connector as ConnectorElementModel).surface?.store?.readonly;
+
+    // A centre text written without its box (an importer, a toolbox) paints
+    // nothing: `hasLabel()` needs `labelXYWH`. Seed the box the editor would
+    // have measured, on the authoring peer only — opening a document routes
+    // with `persistLabelXYWH: false` and writes nothing (`text/label-box.ts`).
+    if (
+      mayPersist &&
+      connector instanceof ConnectorElementModel &&
+      connector.labelXYWH === undefined &&
+      connector.text?.toString().trim()
+    ) {
+      const { w, h } = measuredLabelSize(connector);
+      connector.labelXYWH = [0, 0, w, h];
+    }
+
     // Updates Connector's Label position — a PERSISTED write, unlike
     // everything above it.
     if (isConnectorWithLabel(connector)) {
       const model = connector as ConnectorElementModel;
-      const mayPersist =
-        (options?.persistLabelXYWH ?? true) && !model.surface?.store?.readonly;
       if (mayPersist) {
         const [cx, cy] = model.getPointByOffsetDistance(
           model.labelOffset.distance

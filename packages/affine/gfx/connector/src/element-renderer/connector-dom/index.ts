@@ -8,7 +8,7 @@ import {
 } from '@labre/affine-model';
 import { PointLocation, SVGPathBuilder } from '@labre/global/gfx';
 
-import { isConnectorWithLabel } from '../../connector-manager.js';
+import { paintedCentreLabelXYWH } from '../../text/label-box.js';
 import { DEFAULT_ARROW_SIZE, HOLLOW_HEAD_FILL } from '../utils.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -275,9 +275,8 @@ function getOrCreateLabelElement(
  */
 function labelContent(model: ConnectorElementModel, slot: LabelSlot) {
   if (slot === 'center') {
-    return isConnectorWithLabel(model) && model.labelXYWH
-      ? { text: model.text?.toString() ?? '', xywh: model.labelXYWH }
-      : null;
+    const xywh = paintedCentreLabelXYWH(model);
+    return xywh ? { text: model.text?.toString() ?? '', xywh } : null;
   }
 
   const xywh = model.endLabelXYWH(slot);

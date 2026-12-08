@@ -28,9 +28,11 @@ import { property, query } from 'lit/decorators.js';
 import * as Y from 'yjs';
 
 import { CONNECTOR_ADD_TEXT } from '../translations.js';
+import {
+  LABEL_HORIZONTAL_PADDING,
+  LABEL_VERTICAL_PADDING,
+} from './label-box.js';
 
-const HORIZONTAL_PADDING = 2;
-const VERTICAL_PADDING = 2;
 const BORDER_WIDTH = 1;
 
 /** The box a label is seeded with, before the first character is typed. */
@@ -271,7 +273,7 @@ export class EdgelessConnectorLabelEditor extends WithDisposable(
       top: 0;
       transform-origin: center;
       z-index: 10;
-      padding: ${VERTICAL_PADDING}px ${HORIZONTAL_PADDING}px;
+      padding: ${LABEL_VERTICAL_PADDING}px ${LABEL_HORIZONTAL_PADDING}px;
       border: ${BORDER_WIDTH}px solid var(--affine-primary-color);
       background: var(--affine-background-primary-color, #fff);
       border-radius: 2px;
@@ -570,7 +572,7 @@ export class EdgelessConnectorLabelEditor extends WithDisposable(
           textDecorationLine: textDecorationLine(textDecoration),
           lineHeight: `${lineHeight}px`,
           maxWidth: hasMaxWidth
-            ? `${maxWidth + BORDER_WIDTH * 2 + HORIZONTAL_PADDING * 2}px`
+            ? `${maxWidth + BORDER_WIDTH * 2 + LABEL_HORIZONTAL_PADDING * 2}px`
             : 'initial',
           color,
           transform: transformOperation.join(' '),
@@ -584,7 +586,7 @@ export class EdgelessConnectorLabelEditor extends WithDisposable(
                 position: 'absolute',
                 left: 0,
                 top: 0,
-                padding: `${VERTICAL_PADDING}px ${HORIZONTAL_PADDING}px`,
+                padding: `${LABEL_VERTICAL_PADDING}px ${LABEL_HORIZONTAL_PADDING}px`,
               })
             : nothing}
         ></rich-text>
