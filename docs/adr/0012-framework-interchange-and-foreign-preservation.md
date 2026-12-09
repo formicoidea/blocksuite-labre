@@ -1072,6 +1072,13 @@ centres, so import → export → import keeps the sides
 the router drew from them. A message flow ending on a pool is not written by the
 export at all — a separate loss, #829.
 
+_Amendment of 2026-12-09 (#829):_ that loss is closed. A message flow ending on a
+pool is written with the participant's id as its `sourceRef` / `targetRef` and
+its `BPMNEdge`, and its unrendered fallback waypoint at the pool starts from the
+offset anchor the import kept, so import → export → import keeps it
+(`pool-message-flow.unit.spec.ts`). A sequence flow or an association ending
+on a pool is still unwritable.
+
 ### D5 — Quarantine: the four cases where preservation ≠ re-emission
 
 **General form: a carried fragment is quarantined when re-emitting it would
