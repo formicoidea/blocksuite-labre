@@ -97,8 +97,15 @@ export function fakeConnector(
   id: string,
   role: string | undefined,
   ends: { source?: string; target?: string } = {},
-  options: { text?: string; path?: [number, number][] } = {}
+  options: {
+    text?: string;
+    path?: [number, number][];
+    /** Each end's anchor, as the importer pins it (#777). */
+    positions?: { source?: [number, number]; target?: [number, number] };
+  } = {}
 ): ConnectorElementModel {
+  const end = (id: string | undefined, position?: [number, number]) =>
+    id === undefined ? {} : position ? { id, position } : { id };
   const connector = Object.create(ConnectorElementModel.prototype) as Record<
     string,
     unknown
@@ -109,11 +116,11 @@ export function fakeConnector(
     text: { value: options.text, enumerable: true },
     absolutePath: { value: options.path ?? [], enumerable: true },
     source: {
-      value: ends.source === undefined ? {} : { id: ends.source },
+      value: end(ends.source, options.positions?.source),
       enumerable: true,
     },
     target: {
-      value: ends.target === undefined ? {} : { id: ends.target },
+      value: end(ends.target, options.positions?.target),
       enumerable: true,
     },
     interchange: { value: undefined, writable: true, enumerable: true },
@@ -277,11 +284,16 @@ export function boardFromProps(
         const named = end?.id;
         return named === undefined ? undefined : resolve(named);
       };
+      const position = (side: 'source' | 'target') =>
+        (props[side] as { position?: [number, number] } | undefined)?.position;
       const connector = fakeConnector(
         id,
         props.role as string | undefined,
         { source: ends('source'), target: ends('target') },
-        { text: props.text as string | undefined }
+        {
+          text: props.text as string | undefined,
+          positions: { source: position('source'), target: position('target') },
+        }
       );
       carry(connector, props);
       models.push(connector);

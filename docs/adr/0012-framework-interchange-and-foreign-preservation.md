@@ -1038,6 +1038,40 @@ position at all inverts the bullet rather than contradicting it: there is nothin
 to be authoritative, so the importer lays out and says so in the report. It never
 claims a position it invented came from the file.
 
+#### Amendment 2026-12-09 — the bends are lost, the sides are kept (#777)
+
+The **Waypoints** bullet above never shipped: the `.bpmn` reader restores no
+bend at all, whatever the count, and says so (the loss table in
+`gfx/bpmn/src/import.ts`, the `inventedRouting` remark). Labre routes a flow
+between its two ends and re-routes it when they move; a frozen polyline would
+fight that. That is the decision now, and the bullet is superseded by it.
+
+What a re-route does keep is the **side** a flow leaves its source by and enters
+its target by, which is most of a BPMN layout. The reader takes it from the
+first and the last waypoint and stores it as the connector end's `position` (an
+existing prop: no new field, nothing written on load):
+
+- a **flow object** snaps to the midpoint of the side the waypoint lies on —
+  `[0.5, 0]`, `[1, 0.5]`, `[0.5, 1]`, `[0, 0.5]`, exact literals, because only
+  those four get the connector's exit tangent. On a gateway's diamond that is
+  the vertex, on an event's circle the cardinal point;
+- a **pool** keeps the file's offset along the side: a pool is wide, and two
+  message flows meet one side at two places;
+- the side is the axis the waypoint lies furthest out on, in half-extents; an
+  exact corner is broken by the segment the flow runs along (45° goes
+  horizontal);
+- the **centre** `[0.5, 0.5]`, as before, when the waypoint is in the inner half
+  of the shape (Signavio writes the two centres), when the edge has fewer than
+  two waypoints or no DI, when the end was not drawn by the file, and for a
+  centre-only kind (a group).
+
+The export closes the loop: a board never rendered has no `absolutePath`, and its
+fallback waypoints now start and end at those anchors rather than at the two
+centres, so import → export → import keeps the sides
+(`import-flow-sides.unit.spec.ts`). A rendered board already exports the path
+the router drew from them. A message flow ending on a pool is not written by the
+export at all — a separate loss, #829.
+
 ### D5 — Quarantine: the four cases where preservation ≠ re-emission
 
 **General form: a carried fragment is quarantined when re-emitting it would
