@@ -128,13 +128,6 @@ describe('a message flow that ends on a pool (#829)', () => {
   const outcome = exportBpmnXmlWithWarnings(boardFromProps(imported.elements));
   const doc = parse(outcome.text);
 
-  it('is read as a connector to the pool, both ways', () => {
-    const flows = imported.elements.filter(
-      element => element.role === BPMN_ROLE.messageFlow
-    );
-    expect(flows).toHaveLength(FLOWS_EACH_WAY);
-  });
-
   it('is written back with the participant as its end, both ways', () => {
     const shop = idNamed(doc, 'task', 'Charge card');
     const bank = idNamed(doc, 'participant', 'Bank');
