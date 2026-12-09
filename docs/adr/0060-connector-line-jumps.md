@@ -72,12 +72,18 @@ Polylines in, hops out:
 
 - a hop only where two segments CROSS at a point; parallel or overlapping
   segments get none;
-- none within `r` of either end of this path (the arrow head) or of one of its
-  corners (a hop would straddle the corner), nor within `r` of an end of the
-  other connector (a connector that ENDS on this one is a junction);
+- none within `r` of either end of this path or of one of its corners (a
+  hop would straddle the corner); at an end that carries a head (endpoint
+  style other than `None`) the hop starts past the head, whose length is at
+  most `DEFAULT_ARROW_SIZE × strokeWidth / 2`; none within `r` of an end of
+  the other connector (a connector that ENDS on this one is a junction);
+- where the other connector meets this segment at one of its own vertices, a
+  hop only if its neighbouring vertices lie strictly on either side: a shared
+  trunk, a connector that joins and leaves along this one, or one that touches
+  it and turns back does not cross it, and a real crossing at a vertex counts
+  once;
 - crossings closer than `2r` on one segment merge into one wider hop, so two
-  half circles never overlap; a polyline crossing at one of its own vertices
-  counts once;
+  half circles never overlap;
 - `r = max(6, 2 × strokeWidth)`, capped at `7.5 × strokeWidth`, the margin of
   the label clip the renderer draws the stroke inside.
 
@@ -103,7 +109,9 @@ A "Crossings" menu in the connector contextual toolbar, after "Connector
 shape": Flat / Bump / Gap, keys `com.labre.connector.toolbar.crossing.*`. It
 applies to the whole selection, framework typed edges included (same toolbar),
 in one undo step, and writes nothing when the choice is already the current
-one. Read-only stores write nothing.
+one. Read-only stores write nothing. A value this client does not know (one
+appended by a newer client) shows as Flat and is preserved: picking Flat on it
+is a no-op, never a `clearField`.
 
 ## Scope of v1, and what it deliberately leaves out
 

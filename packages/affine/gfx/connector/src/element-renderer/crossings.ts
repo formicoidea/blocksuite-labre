@@ -1,5 +1,7 @@
 import type { IVec } from '@labre/global/gfx';
 
+import { DEFAULT_ARROW_SIZE } from './utils.js';
+
 /**
  * Where a connector in `bump` or `gap` mode hops over the connectors painted
  * below it (ADR 0060). Pure geometry: polylines in, hops out, nothing read
@@ -11,9 +13,14 @@ import type { IVec } from '@labre/global/gfx';
  * - a hop is drawn only where the two strokes actually CROSS: parallel or
  *   overlapping segments meet along a length, not at a point, and get none;
  * - none within `radius` of a corner or an end of this path (a hop would
- *   straddle the corner, or sit on the arrow head);
+ *   straddle the corner), and none over an endpoint head: at an end that
+ *   carries one, the hop starts past the head;
  * - none within `radius` of an end of the other path (a connector that ends
  *   ON this one is a junction, not a crossing);
+ * - where the other path meets this segment at one of its own vertices, a hop
+ *   only if its neighbours lie strictly on either side: a connector that
+ *   shares a trunk with this one, joins and leaves it, or touches it and turns
+ *   back does not cross it;
  * - two hops closer than `2 * radius` on one segment are one wider hop, so
  *   two crossings never draw two overlapping half-circles.
  */
@@ -59,6 +66,19 @@ const PARALLEL_SINE = 1e-6;
 /** A vertex whose turn has a sine under this is collinear, not a corner. */
 const COLLINEAR_SINE = 1e-6;
 
+/**
+ * A segment parameter this close to 0 or 1 is a hit on the other path's
+ * vertex rather than inside its segment.
+ */
+const VERTEX_PARAMETER = 1e-9;
+
+/**
+ * The longest endpoint head along the line, in stroke widths: every head of
+ * `renderEndpoint` fits in `DEFAULT_ARROW_SIZE * strokeWidth / 2` (the
+ * diamond, the longest, reaches 7.07 of them).
+ */
+const HEAD_LENGTH_PER_STROKE = DEFAULT_ARROW_SIZE / 2;
+
 /** A polyline needs two points to have a segment. */
 const MIN_POLYLINE_POINTS = 2;
 
@@ -72,9 +92,14 @@ export function crossingRadius(strokeWidth: number): number {
 
 const sub = (a: IVec, b: IVec): IVec => [a[0] - b[0], a[1] - b[1]];
 const cross = (a: IVec, b: IVec) => a[0] * b[1] - a[1] * b[0];
+const dot = (a: IVec, b: IVec) => a[0] * b[0] + a[1] * b[1];
 const length = (a: IVec) => Math.hypot(a[0], a[1]);
 
-/** The path without repeated points nor vertices that do not turn. */
+/**
+ * The path without repeated points nor vertices that do not turn. A vertex
+ * where the path turns BACK on itself (a zero cross product, a negative dot
+ * product) is a corner, not a straight run.
+ */
 export function simplifyPolyline(points: readonly IVec[]): IVec[] {
   const distinct = points.filter(
     (point, index) =>
@@ -87,6 +112,7 @@ export function simplifyPolyline(points: readonly IVec[]): IVec[] {
     const into = sub(point, distinct[index - 1]);
     const out = sub(distinct[index + 1], point);
     return (
+      dot(into, out) <= 0 ||
       Math.abs(cross(into, out)) > COLLINEAR_SINE * length(into) * length(out)
     );
   });
@@ -149,17 +175,39 @@ interface Other {
 }
 
 /**
+ * Whether the other path, meeting the line `a0 → a1` at its interior vertex
+ * `index`, passes from one side of it to the other there. A neighbour ON the
+ * line (a shared trunk) or both neighbours on one side (a touch) is no
+ * crossing.
+ */
+function crossesAtVertex(
+  points: readonly IVec[],
+  index: number,
+  ax: number,
+  ay: number,
+  dax: number,
+  day: number
+): boolean {
+  const side = ([x, y]: IVec) => dax * (y - ay) - day * (x - ax);
+  return side(points[index - 1]) * side(points[index + 1]) < 0;
+}
+
+/**
  * The distances along `a0 → a1` where it CROSSES a segment of `others`,
- * the skip rules applied: no crossing within `radius` of either end of this
- * segment (an end of the path, or a corner), nor of an end of the other
- * polyline (a junction). Parallel segments — overlapping included — meet
- * along a length, not at a point, and are skipped.
+ * the skip rules applied: no crossing within `startSkip` / `endSkip` of
+ * either end of this segment (a corner, an end of the path, its head), nor
+ * within `radius` of an end of the other polyline (a junction). Parallel
+ * segments — overlapping included — meet along a length, not at a point, and
+ * are skipped; a hit on a vertex of the other polyline counts once, and only
+ * when it passes through (`crossesAtVertex`).
  */
 function crossingsAlong(
   a0: IVec,
   a1: IVec,
   others: readonly Other[],
-  radius: number
+  radius: number,
+  startSkip: number,
+  endSkip: number
 ): number[] {
   const [ax, ay] = a0;
   const dax = a1[0] - ax;
@@ -187,8 +235,17 @@ function crossingsAlong(
       if (t < 0 || t > 1) continue;
       const u = (ox * day - oy * dax) / denominator;
       if (u < 0 || u > 1) continue;
+      // A vertex is the end of one segment and the start of the next: judged
+      // once, from the segment it starts (an end vertex is a junction).
+      if (u >= 1 - VERTEX_PARAMETER) continue;
+      if (
+        u <= VERTEX_PARAMETER &&
+        (j === 0 || !crossesAtVertex(points, j, ax, ay, dax, day))
+      ) {
+        continue;
+      }
       const along = t * la;
-      if (along < radius || along > la - radius) continue;
+      if (along < startSkip || along > la - endSkip) continue;
       const px = ax + t * dax;
       const py = ay + t * day;
       if (Math.hypot(px - fx, py - fy) < radius) continue;
@@ -213,6 +270,14 @@ function mergeIntoHops(alongs: number[], radius: number): CrossingHop[] {
   return hops;
 }
 
+/** Which ends of the path carry an endpoint head (`PointStyle` not `None`). */
+export interface CrossingHeads {
+  front: boolean;
+  rear: boolean;
+}
+
+const NO_HEADS: CrossingHeads = { front: false, rear: false };
+
 /**
  * The hops of `path` over every polyline of `below`, or `null` when there is
  * none — the renderer then draws the plain polyline, exactly as a flat
@@ -220,12 +285,14 @@ function mergeIntoHops(alongs: number[], radius: number): CrossingHop[] {
  *
  * `path` and `below` must be in the same coordinate frame; nothing else is
  * assumed about them. A hop is a distance along a segment, so the plan holds
- * in any frame the points are later moved to.
+ * in any frame the points are later moved to. `heads` says which ends of
+ * `path` (front = its first point) carry an endpoint head a hop must clear.
  */
 export function planCrossings(
   path: readonly IVec[],
   below: readonly (readonly IVec[])[],
-  strokeWidth: number
+  strokeWidth: number,
+  heads: CrossingHeads = NO_HEADS
 ): CrossingPlan | null {
   const points = simplifyPolyline(path);
   if (points.length < MIN_POLYLINE_POINTS || below.length === 0) return null;
@@ -238,13 +305,25 @@ export function planCrossings(
     .filter(other => boxesMeet(ownBox, other.box));
   if (others.length === 0) return null;
 
+  // A hop is centred on its crossing, so it clears a head when its centre
+  // sits one radius past it.
+  const headSkip = radius + HEAD_LENGTH_PER_STROKE * strokeWidth;
+  const last = points.length - 2;
+
   // A merged hop can grow past a corner only if two crossings sit within
   // `radius` of it, and those were dropped: every hop stays in its segment.
   const hops = points
     .slice(0, -1)
     .map((start, index) =>
       mergeIntoHops(
-        crossingsAlong(start, points[index + 1], others, radius),
+        crossingsAlong(
+          start,
+          points[index + 1],
+          others,
+          radius,
+          index === 0 && heads.front ? headSkip : radius,
+          index === last && heads.rear ? headSkip : radius
+        ),
         radius
       )
     );

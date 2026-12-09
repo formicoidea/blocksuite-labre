@@ -16,6 +16,7 @@ import {
   type ConnectorCrossing,
   ConnectorElementModel,
   ConnectorMode,
+  PointStyle,
 } from '@labre/affine-model';
 import { Bound, type IVec } from '@labre/global/gfx';
 import { Subject } from 'rxjs';
@@ -29,6 +30,13 @@ import {
 const FRAME_BUDGET_MS = 16;
 const SAMPLES = 10;
 
+/** The fake grid's cell size: coarse buckets, as the real `GridManager` keeps. */
+const GRID_CELL = 100;
+
+/** A cell's key; the fake canvases stay well inside ±1e5 cells. */
+const cellKey = (cx: number, cy: number) => cx * 1e5 + cy;
+const cellOf = (coordinate: number) => Math.floor(coordinate / GRID_CELL);
+
 interface FakeOptions {
   /** Absolute polyline. */
   path: IVec[];
@@ -36,6 +44,8 @@ interface FakeOptions {
   mode?: ConnectorMode;
   rough?: boolean;
   hidden?: boolean;
+  frontEndpointStyle?: PointStyle;
+  rearEndpointStyle?: PointStyle;
 }
 
 /**
@@ -48,27 +58,28 @@ function fakeConnector(options: FakeOptions): ConnectorElementModel {
   const x = Math.min(...xs);
   const y = Math.min(...ys);
   const bound = new Bound(x, y, Math.max(...xs) - x, Math.max(...ys) - y);
-  const model = Object.create(ConnectorElementModel.prototype);
-  const props: Record<string, unknown> = {
+  const props = {
     crossing: options.crossing,
     mode: options.mode ?? ConnectorMode.Orthogonal,
     rough: options.rough,
     hidden: options.hidden ?? false,
     display: true,
     strokeWidth: 2,
+    // Headless by default: the head rule is pinned in `crossings.unit.spec.ts`.
+    frontEndpointStyle: options.frontEndpointStyle ?? PointStyle.None,
+    rearEndpointStyle: options.rearEndpointStyle ?? PointStyle.None,
     absolutePath: options.path,
     path: options.path.map(([px, py]) => [px - x, py - y]),
     deserializedXYWH: [x, y, bound.w, bound.h],
     elementBound: bound,
   };
-  for (const [key, value] of Object.entries(props)) {
-    Object.defineProperty(model, key, { value, writable: true });
-  }
-  return model as ConnectorElementModel;
+  // Own data properties shadow the prototype's field accessors; a plain
+  // literal keeps them fast to read, as a real model's are.
+  return Object.setPrototypeOf(props, ConnectorElementModel.prototype);
 }
 
 /**
- * The slice of `CanvasRenderer` the planner reads: the grid (a bounds scan
+ * The slice of `CanvasRenderer` the planner reads: the grid (a bucket index
  * stands in for it), the paint order (`elements` in the order given, bottom
  * first), and this viewer's visibility.
  */
@@ -78,25 +89,45 @@ function fakeRenderer(
 ) {
   const layerUpdated = new Subject<void>();
   const layers = [{ elements }];
+  // Bucketed like the real grid, so the budget measures the planner and not
+  // a scan of every connector per search. Each connector sits in the cell of
+  // its top-left corner; a search widens its cells by the largest connector.
+  const buckets = new Map<number, ConnectorElementModel[]>();
+  let widest = 0;
+  let tallest = 0;
+  for (const model of elements) {
+    const { x, y, w, h } = model.elementBound;
+    widest = Math.max(widest, w);
+    tallest = Math.max(tallest, h);
+    const key = cellKey(cellOf(x), cellOf(y));
+    buckets.set(key, [...(buckets.get(key) ?? []), model]);
+  }
   const renderer = {
     layerManager: { layers, slots: { layerUpdated } },
     grid: {
-      // A plain bounds scan: the real grid answers from its cells, and
-      // what it costs is not this spec's budget.
       search: (
         { x, y, w, h }: Bound,
         options: { filter: [(model: unknown) => boolean] }
-      ) =>
-        layers[0].elements.filter(model => {
-          const b = model.elementBound;
-          return (
-            b.x <= x + w &&
-            x <= b.x + b.w &&
-            b.y <= y + h &&
-            y <= b.y + b.h &&
-            options.filter[0](model)
-          );
-        }),
+      ) => {
+        const found: ConnectorElementModel[] = [];
+        for (let cx = cellOf(x - widest); cx <= cellOf(x + w); cx++) {
+          for (let cy = cellOf(y - tallest); cy <= cellOf(y + h); cy++) {
+            for (const model of buckets.get(cellKey(cx, cy)) ?? []) {
+              const b = model.elementBound;
+              if (
+                b.x <= x + w &&
+                x <= b.x + b.w &&
+                b.y <= y + h &&
+                y <= b.y + b.h &&
+                options.filter[0](model)
+              ) {
+                found.push(model);
+              }
+            }
+          }
+        }
+        return found;
+      },
     },
     std: {
       get: () => ({

@@ -5,6 +5,7 @@ import {
   ConnectorElementModel,
   ConnectorMode,
   type LocalConnectorElementModel,
+  PointStyle,
 } from '@labre/affine-model';
 import type { IVec } from '@labre/global/gfx';
 import {
@@ -115,14 +116,14 @@ export function crossingPlanOf(
   if (own === undefined) return null;
 
   const { localVisibility } = renderer.std.get(GfxControllerIdentifier);
-  const below = renderer.grid
-    .search(connector.elementBound, {
-      filter: [candidate => candidate instanceof ConnectorElementModel],
-    })
+  // The search's filter already kept connectors alone.
+  const candidates = renderer.grid.search(connector.elementBound, {
+    filter: [candidate => candidate instanceof ConnectorElementModel],
+  }) as ConnectorElementModel[];
+  const below = candidates
     // The rank before the field reads: about half the candidates are above.
     .filter(
-      (other): other is ConnectorElementModel =>
-        other instanceof ConnectorElementModel &&
+      other =>
         (ranks.get(other) ?? Infinity) < own &&
         other.mode !== ConnectorMode.Curve &&
         isPainted(other, localVisibility)
@@ -134,7 +135,11 @@ export function crossingPlanOf(
   const plan = planCrossings(
     connector.absolutePath,
     below,
-    connector.strokeWidth
+    connector.strokeWidth,
+    {
+      front: connector.frontEndpointStyle !== PointStyle.None,
+      rear: connector.rearEndpointStyle !== PointStyle.None,
+    }
   );
   if (!plan) return null;
   const [x, y] = connector.deserializedXYWH;

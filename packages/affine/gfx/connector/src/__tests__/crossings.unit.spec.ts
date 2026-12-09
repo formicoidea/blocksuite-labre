@@ -90,6 +90,33 @@ describe('planCrossings', () => {
     ).toBeNull();
   });
 
+  test('at an end with a head, the hop starts past the head', () => {
+    // DEFAULT_ARROW_SIZE * strokeWidth / 2: every head fits in it.
+    const head = 7.5 * STROKE;
+    const nearRear = verticalAt(400 - R - head / 2);
+    const clear = verticalAt(400 - R - head - 1);
+
+    expect(hopCount(planCrossings(HORIZONTAL, [nearRear], STROKE))).toBe(1);
+    expect(
+      planCrossings(HORIZONTAL, [nearRear], STROKE, {
+        front: false,
+        rear: true,
+      })
+    ).toBeNull();
+    expect(
+      hopCount(
+        planCrossings(HORIZONTAL, [clear], STROKE, { front: false, rear: true })
+      )
+    ).toBe(1);
+    // The front head guards the first point the same way.
+    expect(
+      planCrossings(HORIZONTAL, [verticalAt(R + head / 2)], STROKE, {
+        front: true,
+        rear: false,
+      })
+    ).toBeNull();
+  });
+
   test('no hop where the other connector ends on this one: a junction', () => {
     const endingHere: IVec[] = [
       [200, 0],
@@ -151,6 +178,36 @@ describe('planCrossings', () => {
     expect(hopCount(planCrossings(HORIZONTAL, [cornerOnPath], STROKE))).toBe(1);
   });
 
+  test('trunk: a connector running along this one, then turning away, is not crossed', () => {
+    // Leaves the same port, shares the line up to x = 200, then turns down.
+    const trunk: IVec[] = [
+      [0, 100],
+      [200, 100],
+      [200, 300],
+    ];
+    expect(planCrossings(HORIZONTAL, [trunk], STROKE)).toBeNull();
+  });
+
+  test('diverge: a connector joining this one and leaving it on the far side is not crossed', () => {
+    // Joins at x = 100 from above, runs along, leaves at x = 300 downward.
+    const joinsAndLeaves: IVec[] = [
+      [100, 0],
+      [100, 100],
+      [300, 100],
+      [300, 200],
+    ];
+    expect(planCrossings(HORIZONTAL, [joinsAndLeaves], STROKE)).toBeNull();
+  });
+
+  test('touch-and-return: a V that touches this line and goes back is not crossed', () => {
+    const touches: IVec[] = [
+      [100, 0],
+      [200, 100],
+      [300, 0],
+    ];
+    expect(planCrossings(HORIZONTAL, [touches], STROKE)).toBeNull();
+  });
+
   test('an orthogonal route crossing a grid: one hop per crossing', () => {
     // A Z route (three segments) over two verticals and one horizontal.
     const route: IVec[] = [
@@ -189,6 +246,20 @@ describe('planCrossings', () => {
       [0, 0],
       [200, 0],
       [200, 100],
+    ]);
+  });
+
+  test('a vertex where the path turns back on itself stays a corner', () => {
+    expect(
+      simplifyPolyline([
+        [0, 0],
+        [200, 0],
+        [100, 0],
+      ])
+    ).toEqual([
+      [0, 0],
+      [200, 0],
+      [100, 0],
     ]);
   });
 });
