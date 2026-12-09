@@ -935,13 +935,19 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     const creationMenu = this.std.getOptional(DatabaseCreationMenuIdentifier);
     const connect =
       !host && creationMenu && !this.store.readonly$.value
-        ? () =>
+        ? (event: MouseEvent) => {
+            const opener = keyboardOpener(event);
+            // As under an unreadable view (#758): a keyboard connection
+            // takes the notice, and its focused button, away.
+            this._focusAfterRepoint = opener !== undefined;
             creationMenu.open({
               std: this.std,
               blockId: this.blockId,
               anchor: this,
               viewId: dataViewLogic.view.id,
-            })
+              opener,
+            });
+          }
         : undefined;
     return html`<div class="${databaseHeaderContainerStyles}">
         <div class="${databaseTitleRowStyles}">
@@ -965,7 +971,11 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
         inner: connect
           ? html`<data-view-component-button
               data-testid="database-source-required-connect"
+              role="button"
+              tabindex="0"
+              aria-haspopup="menu"
               hoverType="border"
+              @keydown="${activateOnEnterOrSpace}"
               .onClick="${connect}"
               .text="${translateKey(this.std, ...DATABASE_CREATION_TITLE)}"
             ></data-view-component-button>`
@@ -1031,7 +1041,10 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       ${canMove
         ? html`<data-view-component-button
             data-testid="database-source-required-move"
+            role="button"
+            tabindex="0"
             hoverType="border"
+            @keydown="${activateOnEnterOrSpace}"
             aria-busy="${moving}"
             .icon="${moving ? LoadingIcon() : undefined}"
             .onClick="${this.moveIntoSource}"
