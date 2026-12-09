@@ -304,6 +304,11 @@ const RAW_KEYDOWN_LISTENERS: readonly {
     why: 'inside a database view, cell or menu that has the focus; no bare letter',
   },
   {
+    file: 'packages/affine/database/block/src/database-block.ts',
+    letters: [],
+    why: "Enter / Space on the host's own button under an unreadable view, which has the focus (activateOnEnterOrSpace, #758)",
+  },
+  {
     file: 'packages/affine/database/block/src/detail-panel/block-renderer.ts',
     letters: [],
     why: 'inside a database view, cell or menu that has the focus; no bare letter',

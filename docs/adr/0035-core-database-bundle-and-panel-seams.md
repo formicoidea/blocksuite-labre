@@ -2014,3 +2014,67 @@ whose « What stays » listed deleting rows: a source may now keep them.
 - No stored field, no schema, no new seam. Held by
   `database/engine/src/__tests__/rows-delete-locked.unit.spec.ts` and
   `database/block/src/__tests__/rows-delete-locked.unit.spec.ts`.
+
+### 2026-12-09: the host's actions under an unreadable view (`unreadableViewAction`)
+
+Issue #758, from the Labre host. The Labre product owner decided on 2026-11-25 that a
+view whose source was deleted invites to pick another source or to create one, and on
+2026-12-09 how. Amends "a source not open to the reader's page" (2026-11-20, "no
+button: the gesture is the host's") and "B, a host may require a source" (2026-10-29):
+the host could act only on a missing source under `requireSource`, through the creation
+popover whose "New empty source" creates a new DATABASE, and `'trashed'` offered
+nothing. Not a red zone: nothing stored, no flag, one optional member on an existing
+seam.
+
+- **The seam.** `DataSourcePickerService.unreadableViewAction?(view)`, `view` =
+  `DataSourcePickerViewRef` + `reason` (`'missing'`: the resolver's `null`;
+  `'trashed'`, `'not-open'`, `'unshared'`), answers a
+  `ReadonlySignal<{ hint?, actions } | null>`. Never asked while `'loading'` (a
+  spinner) nor for a reason this build does not know (`'unknown'`). The reason union
+  only widens, and a compile check in `database/block` (`unreadable-view-action.ts`)
+  fails when a resolver reason is appended without a place in it. Asked once per view,
+  source and reason (cached by the block, dropped with its data source),
+  synchronously; a throw reads as `null`.
+- **Actions.** `{ kind: 'pick', label }`: the library lists the host's existing sources
+  on the button (the creation popover's "Link an existing source" list, no creation)
+  and re-points THIS view through `placeView` with gesture `'connect'` and `viewId`,
+  the gesture the popover already sends when it re-points a view; the write is
+  `reconnectDatabaseView`. `{ kind: 'create', label }`: the naming step
+  (`sourceName`), or at once without it, then `createSource` in the BLOCK's database,
+  never `createDatabase`, and `reconnectDatabaseView` on the new source, with no
+  `placeView`. `{ kind: 'run', label, menu?, run(anchor) }`: the host's, as
+  `noViewAction`. Each `pick` or `create` is one undo step; the notice writes nothing.
+- **Product owner's decisions of 2026-12-09.** At most two buttons, in the host's
+  order, drawn alike: no primary variant, the order is the emphasis; a third is
+  ignored (one `console.warn`). No actions for `'unknown'` nor `'loading'`.
+- **Degraded.** `pick` and `create` need the `core-database` bundle (core reaches it
+  through `DatabaseCreationMenuIdentifier`, whose request gains `offer` and `opener`: a
+  registry between library packages, no seams row); `create` needs `createSource`;
+  `pick` needs a source of the block's database in `list()` (of any database with
+  `crossDatabaseViews`, as a view's "Source": a foreign pick would move the block and
+  its other views). An action the library cannot honour is not drawn; `run` always
+  is. `null` keeps the library's state: "Connect a source" for a missing source under
+  `requireSource`, the bare notice otherwise. A non-null answer replaces "Connect a
+  source" even when every action is filtered out (`pick` over an empty list, `create`
+  without `createSource`): no button is drawn then; answer `null` to keep the
+  library's state.
+- **Robustness.** The host is asked once per view, state, source and database, inside
+  `untracked` (a signal read in its body subscribes no render); a signal whose value
+  throws is logged once per key, a throwing `run` once per click. `create` runs once
+  per view while the host answers, and re-reads `store.readonly` before calling it.
+  When a `pick` or `create` opened from the keyboard lands, the focus that fell with
+  the notice goes to the view's "⋯" (`restoreFocus`), only if nobody holds it.
+- **Accessibility.** The status (title and hint) stays the one live region: with
+  buttons it moves to an inner element of the notice's frame and the buttons follow it,
+  outside, as in `data-view-no-view`; the test id stays on the frame. Each button is in
+  the tab order (`role="button"`, `tabindex="0"`, Enter and Space), says
+  `aria-haspopup="menu"` for `pick`, for `create` with a naming step and for a `run`
+  with `menu`, and a menu opened from the keyboard gives the focus back to it. The
+  engine's root entry exports that keyboard contract (`activateOnEnterOrSpace`,
+  `keyboardOpener`, `popupTargetReturningFocus`) for it: the root is what core's
+  umbrella re-exports, so the `core-database` bundle reaches it too.
+- **Never** on a read-only document. Labels and hint arrive translated: no key.
+- Held by `database/block/src/__tests__/unreadable-view-action.unit.spec.ts`,
+  `source-unavailable.unit.spec.ts`,
+  `database/editor/src/__tests__/creation-popover.unit.spec.ts` and
+  `integration-test/…/page/database-unreadable-view-actions.spec.ts`.

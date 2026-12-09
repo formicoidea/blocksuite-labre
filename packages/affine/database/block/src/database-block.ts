@@ -15,7 +15,10 @@ import {
   BlockCommentManager,
   CommentProviderIdentifier,
   type DatabaseAllEvents,
+  type DataSourcePickerDatabase,
   DataSourcePickerProvider,
+  type DataSourcePickerUnreadableViewAction,
+  type DataSourcePickerUnreadableViewActions,
   DocModeProvider,
   type EventTraceFn,
   NotificationProvider,
@@ -31,6 +34,7 @@ import {
 } from '@labre/affine-shared/services';
 import { getDropResult } from '@labre/affine-widget-drag-handle';
 import {
+  activateOnEnterOrSpace,
   createRecordDetail,
   createUniComponentFromWebComponent,
   type DataSourceBase,
@@ -43,6 +47,7 @@ import {
   defineUniComponent,
   ExternalGroupByConfigProvider,
   HostOpensRowsKey,
+  keyboardOpener,
   NewRowMenuOpenerKey,
   NoViewActionKey,
   PageLayoutKey,
@@ -64,7 +69,7 @@ import {
 import { type BlockComponent, BlockSelection } from '@labre/std';
 import { RANGE_SYNC_EXCLUDE_ATTR } from '@labre/std/inline';
 import { Slice } from '@labre/store';
-import { computed, signal } from '@preact/signals-core';
+import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
 import { html, nothing } from 'lit';
 import { keyed } from 'lit/directives/keyed.js';
 
@@ -80,6 +85,7 @@ import {
   databaseHeaderBarStyles,
   databaseHeaderContainerStyles,
   databaseOpsStyles,
+  databaseSourceActionsStyles,
   databaseSourceMissingHintStyles,
   databaseSourceMissingStyles,
   databaseTitleRowStyles,
@@ -99,7 +105,17 @@ import { hostNoViewAction } from './no-view-action.js';
 import { NoteRenderer } from './detail-panel/note-renderer.js';
 import { sourceRequirement } from './linked-view.js';
 import { DatabaseSelection } from './selection.js';
-import { sourceUnavailableNotice } from './source-unavailable.js';
+import {
+  sourceUnavailableNotice,
+  type UnreadableNoticeHost,
+  unreadableNoticeFrame,
+} from './source-unavailable.js';
+import {
+  drawnUnreadableActions,
+  hostUnreadableViewAction,
+  UNREADABLE_VIEW_ACTIONS_MAX,
+  type UnreadableState,
+} from './unreadable-view-action.js';
 import { isStandaloneDatabase } from './standalone-layout.js';
 import {
   databaseOpenRowRequest,
@@ -317,6 +333,8 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     this._dataSource?.dispose();
     this._dataSource = undefined;
     this._dataViewRootLogic = undefined;
+    this._unreadableAnswers.clear();
+    this._unreadableThrew.clear();
     this._sourceVersion++;
     this.requestUpdate();
   }
@@ -670,6 +688,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     const dataSource = this.dataSource;
     if (!(dataSource instanceof HostedDataSourceBase)) return undefined;
     if (!dataSource.sourceMissing$.value) return undefined;
+    const host = this.unreadableHost(dataViewLogic.view.id, 'missing');
     return html`<div class="${databaseHeaderContainerStyles}">
         <div class="${databaseTitleRowStyles}">
           ${this.renderTitle(dataViewLogic)}
@@ -678,17 +697,179 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
           ${this.renderViewBar({ dataViewLogic })}
         </div>
       </div>
-      <div
-        class="${databaseSourceMissingStyles}"
-        data-testid="database-source-missing"
-        role="status"
-      >
-        <div>${translateKey(this.std, ...DATABASE_SOURCE_MISSING)}</div>
-        <div class="${databaseSourceMissingHintStyles}">
-          ${translateKey(this.std, ...DATABASE_SOURCE_MISSING_HINT)}
-        </div>
-      </div>`;
+      ${unreadableNoticeFrame({
+        testId: 'database-source-missing',
+        title: translateKey(this.std, ...DATABASE_SOURCE_MISSING),
+        hint:
+          host?.hint ?? translateKey(this.std, ...DATABASE_SOURCE_MISSING_HINT),
+        actions: host?.actions,
+      })}`;
   };
+
+  /**
+   * The host's answers to `unreadableViewAction` (issue #758), one signal
+   * per view, source and state: asked once when such a view is drawn or
+   * switches source, never on each render. Dropped with the data source.
+   */
+  private readonly _unreadableAnswers = new Map<
+    string,
+    ReadonlySignal<DataSourcePickerUnreadableViewActions | null> | null
+  >();
+
+  /** The actions drawn by the last render, read by the buttons at the click. */
+  private _unreadableDrawn: {
+    viewId: string;
+    actions: DataSourcePickerUnreadableViewAction[];
+  } | null = null;
+
+  /** The host's `list()`, asked once per block for `pick`'s offer. */
+  private _pickerList$:
+    | ReadonlySignal<readonly DataSourcePickerDatabase[]>
+    | undefined;
+
+  private unreadableAnswer(
+    viewId: string,
+    state: UnreadableState
+  ): DataSourcePickerUnreadableViewActions | null {
+    const picker = this.std.getOptional(DataSourcePickerProvider);
+    const view = this.model.props.views.find(view => view.id === viewId) as
+      | { sourceId?: unknown; databaseId?: unknown }
+      | undefined;
+    const key = JSON.stringify([
+      viewId,
+      state,
+      view?.sourceId ?? null,
+      view?.databaseId ?? null,
+    ]);
+    if (!this._unreadableAnswers.has(key)) {
+      this._unreadableAnswers.set(
+        key,
+        hostUnreadableViewAction(picker, this.model, viewId, state)
+      );
+    }
+    try {
+      return this._unreadableAnswers.get(key)?.value ?? null;
+    } catch (error) {
+      // A host signal that throws keeps the library's notice, logged once
+      // per key rather than at every render.
+      if (!this._unreadableThrew.has(key)) {
+        this._unreadableThrew.add(key);
+        console.error(error);
+      }
+      return null;
+    }
+  }
+
+  /** The keys whose host signal threw, already logged. */
+  private readonly _unreadableThrew = new Set<string>();
+
+  /**
+   * A `pick` or `create` opened from the keyboard: its write takes the
+   * notice, and the focused button with it, away later (the host may answer
+   * `placeView` or `createSource` after the menu closed). The next local
+   * write of `views` then asks the renderer to `restoreFocus`, which moves
+   * the focus to the re-pointed view's "⋯" only when it fell to the body.
+   */
+  private _focusAfterRepoint = false;
+
+  /** Whether the library can honour `action` here (issue #758). */
+  private readonly canOfferUnreadable = (
+    action: DataSourcePickerUnreadableViewAction
+  ): boolean => {
+    if (action.kind === 'run') return true;
+    const picker = this.std.getOptional(DataSourcePickerProvider);
+    if (!picker || !this.std.getOptional(DatabaseCreationMenuIdentifier)) {
+      return false;
+    }
+    if (action.kind === 'create') return !!picker.createSource;
+    this._pickerList$ ??= picker.list();
+    // The list `pick` opens: the block's own database, unless a view may
+    // read another one (`crossDatabaseViews`).
+    const home = this.model.props.externalSourceId;
+    return this._pickerList$.value.some(
+      database =>
+        (picker.crossDatabaseViews === true || database.id === home) &&
+        database.sources.length > 0
+    );
+  };
+
+  /** One stable handler per button: `data-view-component-button` binds once. */
+  private readonly unreadableHandlers = Array.from(
+    { length: UNREADABLE_VIEW_ACTIONS_MAX },
+    (_, index) => (event: MouseEvent) => this.runUnreadable(index, event)
+  );
+
+  private runUnreadable(index: number, event: MouseEvent) {
+    const drawn = this._unreadableDrawn;
+    const action = drawn?.actions[index];
+    if (!drawn || !action || this.store.readonly) return;
+    const button = event.currentTarget as HTMLElement;
+    if (action.kind === 'run') {
+      try {
+        action.run(button);
+      } catch (error) {
+        console.error(error);
+      }
+      return;
+    }
+    const opener = keyboardOpener(event);
+    // A mouse click moves no focus (`popupTargetReturningFocus`).
+    this._focusAfterRepoint = opener !== undefined;
+    this.std.getOptional(DatabaseCreationMenuIdentifier)?.open({
+      std: this.std,
+      blockId: this.blockId,
+      anchor: button,
+      viewId: drawn.viewId,
+      offer: action.kind,
+      opener,
+    });
+  }
+
+  /**
+   * The host's hint and buttons under an unreadable view's status (issue
+   * #758, ADR 0035 amendment of 2026-12-09), or `undefined` to keep the
+   * library's notice: no answer, a read-only document, or nothing the
+   * library can honour (`pick` and `create` need the `core-database`
+   * bundle; `create` the host's `createSource`; `pick` a listed database).
+   * At most two buttons, in the host's order, alike.
+   */
+  private unreadableHost(
+    viewId: string,
+    state: UnreadableState
+  ): UnreadableNoticeHost | undefined {
+    this._unreadableDrawn = null;
+    if (this.store.readonly$.value) return undefined;
+    const answer = this.unreadableAnswer(viewId, state);
+    if (!answer) return undefined;
+    const actions = drawnUnreadableActions(answer, this.canOfferUnreadable);
+    this._unreadableDrawn = { viewId, actions };
+    const naming = !!this.std.getOptional(DataSourcePickerProvider)?.sourceName;
+    const opensMenu = (action: DataSourcePickerUnreadableViewAction) =>
+      action.kind === 'pick' ||
+      (action.kind === 'create' && naming) ||
+      (action.kind === 'run' && action.menu === true);
+    return {
+      hint: answer.hint,
+      actions:
+        actions.length === 0
+          ? undefined
+          : html`<div class="${databaseSourceActionsStyles}">
+              ${actions.map(
+                (action, index) =>
+                  html`<data-view-component-button
+                    data-testid="database-source-action-${action.kind}"
+                    role="button"
+                    tabindex="0"
+                    aria-haspopup="${opensMenu(action) ? 'menu' : nothing}"
+                    hoverType="border"
+                    @keydown="${activateOnEnterOrSpace}"
+                    .onClick="${this.unreadableHandlers[index]}"
+                    .text="${action.label}"
+                  ></data-view-component-button>`
+              )}
+            </div>`,
+    };
+  }
 
   /**
    * A view whose source the host knows but the view cannot read now (the
@@ -712,6 +893,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     if (!(dataSource instanceof HostedDataSourceBase)) return undefined;
     const reason = dataSource.sourceUnavailable$.value;
     if (reason === null) return undefined;
+    const host = this.unreadableHost(dataViewLogic.view.id, reason);
     return html`<div class="${databaseHeaderContainerStyles}">
         <div class="${databaseTitleRowStyles}">
           ${this.renderTitle(dataViewLogic)}
@@ -720,7 +902,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
           ${this.renderViewBar({ dataViewLogic })}
         </div>
       </div>
-      ${sourceUnavailableNotice(this.std, reason)}`;
+      ${sourceUnavailableNotice(this.std, reason, host)}`;
   };
 
   /**
@@ -745,9 +927,14 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       return undefined;
     }
     const hosted = this.model.props.externalSourceId !== undefined;
+    // The host's actions replace "Connect a source" (issue #758); a block
+    // with no source is not one of the host's databases and is never asked.
+    const host = hosted
+      ? this.unreadableHost(dataViewLogic.view.id, 'missing')
+      : undefined;
     const creationMenu = this.std.getOptional(DatabaseCreationMenuIdentifier);
     const connect =
-      creationMenu && !this.store.readonly$.value
+      !host && creationMenu && !this.store.readonly$.value
         ? () =>
             creationMenu.open({
               std: this.std,
@@ -768,24 +955,22 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
             </div>`
           : nothing}
       </div>
-      <div
-        class="${databaseSourceMissingStyles}"
-        data-testid="database-source-required"
-        role="status"
-      >
-        <div>${translateKey(this.std, ...DATABASE_SOURCE_REQUIRED)}</div>
-        <div class="${databaseSourceMissingHintStyles}">
-          ${translateKey(this.std, ...DATABASE_SOURCE_REQUIRED_HINT)}
-        </div>
-        ${connect
+      ${unreadableNoticeFrame({
+        testId: 'database-source-required',
+        title: translateKey(this.std, ...DATABASE_SOURCE_REQUIRED),
+        hint:
+          host?.hint ??
+          translateKey(this.std, ...DATABASE_SOURCE_REQUIRED_HINT),
+        actions: host?.actions,
+        inner: connect
           ? html`<data-view-component-button
               data-testid="database-source-required-connect"
               hoverType="border"
               .onClick="${connect}"
               .text="${translateKey(this.std, ...DATABASE_CREATION_TITLE)}"
             ></data-view-component-button>`
-          : nothing}
-      </div>`;
+          : undefined,
+      })}`;
   };
 
   /**
@@ -881,6 +1066,19 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
         this.querySelector('affine-data-view-renderer')
       )
     );
+    // A keyboard `pick` / `create` under an unreadable view (#758): the
+    // re-point is a local write of `views`; once it lands, the focus that
+    // fell with the notice's button goes to the view's "⋯".
+    this.disposables.add(
+      this.model.store.slots.blockUpdated.subscribe(event => {
+        if (!this._focusAfterRepoint || !event.isLocal) return;
+        if (event.type !== 'update' || event.id !== this.model.id) return;
+        if (event.props.key !== 'views') return;
+        this._focusAfterRepoint = false;
+        const renderer = this.querySelector('affine-data-view-renderer');
+        renderer?.restoreFocus().catch(console.error);
+      })
+    );
 
     // Rebuild the source whenever the block is re-pointed at (or detached from)
     // an external collection. The first (synchronous) emission is skipped: the
@@ -898,6 +1096,8 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     this._dataSource?.dispose();
     this._dataSource = undefined;
     this._dataViewRootLogic = undefined;
+    this._unreadableAnswers.clear();
+    this._unreadableThrew.clear();
     super.disconnectedCallback();
   }
 

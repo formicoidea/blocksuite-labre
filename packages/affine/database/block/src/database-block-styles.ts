@@ -118,3 +118,18 @@ export const databaseSourceMissingStyles = css({
 export const databaseSourceMissingHintStyles = css({
   color: 'var(--affine-text-secondary-color)',
 });
+
+// With the host's actions (issue #758) the status is the title and the hint
+// alone, so the buttons are not announced with it; it keeps the column.
+export const databaseSourceStatusStyles = css({
+  display: 'flex',
+  flexDirection: 'column',
+  gap: '4px',
+});
+
+export const databaseSourceActionsStyles = css({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '8px',
+  marginTop: '4px',
+});
