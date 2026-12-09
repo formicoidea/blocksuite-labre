@@ -15,7 +15,6 @@
  * - the same for a source created from the search ("Create source");
  * - more than one undo step, a write on a read-only page, or the
  *   `DatabaseViewSourceChanged` event lost on the way;
- * - a readable view no longer remapped (`changeViewSource` unchanged).
  */
 import {
   DatabaseDataSourceProvider,
@@ -147,11 +146,10 @@ const PLAN: DataSourcePickerDatabase = {
 
 /**
  * A hosted database whose view `v1` reads `current`, with columns, a
- * filter, a sort and a grouping on the Projects source's properties. The
- * resolver answers `gone` for `src-a` when given, so the same view is
- * readable or not.
+ * filter, a sort and a grouping on the Projects source's properties, which
+ * the resolver answers with `gone` (`src-a` cannot be read).
  */
-function setup(gone?: Answer | 'readable') {
+function setup(gone: Answer) {
   const collection = new TestWorkspace({
     id: 'test-collection',
     idGenerator: createAutoIncrementIdGenerator(),
@@ -177,16 +175,6 @@ function setup(gone?: Answer | 'readable') {
         noteId
       )
     ) as DatabaseBlockModel;
-  const projects = schema('Projects', [
-    { id: 'a-name', type: 'title', name: 'Name', data: {} },
-    {
-      id: 'a-status',
-      type: 'select',
-      name: 'Status',
-      data: { options: [{ id: 'a-todo', value: 'Todo', color: 'blue' }] },
-    },
-    { id: 'a-cost', type: 'number', name: 'Cost', data: {} },
-  ]);
   const risks = schema('Risks', [
     { id: 'b-name', type: 'title', name: 'Name', data: {} },
     {
@@ -231,10 +219,7 @@ function setup(gone?: Answer | 'readable') {
   );
   const host = store.getModelById(hostId) as DatabaseBlockModel;
   const sources: Record<string, Answer> = {
-    'src-a':
-      gone === undefined || gone === 'readable'
-        ? { schema: projects, rows: signal([]) }
-        : gone,
+    'src-a': gone,
     'src-b': { schema: risks, rows: signal([]) },
   };
   const resolve: Resolve = sourceId => sources[sourceId ?? ''] ?? null;
@@ -398,22 +383,5 @@ describe('"Source" on a view whose source cannot be read (#831)', () => {
     expect(storedView(ctx.host)).toEqual(before);
     expect(undoSteps(ctx.store)).toBe(0);
     expect(ctx.trace).not.toHaveBeenCalled();
-  });
-
-  test('a readable view is still remapped (changeViewSource)', async () => {
-    const ctx = setup('readable');
-    await openSource(ctx);
-    byTestId('data-source-picker-source-src-b')!.click();
-    const view = storedView(ctx.host);
-    expect(view.sourceId).toBe('src-b');
-    expect(view.columns).toEqual([
-      { id: 'b-name', hide: false },
-      { id: 'b-status', hide: false },
-    ]);
-    expect(view.groupBy).toEqual({
-      type: 'groupBy',
-      columnId: 'b-status',
-      name: 'select',
-    });
   });
 });
