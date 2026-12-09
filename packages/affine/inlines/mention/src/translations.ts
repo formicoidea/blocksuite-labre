@@ -17,6 +17,11 @@ export const MENTION_LOADING: ChromeWording = [
   'com.labre.mention.loading',
   '@loading',
 ];
+/** The popover entry that takes a mention's date away, mode included (ADR 0061). */
+export const MENTION_DATE_REMOVE: ChromeWording = [
+  'com.labre.mention.date-remove',
+  'Remove date',
+];
 /**
  * The fallback name shown when a resolved member's own name is empty — the
  * member's REAL name (`userInfo$.value.name`) is never translated, only this
@@ -32,4 +37,5 @@ export const MENTION_WORDINGS: readonly ChromeWording[] = [
   MENTION_UNKNOWN_MEMBER,
   MENTION_INACTIVE_MEMBER,
   MENTION_LOADING,
+  MENTION_DATE_REMOVE,
 ];

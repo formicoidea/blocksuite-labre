@@ -1,5 +1,7 @@
 import { resolveWording } from '@labre/affine-shared/adapters';
 import { UserProvider } from '@labre/affine-shared/services';
+import type { AffineTextAttributes } from '@labre/affine-shared/types';
+import { isoLocalDay } from '@labre/affine-shared/utils';
 import type { ServiceProvider } from '@labre/global/di';
 
 import {
@@ -14,12 +16,25 @@ import {
  * space its embed stores. `@Name` for a member the host's `UserProvider`
  * resolves, the inactive-member wording for a removed one, the unknown-member
  * wording otherwise — no `UserProvider`, an unknown id, or a member still
- * loading.
+ * loading. A dated mention (ADR 0061) adds its day as ` (YYYY-MM-DD)`: ISO,
+ * so the export carries no wording and reads the same in every language; its
+ * mode is not written.
  *
  * A synchronous read of what the user service already holds: a copy never
  * asks the host to fetch (`revalidateUserInfo` stays the chip's).
  */
 export function mentionText(
+  mention: AffineTextAttributes['mention'],
+  provider: ServiceProvider | undefined
+): string {
+  const who = memberText(mention?.member, provider);
+  const date = mention?.date;
+  return typeof date === 'number' && Number.isFinite(date)
+    ? `${who} (${isoLocalDay(date)})`
+    : who;
+}
+
+function memberText(
   member: string | undefined,
   provider: ServiceProvider | undefined
 ): string {

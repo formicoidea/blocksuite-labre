@@ -119,6 +119,9 @@ const KEPT_SEPARATE_CHROME_WORDS: Readonly<Record<string, string>> = {
     "a mind map's branch layout vs a database view's layout (table, kanban)",
   Left: 'mind-map layout direction vs text alignment',
   Light: 'light colour mode vs light font weight',
+  // ADR 0061: the date modes are worded in affine/shared, below the
+  // components package that declares the line style's word.
+  None: 'a stroke with no line style vs a date with no mode (ADR 0061)',
   Relations:
     'catalogue category header vs framework legend sections (framework-owned keys)',
   Right: 'mind-map layout direction vs text alignment',

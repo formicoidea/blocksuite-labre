@@ -1,3 +1,5 @@
+import type { DateMode } from '../../utils/date-mode.js';
+
 export type RemovedUserInfo = {
   id: string;
   removed: true;
@@ -23,3 +25,27 @@ export function isExistedUserInfo(
 ): userInfo is ExistedUserInfo {
   return !isRemovedUserInfo(userInfo);
 }
+
+/** A mention's date and mode, as stored (ADR 0061); both absent is no date. */
+export type MentionDate = {
+  /** Local midnight of the chosen day, in milliseconds. */
+  date?: number;
+  dateMode?: DateMode;
+};
+
+/**
+ * What a local gesture changed on one @-mention's date (ADR 0061), told to
+ * the host so it can notify the member with the date. Ids and the date only:
+ * no prose, no URL.
+ */
+export type MentionDateChange = MentionDate & {
+  docId: string;
+  /** The block whose text holds the mention. */
+  blockId: string;
+  /** The mentioned member's id, as stored (`mention.member`). */
+  member: string;
+  /** The host's notification id stored with the mention, when it has one. */
+  notification?: string;
+  /** The date and mode before the change; both absent when it had none. */
+  previous: MentionDate;
+};

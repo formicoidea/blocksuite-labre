@@ -18,6 +18,10 @@
  *    store. The last group copies a latex atom AND a mention through that
  *    provider, so a lost matcher or a lost service both show.
  *
+ * 3. A dated mention (ADR 0061) writes its day after the name, ISO and with
+ *    no wording, `@Ana (2026-12-25)`, in all three formats; its mode is not
+ *    written.
+ *
  * A deliberate side effect of 2, pinned in the last test: every editor-side
  * service now reaches a copy, so the host's `ThemeProvider` makes a copied
  * highlight write its colour into `text/html` (`<mark style=…>`), where it
@@ -83,13 +87,13 @@ function sliceOf(delta: object[]) {
   };
 }
 
-const mention = (member: string) => ({
+const mention = (member: string, dated: object = {}) => ({
   insert: ' ',
-  attributes: { mention: { member } },
+  attributes: { mention: { member, ...dated } },
 });
 
-async function writeAll(member: string, p: ServiceProvider) {
-  const snapshot = sliceOf([{ insert: 'Ping ' }, mention(member)]);
+async function writeAll(member: string, p: ServiceProvider, dated?: object) {
+  const snapshot = sliceOf([{ insert: 'Ping ' }, mention(member, dated)]);
   const plain = await new MixTextAdapter(createJob(), p).fromSliceSnapshot({
     snapshot,
   });
@@ -131,6 +135,19 @@ describe('#795 a mention writes the words its chip shows', () => {
     expect(out.plain).toBe('Ping @Unknown Member');
     expect(out.markdown).toBe('Ping @Unknown Member');
     expect(out.html).toContain('@Unknown Member');
+  });
+
+  test('a dated mention writes its day in ISO after the name, mode or not', async () => {
+    const date = new Date(2026, 11, 25).getTime();
+    const out = await writeAll('u1', provider(users), {
+      date,
+      dateMode: 'due',
+    });
+    expect(out.plain).toBe('Ping @Ana (2026-12-25)');
+    expect(out.markdown).toBe('Ping @Ana (2026-12-25)');
+    expect(out.html).toContain('<span>@Ana (2026-12-25)</span>');
+    const bare = await writeAll('nobody', provider(users), { date });
+    expect(bare.plain).toBe('Ping @Unknown Member (2026-12-25)');
   });
 
   test('the wording goes through the host catalogue', async () => {

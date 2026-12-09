@@ -1964,7 +1964,7 @@ model {
       domain ['file', 'collaboration', 'canvas']
       domain_file '0.26'
       domain_collaboration '0.04'
-      domain_canvas '0.03'
+      domain_canvas '0.02'
     }
   }
   extend features.shared.adapters {

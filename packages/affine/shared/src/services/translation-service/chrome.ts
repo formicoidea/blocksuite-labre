@@ -25,6 +25,8 @@
  * did before these keys existed.
  */
 
+import type { DateMode } from '../../utils/date-mode.js';
+
 /** A wording the library can ask the host for: its key, and its English default. */
 export type ChromeWording = readonly [key: string, fallback: string];
 
@@ -491,6 +493,52 @@ export const EQUATION_ERROR_LABEL: ChromeWording = [
   'com.labre.latex.equation-error',
   'Error equation',
 ];
+
+/* ── Date modes (ADR 0061) ───────────────────────────────────────────── */
+
+/**
+ * The meaning a stored date takes, shared by the @-mention's date and the
+ * database date property's setting (`DateMode`, `@labre/affine-shared/utils`):
+ * one word per mode, so a "due date" is worded once for both.
+ */
+export const DATE_MODE_NONE: ChromeWording = [
+  'com.labre.date-mode.none',
+  'None',
+];
+export const DATE_MODE_DUE: ChromeWording = [
+  'com.labre.date-mode.due',
+  'Due date',
+];
+export const DATE_MODE_EXPIRE: ChromeWording = [
+  'com.labre.date-mode.expire',
+  'Expiry date',
+];
+export const DATE_MODE_START: ChromeWording = [
+  'com.labre.date-mode.start',
+  'Start date',
+];
+/** The entry that sets a date's mode (the database date property's menu). */
+export const DATE_MODE_MENU: ChromeWording = [
+  'com.labre.date-mode.menu',
+  'Date mode',
+];
+/** A date with no mode, where a label names it (the mention chip's title). */
+export const DATE_MODE_DATE: ChromeWording = [
+  'com.labre.date-mode.date',
+  'Date',
+];
+/** Said after a date that shows as past (red), for a reader who cannot see the colour. */
+export const DATE_MODE_PAST: ChromeWording = [
+  'com.labre.date-mode.past',
+  'Past',
+];
+
+/** The word of each stored mode; no mode reads {@link DATE_MODE_NONE}. */
+export const DATE_MODE_WORDINGS: Readonly<Record<DateMode, ChromeWording>> = {
+  due: DATE_MODE_DUE,
+  expire: DATE_MODE_EXPIRE,
+  start: DATE_MODE_START,
+};
 
 /**
  * The untitled-document fallback — `'Untitled'` is scattered across roughly
@@ -1397,6 +1445,13 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   BOARD_BORDER_STYLE_LABEL,
   EQUATION_EMPTY_LABEL,
   EQUATION_ERROR_LABEL,
+  DATE_MODE_NONE,
+  DATE_MODE_DUE,
+  DATE_MODE_EXPIRE,
+  DATE_MODE_START,
+  DATE_MODE_MENU,
+  DATE_MODE_DATE,
+  DATE_MODE_PAST,
 
   BLOCK_TYPE_TEXT,
   BLOCK_TYPE_TEXT_DESCRIPTION,

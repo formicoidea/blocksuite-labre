@@ -2703,7 +2703,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/inlines/mention
         metadata {
           path 'packages/affine/inlines/mention'
-          files '12'
+          files '13'
         }
         adapters = folder 'adapters/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/inlines/mention/src/adapters
@@ -2716,7 +2716,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/inlines/mention/src
           metadata {
             path 'packages/affine/inlines/mention/src'
-            files '7'
+            files '8'
           }
         }
       }
@@ -2809,7 +2809,7 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/shared
       metadata {
         path 'packages/affine/shared'
-        files '260'
+        files '261'
       }
       adapters = folder 'adapters/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/shared/src/adapters
@@ -2878,7 +2878,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/shared/src/utils
         metadata {
           path 'packages/affine/shared/src/utils'
-          files '62'
+          files '63'
         }
       }
     }
@@ -3776,8 +3776,8 @@ model {
   features.database.editor -[uses]-> framework.std '10 imports, 7 type-only'
   features.database.editor -[uses]-> framework.store '1 import'
   features.database.engine -[uses]-> features.components '79 imports, 5 type-only'
-  features.database.engine -[uses]-> features.shared '129 imports, 48 type-only'
-  features.database.engine -[uses]-> framework.global_ '114 imports, 5 type-only'
+  features.database.engine -[uses]-> features.shared '131 imports, 47 type-only'
+  features.database.engine -[uses]-> framework.global_ '115 imports, 5 type-only'
   features.database.engine -[uses]-> framework.std '83 imports, 10 type-only'
   features.database.engine -[uses]-> framework.store '12 imports, 2 type-only'
   features.database.engine -[uses]-> model_.model_ '7 imports, 4 type-only'
@@ -4094,10 +4094,11 @@ model {
   features.inlines.link_ -[uses]-> framework.std '14 imports, 4 type-only'
   features.inlines.link_ -[uses]-> framework.store '1 import, 1 type-only'
   features.inlines.link_ -[uses]-> model_.model_ '1 import, 1 type-only'
+  features.inlines.mention -[uses]-> features.components '3 imports'
   features.inlines.mention -[uses]-> features.ext-loader '2 imports'
-  features.inlines.mention -[uses]-> features.shared '10 imports, 2 type-only'
+  features.inlines.mention -[uses]-> features.shared '16 imports, 4 type-only'
   features.inlines.mention -[uses]-> framework.global_ '2 imports, 1 type-only'
-  features.inlines.mention -[uses]-> framework.std '4 imports'
+  features.inlines.mention -[uses]-> framework.std '6 imports, 2 type-only'
   features.inlines.mention -[uses]-> framework.store '1 import, 1 type-only'
   features.inlines.preset -[uses]-> features.components '1 import'
   features.inlines.preset -[uses]-> features.ext-loader '2 imports'
@@ -5949,7 +5950,7 @@ model {
   features.database.engine.core -[imports]-> features.shared.styles '3 imports'
   features.database.engine.core -[imports]-> features.shared.theme '5 imports'
   features.database.engine.core -[imports]-> features.shared.types '12 imports, 12 type-only'
-  features.database.engine.core -[imports]-> features.shared.utils '11 imports, 9 type-only'
+  features.database.engine.core -[imports]-> features.shared.utils '11 imports, 8 type-only'
   features.database.engine.core -[imports]-> framework.global_.di '12 imports, 1 type-only'
   features.database.engine.core -[imports]-> framework.global_.disposable '4 imports, 4 type-only'
   features.database.engine.core -[imports]-> framework.global_.env '3 imports'
@@ -5966,9 +5967,10 @@ model {
   features.database.engine.property-presets -[imports]-> features.shared.services '2 imports, 1 type-only'
   features.database.engine.property-presets -[imports]-> features.shared.styles '6 imports'
   features.database.engine.property-presets -[imports]-> features.shared.theme '1 import'
+  features.database.engine.property-presets -[imports]-> features.shared.utils '2 imports'
   features.database.engine.property-presets -[imports]-> framework.global_.env '2 imports'
   features.database.engine.property-presets -[imports]-> framework.global_.gfx '1 import'
-  features.database.engine.property-presets -[imports]-> framework.global_.lit '1 import'
+  features.database.engine.property-presets -[imports]-> framework.global_.lit '2 imports'
   features.database.engine.property-presets -[imports]-> framework.store.src '2 imports'
   features.database.engine.src -[imports]-> features.database.engine.core '1 import'
   features.database.engine.src -[imports]-> features.database.engine.property-presets '1 import'
@@ -7044,15 +7046,20 @@ model {
   features.inlines.mention.adapters -[imports]-> features.inlines.mention.src '1 import'
   features.inlines.mention.adapters -[imports]-> features.shared.adapters '4 imports'
   features.inlines.mention.adapters -[imports]-> features.shared.services '1 import'
+  features.inlines.mention.adapters -[imports]-> features.shared.types '1 import, 1 type-only'
+  features.inlines.mention.adapters -[imports]-> features.shared.utils '1 import'
   features.inlines.mention.adapters -[imports]-> framework.global_.di '1 import, 1 type-only'
+  features.inlines.mention.src -[imports]-> features.components.context-menu '2 imports'
+  features.inlines.mention.src -[imports]-> features.components.date-picker '1 import'
   features.inlines.mention.src -[imports]-> features.ext-loader.src '2 imports'
   features.inlines.mention.src -[imports]-> features.inlines.mention.adapters '1 import'
-  features.inlines.mention.src -[imports]-> features.shared.services '2 imports'
+  features.inlines.mention.src -[imports]-> features.shared.services '3 imports'
   features.inlines.mention.src -[imports]-> features.shared.theme '1 import'
-  features.inlines.mention.src -[imports]-> features.shared.types '2 imports, 2 type-only'
+  features.inlines.mention.src -[imports]-> features.shared.types '3 imports, 3 type-only'
+  features.inlines.mention.src -[imports]-> features.shared.utils '2 imports'
   features.inlines.mention.src -[imports]-> framework.global_.lit '1 import'
-  features.inlines.mention.src -[imports]-> framework.std.inline '2 imports'
-  features.inlines.mention.src -[imports]-> framework.std.src '2 imports'
+  features.inlines.mention.src -[imports]-> framework.std.inline '3 imports, 1 type-only'
+  features.inlines.mention.src -[imports]-> framework.std.src '3 imports, 1 type-only'
   features.inlines.mention.src -[imports]-> framework.store.src '1 import, 1 type-only'
   features.inlines.preset.adapters -[imports]-> features.shared.adapters '5 imports'
   features.inlines.preset.adapters -[imports]-> features.shared.services '1 import'
@@ -7158,7 +7165,7 @@ model {
   features.shared.services -[imports]-> features.shared.consts '1 import'
   features.shared.services -[imports]-> features.shared.selection '1 import'
   features.shared.services -[imports]-> features.shared.types '2 imports, 2 type-only'
-  features.shared.services -[imports]-> features.shared.utils '6 imports'
+  features.shared.services -[imports]-> features.shared.utils '8 imports, 2 type-only'
   features.shared.services -[imports]-> framework.global_.di '44 imports, 1 type-only'
   features.shared.services -[imports]-> framework.global_.disposable '4 imports, 1 type-only'
   features.shared.services -[imports]-> framework.global_.env '1 import'
@@ -7174,6 +7181,7 @@ model {
   features.shared.styles -[imports]-> features.shared.types '1 import, 1 type-only'
   features.shared.styles -[imports]-> framework.global_.lit '1 import, 1 type-only'
   features.shared.theme -[imports]-> model_.model_.src '1 import'
+  features.shared.types -[imports]-> features.shared.utils '1 import, 1 type-only'
   features.shared.types -[imports]-> framework.std.inline '1 import, 1 type-only'
   features.shared.types -[imports]-> framework.store.src '1 import, 1 type-only'
   features.shared.types -[imports]-> model_.model_.src '1 import, 1 type-only'
