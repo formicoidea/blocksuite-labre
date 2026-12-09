@@ -121,6 +121,7 @@ export const popCardMenu = (
       items: [
         menu.action({
           name: wordingFrom(ele.element)(DATA_VIEW_CARD_DELETE),
+          hide: () => selection.view.rowsDeleteLocked$.value,
           class: {
             'delete-item': true,
           },

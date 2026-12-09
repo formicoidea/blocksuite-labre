@@ -77,6 +77,7 @@ export const popRowMenu = (
         items: [
           menu.action({
             name: wordingFrom(ele.element)(DATA_VIEW_ROWS_DELETE),
+            hide: () => selectionController.view.rowsDeleteLocked$.value,
             class: {
               'delete-item': true,
             },
@@ -138,6 +139,7 @@ export const popRowMenu = (
       items: [
         menu.action({
           name: wordingFrom(ele.element)(DATA_VIEW_ROW_DELETE),
+          hide: () => selectionController.view.rowsDeleteLocked$.value,
           class: { 'delete-item': true },
           prefix: DeleteIcon(),
           select: () => {

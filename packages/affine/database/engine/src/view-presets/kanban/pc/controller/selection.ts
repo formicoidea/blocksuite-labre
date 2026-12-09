@@ -131,6 +131,8 @@ export class KanbanSelectionController implements ReactiveController {
     if (!selection || selection.selectionType === 'cell') {
       return;
     }
+    // A source that keeps its rows: the key does nothing (issue #763).
+    if (this.view.rowsDeleteLocked$.value) return;
     if (selection.selectionType === 'card') {
       this.view.rowsDelete(selection.cards.map(v => v.cardId));
       this.selection = undefined;

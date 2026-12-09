@@ -97,6 +97,7 @@ export class TableGroupHeader extends SignalWatcher(
       }),
       menu.action({
         name: wordingFrom(this)(DATA_VIEW_GROUP_DELETE_CARDS),
+        hide: () => this.tableViewManager.rowsDeleteLocked$.value,
         select: () => {
           this.tableViewManager.rowsDelete(group.rows.map(row => row.rowId));
           this.requestUpdate();

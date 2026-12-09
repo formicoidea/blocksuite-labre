@@ -416,6 +416,7 @@ export const popFlatRowMenu = (
           name: wording(
             noun === 'card' ? DATA_VIEW_CARD_DELETE : DATA_VIEW_ROW_DELETE
           ),
+          hide: () => view.rowsDeleteLocked$.value,
           class: { 'delete-item': true },
           prefix: DeleteIcon(),
           select: () => {

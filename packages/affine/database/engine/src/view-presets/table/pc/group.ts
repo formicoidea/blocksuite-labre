@@ -197,6 +197,7 @@ export class TableGroup extends SignalWatcher(
       hideGroupAction(group, wordingOf(this.std)),
       menu.action({
         name: wordingFrom(this)(DATA_VIEW_GROUP_DELETE_CARDS),
+        hide: () => this.view.rowsDeleteLocked$.value,
         select: () => {
           this.view.rowsDelete(group.rows.map(row => row.rowId));
           this.requestUpdate();

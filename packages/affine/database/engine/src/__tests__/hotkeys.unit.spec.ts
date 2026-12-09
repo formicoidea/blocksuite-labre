@@ -17,6 +17,7 @@ const TAG_COLUMN_TYPES = [
 
 function createLogic() {
   const view = {
+    rowsDeleteLocked$: { value: false },
     rowsDelete: vi.fn(),
     lockRows: vi.fn(),
     rows$: { value: [] },

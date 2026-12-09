@@ -24,6 +24,8 @@ export class TableHotkeysController implements ReactiveController {
       return;
     }
     if (TableViewRowSelection.is(selection)) {
+      // A source that keeps its rows: the key does nothing (issue #763).
+      if (this.logic.view.rowsDeleteLocked$.value) return;
       const rows = TableViewRowSelection.rowsIds(selection);
       this.selectionController.selection = undefined;
       this.logic.view.rowsDelete(rows);

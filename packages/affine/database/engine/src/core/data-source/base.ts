@@ -31,6 +31,12 @@ export interface DataSource extends DataSourceHydration {
   propertiesLocked$?: ReadonlySignal<boolean>;
   /** The current view's source refuses new rows; absent, it takes them. */
   rowsLocked$?: ReadonlySignal<boolean>;
+  /**
+   * The current view's source keeps its rows: they stay editable, none is
+   * deleted from the view (issue #763, ADR 0035 amendment of 2026-12-09).
+   * Absent, rows delete as before. Read through `SingleView.rowsDeleteLocked$`.
+   */
+  rowsDeleteLocked$?: ReadonlySignal<boolean>;
   properties$: ReadonlySignal<string[]>;
   featureFlags$: ReadonlySignal<DatabaseFlags>;
 
@@ -129,6 +135,8 @@ export abstract class DataSourceBase implements DataSource {
   readonly propertiesLocked$: ReadonlySignal<boolean> = signal(false);
 
   readonly rowsLocked$: ReadonlySignal<boolean> = signal(false);
+
+  readonly rowsDeleteLocked$: ReadonlySignal<boolean> = signal(false);
 
   propertyTypeCanSet(propertyId: string): boolean {
     return !this.isFixedProperty(propertyId);
