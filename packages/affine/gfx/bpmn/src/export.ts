@@ -1259,6 +1259,9 @@ function endsOf(
   return { source, target };
 }
 
+/** A connector end's centre, as a fraction of its element's box. */
+const CENTRE_ANCHOR = [0.5, 0.5] as const;
+
 /**
  * Where an edge is drawn, in surface coordinates.
  *
@@ -1277,9 +1280,6 @@ function endsOf(
  * point. Only for an end on the node itself: an end on a named node's group
  * (#776) is a fraction of the GROUP's box, not of the node's.
  */
-/** A connector end's centre, as a fraction of its element's box. */
-const CENTRE_ANCHOR = [0.5, 0.5] as const;
-
 function waypointsOf(
   connector: ConnectorElementModel,
   source: PlannedNode,
