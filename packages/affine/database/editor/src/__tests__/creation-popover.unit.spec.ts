@@ -462,6 +462,20 @@ describe("an unreadable view's actions (#758)", () => {
     expect(reconnect).not.toHaveBeenCalled();
   });
 
+  test('a page turned read-only while the host answers re-points nothing', async () => {
+    let std!: BlockStdScope;
+    const createSource = vi.fn(async () => {
+      (std.store as { readonly: boolean }).readonly = true;
+      return { id: 's-9', title: 'New' };
+    });
+    const picker = { list: () => signal([]), createSource };
+    std = stdWith(picker);
+    await openOffer(picker, 'create', std);
+    await vi.waitFor(() => expect(createSource).toHaveBeenCalledOnce());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(reconnect).not.toHaveBeenCalled();
+  });
+
   test('"create" without naming creates in the block\'s database at once, never a database, never asks placeView', async () => {
     const createSource = vi.fn(async () => ({ id: 's-9', title: 'New' }));
     const createDatabase = vi.fn(async () => PEOPLE);

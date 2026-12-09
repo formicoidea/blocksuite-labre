@@ -209,7 +209,8 @@ async function createSourceForView(
       databaseId,
       ...named(sourceName)
     );
-    if (!source) return;
+    // And again after: the page may turn read-only while the host answers.
+    if (!source || std.store.readonly) return;
     connectBlock(std, blockId, viewId, { id: databaseId }, source.id);
   } finally {
     creating.delete(key);
