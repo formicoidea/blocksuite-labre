@@ -66,8 +66,9 @@ export type AffineTextAttributes = AffineTextStyleAttributes & {
     member: string;
     notification?: string;
     /**
-     * Local midnight of a day the mention carries (ADR 0061), absent unless
-     * set from the chip's popover. Written with `dateMode` or alone.
+     * A calendar day the mention carries, as its UTC midnight (ADR 0061),
+     * absent unless set from the chip's popover. Written with `dateMode` or
+     * alone.
      */
     date?: number;
     /** What `date` means; absent is no mode. Append-only (`DATE_MODES`). */

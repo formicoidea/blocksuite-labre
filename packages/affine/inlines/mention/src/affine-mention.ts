@@ -1,4 +1,7 @@
-import { popupTargetFromElement } from '@labre/affine-components/context-menu';
+import {
+  type MenuHandler,
+  popupTargetFromElement,
+} from '@labre/affine-components/context-menu';
 import {
   DATE_MODE_DATE,
   DATE_MODE_PAST,
@@ -106,6 +109,8 @@ export class AffineMention extends SignalWatcher(
     }
   `;
 
+  private _dateMenu: MenuHandler | undefined = undefined;
+
   override connectedCallback() {
     super.connectedCallback();
     this.disposables.addFromEvent(this, 'click', event => {
@@ -114,42 +119,54 @@ export class AffineMention extends SignalWatcher(
       event.stopPropagation();
       this.openDateMenu();
     });
+    // A chip that leaves the DOM (its mention deleted, or the line redrawn
+    // around a peer's edit) takes its popover with it, never leaving one
+    // that writes on a char it no longer stands for.
+    this.disposables.add(() => {
+      this._dateMenu?.menu.close();
+      this._dateMenu = undefined;
+    });
   }
 
   /** Opens the date popover on this chip (ADR 0061); readonly opens nothing. */
   openDateMenu() {
-    if (this.std.store.readonly || !this.editor) return;
+    const member = this.delta.attributes?.mention?.member;
+    if (this.std.store.readonly || !this.editor || !member) return;
     const block = this.closest<BlockComponent>('[data-block-id]');
     if (!block) return;
     const chip = this;
-    return popMentionDateMenu(popupTargetFromElement(this), {
+    this._dateMenu?.menu.close();
+    this._dateMenu = popMentionDateMenu(popupTargetFromElement(this), {
       std: this.std,
       editor: this.editor,
-      // Read at each write: text typed before the chip while the popover
-      // is open (a peer's) moves it.
+      // A hint read at each write, checked against the text there.
       get index() {
         return chip.startOffset;
       },
       blockId: block.blockId,
-      read: () => this.delta.attributes?.mention,
+      member,
     });
+    return this._dateMenu;
   }
 
   /**
    * ` · <day>` after the name of a dated mention, and whether it shows as
-   * past (`isDatePast`). The day is `Intl`'s, in the host's locale; the
-   * title names the mode, and says "Past" for a reader who cannot see red.
+   * past (`isDatePast`). The stored day is a UTC day, formatted in UTC so
+   * every collaborator reads the same day, in the host's locale, and past
+   * when it is before the viewer's local today. The title names the mode,
+   * and says "Past" for a reader who cannot see red.
    */
   private _date() {
     const { date, dateMode } = readMentionDate(this.delta.attributes?.mention);
     if (date === undefined) return { past: false, suffix: nothing, title: '' };
     const day = new Intl.DateTimeFormat(formatLocale(this.std), {
       dateStyle: 'medium',
+      timeZone: 'UTC',
     }).format(date);
     // ponytail: "now" is read at render, so a chip left open across midnight
     // turns red at its next render, not at midnight. A timer per chip if a
     // host ever shows a document all day long.
-    const past = isDatePast(date, dateMode, Date.now());
+    const past = isDatePast(date, dateMode, Date.now(), 'utc');
     const say = (wording: readonly [string, string]) =>
       translateKey(this.std, ...wording);
     const mode = say(dateMode ? DATE_MODE_WORDINGS[dateMode] : DATE_MODE_DATE);

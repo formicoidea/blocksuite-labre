@@ -138,7 +138,7 @@ describe('#795 a mention writes the words its chip shows', () => {
   });
 
   test('a dated mention writes its day in ISO after the name, mode or not', async () => {
-    const date = new Date(2026, 11, 25).getTime();
+    const date = Date.UTC(2026, 11, 25);
     const out = await writeAll('u1', provider(users), {
       date,
       dateMode: 'due',

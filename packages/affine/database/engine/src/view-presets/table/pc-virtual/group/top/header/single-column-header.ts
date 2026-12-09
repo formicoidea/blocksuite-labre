@@ -270,7 +270,7 @@ export class DatabaseHeaderColumn extends SignalWatcher(
         items: [
           inputConfig(this.column),
           typeConfig(this.column),
-          dateModeConfig(this.column),
+          dateModeConfig(this.column, wordingFrom(this)),
           // Number format begin
           ...(enableNumberFormatting
             ? [

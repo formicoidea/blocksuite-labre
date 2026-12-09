@@ -28,7 +28,10 @@ export function isExistedUserInfo(
 
 /** A mention's date and mode, as stored (ADR 0061); both absent is no date. */
 export type MentionDate = {
-  /** Local midnight of the chosen day, in milliseconds. */
+  /**
+   * The chosen calendar day as its UTC midnight, in milliseconds: the same
+   * day for every collaborator, whatever their time zone.
+   */
   date?: number;
   dateMode?: DateMode;
 };
@@ -46,6 +49,11 @@ export type MentionDateChange = MentionDate & {
   member: string;
   /** The host's notification id stored with the mention, when it has one. */
   notification?: string;
+  /**
+   * `date` as `YYYY-MM-DD`, present with it: the day to name in the
+   * notification, with no time zone to get wrong.
+   */
+  day?: string;
   /** The date and mode before the change; both absent when it had none. */
   previous: MentionDate;
 };

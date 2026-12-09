@@ -135,7 +135,7 @@ const KEPT_SEPARATE_CHROME_WORDS: Readonly<Record<string, string>> = {
   // database engine depends on none of these packages, and the words are
   // not one in context.
   Add: "the template panel's add button vs a board group's add-a-card button",
-  Date: "the slash menu's date section vs a database property type",
+  Date: "the slash menu's date section vs a database property type vs a mention date with no mode (ADR 0061)",
   Empty: "an HTML embed with no content vs a record's empty value",
   Select: 'the select tool (a verb) vs a database property type (a noun)',
   Title:

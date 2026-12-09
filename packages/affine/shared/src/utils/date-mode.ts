@@ -23,35 +23,62 @@ export function readDateMode(value: unknown): DateMode | undefined {
     : undefined;
 }
 
-/** Local midnight of the day `time` falls on. */
-export function startOfLocalDay(time: number): number {
+/**
+ * Where a stored date's calendar day is read. A database date cell stores a
+ * local instant and is read on the viewer's clock (`'local'`); a mention
+ * stores a calendar day as UTC midnight and is read in `'utc'`, so every
+ * collaborator sees the same day (ADR 0061).
+ */
+export type DateZone = 'local' | 'utc';
+
+/**
+ * The calendar day `time` falls on, read in `zone`, as the UTC midnight of
+ * that day: comparable across zones, and the very value a mention stores.
+ * `calendarDay(picked.getTime(), 'local')` turns the day a viewer picked on
+ * their own calendar into a mention's stored day.
+ */
+export function calendarDay(time: number, zone: DateZone): number {
   const day = new Date(time);
-  day.setHours(0, 0, 0, 0);
-  return day.getTime();
+  return zone === 'utc'
+    ? Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate())
+    : Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());
 }
 
 /**
- * Whether a date shows as past (red). Compared by local DAY: a due date
- * today is not late yet. A start date passing is the expected outcome, so a
- * `'start'` date is never shown as past; no mode, `'due'` and `'expire'` are.
- * `now` is a parameter so the rule stays pure (the callers pass
- * `Date.now()`).
+ * The local midnight of a stored UTC day: the value a date picker, which
+ * works on the viewer's calendar, shows that day as.
+ */
+export function localDateOfDay(day: number): number {
+  const utc = new Date(day);
+  return new Date(
+    utc.getUTCFullYear(),
+    utc.getUTCMonth(),
+    utc.getUTCDate()
+  ).getTime();
+}
+
+/**
+ * A stored UTC day as `YYYY-MM-DD`: how a dated mention reads in plain text,
+ * Markdown and HTML, and the day its notification names (ADR 0061). ISO, so
+ * there is no wording to translate.
+ */
+export function isoDay(day: number): string {
+  return new Date(day).toISOString().slice(0, 10);
+}
+
+/**
+ * Whether a date shows as past (red): its calendar day, read in `zone`, is
+ * before the viewer's LOCAL today. A due date today is not late yet. A start
+ * date passing is the expected outcome, so a `'start'` date is never shown as
+ * past; no mode, `'due'` and `'expire'` are. `now` is a parameter so the
+ * rule stays pure (the callers pass `Date.now()`).
  */
 export function isDatePast(
   date: number,
   mode: DateMode | undefined,
-  now: number
+  now: number,
+  zone: DateZone = 'local'
 ): boolean {
   if (mode === 'start' || !Number.isFinite(date)) return false;
-  return startOfLocalDay(date) < startOfLocalDay(now);
-}
-
-/**
- * The local day of `time` as `YYYY-MM-DD`: how a dated mention reads in plain
- * text, Markdown and HTML (ADR 0061), a format with no wording to translate.
- */
-export function isoLocalDay(time: number): string {
-  const day = new Date(time);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
+  return calendarDay(date, zone) < calendarDay(now, 'local');
 }

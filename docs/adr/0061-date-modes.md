@@ -40,8 +40,10 @@ The four labels are `com.labre.date-mode.*` chrome keys, worded once for both
 callers. `affine/shared` is the lowest package both the mention inline and
 the database engine already import: no new edge.
 
-**One rule.** `isDatePast(date, mode, now)`: a date is past when its LOCAL
-DAY is before today's. A due date today is not late. A start date is never
+**One rule.** `isDatePast(date, mode, now, zone)`: a date is past when its
+calendar day is before the viewer's LOCAL today. A due date today is not
+late. The date's own day is read in `zone`: `'local'` for a database cell,
+`'utc'` for a mention (below). A start date is never
 shown as past, its passing being the expected outcome; no mode, `'due'` and
 `'expire'` are. This is an assumption of the library, stated here: the
 product owner asked for "red when past" and did not single out the start
@@ -51,30 +53,50 @@ turns red at its next render (a `ponytail:` line names the upgrade).
 **The mention.** The attribute becomes
 `mention: { member, notification?, date?, dateMode? }`:
 
-- `date` is the local midnight of the chosen day, in milliseconds;
-  `dateMode` one of `DATE_MODES`. Both absent unless set; a fresh mention,
-  and every mention written before this ADR, stores neither. A mode without
-  a date is never written.
+- `date` is a CALENDAR DAY, stored as the timestamp of its UTC midnight
+  (`Date.UTC(y, m, d)` of the day the viewer clicked on their own calendar,
+  `calendarDay(picked, 'local')`), and read, formatted, exported and
+  compared in UTC. Why: a mention's date is a day agreed between people, not
+  an instant. Stored as a local midnight, the 25th picked in Paris (UTC+1)
+  is 24 December 23:00 UTC and reads as the 24th in New York; the same day
+  must read the same for every collaborator. Only "is it past" involves the
+  viewer's clock: the UTC day is compared with their LOCAL today.
+  (Product owner's decision, relayed by the coordinator on review.)
+- `dateMode` is one of `DATE_MODES`. Both keys are absent unless set; a
+  fresh mention, and every mention written before this ADR, stores neither.
+  A mode without a date is never written.
 - The chip shows `@Name · <day>` (`Intl.DateTimeFormat` in the host's
-  locale, `dateStyle: 'medium'`), turns Error Red (`--affine-error-color`,
-  DESIGN.md) when past, and names the mode and "Past" in its `title`.
+  locale, `dateStyle: 'medium'`, `timeZone: 'UTC'`), turns Error Red
+  (`--affine-error-color`, DESIGN.md) when past, and names the mode and
+  "Past" in its `title`.
 - Clicking the chip on a writable document opens a popover built from the
   library's context menu: the `DatePicker`, the four modes, and
   "Remove date". Each pick writes at once, through the inline editor's
   `formatText` on the one embed character, after `store.captureSync()`: one
   pick, one undo step; nothing is written when nothing changes, nor on a
-  readonly store. A mode picked before any day dates the mention today.
-  Remove date drops both keys, leaving the attribute exactly as it was.
+  readonly store. A mode picked before any day dates the mention today (the
+  viewer's calendar). Remove date drops both keys, leaving the attribute
+  exactly as it was.
+- The popover reads the mention from the editor's TEXT, never from the
+  chip's last render (refreshed a tick after a write, which once made a
+  mode picked right after a day lose that day). Before every read and
+  write it re-locates the mention (`locateMention`): the char at the chip's
+  index when it still holds a mention of the same member, otherwise the
+  one mention of that member in the text (a peer typed before it),
+  otherwise nothing; then nothing is written and the popover closes. The
+  popover also closes when its chip leaves the DOM.
   On a readonly document the chip shows its date and colour and opens
   nothing.
-- Plain text, Markdown and HTML write `@Name (YYYY-MM-DD)`: ISO, the local
-  day, no wording; the mode is not written.
+- Plain text, Markdown and HTML write `@Name (YYYY-MM-DD)`: ISO, the stored
+  UTC day, no wording; the mode is not written.
 
 **The host's notification** rides the existing users seam rather than a new
 one: `UserService.onMentionDateChange?(change)`, optional. The popover calls
 it once per local write, after the write, with
-`{ docId, blockId, member, notification?, date?, dateMode?, previous }` —
-ids and the date only, no prose, no URL. Nothing observes the document, so a
+`{ docId, blockId, member, notification?, date?, day?, dateMode?, previous }`
+— ids and the date only, no prose, no URL. `day` is `date` as `YYYY-MM-DD`,
+present with it: the host names that day in its notification, with no time
+zone to get wrong. Nothing observes the document, so a
 load, a remote edit, a paste or an undo never calls it. Absent, nothing is
 notified, and the date is still stored, shown and coloured.
 
@@ -84,7 +106,8 @@ set from a "Date mode" sub-menu right after "Type" in the property menu
 menu offers it (the table headers, the properties list, mobile), on a date
 property whose data can be written and whose source is not locked. The
 setting belongs to the property, so every view reads it. A cell paints red
-by the same `isDatePast`. Both live in `@labre/affine-database-engine`,
+by the same `isDatePast`, reading the cell's stored instant on the viewer's
+local clock as it always has: how a date cell stores is unchanged. Both live in `@labre/affine-database-engine`,
 published in core, where the property menus already live; the colour is
 read from stored data and depends on no flag (ADR 0009).
 `Property.dataUpdate` now REMOVES a key its updater sets to `undefined`
