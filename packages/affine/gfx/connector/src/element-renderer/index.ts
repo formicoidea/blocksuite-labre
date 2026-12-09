@@ -33,6 +33,8 @@ import type * as Y from 'yjs';
 
 import { isConnectorWithEndLabel } from '../connector-manager.js';
 import { paintedCentreLabelXYWH } from '../text/label-box.js';
+import { type CrossingPlan, traceCrossingPlan } from './crossings.js';
+import { crossingModeOf, crossingPlanOf } from './crossings-below.js';
 import {
   DEFAULT_ARROW_SIZE,
   getArrowOptions,
@@ -155,7 +157,8 @@ export const connector: ElementRenderer<
     points,
     strokeStyle === 'dash',
     mode === ConnectorMode.Curve,
-    strokeColor
+    strokeColor,
+    crossingPlanOf(model, renderer)
   );
   renderEndpoint(
     model,
@@ -198,9 +201,11 @@ function renderPoints(
   points: PointLocation[],
   dash: boolean,
   curve: boolean,
-  stroke: string
+  stroke: string,
+  crossings: CrossingPlan | null
 ) {
   const { seed, strokeWidth, roughness, rough } = model;
+  const crossingMode = crossingModeOf(model);
 
   if (rough) {
     const options = {
@@ -243,6 +248,10 @@ function renderPoints(
           );
         }
       });
+    } else if (crossings && crossingMode) {
+      // Line jumps over the connectors painted below (ADR 0060). The PNG and
+      // SVG exports replay this renderer, so they draw the same hops.
+      traceCrossingPlan(ctx, crossings, crossingMode);
     } else {
       points.forEach((point, index) => {
         if (index === 0) {

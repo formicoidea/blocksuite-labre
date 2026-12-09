@@ -7,6 +7,7 @@ import {
 import type { LineDetailType } from '@labre/affine-components/edgeless-line-styles-panel';
 import { createTextActions, normalizeTextBound } from '@labre/affine-gfx-text';
 import {
+  type ConnectorCrossing,
   ConnectorElementModel,
   type ConnectorElementProps,
   type ConnectorLabelProps,
@@ -74,7 +75,13 @@ import {
   edgeIsBound,
   roleVocabularies,
 } from '../direction/typed-edge';
+import { crossingModeOf } from '../element-renderer/crossings-below.js';
 import { mountConnectorLabelEditor } from '../text';
+import {
+  CrossingBumpIcon,
+  CrossingFlatIcon,
+  CrossingGapIcon,
+} from './crossing-icons.js';
 import {
   EndPointDiamondHollowIcon,
   EndPointTriangleHollowIcon,
@@ -83,7 +90,12 @@ import {
 } from './hollow-endpoint-icons.js';
 import {
   CONNECTOR_ADD_TEXT,
+  CONNECTOR_CROSSING_BUMP,
+  CONNECTOR_CROSSING_FLAT,
+  CONNECTOR_CROSSING_GAP,
+  CONNECTOR_CROSSING_MENU_ARIA,
   CONNECTOR_END_POINT_STYLE_MENU_ARIA,
+  CONNECTOR_LABEL_CROSSING,
   CONNECTOR_LABEL_END_POINT_STYLE,
   CONNECTOR_LABEL_SHAPE,
   CONNECTOR_LABEL_START_POINT_STYLE,
@@ -186,6 +198,69 @@ const CONNECTOR_MODE_LIST = [
     icon: ConnectorLIcon(),
   },
 ] as const satisfies MenuItem<ConnectorMode>[];
+
+/**
+ * What the "Crossings" menu offers (ADR 0060). `flat` is a menu value only:
+ * the stored field has no such member, Flat is the ABSENT key.
+ */
+type CrossingChoice = 'flat' | ConnectorCrossing;
+
+const CROSSING_FLAT: CrossingChoice = 'flat';
+
+const CONNECTOR_CROSSING_LIST = [
+  {
+    key: CONNECTOR_CROSSING_FLAT[1],
+    keyWording: CONNECTOR_CROSSING_FLAT,
+    value: CROSSING_FLAT,
+    icon: CrossingFlatIcon(),
+  },
+  {
+    key: CONNECTOR_CROSSING_BUMP[1],
+    keyWording: CONNECTOR_CROSSING_BUMP,
+    value: 'bump',
+    icon: CrossingBumpIcon(),
+  },
+  {
+    key: CONNECTOR_CROSSING_GAP[1],
+    keyWording: CONNECTOR_CROSSING_GAP,
+    value: 'gap',
+    icon: CrossingGapIcon(),
+  },
+] as const satisfies MenuItem<CrossingChoice>[];
+
+/** The menu value of a connector: a value this build does not know is flat. */
+function crossingChoiceOf(model: ConnectorElementModel): CrossingChoice {
+  return crossingModeOf(model) ?? CROSSING_FLAT;
+}
+
+/**
+ * Sets the crossing mode of every selected connector in ONE undo step, typed
+ * edges of the frameworks included. Flat clears the key rather than storing a
+ * value, so a connector set back to Flat stores what it did before ADR 0060.
+ * Not a remembered style: `EditPropsStore`'s connector schema has no
+ * `crossing` and drops it, so the next connector is flat (ADR 0060).
+ */
+function setCrossing(
+  ctx: ToolbarContext,
+  models: ConnectorElementModel[],
+  choice: CrossingChoice
+) {
+  if (ctx.store.readonly) return;
+  const changed = models.filter(model => crossingChoiceOf(model) !== choice);
+  if (changed.length === 0) return;
+
+  const crud = ctx.std.get(EdgelessCRUDIdentifier);
+  ctx.store.captureSync();
+  ctx.store.transact(() => {
+    changed.forEach(model => {
+      if (choice === CROSSING_FLAT) {
+        model.clearField('crossing');
+        return;
+      }
+      crud.updateElement(model.id, { crossing: choice });
+    });
+  });
+}
 
 export const connectorToolbarConfig = {
   actions: [
@@ -498,6 +573,29 @@ export const connectorToolbarConfig = {
               items,
               currentValue: mode,
               onPick,
+              std: ctx.std,
+            });
+          },
+        },
+        {
+          id: 'e.connector-crossing',
+          content(ctx) {
+            const models = ctx.getSurfaceModelsByType(ConnectorElementModel);
+            if (!models.length) return null;
+
+            const choice =
+              getMostCommonValue(
+                models.map(model => ({ crossing: crossingChoiceOf(model) })),
+                'crossing'
+              ) ?? CROSSING_FLAT;
+
+            return renderMenu({
+              label: CONNECTOR_LABEL_CROSSING[1],
+              labelWording: CONNECTOR_LABEL_CROSSING,
+              menuAriaWording: CONNECTOR_CROSSING_MENU_ARIA,
+              items: CONNECTOR_CROSSING_LIST,
+              currentValue: choice,
+              onPick: value => setCrossing(ctx, models, value),
               std: ctx.std,
             });
           },

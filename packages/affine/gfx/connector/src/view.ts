@@ -15,6 +15,7 @@ import {
 import { effects } from './effects';
 import { ConnectorElementRendererExtension } from './element-renderer';
 import { ConnectorDomRendererExtension } from './element-renderer/connector-dom';
+import { ConnectorCrossingRepaintWatcher } from './element-renderer/crossing-repaint';
 import { ConnectorFilter } from './element-transform';
 import { connectorToolbarExtension } from './toolbar/config';
 import { connectorQuickTool } from './toolbar/quick-tool';
@@ -39,6 +40,9 @@ export class ConnectorViewExtension extends ViewExtensionProvider {
       context.register(connectorQuickTool);
       context.register(connectorToolbarExtension);
       context.register(ConnectionOverlay);
+      // Line jumps (ADR 0060) are painted by the always-on renderer; this
+      // keeps a hop in step with a connector that moves under it.
+      context.register(ConnectorCrossingRepaintWatcher);
       context.register(ConnectorInteraction);
       // The direction affordance of `docs/adr/0010`, registered ALWAYS-ON with
       // the rest of the connector view: a typed edge is document content, so

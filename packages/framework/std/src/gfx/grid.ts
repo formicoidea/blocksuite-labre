@@ -294,6 +294,12 @@ export class GridManager extends GfxExtension {
    *   paints the SVG export and the PNG export's canvas layer) and the DOM
    *   renderer's two passes: filter through the shared paint predicate
    *   (`isPainted`, `affine-block-surface/renderer/paint-predicate.ts`).
+   * - paint, line jumps — the connector renderer's `crossingPlanOf`
+   *   (`gfx/connector/src/element-renderer/crossings-below.ts`, ADR 0060):
+   *   which connectors a bump / gap connector hops over; filters through
+   *   `isPainted` too, so a connector this viewer hid is not jumped. Its
+   *   repaint watcher (`crossing-repaint.ts`) searches the same way for the
+   *   hopping connectors to refresh.
    * - paint, blocks — `gfx-viewport`'s `getModelsInViewport` in the edgeless
    *   root and its preview: which DOM blocks to mount; a block's own
    *   visibility is its view's business.

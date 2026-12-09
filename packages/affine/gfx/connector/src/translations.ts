@@ -102,6 +102,33 @@ export const CONNECTOR_TOOLTIP_CONNECTOR_SHAPE: ChromeWording = [
   'Connector shape',
 ];
 
+/* ── Line jumps at crossings (ADR 0060) ───────────────────────────────── */
+
+export const CONNECTOR_LABEL_CROSSING: ChromeWording = [
+  'com.labre.connector.toolbar.crossing.label',
+  'Crossings',
+];
+
+export const CONNECTOR_CROSSING_MENU_ARIA: ChromeWording = [
+  'com.labre.connector.toolbar.crossing.menu',
+  'crossings-menu',
+];
+
+export const CONNECTOR_CROSSING_FLAT: ChromeWording = [
+  'com.labre.connector.toolbar.crossing.flat',
+  'Flat',
+];
+
+export const CONNECTOR_CROSSING_BUMP: ChromeWording = [
+  'com.labre.connector.toolbar.crossing.bump',
+  'Bump',
+];
+
+export const CONNECTOR_CROSSING_GAP: ChromeWording = [
+  'com.labre.connector.toolbar.crossing.gap',
+  'Gap',
+];
+
 /**
  * "Add text" — the contextual-toolbar action AND the label editor's own
  * empty-state placeholder say the exact same word, one key.
@@ -122,4 +149,9 @@ export const CONNECTOR_WORDINGS: readonly ChromeWording[] = [
   CONNECTOR_LABEL_SHAPE,
   CONNECTOR_SHAPE_MENU_ARIA,
   CONNECTOR_TOOLTIP_CONNECTOR_SHAPE,
+  CONNECTOR_LABEL_CROSSING,
+  CONNECTOR_CROSSING_MENU_ARIA,
+  CONNECTOR_CROSSING_FLAT,
+  CONNECTOR_CROSSING_BUMP,
+  CONNECTOR_CROSSING_GAP,
 ];

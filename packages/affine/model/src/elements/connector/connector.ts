@@ -22,6 +22,7 @@ import * as Y from 'yjs';
 
 import {
   CONNECTOR_LABEL_MAX_WIDTH,
+  type ConnectorCrossing,
   ConnectorLabelOffsetAnchor,
   ConnectorMode,
   DEFAULT_CONNECTOR_MODE,
@@ -103,6 +104,8 @@ export type ConnectorElementProps = BaseElementProps & {
   strokeStyle: StrokeStyle;
   roughness?: number;
   rough?: boolean;
+  /** See {@link ConnectorElementModel.crossing}. */
+  crossing?: ConnectorCrossing;
   source: Connection;
   target: Connection;
 
@@ -636,6 +639,23 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
    */
   @field()
   accessor curveControlPoint: IVec | null = null;
+
+  /**
+   * How this connector draws where it crosses a connector painted BELOW it:
+   * a `bump` (half-circle hop) or a `gap` (the stroke stops across it). ADR
+   * 0060.
+   *
+   * `undefined` is "flat", the behaviour of every connector before the field
+   * existed: the key is never written (`@field()` `init`), and choosing Flat
+   * again CLEARS it (`clearField`) rather than storing a third value, so a
+   * connector that never hops is byte-identical to one created before ADR
+   * 0060 and an older client simply paints it flat.
+   *
+   * Pure paint: nothing is derived from it and nothing is written when a
+   * crossing appears or disappears.
+   */
+  @field()
+  accessor crossing: ConnectorCrossing | undefined = undefined;
 
   @field('None' as PointStyle)
   accessor frontEndpointStyle!: PointStyle;

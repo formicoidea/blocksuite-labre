@@ -460,6 +460,10 @@ export const connectorDomRenderer = (
     return adjustedPoint;
   });
 
+  // ponytail: the DOM renderer (behind `enable_dom_renderer`, off by default)
+  // draws a `bump` / `gap` connector flat (ADR 0060). Upgrade: build `d` from
+  // `crossingPlanOf` + `traceCrossingPlan` with an SVG-path sink, and repaint
+  // on the same crossing watcher as the canvas.
   const pathData = createConnectorPath(adjustedPoints, mode);
   path.setAttribute('d', pathData);
   path.setAttribute('stroke', strokeColor);

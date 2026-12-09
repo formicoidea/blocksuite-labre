@@ -60,3 +60,24 @@ export enum ConnectorMode {
 }
 
 export const DEFAULT_CONNECTOR_MODE = ConnectorMode.Curve;
+
+/**
+ * How a connector draws where it crosses a connector painted BELOW it — the
+ * network-diagram "line jump" (ADR 0060).
+ *
+ * - `bump`: a half-circle hop over the lower connector;
+ * - `gap`: the stroke is interrupted across it (draw.io's "gap").
+ *
+ * **These string values are PERSISTED** (`ConnectorElementModel.crossing`), so
+ * the list is **append-only**. There is no `flat` member on purpose: flat, the
+ * behaviour of every connector before ADR 0060, is the ABSENT key, so a
+ * connector that never hops stores exactly what it always did. A renderer
+ * meeting a value it does not know paints flat.
+ */
+export type ConnectorCrossing = 'bump' | 'gap';
+
+/** Every {@link ConnectorCrossing}, in menu order. Append-only, like the type. */
+export const CONNECTOR_CROSSINGS = [
+  'bump',
+  'gap',
+] as const satisfies readonly ConnectorCrossing[];
