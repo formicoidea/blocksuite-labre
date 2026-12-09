@@ -2078,3 +2078,24 @@ seam.
   `source-unavailable.unit.spec.ts`,
   `database/editor/src/__tests__/creation-popover.unit.spec.ts` and
   `integration-test/…/page/database-unreadable-view-actions.spec.ts`.
+
+### 2026-12-09: "Source" on an unreadable view rebuilds it
+
+Issue #831. Amends C of "database v2" (2026-10-28): a pick in a view's "Source"
+remapped the view from the CURRENT source's properties (`changeViewSource`). A view
+whose source cannot be read (`sourceMissing$`: the resolver answers `null` or
+`{ unavailable }`, the test the block draws its notice by) has none, so the remap
+dropped every column, filter, sort and grouping and kept keys naming the unreadable
+source's properties (the title column). Not a red zone: no stored shape changes, no
+seam, no flag.
+
+- The entry stays offered on such a view: it re-points it, as "Connect a source" and
+  #758's `pick` do.
+- Its pick, and "Create source" from its search, rebuild the view over the new source
+  with `reconnectDatabaseView` (id, name and layout kept, its data re-derived): one
+  undo step, never on a read-only document, `DatabaseViewSourceChanged` reported as for
+  any change of source. The gesture sent to `placeView` stays `'change-source'`.
+  Readability is read at the pick, not when the list opens.
+- A readable view is still remapped by `changeViewSource`, unchanged (a host calling
+  it directly on an unreadable view still remaps from nothing).
+- Held by `database/editor/src/__tests__/source-pick-unreadable.unit.spec.ts`.

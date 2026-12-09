@@ -106,6 +106,8 @@ function hosted(
         props: { externalSourceId: opts.database ?? 'host:plan' },
       },
       _resolveSource: opts.resolves === false ? undefined : () => null,
+      // A readable source: a pick goes through `changeViewSource` (#831).
+      sourceMissing$: signal(false),
       schema$: signal({
         props: { title: { toString: () => opts.title ?? 'Projects' } },
       }),

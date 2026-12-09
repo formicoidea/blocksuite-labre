@@ -1,6 +1,7 @@
 import {
   HostedDataSourceBase,
   placeViewThroughHost,
+  reconnectDatabaseView,
 } from '@labre/affine-database-block';
 import {
   menu,
@@ -14,9 +15,10 @@ import {
   DOC_UNTITLED,
   translateKey,
 } from '@labre/affine-shared/services';
-import type {
-  DataSource,
-  ViewSettingsMenu,
+import {
+  type DataSource,
+  DataViewEventTraceKey,
+  type ViewSettingsMenu,
 } from '@labre/affine-database-engine';
 import {
   ArrowRightSmallIcon,
@@ -98,6 +100,50 @@ export function currentSourceTitle(
     dataSource.schema$.value?.props.title.toString() ||
     translateKey(std, ...DATABASE_ADD_VIEW_UNTITLED_SOURCE)
   );
+}
+
+/**
+ * Point the view at `sourceId` of `sourceDatabase` (absent: the block's
+ * database), as one undo step. A view whose source can be read is remapped
+ * (`changeViewSource`). One whose source cannot (`sourceMissing$`: the
+ * resolver answers `null` or `{ unavailable }`, the test the block draws its
+ * notice by) has no property to remap from: the remap kept nothing and left
+ * keys naming the unreadable source's properties (issue #831). It is rebuilt
+ * over the new source the way "Connect a source" and #758's `pick` rebuild
+ * it (`reconnectDatabaseView`), and `DatabaseViewSourceChanged` is reported
+ * as for any change of source. Read at the pick, not when the list opened:
+ * the host may have given the source back meanwhile.
+ */
+function pointViewAt(
+  std: BlockStdScope,
+  change: ChangeSourceTarget,
+  sourceId: string,
+  added: 'existing' | 'new',
+  sourceDatabase?: string
+): boolean {
+  const { dataSource, databaseId, viewId } = change;
+  if (!dataSource.sourceMissing$.peek()) {
+    return changeViewSource(
+      dataSource,
+      viewId,
+      sourceId,
+      added,
+      ...inDatabase(sourceDatabase)
+    );
+  }
+  const viewType = dataSource.viewDataGet(viewId)?.mode;
+  const done = reconnectDatabaseView(std, dataSource.hostModel, {
+    database: { id: sourceDatabase ?? databaseId },
+    sourceId,
+    viewId,
+  });
+  if (done && viewType !== undefined) {
+    dataSource.serviceGet(DataViewEventTraceKey)?.(
+      'DatabaseViewSourceChanged',
+      { source: added, viewId, viewType }
+    );
+  }
+  return done;
 }
 
 /**
@@ -186,12 +232,12 @@ export function popChangeSourcePicker(
                     viewId,
                   },
                   placeNow: () =>
-                    changeViewSource(
-                      dataSource,
-                      viewId,
+                    pointViewAt(
+                      std,
+                      change,
                       source.sourceId,
                       'existing',
-                      ...inDatabase(source.databaseId)
+                      source.databaseId
                     ),
                 });
               },
@@ -212,7 +258,7 @@ export function popChangeSourcePicker(
                     .call(picker, databaseId, ...named(sourceName))
                     .then(created => {
                       if (created) {
-                        changeViewSource(dataSource, viewId, created.id, 'new');
+                        pointViewAt(std, change, created.id, 'new');
                       }
                     })
                     .catch(console.error);
