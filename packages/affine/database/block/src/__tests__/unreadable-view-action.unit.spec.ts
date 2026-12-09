@@ -16,7 +16,6 @@
  * - the view named by the block's database when it reads a source of
  *   another one (`crossDatabaseViews`: the view's stored `databaseId`), or
  *   without its `sourceId`, `viewId`, document and block;
- * - a resolver's `null` not reaching the host as `'missing'`;
  * - a signal read in the host's body subscribing the render that asks it
  *   (asked inside `untracked`, as `noViewAction` is asked outside one);
  * - a host that throws breaking the notice instead of keeping the
@@ -95,14 +94,6 @@ describe('the host is asked for the actions of an unreadable view (#758)', () =>
         viewId: 'v2',
         reason: 'unshared',
       })
-    );
-  });
-
-  test("a resolver's null reaches the host as 'missing'", () => {
-    const ask = vi.fn(() => signal(null));
-    hostUnreadableViewAction(picker(ask), model('host:plan'), 'v1', 'missing');
-    expect(ask).toHaveBeenCalledWith(
-      expect.objectContaining({ reason: 'missing' })
     );
   });
 

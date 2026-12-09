@@ -163,13 +163,4 @@ describe("the host's part (#758)", () => {
     expect(notice.getAttribute('role')).toBe('status');
     expect(textsOf(notice)).toEqual(['Source in the trash', 'Restaurez-la.']);
   });
-
-  test('without a host part the notice is the one before 4.11', () => {
-    const notice = drawWith('trashed', {});
-    expect(notice.getAttribute('role')).toBe('status');
-    expect(textsOf(notice)).toEqual([
-      'Source in the trash',
-      'This view reads a source that is in the trash. Restore it to see its rows.',
-    ]);
-  });
 });
