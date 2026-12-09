@@ -1,3 +1,4 @@
+import { isOrthogonalRoute } from '@labre/affine-model';
 import type { IVec } from '@labre/global/gfx';
 
 /**
@@ -42,25 +43,6 @@ const samePoint = (a: IVec, b: IVec) => near(a[0], b[0]) && near(a[1], b[1]);
 
 const copy = (p: IVec): IVec => [p[0], p[1]];
 
-/**
- * Whether a stored value is a route this client can draw: a non-empty list of
- * finite points. Anything else — a newer client's shape, a damaged document —
- * reads as "no custom route" and the connector takes the automatic one.
- */
-export function isOrthogonalRoute(value: unknown): value is IVec[] {
-  return (
-    Array.isArray(value) &&
-    value.length > 0 &&
-    value.every(
-      point =>
-        Array.isArray(point) &&
-        point.length >= 2 &&
-        Number.isFinite(point[0]) &&
-        Number.isFinite(point[1])
-    )
-  );
-}
-
 /** The custom route of a connector, or `null` when it takes the automatic one. */
 export function readOrthogonalRoute(connector: unknown): IVec[] | null {
   const route = (connector as { orthogonalRoute?: unknown } | null)
@@ -84,40 +66,93 @@ function direction(a: IVec, b: IVec): IVec | null {
   return null;
 }
 
-/** 0 straight on, 1 a turn, 10 a U-turn back over the previous leg. */
-function turnCost(from: IVec | null, to: IVec | null) {
-  if (!from || !to) return 0;
-  const dot = from[0] * to[0] + from[1] * to[1];
-  if (dot > 0) return 0;
-  if (dot < 0) return 10;
-  return 1;
+const sameDirection = (a: IVec | null, b: IVec | null) =>
+  !!a && !!b && a[0] === b[0] && a[1] === b[1];
+
+const opposite = (a: IVec | null, b: IVec | null) =>
+  !!a && !!b && a[0] === -b[0] && a[1] === -b[1];
+
+/** Drops repeated points only: a zero-length segment is never a segment. */
+function dedupe(points: IVec[]): IVec[] {
+  const out: IVec[] = [];
+  for (const point of points) {
+    const last = out[out.length - 1];
+    if (last && samePoint(last, point)) continue;
+    out.push(copy(point));
+  }
+  return out;
 }
 
 /**
- * The elbow joining `p` to `q` when they are not aligned, chosen so the path
- * neither doubles back on the leg arriving at `p` nor on the one leaving `q`,
- * then with the fewest turns. Ties go to horizontal-first, so the choice is
- * deterministic.
+ * The cost of a candidate leg sequence: a U-turn (a leg running back over the
+ * previous one, the arriving and leaving legs included) is all but forbidden,
+ * then fewer turns, then shorter.
  */
-function elbow(
+function legsCost(
+  points: IVec[],
+  arriving: IVec | null,
+  leaving: IVec | null
+): number {
+  const dirs: (IVec | null)[] = [arriving];
+  let length = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    const d = direction(points[i], points[i + 1]);
+    if (!d) return Infinity;
+    dirs.push(d);
+    length +=
+      Math.abs(points[i + 1][0] - points[i][0]) +
+      Math.abs(points[i + 1][1] - points[i][1]);
+  }
+  dirs.push(leaving);
+  let cost = length * 1e-6;
+  for (let i = 0; i < dirs.length - 1; i++) {
+    const [a, b] = [dirs[i], dirs[i + 1]];
+    if (!a || !b || sameDirection(a, b)) continue;
+    cost += opposite(a, b) ? 1000 : 1;
+  }
+  return cost;
+}
+
+/**
+ * The points strictly between `p` and `q` that join them with axis-aligned
+ * legs, chosen so the path never doubles back on the leg arriving at `p` nor
+ * on the one leaving `q`. A straight leg, one elbow, or — when both single
+ * elbows would turn back — a two-elbow detour offset by
+ * {@link ROUTE_ELBOW_LENGTH}. Candidates are listed in a fixed order, so the
+ * choice is deterministic.
+ */
+function join(
   p: IVec,
   arriving: IVec | null,
   q: IVec,
   leaving: IVec | null
-): IVec | null {
-  if (samePoint(p, q) || segmentAxis(p, q)) return null;
-  const candidates: IVec[] = [
-    [q[0], p[1]],
-    [p[0], q[1]],
-  ];
-  let best = candidates[0];
+): IVec[] {
+  const s = ROUTE_ELBOW_LENGTH;
+  const candidates: IVec[][] = [];
+  if (segmentAxis(p, q)) candidates.push([]);
+  candidates.push([[q[0], p[1]]], [[p[0], q[1]]]);
+  const xs = [p[0] + s, p[0] - s, q[0] + s, q[0] - s, (p[0] + q[0]) / 2];
+  const ys = [p[1] + s, p[1] - s, q[1] + s, q[1] - s, (p[1] + q[1]) / 2];
+  for (const x of xs) {
+    candidates.push([
+      [x, p[1]],
+      [x, q[1]],
+    ]);
+  }
+  for (const y of ys) {
+    candidates.push([
+      [p[0], y],
+      [q[0], y],
+    ]);
+  }
+
+  let best: IVec[] = [];
   let bestCost = Infinity;
-  for (const candidate of candidates) {
-    const cost =
-      turnCost(arriving, direction(p, candidate)) +
-      turnCost(direction(candidate, q), leaving);
+  for (const middle of candidates) {
+    const points = dedupe([p, ...middle, q]);
+    const cost = legsCost(points, arriving, leaving);
     if (cost < bestCost) {
-      best = candidate;
+      best = points.slice(1, -1);
       bestCost = cost;
     }
   }
@@ -126,16 +161,16 @@ function elbow(
 
 /**
  * Drops repeated points and the middle point of every three that sit on one
- * line — the cleaning the router's `mergePath` does, without its warnings, so
- * a gesture and a route agree on what a bend is.
+ * line — the cleaning the router's `mergePath` does, without its warnings —
+ * except the points `keep` names: a stored bend stays in the drawn path even
+ * while it is not a corner, or the next drag would freeze the route without
+ * it.
  */
-export function simplifyOrthogonalPath(points: IVec[]): IVec[] {
-  const deduped: IVec[] = [];
-  for (const point of points) {
-    const last = deduped[deduped.length - 1];
-    if (last && samePoint(last, point)) continue;
-    deduped.push(copy(point));
-  }
+export function simplifyOrthogonalPath(
+  points: IVec[],
+  keep: (point: IVec) => boolean = () => false
+): IVec[] {
+  const deduped = dedupe(points);
   if (deduped.length < 3) return deduped;
 
   const result: IVec[] = [deduped[0]];
@@ -146,7 +181,7 @@ export function simplifyOrthogonalPath(points: IVec[]): IVec[] {
     const collinear =
       (near(last[0], cur[0]) && near(cur[0], next[0])) ||
       (near(last[1], cur[1]) && near(cur[1], next[1]));
-    if (collinear) continue;
+    if (collinear && !keep(cur)) continue;
     result.push(cur);
   }
   result.push(deduped[deduped.length - 1]);
@@ -155,13 +190,10 @@ export function simplifyOrthogonalPath(points: IVec[]): IVec[] {
 
 /**
  * Whether `point` lies straight ahead of `from` along `dir` — then the leg
- * `from → point` already leaves the shape the way the stub would, and the stub
- * is not drawn (it would only fold back over that leg).
+ * `from → point` already leaves the port the way the stub would.
  */
 function ahead(from: IVec, dir: IVec | null, point: IVec) {
-  if (!dir) return false;
-  const d = direction(from, point);
-  return !!d && d[0] === dir[0] && d[1] === dir[1];
+  return sameDirection(dir, direction(from, point));
 }
 
 export type OrthogonalRouteInput = {
@@ -178,16 +210,25 @@ export type OrthogonalRouteInput = {
 };
 
 /**
- * The polyline of a connector drawn through its stored bends. Every segment is
- * axis-aligned (within {@link ROUTE_ALIGN_EPSILON}), every stored bend is on
- * the path unless it is collinear with its neighbours, and nothing but the
- * stubs and the joining elbows depends on where the ends are.
+ * The polyline of a connector drawn through its stored bends.
+ *
+ * - Every segment is axis-aligned (within {@link ROUTE_ALIGN_EPSILON}) and the
+ *   path is continuous from `start` to `end`.
+ * - The first leg leaves the source port in the stub's direction, the last
+ *   one enters the target port in its stub's direction: a shape that moved
+ *   past the bends is never crossed backwards from its own port.
+ * - No leg runs back over the previous one; where a single elbow would, a
+ *   two-elbow detour goes round.
+ * - Every stored bend is a point of the path, corner or not.
+ * - Only the stubs and the joins depend on where the ends are.
  */
 export function routeThroughBends(input: OrthogonalRouteInput): IVec[] {
   const { start, startStub, end, endStub } = input;
-  const bends = input.bends.filter(
-    (point, i, all) => i === 0 || !samePoint(all[i - 1], point)
+  // A bend on an end is that end: it adds nothing but a zero-length leg.
+  const bends = dedupe(input.bends).filter(
+    bend => !samePoint(bend, start) && !samePoint(bend, end)
   );
+  const stored = (point: IVec) => bends.some(bend => samePoint(bend, point));
 
   const out: IVec[] = [copy(start)];
   let arriving: IVec | null = null;
@@ -198,15 +239,31 @@ export function routeThroughBends(input: OrthogonalRouteInput): IVec[] {
     out.push(copy(point));
   };
 
+  // The stub is the first leg unless the first bend already lies further
+  // along that same leg AND the stored route does not turn straight back from
+  // it — then the stub is needed to go round.
   const outward = direction(start, startStub);
   const first = bends[0] ?? endStub;
-  if (outward && !ahead(start, outward, first)) push(startStub);
-  else arriving = outward;
+  const afterFirst = bends.length > 1 ? direction(bends[0], bends[1]) : null;
+  if (
+    outward &&
+    !(ahead(start, outward, first) && !opposite(outward, afterFirst))
+  ) {
+    push(startStub);
+  } else {
+    arriving = outward;
+  }
 
-  // The direction the path travels INTO the target shape from its stub.
+  // The direction the path travels INTO the target shape from its stub; the
+  // same rule, mirrored.
   const inward = direction(endStub, end);
   const last = bends[bends.length - 1] ?? out[out.length - 1];
-  const useEndStub = !!inward && !ahead(last, inward, end);
+  const beforeLast =
+    bends.length > 1
+      ? direction(bends[bends.length - 2], bends[bends.length - 1])
+      : null;
+  const useEndStub =
+    !!inward && !(ahead(last, inward, end) && !opposite(beforeLast, inward));
   const waypoints: { point: IVec; leaving: IVec | null }[] = bends.map(
     (point, i) => ({
       point,
@@ -218,12 +275,11 @@ export function routeThroughBends(input: OrthogonalRouteInput): IVec[] {
 
   for (const { point, leaving } of waypoints) {
     const from = out[out.length - 1];
-    const corner = elbow(from, arriving, point, leaving);
-    if (corner) push(corner);
+    for (const corner of join(from, arriving, point, leaving)) push(corner);
     push(point);
   }
 
-  return simplifyOrthogonalPath(out);
+  return simplifyOrthogonalPath(out, stored);
 }
 
 /** A grabbable segment of a drawn orthogonal path. */
@@ -253,6 +309,24 @@ export function orthogonalSegments(path: IVec[]): OrthogonalSegment[] {
   return segments;
 }
 
+/**
+ * Repeated points removed, and every point where the path folds straight back
+ * over the leg it arrived on — a spike that draws nothing but a handle.
+ */
+function dropFoldBacks(points: IVec[]): IVec[] {
+  const out: IVec[] = [];
+  for (const point of dedupe(points)) {
+    out.push(point);
+    while (out.length >= 3) {
+      const [p, q, r] = out.slice(-3);
+      if (!opposite(direction(p, q), direction(q, r))) break;
+      out.splice(out.length - 2, 1);
+      if (out.length >= 2 && samePoint(out[out.length - 2], r)) out.pop();
+    }
+  }
+  return out;
+}
+
 /** `from` moved `distance` towards `to`. */
 function toward(from: IVec, to: IVec, distance: number): IVec {
   const dir = direction(from, to);
@@ -271,9 +345,15 @@ function toward(from: IVec, to: IVec, distance: number): IVec {
  * ({@link ROUTE_ELBOW_LENGTH}, less on a short segment) and bends away from
  * it — the elbow pair that keeps the path continuous.
  *
+ * A neighbour that runs along the same line as the moved segment (a stored
+ * bend that is not a corner at the moment) cannot stretch: the segment bends
+ * away from it with a zero-length elbow instead, so no leg turns diagonal.
+ *
  * Returns `null` when nothing changes (no such segment, a diagonal one, a zero
  * offset), so a caller writes nothing; otherwise the interior points of the new
- * path, cleaned, ready to store.
+ * path, ready to store. Only repeated points and a leg folding straight back
+ * over the previous one are removed: a point that is merely not a corner is
+ * kept, since it may be a stored bend the user placed.
  */
 export function moveOrthogonalSegment(
   path: IVec[],
@@ -301,14 +381,21 @@ export function moveOrthogonalSegment(
     length / (firstIsEnd && lastIsEnd ? 3 : 2)
   );
 
+  const alongBefore = !firstIsEnd && segmentAxis(path[index - 1], a) === axis;
+  const alongAfter = !lastIsEnd && segmentAxis(b, path[index + 2]) === axis;
+
   const lead: IVec[] = firstIsEnd
     ? [copy(a), toward(a, b, elbowLength), moved(toward(a, b, elbowLength))]
-    : [moved(a)];
+    : alongBefore
+      ? [copy(a), moved(a)]
+      : [moved(a)];
   const trail: IVec[] = lastIsEnd
     ? [moved(toward(b, a, elbowLength)), toward(b, a, elbowLength), copy(b)]
-    : [moved(b)];
+    : alongAfter
+      ? [moved(b), copy(b)]
+      : [moved(b)];
 
-  const next = simplifyOrthogonalPath([
+  const next = dropFoldBacks([
     ...path.slice(0, index),
     ...lead,
     ...trail,

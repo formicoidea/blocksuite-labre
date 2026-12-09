@@ -60,11 +60,16 @@ and must never be reused with a different meaning.
 
 When the field is readable, the orthogonal router does not run its search. It
 draws `start → stub out of the bound side → elbows → stored bends → elbows →
-stub → end` (`routeThroughBends`), then cleans collinear and repeated points.
-The stub is skipped when the first (last) bend already lies straight ahead of
-the end along the stub's axis. Two consecutive points that are not aligned are
-joined by ONE elbow, the one that does not double back over the leg before or
-after it. Hence:
+stub → end` (`routeThroughBends`), then cleans collinear and repeated points
+— never a stored bend, even one that is not a corner at the moment, or the next
+drag would freeze the route without it. The first leg always leaves the source
+port in its stub's direction and the last one enters the target port in its
+stub's: the stub is skipped only when the first (last) bend already lies
+straight ahead along that leg and the route does not turn straight back from
+it. Two consecutive points are joined by a straight leg, one elbow, or — when
+both single elbows would fold back over the leg before or after — a
+two-elbow detour offset by the stub length. A shape moved past the bends is
+therefore never crossed backwards from its own port. Hence:
 
 - the segments between two stored bends never move when a bound shape does —
   only the stubs and joins next to the moved end are recomputed (acceptance
@@ -106,9 +111,14 @@ A click that does not move writes nothing; the drag re-checks `readonly`.
 
 The points are absolute, so everything that moves the whole connector moves
 them: a drag of the connector with its shapes (`moveTo`), a resize or rotation
-(`resize`, through the same matrix; a rotation that breaks the alignment is
-re-joined by elbows), a paste or duplicate (`clipboard/canvas.ts`, by the
-paste offset). `edge.invert-direction` reverses the list, so the line on
+(`resize`, through the same matrix — applied to the points the connector held
+when the gesture STARTED, since the matrix is the gesture's total, the curve's
+control point included; a rotation that breaks the alignment is re-joined by
+elbows), a paste or duplicate (`clipboard/canvas.ts`, by the paste offset), a
+template insertion (`template-middlewares.ts`, by the insertion offset, the
+curve's control point included). A stored value that is not a list of finite
+points (`isOrthogonalRoute`, in the model so every transform reads one rule)
+is not drawn and is left exactly as it is by every one of these. `edge.invert-direction` reverses the list, so the line on
 screen is unchanged when the ends swap.
 
 ## Consequences
@@ -127,4 +137,4 @@ screen is unchanged when the ends swap.
   user's route.
 - Known gap, not fixed here: a pasted CURVED connector keeps the original's
   absolute `curveControlPoint` (the paste translates only the free ends and,
-  now, `orthogonalRoute`).
+  now, `orthogonalRoute`); a template insertion now moves it.

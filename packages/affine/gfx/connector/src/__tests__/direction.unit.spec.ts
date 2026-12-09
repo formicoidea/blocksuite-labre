@@ -174,6 +174,17 @@ describe('inverting a typed edge (M3)', () => {
     expect(model.orthogonalRoute).toEqual(route);
   });
 
+  it('leaves a malformed route exactly as it is', () => {
+    const { model } = fakeEdge({
+      source: { id: 'a' },
+      target: { id: 'b' },
+      orthogonalRoute: 'x',
+    });
+
+    expect(() => invertEdge(model)).not.toThrow();
+    expect(model.orthogonalRoute).toBe('x');
+  });
+
   it('leaves an absent route absent', () => {
     const { model } = fakeEdge({ source: { id: 'a' }, target: { id: 'b' } });
 

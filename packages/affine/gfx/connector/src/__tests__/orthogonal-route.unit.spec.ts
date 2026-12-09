@@ -14,13 +14,19 @@
  * - a segment drag moves exactly that segment, perpendicular to itself, and an
  *   end segment gets the elbow pair that keeps it attached to its shape;
  * - degenerate input (a zero offset, a diagonal, an index out of range, an
- *   unreadable stored value) changes nothing rather than drawing garbage.
+ *   unreadable stored value) changes nothing rather than drawing garbage;
+ * - a shape moved PAST the bends, its port on any side, at either end, still
+ *   leaves (enters) through its port, never folds a leg back over the
+ *   previous one, and keeps every stored bend on the drawn path — the three
+ *   defects the first review reproduced (a source leaving backwards through
+ *   itself, a target entered from below its top port, a stored bend dropped
+ *   by the simplification and then lost on the next drag).
  */
+import { isOrthogonalRoute } from '@labre/affine-model';
 import type { IVec } from '@labre/global/gfx';
 import { describe, expect, test } from 'vitest';
 
 import {
-  isOrthogonalRoute,
   moveOrthogonalSegment,
   orthogonalSegments,
   readOrthogonalRoute,
@@ -370,5 +376,195 @@ describe('reading a stored route', () => {
       [100, 0],
       [100, 50],
     ]);
+  });
+});
+
+type Side = 'left' | 'right' | 'top' | 'bottom';
+const SIDES: Side[] = ['left', 'right', 'top', 'bottom'];
+const OUTWARD: Record<Side, IVec> = {
+  left: [-1, 0],
+  right: [1, 0],
+  top: [0, -1],
+  bottom: [0, 1],
+};
+
+/** The port on `side` of a 100×100 shape centred on `center`, and its stub. */
+function port(center: IVec, side: Side) {
+  const d = OUTWARD[side];
+  const at: IVec = [center[0] + d[0] * 50, center[1] + d[1] * 50];
+  return { at, stub: [at[0] + d[0] * 20, at[1] + d[1] * 20] as IVec, d };
+}
+
+/** `|| 0` folds `-0` into `0`, so directions compare with `toEqual`. */
+function legDirection(a: IVec, b: IVec): IVec {
+  return [Math.sign(b[0] - a[0]) || 0, Math.sign(b[1] - a[1]) || 0];
+}
+
+function expectWellFormed(
+  path: IVec[],
+  bends: IVec[],
+  leaving: IVec,
+  entering: IVec
+) {
+  expectOrthogonal(path);
+  expect(legDirection(path[0], path[1]), 'first leg out of the port').toEqual(
+    leaving
+  );
+  expect(
+    legDirection(path[path.length - 2], path[path.length - 1]),
+    'last leg into the port'
+  ).toEqual(entering);
+  for (let i = 1; i < path.length - 1; i++) {
+    const before = legDirection(path[i - 1], path[i]);
+    const after = legDirection(path[i], path[i + 1]);
+    expect(
+      before[0] === -after[0] && before[1] === -after[1],
+      `no U-turn at ${path[i]} in ${JSON.stringify(path)}`
+    ).toBe(false);
+  }
+  for (const bend of bends) {
+    expect(
+      path.some(([x, y]) => x === bend[0] && y === bend[1]),
+      `stored bend ${bend} in ${JSON.stringify(path)}`
+    ).toBe(true);
+  }
+}
+
+/** A vertical segment the user placed at x = 240. */
+const PLACED: IVec[] = [
+  [240, 60],
+  [240, 260],
+];
+
+/** Where a moved shape ends up: before, between and past the bends. */
+const CENTERS: IVec[] = [0, 240, 480].flatMap(x =>
+  [-100, 160, 420].map(y => [x, y] as IVec)
+);
+
+describe('a shape moved past the stored bends', () => {
+  const FIXED_SOURCE = port([50, 50], 'right');
+  const FIXED_TARGET = port([450, 350], 'left');
+
+  test.each(SIDES)('the source, port on its %s side', side => {
+    for (const center of CENTERS) {
+      const source = port(center, side);
+      const path = routeThroughBends({
+        start: source.at,
+        startStub: source.stub,
+        bends: PLACED,
+        endStub: FIXED_TARGET.stub,
+        end: FIXED_TARGET.at,
+      });
+      expectWellFormed(path, PLACED, source.d, [1, 0]);
+      expect(path[0]).toEqual(source.at);
+      expect(path[path.length - 1]).toEqual(FIXED_TARGET.at);
+    }
+  });
+
+  test.each(SIDES)('the target, port on its %s side', side => {
+    for (const center of CENTERS) {
+      const target = port(center, side);
+      const path = routeThroughBends({
+        start: FIXED_SOURCE.at,
+        startStub: FIXED_SOURCE.stub,
+        bends: PLACED,
+        endStub: target.stub,
+        end: target.at,
+      });
+      expectWellFormed(
+        path,
+        PLACED,
+        [1, 0],
+        [-target.d[0] || 0, -target.d[1] || 0]
+      );
+      expect(path[path.length - 1]).toEqual(target.at);
+    }
+  });
+
+  test('review case: the source moved 200 to the right of a bend at x = 240', () => {
+    const bends: IVec[] = [
+      [240, 50],
+      [240, 250],
+    ];
+    const path = routeThroughBends({
+      start: [300, 50],
+      startStub: [320, 50],
+      bends,
+      endStub: END_STUB,
+      end: END,
+    });
+    expectWellFormed(path, bends, [1, 0], [1, 0]);
+    // It does not run back from the port through its own shape.
+    expect(path[1]).toEqual([320, 50]);
+  });
+
+  test('review case: a top port with the last bend below it is entered from above', () => {
+    const bends: IVec[] = [
+      [240, 50],
+      [240, 250],
+    ];
+    const path = routeThroughBends({
+      start: START,
+      startStub: START_STUB,
+      bends,
+      endStub: [350, 180],
+      end: [350, 200],
+    });
+    expectWellFormed(path, bends, [1, 0], [0, 1]);
+  });
+
+  test('review case: a top port straight above the last bend keeps that bend', () => {
+    const bends: IVec[] = [
+      [240, 50],
+      [240, 250],
+    ];
+    const path = routeThroughBends({
+      start: START,
+      startStub: START_STUB,
+      bends,
+      endStub: [240, 80],
+      end: [240, 100],
+    });
+    expectWellFormed(path, bends, [1, 0], [0, 1]);
+  });
+
+  test('a stored bend that is not a corner stays on the path', () => {
+    // [200, 150] sits in the middle of the vertical segment: drawn, kept.
+    const bends: IVec[] = [
+      [200, 50],
+      [200, 150],
+      [200, 250],
+    ];
+    const path = routeThroughBends({
+      start: START,
+      startStub: START_STUB,
+      bends,
+      endStub: END_STUB,
+      end: END,
+    });
+    expect(path).toEqual([START, [200, 50], [200, 150], [200, 250], END]);
+  });
+});
+
+describe('moving a segment next to a stored straight-through bend', () => {
+  test('the neighbour on the same line does not turn diagonal', () => {
+    // [200, 150] is a stored bend in the middle of the vertical run: dragging
+    // its lower half sideways bends away from it with an elbow.
+    const path: IVec[] = [START, [200, 50], [200, 150], [200, 250], END];
+    const bends = moveOrthogonalSegment(path, 2, 40)!;
+    const drawn = [START, ...bends, END];
+    expectOrthogonal(drawn);
+    expect(bends).toEqual([
+      [200, 50],
+      [200, 150],
+      [240, 150],
+      [240, 250],
+    ]);
+  });
+
+  test('a point that is merely not a corner survives a drag elsewhere', () => {
+    const path: IVec[] = [START, [200, 50], [200, 150], [200, 250], END];
+    const bends = moveOrthogonalSegment(path, 0, 20)!;
+    expect(bends).toContainEqual([200, 150]);
   });
 });

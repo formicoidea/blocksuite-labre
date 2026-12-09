@@ -316,6 +316,13 @@ export const ConnectorInteraction =
   GfxViewInteractionExtension<ConnectorElementView>(ConnectorElementView.type, {
     handleResize: ({ model, gfx }) => {
       const initialPath = model.absolutePath;
+      // Read once, with `initialPath`: the matrix of every move is the total
+      // since the gesture started, so it applies to these, never to what the
+      // previous move wrote (`ConnectorElementModel.resize`).
+      const initial = {
+        curveControlPoint: model.curveControlPoint,
+        orthogonalRoute: model.orthogonalRoute,
+      };
 
       return {
         beforeResize(context): void {
@@ -345,7 +352,7 @@ export const ConnectorInteraction =
 
         onResizeMove(context): void {
           const { matrix } = context;
-          const props = model.resize(initialPath, matrix);
+          const props = model.resize(initialPath, matrix, initial);
 
           gfx.updateElement(model, props);
         },
@@ -361,6 +368,13 @@ export const ConnectorInteraction =
     },
     handleRotate({ model, gfx }) {
       const initialPath = model.absolutePath;
+      // Read once, with `initialPath`: the matrix of every move is the total
+      // since the gesture started, so it applies to these, never to what the
+      // previous move wrote (`ConnectorElementModel.resize`).
+      const initial = {
+        curveControlPoint: model.curveControlPoint,
+        orthogonalRoute: model.orthogonalRoute,
+      };
 
       return {
         onRotateStart(): void {
@@ -373,7 +387,7 @@ export const ConnectorInteraction =
 
         onRotateMove(context): void {
           const { matrix } = context;
-          const props = model.resize(initialPath, matrix);
+          const props = model.resize(initialPath, matrix, initial);
 
           gfx.updateElement(model, props);
         },

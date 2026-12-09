@@ -71,6 +71,12 @@ describe('the Reset route entry', () => {
     expect(shown(context([curved]).ctx)).toBe(false);
     expect(shown(context([automatic, routed]).ctx)).toBe(true);
     expect(shown(context([routed], true).ctx)).toBe(false);
+
+    // A stored value the router cannot draw is no custom route either.
+    const malformed = connector(ConnectorMode.Orthogonal, true).model;
+    (malformed as unknown as { orthogonalRoute: unknown }).orthogonalRoute =
+      'x';
+    expect(shown(context([malformed]).ctx)).toBe(false);
   });
 
   test('removes the key on the re-routed connectors only, in one undo step', () => {

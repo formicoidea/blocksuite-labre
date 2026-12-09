@@ -66,6 +66,7 @@ import { html } from 'lit';
 import { styleMap } from '@labre/global/lit';
 
 import { isConnectorWithLabel } from '../connector-manager';
+import { readOrthogonalRoute } from '../orthogonal-route.js';
 import {
   INVERT_EDGE_DIRECTION,
   invertEdgeDirection,
@@ -648,10 +649,11 @@ export const connectorToolbarConfig = {
   when: ctx => ctx.getSurfaceModelsByType(ConnectorElementModel).length > 0,
 } as const satisfies ToolbarModuleConfig;
 
+/** A route the router actually draws: elbowed, and a readable stored value. */
 function hasCustomRoute(model: ConnectorElementModel) {
   return (
     model.mode === ConnectorMode.Orthogonal &&
-    model.orthogonalRoute !== undefined
+    readOrthogonalRoute(model) !== null
   );
 }
 

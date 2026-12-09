@@ -36,6 +36,7 @@ import {
 } from '../../consts/index';
 import { type Color, DefaultTheme } from '../../themes/index';
 import { type ConnectorLabelEnd, connectorEndNear } from './end-label.js';
+import { isOrthogonalRoute } from './orthogonal-route.js';
 
 export type SerializedConnection = {
   id?: string;
@@ -540,10 +541,10 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
     // The custom route is absolute too: the whole connector carries it along.
     // A single endpoint moving never comes through here, which is what keeps
     // the route locked when only a bound shape moves (ADR 0059).
-    if (this.orthogonalRoute) {
-      this.orthogonalRoute = this.orthogonalRoute.map(
-        point => Vec.add(point, offset) as IVec
-      );
+    // A malformed stored value is left exactly as it is (ADR 0059).
+    const route = this.orthogonalRoute;
+    if (isOrthogonalRoute(route)) {
+      this.orthogonalRoute = route.map(point => Vec.add(point, offset) as IVec);
     }
 
     // Updates Connector's Label position.
@@ -568,7 +569,25 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
     }
   }
 
-  resize(originalPath: PointLocation[], matrix: DOMMatrix) {
+  /**
+   * The props a resize or rotation by `matrix` gives this connector.
+   *
+   * `matrix` is the gesture's TOTAL transform since it started, so it must be
+   * applied to the values the connector had when it started — `originalPath`,
+   * and `initial` for the two absolute points the connector stores. During
+   * the gesture those two are stashed and rewritten on every move: applying
+   * the total matrix to the CURRENT value compounded it move after move (a
+   * route scaled ×1.25, ×1.5, ×1.75, ×2 was stored ×5.1). Omitted, `initial`
+   * is the current value, which is right for a one-shot call.
+   */
+  resize(
+    originalPath: PointLocation[],
+    matrix: DOMMatrix,
+    initial: {
+      curveControlPoint: IVec | null;
+      orthogonalRoute: unknown;
+    } = this
+  ) {
     this.updatingPath = false;
 
     const path = this.resizePath(originalPath, matrix);
@@ -593,10 +612,10 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
     }
 
     // Proportionally transform curveControlPoint via the same matrix
-    if (this.curveControlPoint) {
+    if (initial.curveControlPoint) {
       const { x, y } = new DOMPoint(
-        this.curveControlPoint[0],
-        this.curveControlPoint[1]
+        initial.curveControlPoint[0],
+        initial.curveControlPoint[1]
       ).matrixTransform(matrix);
       props.curveControlPoint = [x, y];
     }
@@ -604,8 +623,8 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
     // Same matrix for the custom route. A scale keeps its segments
     // axis-aligned; a rotation may not, and the router joins any pair of
     // stored points that are no longer aligned with an elbow (ADR 0059).
-    if (this.orthogonalRoute) {
-      props.orthogonalRoute = this.orthogonalRoute.map(([px, py]) => {
+    if (isOrthogonalRoute(initial.orthogonalRoute)) {
+      props.orthogonalRoute = initial.orthogonalRoute.map(([px, py]) => {
         const { x, y } = new DOMPoint(px, py).matrixTransform(matrix);
         return [x, y] as IVec;
       });

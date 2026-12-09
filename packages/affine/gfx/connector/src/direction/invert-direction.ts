@@ -1,4 +1,8 @@
-import type { Connection, ConnectorElementModel } from '@labre/affine-model';
+import {
+  type Connection,
+  type ConnectorElementModel,
+  isOrthogonalRoute,
+} from '@labre/affine-model';
 import { TelemetryProvider } from '@labre/affine-shared/services';
 import type { IVec } from '@labre/global/gfx';
 import type {
@@ -134,8 +138,9 @@ export function invertEdge(model: ConnectorElementModel): void {
     // `b.flip-direction` does on a typed edge.
     frontEndpointStyle: model.rearEndpointStyle,
     rearEndpointStyle: model.frontEndpointStyle,
-    // Only when there is one: an absent route stays absent.
-    ...(model.orthogonalRoute
+    // Only when there is a readable one: an absent route stays absent, a
+    // malformed one is left exactly as it is.
+    ...(isOrthogonalRoute(model.orthogonalRoute)
       ? {
           orthogonalRoute: model.orthogonalRoute
             .map(([x, y]) => [x, y] as IVec)
