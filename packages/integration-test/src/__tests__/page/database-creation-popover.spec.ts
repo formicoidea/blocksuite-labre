@@ -36,7 +36,10 @@
  * - the stable test ids a host's end-to-end suite selects the entries by;
  * - "Create Table" or "Move into a database" under `requireSource` leaving
  *   the paragraphs or the native rows, not connecting the block to the
- *   source `createDatabaseFrom` answered, or taking more than one undo step.
+ *   source `createDatabaseFrom` answered, or taking more than one undo step;
+ * - "Connect a source" or "Move into a database" out of the tab order or
+ *   inert to Enter, or the popover opened from the keyboard not giving the
+ *   focus back to its button when it closes (#830).
  */
 import {
   convertToDatabase,
@@ -488,6 +491,43 @@ describe('creating a database with a host picker', () => {
       await settle();
       expect(model.props.externalSourceId).toBeUndefined();
       expect(model.children).toHaveLength(1);
+    });
+
+    // #830: both buttons were bare `data-view-component-button`s, with no
+    // role and no tabindex, so Tab skipped them and Enter did nothing.
+    test('"Connect a source" and "Move into a database" work from the keyboard (#830)', async () => {
+      const model = await dismissed();
+      const connect = connectButton()!;
+      expect(connect.getAttribute('role')).toBe('button');
+      expect(connect.getAttribute('tabindex')).toBe('0');
+      expect(connect.getAttribute('aria-haspopup')).toBe('menu');
+      connect.focus();
+      expect(document.activeElement).toBe(connect);
+      await userEvent.keyboard('{Enter}');
+      await settle();
+      expect(popover()).not.toBeNull();
+      // Closed from the keyboard, the menu gives the focus back.
+      await userEvent.keyboard('{Escape}');
+      await settle();
+      expect(popover()).toBeNull();
+      expect(document.activeElement).toBe(connectButton());
+
+      window.doc.addBlock(
+        'affine:paragraph',
+        { text: new Text('Row') },
+        model.id
+      );
+      await settle();
+      const move = byTestId('database-source-required-move')!;
+      expect(move.getAttribute('role')).toBe('button');
+      expect(move.getAttribute('tabindex')).toBe('0');
+      expect(move.hasAttribute('aria-haspopup')).toBe(false);
+      move.focus();
+      expect(document.activeElement).toBe(move);
+      await userEvent.keyboard('{Enter}');
+      await settle();
+      expect(createDatabaseFrom).toHaveBeenCalledTimes(1);
+      expect(model.props.externalSourceId).toBe('host:from');
     });
 
     test('"Create Table" turns paragraphs into a source, one undo step', async () => {
