@@ -137,11 +137,20 @@ export function isCenterAnchorEnabled(std: BlockStdScope): boolean {
  * Checks if a normalized anchor position is the shape's center anchor.
  * Shape-aware: for polygons the center is the geometric centroid, otherwise
  * the bounding-box center [0.5, 0.5].
+ *
+ * A `centerAnchorOnly` element (every EDGY, Wardley, BPMN, C4 and UML node)
+ * accepts BOTH: `getAnchors` hands it the single anchor [0.5, 0.5], so every
+ * hand-drawn relation to it stores that, while quick-connect from one of its
+ * polygons stored the centroid before #828. Reading both keeps every stored
+ * relation clipped to the outline — the EDGY Activity chevron, the Wardley
+ * accelerator / decelerator / polygon area / porter arrows — with no write.
  */
 function isCenterAnchorPosition(position: IVec, ele: GfxModel): boolean {
-  const [cx, cy] = getCenterAnchorCoord(ele);
+  const at = ([cx, cy]: IVec) =>
+    almostEqual(position[0], cx, 0.001) && almostEqual(position[1], cy, 0.001);
+  if (at(getCenterAnchorCoord(ele))) return true;
   return (
-    almostEqual(position[0], cx, 0.001) && almostEqual(position[1], cy, 0.001)
+    !!(ele as { centerAnchorOnly?: boolean }).centerAnchorOnly && at([0.5, 0.5])
   );
 }
 
