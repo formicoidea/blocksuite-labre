@@ -1186,9 +1186,39 @@ describe('the BPMN XML import, end to end', () => {
     expect(String(board.nodes[1].text)).toBe('Check the stock');
     expect([report.carried, report.quarantined]).toEqual([0, 0]);
 
-    // …and the file it writes now is the file it read: the ADR's fixed point,
-    // with a store, a connector manager and a real parser in the loop.
-    expect(exportBpmnXml(board, { name: 'Round' })).toBe(first);
+    // …and the file it writes now is the file it read, but for the flow's
+    // waypoints. The flow above was drawn centre to centre, so the router left
+    // the event at a 45° point on its circle and met the task's top off its
+    // middle. The reader keeps the SIDE each end uses (#777) and pins it to
+    // that side's midpoint, so the re-export leaves by the event's right
+    // cardinal point and enters the task's top in the middle: the same sides,
+    // the same single elbow, the coordinates a BPMN reader expects.
+    const withoutWaypoints = (xml: string) =>
+      xml.replace(/<di:waypoint [^>]*\/>/g, '');
+    const second = exportBpmnXml(board, { name: 'Round' });
+    expect(withoutWaypoints(second)).toBe(withoutWaypoints(first));
+    expect(
+      [...second.matchAll(/<di:waypoint x="([^"]+)" y="([^"]+)"/g)].map(
+        ([, x, y]) => [Number(x), Number(y)]
+      )
+    ).toEqual([
+      [156, 68],
+      [360, 68],
+      [360, 260],
+    ]);
+
+    // From there on the ADR's fixed point holds byte for byte, with a store, a
+    // connector manager and a real parser in the loop: what a pinned board
+    // writes, it reads back as the same pinned board.
+    for (const model of [...surface.elementModels]) {
+      surface.deleteElement(model.id);
+    }
+    await wait();
+    writeToSurface(importBpmnXml(second).elements);
+    await wait(200);
+    expect(exportBpmnXml(bpmnBoardOf(edgeless.std), { name: 'Round' })).toBe(
+      second
+    );
   });
 
   /**
