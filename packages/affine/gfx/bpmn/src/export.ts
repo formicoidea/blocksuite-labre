@@ -1125,13 +1125,20 @@ interface PlannedNode {
   payload?: ForeignInterchange;
 }
 
+/**
+ * What an edge can point at: a planned node, or — for a message flow only — a
+ * participant, which BPMN 2.0 allows as either end (§10.6, #829). The three
+ * fields every edge reads off its ends, and nothing a pool does not have.
+ */
+type PlannedEnd = Pick<PlannedNode, 'id' | 'bound' | 'scope'>;
+
 interface PlannedEdge {
   model: ConnectorElementModel;
   element: 'sequenceFlow' | 'messageFlow' | 'association';
   id: string;
   name: string;
-  source: PlannedNode;
-  target: PlannedNode;
+  source: PlannedEnd;
+  target: PlannedEnd;
   /** A `processes` index, or {@link COLLABORATION}. */
   scope: number;
   waypoints: readonly (readonly [number, number])[];
@@ -1282,8 +1289,8 @@ const CENTRE_ANCHOR = [0.5, 0.5] as const;
  */
 function waypointsOf(
   connector: ConnectorElementModel,
-  source: PlannedNode,
-  target: PlannedNode
+  source: PlannedEnd,
+  target: PlannedEnd
 ): readonly (readonly [number, number])[] {
   const path = connector.absolutePath;
   if (Array.isArray(path) && path.length >= 2) {
@@ -1324,8 +1331,8 @@ function waypointsOf(
  */
 function edgeScope(
   element: 'sequenceFlow' | 'messageFlow' | 'association',
-  source: PlannedNode,
-  target: PlannedNode,
+  source: PlannedEnd,
+  target: PlannedEnd,
   ctx: { hasCollaboration: boolean; orphanProcessIndex: () => number }
 ): number {
   if (element === 'messageFlow') return COLLABORATION;
@@ -1566,6 +1573,26 @@ export function exportBpmnXmlWithWarnings(
   let droppedMessageFlows = 0;
   /** An end on a named node's group is an end on the node (#776). */
   const nodeOf = (id: string) => byModelId.get(board.endAliases?.get(id) ?? id);
+  /**
+   * A pool is a legal end of a MESSAGE flow — a participant is an
+   * `InteractionNode` (§10.6), which is how a black-box partner is drawn — and
+   * the importer reads it as one (`import.ts`, "Pools, from participants"). It
+   * is written as its participant's id, so a pool that stands for a bare
+   * `process` has no such end, and nor does any other kind of flow: a sequence
+   * flow or an association to a pool stays unwritable, as before (#829).
+   */
+  const participantEnds = new Map<string, PlannedEnd>();
+  for (const process of processes) {
+    if (!process.pool || !process.participantId) continue;
+    participantEnds.set(process.pool.id, {
+      id: process.participantId,
+      bound: process.pool.elementBound,
+      scope: COLLABORATION,
+    });
+  }
+  const endOf = (id: string, element: PlannedEdge['element']) =>
+    nodeOf(id) ??
+    (element === 'messageFlow' ? participantEnds.get(id) : undefined);
 
   for (const connector of board.connectors) {
     const element = EDGE_ELEMENT[String(connector.role ?? '')];
@@ -1582,8 +1609,8 @@ export function exportBpmnXmlWithWarnings(
       continue;
     }
 
-    const source = nodeOf(ends.source);
-    const target = nodeOf(ends.target);
+    const source = endOf(ends.source, element);
+    const target = endOf(ends.target, element);
     // An end attached to something that is not a BPMN artefact — a sticky note,
     // a plain rectangle — has no id in this document to point at.
     if (!source || !target) {
