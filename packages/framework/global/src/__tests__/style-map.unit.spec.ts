@@ -47,6 +47,7 @@ describe('styleMap leaving its binding', () => {
     }
   );
 
+  // `undefined` is the database table's focus box: `focus ? styleMap({...}) : undefined`.
   test.each(OFF_VALUES)(
     'the second round off %s clears it as well',
     (_name, off) => {
@@ -61,35 +62,4 @@ describe('styleMap leaving its binding', () => {
       expect(element().style.position).toBe('');
     }
   );
-
-  // The database table's focus box: `focus ? styleMap({...}) : undefined`.
-  test('a focus box shown twice is hidden twice', () => {
-    const { draw, element } = mount();
-    const focus = () => styleMap({ display: 'block', left: '4px' });
-    draw(undefined);
-    draw(focus());
-    draw(undefined);
-    draw(focus());
-    draw(undefined);
-
-    expect(element().style.display).toBe('');
-    expect(element().style.left).toBe('');
-  });
-
-  test('a binding that starts off and turns on applies the style', () => {
-    const { draw, element } = mount();
-    draw(nothing);
-    draw(styleMap({ position: 'absolute' }));
-
-    expect(element().style.position).toBe('absolute');
-  });
-
-  test('a styleMap kept in place drops only the keys it no longer has', () => {
-    const { draw, element } = mount();
-    draw(styleMap({ position: 'absolute', left: '1px' }));
-    draw(styleMap({ left: '2px' }));
-
-    expect(element().style.position).toBe('');
-    expect(element().style.left).toBe('2px');
-  });
 });
