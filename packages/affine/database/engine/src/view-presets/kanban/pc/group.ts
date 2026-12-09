@@ -189,6 +189,7 @@ export class KanbanGroup extends SignalWatcher(
       hideGroupAction(this.group, wordingOf(this.std)),
       menu.action({
         name: wordingFrom(this)(DATA_VIEW_GROUP_DELETE_CARDS),
+        hide: () => this.view.rowsDeleteLocked$.value,
         select: () => {
           this.view.rowsDelete(this.group.rows.map(row => row.rowId));
           this.requestUpdate();

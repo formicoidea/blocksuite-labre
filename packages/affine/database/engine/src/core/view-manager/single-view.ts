@@ -57,6 +57,13 @@ export interface SingleView {
    * and answers `''`. Existing rows stay editable and deletable.
    */
   readonly rowsLocked$: ReadonlySignal<boolean>;
+  /**
+   * The source keeps its rows (issue #763, ADR 0035 amendment of
+   * 2026-12-09): `rowsDelete` and `Row.delete` delete nothing, and no menu
+   * entry, key or cut deletes a row. Adding rows and editing cells are
+   * governed by `readonly$` and `rowsLocked$` alone.
+   */
+  readonly rowsDeleteLocked$: ReadonlySignal<boolean>;
 
   delete(): void;
 
@@ -197,7 +204,13 @@ export abstract class SingleViewBase<
     this.isLocked$
   );
 
+  readonly rowsDeleteLocked$: ReadonlySignal<boolean> = computed(
+    () => this.dataSource.rowsDeleteLocked$?.value ?? false
+  );
+
   rowsDelete(rows: string[]): void {
+    // Refused, not only hidden: a control the chrome missed deletes nothing.
+    if (this.rowsDeleteLocked$.peek()) return;
     this.lockRows(false);
     this.dataSource.rowDelete(rows);
   }

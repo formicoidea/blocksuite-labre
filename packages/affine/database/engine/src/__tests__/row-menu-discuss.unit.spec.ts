@@ -77,6 +77,7 @@ type Pop = (root: { config: { discussRow?: unknown } }, view: object) => void;
 
 const view = {
   rowsLocked$: signalOf(false),
+  rowsDeleteLocked$: signalOf(false),
   rowsDelete: vi.fn(),
   groupTrait: { groupsDataList$: signalOf([]) },
   traitGet: () => ({ groupsDataList$: signalOf([]) }),

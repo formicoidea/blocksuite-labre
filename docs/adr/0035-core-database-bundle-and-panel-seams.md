@@ -1978,3 +1978,39 @@ migration, no new store.
   tables (`viewScoped` slot of `propertyMenuItems`). The properties list of the view
   settings does not offer it.
 - Held by `database/engine/src/__tests__/table-column-wrap.unit.spec.ts`.
+
+### 2026-12-09: a data source may keep its rows (`rowsDeleteLocked$`)
+
+Asked by the Labre shell (issue #763): the PO decided on 2026-11-26 that a guest of a
+workspace edits a base's rows and adds some, but never puts one in the trash. The
+server enforces it and the shell's `rowDelete` refuses in words, yet the library still
+drew « Delete » wherever the view was writable. This amends the 2026-10-29 amendment,
+whose « What stays » listed deleting rows: a source may now keep them.
+
+- **The capability.** `DataSource.rowsDeleteLocked$?: ReadonlySignal<boolean>`, an
+  optional member (a widening only: a host that implements `DataSource` itself keeps
+  compiling). Absent or `false`, rows delete as before. `DataSourceBase` answers
+  `signal(false)`; a host overrides it on its own source (the shell's `BaseDataSource`
+  extends `HostedDataSourceBase`). The issue asked for `rowsDeletable$` defaulting to
+  the writable state; the name and sign follow the siblings `rowsLocked$` and
+  `propertiesLocked$` instead (absent means allowed), with the same effect, since
+  every row-deleting control is already hidden on a read-only view.
+- **On the data source, not on the picker's `sourcePolicy`.** The shell already holds
+  the answer per source on its own data source; a `sourcePolicy` field can be added
+  later as a widening if a host on the native source needs it.
+- **Refused, not only hidden.** `SingleView.rowsDeleteLocked$` reads it;
+  `SingleViewBase.rowsDelete` and `Row.delete` delete nothing under it, so a control
+  the chrome missed reaches no `rowDelete`. `rowDelete`'s signature is unchanged and
+  the host's own methods are not wrapped.
+- **The chrome.** Hidden: « Delete Row » / « Delete Rows » of the desktop and virtual
+  tables, « Delete » of the phone table, « Delete Card » of the desktop and phone
+  boards, the gallery and list row menu's delete, and « Delete Cards » of every group
+  menu. Delete and Backspace on a row selection (tables) or on selected cards (board)
+  do nothing. A cut of selected rows copies them and removes nothing. No toast, no new
+  displayed string: the host's `rowDelete` stays the backstop.
+- **What stays.** Adding a row (governed by `readonly$` and `rowsLocked$`), editing
+  cells, moving rows, opening a row. The library knows nothing of roles: it reads one
+  boolean.
+- No stored field, no schema, no new seam. Held by
+  `database/engine/src/__tests__/rows-delete-locked.unit.spec.ts` and
+  `database/block/src/__tests__/rows-delete-locked.unit.spec.ts`.
