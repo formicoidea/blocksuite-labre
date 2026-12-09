@@ -1425,7 +1425,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/block
         metadata {
           path 'packages/affine/database/block'
-          files '72'
+          files '73'
         }
         adapters = folder 'adapters/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/block/src/adapters
@@ -1480,7 +1480,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/block/src
           metadata {
             path 'packages/affine/database/block/src'
-            files '25'
+            files '26'
           }
         }
         utils = folder 'utils/' {
@@ -3759,16 +3759,16 @@ model {
   features.database.block -[uses]-> features.inlines.preset '3 imports'
   features.database.block -[uses]-> features.inlines.reference '1 import'
   features.database.block -[uses]-> features.rich-text '2 imports, 2 type-only'
-  features.database.block -[uses]-> features.shared '54 imports, 9 type-only'
+  features.database.block -[uses]-> features.shared '55 imports, 10 type-only'
   features.database.block -[uses]-> features.widgets.drag-handle '1 import'
   features.database.block -[uses]-> features.widgets.slash-menu '2 imports, 1 type-only'
   features.database.block -[uses]-> framework.global_ '16 imports'
   features.database.block -[uses]-> framework.std '21 imports, 11 type-only'
   features.database.block -[uses]-> framework.store '25 imports, 15 type-only'
-  features.database.block -[uses]-> model_.model_ '23 imports, 15 type-only'
+  features.database.block -[uses]-> model_.model_ '24 imports, 16 type-only'
   features.database.editor -[uses]-> features.components '9 imports'
   features.database.editor -[uses]-> features.database.block '9 imports, 1 type-only'
-  features.database.editor -[uses]-> features.database.engine '8 imports, 2 type-only'
+  features.database.editor -[uses]-> features.database.engine '9 imports, 2 type-only'
   features.database.editor -[uses]-> features.ext-loader '1 import'
   features.database.editor -[uses]-> features.shared '19 imports, 4 type-only'
   features.database.editor -[uses]-> features.widgets.slash-menu '2 imports, 1 type-only'
@@ -5867,7 +5867,7 @@ model {
   features.database.block.src -[imports]-> features.ext-loader.src '2 imports'
   features.database.block.src -[imports]-> features.shared.commands '1 import'
   features.database.block.src -[imports]-> features.shared.consts '1 import'
-  features.database.block.src -[imports]-> features.shared.services '10 imports, 4 type-only'
+  features.database.block.src -[imports]-> features.shared.services '11 imports, 5 type-only'
   features.database.block.src -[imports]-> features.shared.styles '1 import'
   features.database.block.src -[imports]-> features.shared.theme '1 import'
   features.database.block.src -[imports]-> features.shared.utils '4 imports, 1 type-only'
@@ -5879,7 +5879,7 @@ model {
   features.database.block.src -[imports]-> framework.std.inline '1 import'
   features.database.block.src -[imports]-> framework.std.src '10 imports, 6 type-only'
   features.database.block.src -[imports]-> framework.store.src '10 imports, 6 type-only'
-  features.database.block.src -[imports]-> model_.model_.src '13 imports, 11 type-only'
+  features.database.block.src -[imports]-> model_.model_.src '14 imports, 12 type-only'
   features.database.block.utils -[imports]-> features.database.block.context '1 import'
   features.database.block.utils -[imports]-> features.database.block.service '1 import, 1 type-only'
   features.database.block.utils -[imports]-> features.database.engine.src '1 import, 1 type-only'
@@ -5913,7 +5913,7 @@ model {
   features.database.editor.src -[imports]-> features.database.editor.properties-panel '2 imports'
   features.database.editor.src -[imports]-> features.database.editor.view-bar '1 import'
   features.database.editor.src -[imports]-> features.database.editor.view-settings '1 import'
-  features.database.editor.src -[imports]-> features.database.engine.src '1 import'
+  features.database.editor.src -[imports]-> features.database.engine.src '2 imports'
   features.database.editor.src -[imports]-> features.ext-loader.src '1 import'
   features.database.editor.src -[imports]-> features.shared.commands '1 import'
   features.database.editor.src -[imports]-> features.shared.services '7 imports, 1 type-only'

@@ -21,7 +21,12 @@
  *   selects them by (`database-creation-new-source`,
  *   `database-creation-link-existing-entry`);
  * - a linked existing source connected before the host's `placeView`
- *   answers, or a source the host just created asked about (issue #701).
+ *   answers, or a source the host just created asked about (issue #701);
+ * - (issue #758) an unreadable view's "pick" offering creation, or placing
+ *   with another gesture than `'connect'` and its view; its "create"
+ *   calling `createDatabase`, creating outside the block's database,
+ *   asking `placeView` about the source it created, skipping the host's
+ *   naming step, or re-pointing after a cancelled creation.
  */
 import { DatabaseCreationMenuIdentifier } from '@labre/affine-database-block';
 import {
@@ -29,15 +34,19 @@ import {
   popMenu,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
-import type {
-  DataSourcePickerDatabase,
-  DataSourcePickerService,
+import {
+  type DataSourcePickerDatabase,
+  DataSourcePickerProvider,
+  type DataSourcePickerService,
 } from '@labre/affine-shared/services';
 import type { BlockStdScope } from '@labre/std';
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
-import { databaseCreationItems } from '../creation-popover.js';
+import {
+  databaseCreationItems,
+  databaseCreationMenu,
+} from '../creation-popover.js';
 import { DatabaseEditorToolingViewExtension } from '../view.js';
 
 const connect = vi.hoisted(() => vi.fn(() => true));
@@ -322,5 +331,130 @@ describe("the host's placeView", () => {
     byTestId('database-creation-new-source')!.click();
     await vi.waitFor(() => expect(connect).toHaveBeenCalledOnce());
     expect(placeView).not.toHaveBeenCalled();
+  });
+});
+
+describe("an unreadable view's actions (#758)", () => {
+  const hostedBlock = {
+    ...BLOCK,
+    props: {
+      externalSourceId: 'db-plan',
+      views: [{ id: 'v-1' }, { id: 'v-2' }],
+    },
+  };
+
+  function stdWith(picker: DataSourcePickerService): BlockStdScope {
+    return {
+      store: {
+        readonly: false,
+        getModelById: (id: string) => (id === BLOCK.id ? hostedBlock : null),
+      },
+      getOptional: (id: unknown) =>
+        id === DataSourcePickerProvider ? picker : null,
+    } as unknown as BlockStdScope;
+  }
+
+  async function openOffer(
+    picker: DataSourcePickerService,
+    offer: 'pick' | 'create'
+  ) {
+    const std = stdWith(picker);
+    const anchor = document.createElement('div');
+    document.body.append(anchor);
+    databaseCreationMenu().open({
+      std,
+      blockId: BLOCK.id,
+      anchor,
+      viewId: 'v-2',
+      offer,
+    });
+    await frame();
+    return std;
+  }
+
+  test('"pick" lists existing sources only, and re-points the view through placeView with "connect"', async () => {
+    const placeView = vi.fn();
+    const std = await openOffer(
+      {
+        list: () => signal([PLAN]),
+        createDatabase: vi.fn(async () => PEOPLE),
+        createSource: vi.fn(async () => null),
+        placeView,
+      },
+      'pick'
+    );
+    expect(byTestId('database-unreadable-pick')).not.toBeNull();
+    expect(byTestId('database-creation-new-source')).toBeNull();
+    expect(byTestId('data-source-picker-new-database')).toBeNull();
+    [...document.querySelectorAll<HTMLElement>('affine-menu-sub-menu')]
+      .find(item => item.textContent?.includes('Plan'))!
+      .click();
+    await frame();
+    expect(byTestId('data-source-picker-new-source')).toBeNull();
+    byTestId('data-source-picker-source-s-2')!.click();
+
+    expect(placeView).toHaveBeenCalledOnce();
+    const request = placeView.mock.calls[0]![0];
+    expect(request).toMatchObject({
+      gesture: 'connect',
+      databaseId: 'db-plan',
+      sourceId: 's-2',
+      blockId: BLOCK.id,
+      viewId: 'v-2',
+    });
+    expect(reconnect).not.toHaveBeenCalled();
+    expect(request.place()).toBe(true);
+    expect(reconnect).toHaveBeenCalledWith(std, hostedBlock, {
+      database: PLAN,
+      sourceId: 's-2',
+      viewId: 'v-2',
+    });
+  });
+
+  test('"create" without naming creates in the block\'s database at once, never a database, never asks placeView', async () => {
+    const createSource = vi.fn(async () => ({ id: 's-9', title: 'New' }));
+    const createDatabase = vi.fn(async () => PEOPLE);
+    const placeView = vi.fn();
+    const std = await openOffer(
+      { list: () => signal([]), createSource, createDatabase, placeView },
+      'create'
+    );
+    await vi.waitFor(() => expect(reconnect).toHaveBeenCalledOnce());
+    expect(createSource).toHaveBeenCalledWith('db-plan');
+    expect(createDatabase).not.toHaveBeenCalled();
+    expect(placeView).not.toHaveBeenCalled();
+    expect(connect).not.toHaveBeenCalled();
+    expect(reconnect).toHaveBeenCalledWith(std, hostedBlock, {
+      database: { id: 'db-plan' },
+      sourceId: 's-9',
+      viewId: 'v-2',
+    });
+  });
+
+  test('"create" with naming opens the step, and Create passes the trimmed name', async () => {
+    const createSource = vi.fn(async () => ({ id: 's-9', title: 'Risques' }));
+    await openOffer(
+      {
+        list: () => signal([]),
+        createSource,
+        sourceName: { suggest: () => ' Risques ', check: () => 'ok' },
+      },
+      'create'
+    );
+    await vi.waitFor(() =>
+      expect(byTestId('database-unreadable-create-create')).not.toBeNull()
+    );
+    expect(createSource).not.toHaveBeenCalled();
+    byTestId('database-unreadable-create-create')!.click();
+    await vi.waitFor(() => expect(reconnect).toHaveBeenCalledOnce());
+    expect(createSource).toHaveBeenCalledWith('db-plan', 'Risques');
+  });
+
+  test('a cancelled creation re-points nothing', async () => {
+    const createSource = vi.fn(async () => null);
+    await openOffer({ list: () => signal([]), createSource }, 'create');
+    await vi.waitFor(() => expect(createSource).toHaveBeenCalledOnce());
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(reconnect).not.toHaveBeenCalled();
   });
 });

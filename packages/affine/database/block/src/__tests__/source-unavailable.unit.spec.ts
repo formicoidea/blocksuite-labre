@@ -15,7 +15,10 @@
  * - a reason this build does not know (`'unknown'`) drawing an error or
  *   nothing instead of the neutral "Source not found";
  * - the three earlier reasons changed on the way (wording, test id, the
- *   spinner's `aria-busy`), or any of them losing `role="status"`.
+ *   spinner's `aria-busy`), or any of them losing `role="status"`;
+ * - (issue #758) the host's buttons drawn inside the live region, a second
+ *   live region, the host's hint not replacing the library's, or a notice
+ *   with no host part changed.
  *
  * The block around it (title and view bar kept, no row, no "New", no
  * "Connect a source", nothing written from before the first render,
@@ -24,7 +27,7 @@
  */
 import { TranslationProvider } from '@labre/affine-shared/services';
 import type { BlockStdScope } from '@labre/std';
-import { render } from 'lit';
+import { html, render } from 'lit';
 import { afterEach, describe, expect, test } from 'vitest';
 
 import type { HostedSourceUnavailableState } from '../external-data-source.js';
@@ -118,5 +121,55 @@ describe('the earlier reasons are unchanged', () => {
     expect(notice.getAttribute('aria-busy')).toBe('true');
     expect(notice.textContent?.trim()).toBe('');
     expect(notice.querySelector('svg')).not.toBe(null);
+  });
+});
+
+describe("the host's part (#758)", () => {
+  function drawWith(
+    state: HostedSourceUnavailableState,
+    host: { hint?: string; actions?: boolean }
+  ) {
+    const container = document.createElement('div');
+    document.body.append(container);
+    render(
+      sourceUnavailableNotice(noHost, state, {
+        hint: host.hint,
+        actions: host.actions
+          ? html`<button data-testid="host-button">Restaurer</button>`
+          : undefined,
+      }),
+      container
+    );
+    return container.firstElementChild as HTMLElement;
+  }
+
+  test.each(['trashed', 'unshared', 'not-open'] as const)(
+    '%s: the buttons follow the status, outside it; the status is the one live region',
+    state => {
+      const notice = drawWith(state, { actions: true });
+      expect(notice.dataset.testid).toBe(`database-source-${state}`);
+      expect(notice.hasAttribute('role')).toBe(false);
+      const statuses = notice.querySelectorAll('[role="status"]');
+      expect(statuses).toHaveLength(1);
+      expect(statuses[0]!.querySelector('button')).toBe(null);
+      expect(notice.querySelector('[data-testid="host-button"]')).not.toBe(
+        null
+      );
+    }
+  );
+
+  test("the host's hint replaces the library's, the title stays", () => {
+    const notice = drawWith('trashed', { hint: 'Restaurez-la.' });
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(textsOf(notice)).toEqual(['Source in the trash', 'Restaurez-la.']);
+  });
+
+  test('without a host part the notice is the one before 4.11', () => {
+    const notice = drawWith('trashed', {});
+    expect(notice.getAttribute('role')).toBe('status');
+    expect(textsOf(notice)).toEqual([
+      'Source in the trash',
+      'This view reads a source that is in the trash. Restore it to see its rows.',
+    ]);
   });
 });

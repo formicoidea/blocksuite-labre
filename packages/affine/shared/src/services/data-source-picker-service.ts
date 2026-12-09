@@ -273,6 +273,61 @@ export interface DataSourcePickerNoViewAction {
 }
 
 /**
+ * Why a view of one of your databases cannot be drawn now, as
+ * `unreadableViewAction` hears it (issue #758): `'missing'`, your resolver
+ * answered `null`; the others, the `{ unavailable }` reason you answered.
+ * Never asked while a source is `'loading'`, nor for a reason this build
+ * does not know. The union only widens.
+ */
+export type DataSourcePickerUnreadableReason =
+  | 'missing'
+  | 'trashed'
+  | 'not-open'
+  | 'unshared';
+
+/** A view of one of your databases whose source cannot be drawn now. */
+export interface DataSourcePickerUnreadableView
+  extends DataSourcePickerViewRef {
+  reason: DataSourcePickerUnreadableReason;
+}
+
+/**
+ * One action under an unreadable view's status; `label` already in the
+ * reader's language.
+ * - `pick`: the library lists your existing sources (`list()`) on the
+ *   button and re-points THIS view to the one picked, through `placeView`
+ *   with the gesture `'connect'` and the view's id: the gesture the
+ *   creation popover's "Link an existing source" sends when it re-points a
+ *   view. Drawn only with the `core-database` bundle and while `list()`
+ *   has a database.
+ * - `create`: the library opens its naming step (`sourceName`), calls
+ *   `createSource` for the BLOCK's database (never `createDatabase`), then
+ *   re-points the view to the new source, with no `placeView` (a source the
+ *   gesture created). Drawn only with the bundle and your `createSource`.
+ * - `run`: yours, as `noViewAction.run`; `menu` says it opens a menu.
+ */
+export type DataSourcePickerUnreadableViewAction =
+  | { kind: 'pick'; label: string }
+  | { kind: 'create'; label: string }
+  | {
+      kind: 'run';
+      label: string;
+      menu?: boolean;
+      run(anchor: HTMLElement): void;
+    };
+
+/** What you offer under an unreadable view's status (`unreadableViewAction`). */
+export interface DataSourcePickerUnreadableViewActions {
+  /** Replaces the hint under the reason's title. */
+  hint?: string;
+  /**
+   * At most two, drawn in this order, alike (no primary button): the order
+   * is the emphasis. Any further action is ignored.
+   */
+  actions: readonly DataSourcePickerUnreadableViewAction[];
+}
+
+/**
  * The data-source picker (ADR 0035 §9c, issue B12): the host lists the
  * databases and sources a view may read, and creates them. The library draws
  * the picker (`@labre/affine-database-editor`), inserts the view and never
@@ -417,6 +472,22 @@ export interface DataSourcePickerService {
   noViewAction?(
     block: DataSourcePickerBlockRef
   ): ReadonlySignal<DataSourcePickerNoViewAction | null>;
+  /**
+   * The actions under a view of one of your databases whose source cannot
+   * be drawn now (issue #758, ADR 0035 amendment of 2026-12-09), as a
+   * signal: `null` keeps the library's state ("Connect a source" for a
+   * missing source under `requireSource`, the bare status otherwise); an
+   * answer draws your hint and buttons under the same status, which stays
+   * the library's and the one live region. Read when such a view is drawn
+   * or switches source; MUST return synchronously and MUST NOT throw (a
+   * throw reads as `null`). Flip the signal when you learn more (after a
+   * server read). Never drawn on a read-only document. A `pick` or a
+   * `create` is one undo step; the notice itself writes nothing. Absent:
+   * 4.10's notices.
+   */
+  unreadableViewAction?(
+    view: DataSourcePickerUnreadableView
+  ): ReadonlySignal<DataSourcePickerUnreadableViewActions | null>;
   /**
    * An undo (`'undo'`: the view is back) or a redo (`'redo'`: it is gone
    * again) of a removal made by `request.remove()`, on this client. Never

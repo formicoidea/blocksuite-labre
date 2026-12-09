@@ -15,6 +15,22 @@ export interface DatabaseCreationRequest {
    * amendment of 2026-10-29). Absent: the block's first view.
    */
   viewId?: string;
+  /**
+   * One part of the popover only, for the host's actions under an
+   * unreadable view (issue #758, ADR 0035 amendment of 2026-12-09):
+   * `'pick'`, the list of the host's existing sources, re-pointing
+   * `viewId` through `placeView` (`'connect'`); `'create'`, the naming
+   * step, then `createSource` in the block's database (never
+   * `createDatabase`), re-pointing `viewId` to the new source. Absent: the
+   * whole popover.
+   */
+  offer?: 'pick' | 'create';
+  /**
+   * The control Enter or Space opened the menu from (`keyboardOpener`):
+   * the focus goes back to it when the menu closes. Absent (a click), the
+   * focus is not moved.
+   */
+  opener?: HTMLElement;
 }
 
 /**
