@@ -1,5 +1,27 @@
 # @labre/data-view
 
+## 4.11.0
+
+### Minor Changes
+
+- 05a6ccc: A data source can now keep its rows: writable, not deletable (issue #763). Set the optional `rowsDeleteLocked$` signal on your `DataSource` (or override it on a subclass of `HostedDataSourceBase`); absent or `false`, nothing changes. This answers the request for a `rowsDeletable$` signal with the convention of its siblings `rowsLocked$` and `propertiesLocked$` (absent means allowed). While it is `true`, no row or card menu draws its delete entry, « Delete Cards » leaves the group menus, Delete and Backspace on selected rows or cards do nothing, a cut of selected rows copies without removing them, and `SingleView.rowsDelete` and `Row.delete` call no `rowDelete`. Adding rows and editing cells are unchanged.
+- ce29ba4: A host may put its own actions under a database view whose source cannot be read (issue #758): `DataSourcePickerService.unreadableViewAction?(view)` receives the view, its source, its database and the reason (`'missing'`, `'trashed'`, `'not-open'`, `'unshared'`), and answers a signal of `{ hint?, actions }`. At most two buttons are drawn, in the host's order, under the same status: `pick` lists the host's sources of the block's database (every database with `crossDatabaseViews`) and re-points the view through `placeView`, `create` names a new source and calls `createSource` in the block's database, `run` is the host's own. `null`, or no method, keeps the 4.10 notices; a non-null answer whose actions are all filtered out draws no button and still replaces "Connect a source". Never drawn on a read-only document; the status stays the one live region.
+
+  Two deviations from the issue's text: `pick` places with gesture `'connect'` and the view's `viewId`, not `'change-source'`; and the buttons are drawn alike, with no primary variant (the host's order is the emphasis).
+
+  `@labre/affine-database-engine` exports three keyboard helpers from its root entry: `activateOnEnterOrSpace`, `keyboardOpener` and `popupTargetReturningFocus`.
+
+### Patch Changes
+
+- Updated dependencies [af6689a]
+- Updated dependencies [ce29ba4]
+  - @labre/global@4.11.0
+  - @labre/affine-shared@4.11.0
+  - @labre/affine-components@4.11.0
+  - @labre/affine-model@4.11.0
+  - @labre/std@4.11.0
+  - @labre/store@4.11.0
+
 ## 4.10.0
 
 ### Patch Changes

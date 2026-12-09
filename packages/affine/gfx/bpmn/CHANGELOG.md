@@ -1,5 +1,32 @@
 # @labre/affine-gfx-bpmn
 
+## 4.11.0
+
+### Minor Changes
+
+- 7f01ba3: A `.bpmn` import keeps the side each flow leaves and enters by. The first and last waypoint of a `BPMNEdge` pin the connector's ends: a flow object to the midpoint of that side (a gateway's vertex, an event's cardinal point), a pool to the file's own offset along it. The centre stays for a flow with no routing, a waypoint inside the shape, or a group. The bends are still re-routed. An export of a board never rendered writes its first and last waypoint from those anchors, so the sides survive a round trip.
+
+### Patch Changes
+
+- 5edd5f0: The `.bpmn` export no longer drops a message flow that ends on a pool (#829). A message flow from a task to a black-box pool, or from a pool to a task, is written with the participant's id as its `sourceRef` / `targetRef`, with its `BPMNEdge`, and is no longer counted in the "could not be written" warning. A sequence flow or an association attached to a pool is still left out, as before.
+- Updated dependencies [a387aa7]
+- Updated dependencies [af6689a]
+- Updated dependencies [ce29ba4]
+  - @labre/affine-gfx-connector@4.11.0
+  - @labre/global@4.11.0
+  - @labre/affine-shared@4.11.0
+  - @labre/affine-gfx-shape@4.11.0
+  - @labre/affine-block-surface@4.11.0
+  - @labre/affine-components@4.11.0
+  - @labre/affine-ext-loader@4.11.0
+  - @labre/affine-gfx-group@4.11.0
+  - @labre/affine-gfx-pointer@4.11.0
+  - @labre/affine-gfx-template@4.11.0
+  - @labre/affine-model@4.11.0
+  - @labre/affine-widget-edgeless-toolbar@4.11.0
+  - @labre/std@4.11.0
+  - @labre/store@4.11.0
+
 ## 4.10.0
 
 ### Patch Changes

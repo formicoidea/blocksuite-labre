@@ -1,5 +1,27 @@
 # @labre/affine-gfx-connector
 
+## 4.11.0
+
+### Patch Changes
+
+- a387aa7: A relation attached to the centre of a framework node drawn as a polygon stops at its outline again, instead of running through the shape and its label to the middle of its box (#828): the EDGY Activity chevron, and on Wardley maps the accelerator, the decelerator, the polygon area and the porter arrows. Those nodes hand out the centre `[0.5, 0.5]` as their only anchor, while the clipping only recognised the polygon's centroid; it now accepts both. Relations already stored are repaired on read, with no write to the document.
+
+  Quick-connect from one of those polygons now starts from the centre alone, like every other framework node, instead of offering the polygon's vertices and edge midpoints.
+
+- Updated dependencies [af6689a]
+- Updated dependencies [ce29ba4]
+  - @labre/global@4.11.0
+  - @labre/affine-shared@4.11.0
+  - @labre/affine-block-surface@4.11.0
+  - @labre/affine-components@4.11.0
+  - @labre/affine-ext-loader@4.11.0
+  - @labre/affine-gfx-text@4.11.0
+  - @labre/affine-model@4.11.0
+  - @labre/affine-rich-text@4.11.0
+  - @labre/affine-widget-edgeless-toolbar@4.11.0
+  - @labre/std@4.11.0
+  - @labre/store@4.11.0
+
 ## 4.10.0
 
 ### Patch Changes
