@@ -93,6 +93,9 @@ describe('the connector label editor', () => {
     expect(w).toBeGreaterThan(h);
   });
 
+  // Not a #827 repro: this passes without the fix, since a label that is not
+  // empty opens with its rich-text in flow. It guards the re-measure on reopen
+  // that the changeset promises for labels the bug already stored narrow.
   test('a label saved collapsed is measured again when it is reopened', async () => {
     const connector = await addConnector();
     const [mx, my] = connector.getPointByOffsetDistance(MIDDLE);
