@@ -5,6 +5,7 @@ import {
 } from '@labre/affine-block-surface';
 import {
   type ConnectorElementModel,
+  ConnectorMode,
   ShapeElementModel,
   ShapeType,
 } from '@labre/affine-model';
@@ -166,7 +167,7 @@ export const connectorWatcher: SurfaceMiddleware = (
           .forEach(connector => addToUpdateList(connector, local));
       }
     }),
-    surface.elementUpdated.subscribe(({ id, props, local }) => {
+    surface.elementUpdated.subscribe(({ id, props, oldValues, local }) => {
       const element = elementGetter(id);
 
       // The element may already be gone by the time the update is delivered
@@ -199,7 +200,11 @@ export const connectorWatcher: SurfaceMiddleware = (
         (props['mode'] !== undefined ||
           props['target'] ||
           props['source'] ||
-          props['curveControlPoint'] !== undefined)
+          props['curveControlPoint'] !== undefined ||
+          // A route moved, or reset: a reset REMOVES the key, so it only shows
+          // in `oldValues` (ADR 0059).
+          'orthogonalRoute' in props ||
+          'orthogonalRoute' in oldValues)
       ) {
         const connector = element as ConnectorElementModel;
 
@@ -210,6 +215,23 @@ export const connectorWatcher: SurfaceMiddleware = (
           if (connector.curveControlPoint !== null) {
             connector.curveControlPoint = null;
           }
+        }
+
+        // A route moved by hand belongs to the orthogonal mode only: LEAVING
+        // it resets the route, so coming back draws the automatic one
+        // (ADR 0059). Cleared on the way out and never on the way in, because
+        // an undo of "Elbowed → Curve" restores the mode and the route in one
+        // transaction that also reads as a local mode change. Same LOCAL-only
+        // rule as above, plus writeable; the key is removed, never set to
+        // `undefined`, so the connector stores what it stored before.
+        if (
+          local &&
+          !surface.store.readonly &&
+          props['mode'] !== undefined &&
+          props['mode'] !== ConnectorMode.Orthogonal &&
+          connector.yMap.has('orthogonalRoute')
+        ) {
+          connector.clearField('orthogonalRoute');
         }
 
         addToUpdateList(connector, local);

@@ -50,6 +50,7 @@ import {
   EndPointDiamondIcon,
   EndPointTriangleIcon,
   FlipDirectionIcon,
+  ResetIcon,
   StartPointArrowIcon,
   StartPointCircleIcon,
   StartPointDiamondIcon,
@@ -90,6 +91,7 @@ import {
   CONNECTOR_LABEL_STROKE_STYLE,
   CONNECTOR_LABEL_STYLE,
   CONNECTOR_MODE_WORDING,
+  CONNECTOR_RESET_ROUTE,
   CONNECTOR_SHAPE_MENU_ARIA,
   CONNECTOR_START_POINT_STYLE_MENU_ARIA,
   CONNECTOR_TOOLTIP_CONNECTOR_SHAPE,
@@ -505,6 +507,31 @@ export const connectorToolbarConfig = {
       ],
     },
     {
+      /**
+       * **Reset route** — gives an elbowed connector whose segments were moved
+       * by hand its automatic route back (ADR 0059). Shown only when the
+       * selection holds such a connector, and it acts on those alone. The key
+       * is REMOVED, so the connector stores what it stored before the gesture.
+       */
+      id: 'e.reset-route',
+      icon: ResetIcon(),
+      tooltip: CONNECTOR_RESET_ROUTE[1],
+      tooltipWording: CONNECTOR_RESET_ROUTE,
+      when: ctx =>
+        !ctx.store.readonly &&
+        ctx.getSurfaceModelsByType(ConnectorElementModel).some(hasCustomRoute),
+      run(ctx) {
+        if (ctx.store.readonly) return;
+        const models = ctx
+          .getSurfaceModelsByType(ConnectorElementModel)
+          .filter(hasCustomRoute);
+        if (!models.length) return;
+
+        ctx.store.captureSync();
+        for (const model of models) model.clearField('orthogonalRoute');
+      },
+    },
+    {
       id: 'g.text',
       tooltip: 'Add text',
       tooltipWording: CONNECTOR_ADD_TEXT,
@@ -620,6 +647,13 @@ export const connectorToolbarConfig = {
 
   when: ctx => ctx.getSurfaceModelsByType(ConnectorElementModel).length > 0,
 } as const satisfies ToolbarModuleConfig;
+
+function hasCustomRoute(model: ConnectorElementModel) {
+  return (
+    model.mode === ConnectorMode.Orthogonal &&
+    model.orthogonalRoute !== undefined
+  );
+}
 
 function updateModelsWith<
   T extends keyof Omit<ConnectorElementProps, keyof ConnectorLabelProps>,

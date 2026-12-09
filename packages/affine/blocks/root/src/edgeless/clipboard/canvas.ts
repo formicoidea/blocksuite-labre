@@ -5,7 +5,7 @@ import {
 } from '@labre/affine-block-surface';
 import type { Connection } from '@labre/affine-model';
 import { TelemetryProvider } from '@labre/affine-shared/services';
-import { Bound, type SerializedXYWH, Vec } from '@labre/global/gfx';
+import { Bound, type IVec, type SerializedXYWH, Vec } from '@labre/global/gfx';
 import type { BlockStdScope } from '@labre/std';
 import type {
   GfxPrimitiveElementModel,
@@ -85,6 +85,16 @@ export function createCanvasElement(
       target.id = context.oldToNewIdMap.get(target.id) ?? target.id;
     } else if (target.position) {
       target.position = Vec.add(target.position, offset);
+    }
+
+    // A route moved by hand is absolute, like a free end: it travels with the
+    // pasted connector, or the copy would be drawn through the original's
+    // bends (ADR 0059).
+    const route = clipboardData.orthogonalRoute;
+    if (Array.isArray(route)) {
+      clipboardData.orthogonalRoute = route.map(point =>
+        Array.isArray(point) ? Vec.add(point as IVec, offset) : point
+      );
     }
   } else {
     clipboardData.xywh = newXYWH;

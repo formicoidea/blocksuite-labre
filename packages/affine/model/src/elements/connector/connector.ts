@@ -108,6 +108,9 @@ export type ConnectorElementProps = BaseElementProps & {
 
   frontEndpointStyle?: PointStyle;
   rearEndpointStyle?: PointStyle;
+
+  /** See {@link ConnectorElementModel.orthogonalRoute} (ADR 0059). */
+  orthogonalRoute?: IVec[];
 } & ConnectorLabelProps;
 
 export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorElementProps> {
@@ -534,6 +537,15 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
       this.curveControlPoint = Vec.add(this.curveControlPoint, offset) as IVec;
     }
 
+    // The custom route is absolute too: the whole connector carries it along.
+    // A single endpoint moving never comes through here, which is what keeps
+    // the route locked when only a bound shape moves (ADR 0059).
+    if (this.orthogonalRoute) {
+      this.orthogonalRoute = this.orthogonalRoute.map(
+        point => Vec.add(point, offset) as IVec
+      );
+    }
+
     // Updates Connector's Label position.
     if (this.hasLabel()) {
       const [x, y, w, h] = this.labelXYWH!;
@@ -564,6 +576,7 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
       source?: Connection;
       target?: Connection;
       curveControlPoint?: IVec | null;
+      orthogonalRoute?: IVec[];
     } = {};
 
     if (!this.source.id) {
@@ -586,6 +599,16 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
         this.curveControlPoint[1]
       ).matrixTransform(matrix);
       props.curveControlPoint = [x, y];
+    }
+
+    // Same matrix for the custom route. A scale keeps its segments
+    // axis-aligned; a rotation may not, and the router joins any pair of
+    // stored points that are no longer aligned with an elbow (ADR 0059).
+    if (this.orthogonalRoute) {
+      props.orthogonalRoute = this.orthogonalRoute.map(([px, py]) => {
+        const { x, y } = new DOMPoint(px, py).matrixTransform(matrix);
+        return [x, y] as IVec;
+      });
     }
 
     return props;
@@ -704,6 +727,34 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
 
   @field()
   accessor mode: ConnectorMode = DEFAULT_CONNECTOR_MODE;
+
+  /**
+   * The bend points of an ORTHOGONAL connector whose route the user moved by
+   * hand, in absolute model coordinates, from the source side to the target
+   * side. ADR 0059 — a red-zone addition.
+   *
+   * ### What it means
+   *
+   * The interior points of the drawn polyline, ends excluded. The router draws
+   * `source end → stub and elbows → these points → elbows and stub → target
+   * end`, so a bound shape that moves recomputes only the short joins next to
+   * its end: the segments the user placed stay where they were until the next
+   * manual move. Read by the orthogonal mode only; any other mode ignores it,
+   * and LEAVING the orthogonal mode by a local gesture removes it
+   * (`connector-watcher.ts`). Its absence — or anything that is not a list of
+   * finite points — is the automatic route.
+   *
+   * ### Absent by default
+   *
+   * `undefined`, so the key is never written until a segment handle is
+   * dragged, and it is REMOVED (`clearField`), never set to `undefined`, when
+   * the route is reset. A connector nobody re-routed stores exactly the keys it
+   * stored before this field existed; an older client ignores the key and
+   * draws the automatic route. Not `curveControlPoint`'s `null` default, which
+   * is written into every connector.
+   */
+  @field()
+  accessor orthogonalRoute: IVec[] | undefined = undefined;
 
   @derive((path: PointLocation[], instance) => {
     const { x, y } = instance;

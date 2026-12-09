@@ -102,6 +102,11 @@ export const CONNECTOR_TOOLTIP_CONNECTOR_SHAPE: ChromeWording = [
   'Connector shape',
 ];
 
+export const CONNECTOR_RESET_ROUTE: ChromeWording = [
+  'com.labre.connector.toolbar.reset-route',
+  'Reset route',
+];
+
 /**
  * "Add text" — the contextual-toolbar action AND the label editor's own
  * empty-state placeholder say the exact same word, one key.
@@ -122,4 +127,5 @@ export const CONNECTOR_WORDINGS: readonly ChromeWording[] = [
   CONNECTOR_LABEL_SHAPE,
   CONNECTOR_SHAPE_MENU_ARIA,
   CONNECTOR_TOOLTIP_CONNECTOR_SHAPE,
+  CONNECTOR_RESET_ROUTE,
 ];

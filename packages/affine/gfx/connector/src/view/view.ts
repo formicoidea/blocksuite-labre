@@ -340,6 +340,7 @@ export const ConnectorInteraction =
           model.stash('source');
           model.stash('target');
           model.stash('curveControlPoint');
+          model.stash('orthogonalRoute');
         },
 
         onResizeMove(context): void {
@@ -354,6 +355,7 @@ export const ConnectorInteraction =
           model.pop('source');
           model.pop('target');
           model.pop('curveControlPoint');
+          model.pop('orthogonalRoute');
         },
       };
     },
@@ -366,6 +368,7 @@ export const ConnectorInteraction =
           model.stash('source');
           model.stash('target');
           model.stash('curveControlPoint');
+          model.stash('orthogonalRoute');
         },
 
         onRotateMove(context): void {
@@ -380,6 +383,7 @@ export const ConnectorInteraction =
           model.pop('source');
           model.pop('target');
           model.pop('curveControlPoint');
+          model.pop('orthogonalRoute');
         },
       };
     },

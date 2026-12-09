@@ -43,6 +43,7 @@ import type {
 import { effect } from '@preact/signals-core';
 import last from 'lodash-es/last';
 
+import { readOrthogonalRoute, routeThroughBends } from './orthogonal-route.js';
 import { measuredLabelSize } from './text/label-box.js';
 
 export type Connectable = Exclude<
@@ -1562,6 +1563,45 @@ export class PathGenerator {
 
     return mergePath(path);
   }
+
+  /**
+   * The orthogonal path through a route the user moved by hand (ADR 0059):
+   * the ends and their stubs are computed exactly as the automatic router
+   * computes them, everything between comes from the stored bends. The
+   * obstacle-avoiding search is NOT run — a hand-placed segment stays where it
+   * was put, which is the whole point of the field.
+   *
+   * Never throws, like the automatic route: a non-finite end draws nothing, an
+   * end the stub code cannot push out of its bound joins the bends directly.
+   */
+  generateRoutedOrthogonalPath(
+    input: OrthogonalConnectorInput,
+    bends: IVec[]
+  ): IVec[] {
+    const { startPoint: start, endPoint: end } = input;
+    if (!isFinitePoint(start) || !isFinitePoint(end)) {
+      warnDegenerateRouteOnce();
+      return [];
+    }
+    let startStub: IVec = [start[0], start[1]];
+    let endStub: IVec = [end[0], end[1]];
+    if (
+      isRoutableEnd(input.startBound, start) &&
+      isRoutableEnd(input.endBound, end)
+    ) {
+      const [, , nextStartPoint, lastEndPoint] =
+        this._prepareOrthogonalConnectorInfo(input);
+      startStub = nextStartPoint;
+      endStub = lastEndPoint;
+    }
+    return routeThroughBends({
+      start: [start[0], start[1]],
+      startStub,
+      bends,
+      endStub,
+      end: [end[0], end[1]],
+    });
+  }
 }
 
 export class ConnectorPathGenerator extends PathGenerator {
@@ -1760,12 +1800,13 @@ export class ConnectorPathGenerator extends PathGenerator {
       const endBound = end
         ? Bound.from(getBoundWithRotation(rBound(end)))
         : null;
-      const path = this.generateOrthogonalConnectorPath({
-        startPoint,
-        endPoint,
-        startBound,
-        endBound,
-      });
+      const input = { startPoint, endPoint, startBound, endBound };
+      // A route moved by hand replaces the search; an unreadable one reads as
+      // absent (ADR 0059).
+      const route = readOrthogonalRoute(connector);
+      const path = route
+        ? this.generateRoutedOrthogonalPath(input, route)
+        : this.generateOrthogonalConnectorPath(input);
       return path.map(p => new PointLocation(p));
     } else if (mode === ConnectorMode.Curve) {
       return this._generateCurveConnectorPath(connector);
