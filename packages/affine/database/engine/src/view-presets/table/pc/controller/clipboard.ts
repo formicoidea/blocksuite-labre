@@ -46,7 +46,9 @@ export class TableClipboardController implements ReactiveController {
           }
         }
       }
-      if (deleteRows.length) {
+      // A source that keeps its rows: a cut of rows copies them, removes
+      // nothing (issue #763).
+      if (deleteRows.length && !this.logic.view.rowsDeleteLocked$.value) {
         this.logic.view.rowsDelete(deleteRows);
         this.logic.ui$.value?.requestUpdate();
       }

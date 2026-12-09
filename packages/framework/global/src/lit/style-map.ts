@@ -5,6 +5,7 @@ import {
   type PartInfo,
   PartType,
 } from 'lit/directive.js';
+import { setCommittedValue } from 'lit/directive-helpers.js';
 import type { StyleInfo } from 'lit/directives/style-map.js';
 
 export type { StyleInfo };
@@ -69,6 +70,10 @@ class StyleMapDirective extends Directive {
           important ? 'important' : ''
         );
       });
+    // The part never commits a value of ours: reset it, so a binding that stops
+    // being a styleMap (`nothing`, `undefined`, a string) always commits and
+    // clears what was applied here (#827).
+    setCommittedValue(part);
     return noChange;
   }
 }
@@ -81,6 +86,7 @@ class StyleMapDirective extends Directive {
  * Lit does on every later render: one value for one property, the browser refuses
  * the rest. A refused value leaves the property unset. Nothing here reads what
  * the value means, so a token, `var()`, `rgb()` or `oklch()` passes as before.
+ * A binding that stops being a styleMap clears what it applied, as Lit's does.
  *
  * `style-map-boundary.unit.spec.ts` holds that no package imports Lit's.
  */

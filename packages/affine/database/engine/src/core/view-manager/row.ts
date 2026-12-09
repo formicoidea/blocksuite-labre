@@ -56,6 +56,7 @@ export class RowBase implements Row {
   }
 
   delete(): void {
+    if (this.singleView.rowsDeleteLocked$.peek()) return;
     this.dataSource.rowDelete([this.rowId]);
   }
 

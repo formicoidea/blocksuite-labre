@@ -349,6 +349,9 @@ function renderLabel(
     return; // Skip actual label rendering
   }
 
+  // ponytail: a box stored collapsed (#827, one letter per line) paints as stored
+  // until its editor is reopened, which measures it again. If hosts report many,
+  // derive the box here as `paintedCentreLabelXYWH` (text/label-box.ts) does.
   const deltas = wrapTextDeltas(text, font, w);
   const lines = deltaInsertsToChunks(deltas);
   const lineHeight = getLineHeight(fontFamily, fontSize, fontWeight);

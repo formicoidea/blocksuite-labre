@@ -41,6 +41,7 @@ export const popMobileRowMenu = (
       items: [
         menu.action({
           name: wording(TOOLBAR_DELETE),
+          hide: () => view.rowsDeleteLocked$.value,
           class: { 'delete-item': true },
           prefix: DeleteIcon(),
           select: () => {

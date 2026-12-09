@@ -243,7 +243,13 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
     this._mode = ConnectorToolMode.Quick;
     this._sourceBounds = Bound.deserialize(element.xywh);
     this._sourceBounds.rotate = element.rotate;
-    if (
+    if ((element as { centerAnchorOnly?: boolean }).centerAnchorOnly) {
+      // Framework nodes (EDGY, Wardley, BPMN, C4, UML) connect from their
+      // center only — tested BEFORE the polygon case, or an EDGY Activity
+      // chevron or a Wardley accelerator offered its vertices (#828), unlike
+      // `getAnchors`, which gives them the center alone.
+      this._sourceLocations = [[0.5, 0.5]];
+    } else if (
       element instanceof ShapeElementModel &&
       element.shapeType === ShapeType.Polygon
     ) {
@@ -268,9 +274,6 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
         locations.push(polygonCentroid(verts));
       }
       this._sourceLocations = locations;
-    } else if ((element as { centerAnchorOnly?: boolean }).centerAnchorOnly) {
-      // Wardley nodes connect from their center only.
-      this._sourceLocations = [[0.5, 0.5]];
     } else {
       const centerAnchorEnabled =
         this.std
