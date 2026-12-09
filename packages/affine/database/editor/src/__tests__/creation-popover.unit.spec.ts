@@ -22,11 +22,14 @@
  *   `database-creation-link-existing-entry`);
  * - a linked existing source connected before the host's `placeView`
  *   answers, or a source the host just created asked about (issue #701);
- * - (issue #758) an unreadable view's "pick" offering creation, or placing
+ * - (issue #758) an unreadable view's "pick" offering creation, listing
+ *   another database than the block's without `crossDatabaseViews`, or placing
  *   with another gesture than `'connect'` and its view; its "create"
  *   calling `createDatabase`, creating outside the block's database,
  *   asking `placeView` about the source it created, skipping the host's
- *   naming step, or re-pointing after a cancelled creation.
+ *   naming step, or re-pointing after a cancelled creation; a second
+ *   "create" while the host answers, or a host asked after the page turned
+ *   read-only.
  */
 import { DatabaseCreationMenuIdentifier } from '@labre/affine-database-block';
 import {
@@ -346,6 +349,7 @@ describe("an unreadable view's actions (#758)", () => {
   function stdWith(picker: DataSourcePickerService): BlockStdScope {
     return {
       store: {
+        id: 'doc-1',
         readonly: false,
         getModelById: (id: string) => (id === BLOCK.id ? hostedBlock : null),
       },
@@ -356,9 +360,9 @@ describe("an unreadable view's actions (#758)", () => {
 
   async function openOffer(
     picker: DataSourcePickerService,
-    offer: 'pick' | 'create'
+    offer: 'pick' | 'create',
+    std = stdWith(picker)
   ) {
-    const std = stdWith(picker);
     const anchor = document.createElement('div');
     document.body.append(anchor);
     databaseCreationMenu().open({
@@ -376,7 +380,7 @@ describe("an unreadable view's actions (#758)", () => {
     const placeView = vi.fn();
     const std = await openOffer(
       {
-        list: () => signal([PLAN]),
+        list: () => signal([PLAN, PEOPLE]),
         createDatabase: vi.fn(async () => PEOPLE),
         createSource: vi.fn(async () => null),
         placeView,
@@ -386,11 +390,10 @@ describe("an unreadable view's actions (#758)", () => {
     expect(byTestId('database-unreadable-pick')).not.toBeNull();
     expect(byTestId('database-creation-new-source')).toBeNull();
     expect(byTestId('data-source-picker-new-database')).toBeNull();
-    [...document.querySelectorAll<HTMLElement>('affine-menu-sub-menu')]
-      .find(item => item.textContent?.includes('Plan'))!
-      .click();
-    await frame();
     expect(byTestId('data-source-picker-new-source')).toBeNull();
+    // The block's own database alone: a foreign pick would move the block.
+    expect(byTestId('data-source-picker-source-s-1')).not.toBeNull();
+    expect(byTestId('data-source-picker-source-s-3')).toBeNull();
     byTestId('data-source-picker-source-s-2')!.click();
 
     expect(placeView).toHaveBeenCalledOnce();
@@ -409,6 +412,54 @@ describe("an unreadable view's actions (#758)", () => {
       sourceId: 's-2',
       viewId: 'v-2',
     });
+  });
+
+  test('"pick" lists every database when a view may read another one', async () => {
+    await openOffer(
+      { list: () => signal([PLAN, PEOPLE]), crossDatabaseViews: true },
+      'pick'
+    );
+    const menu = byTestId('database-unreadable-pick')!;
+    expect(menu.textContent).toContain('Plan');
+    expect(menu.textContent).toContain('People');
+  });
+
+  test('"create" runs once while the host answers (double click, Enter-Enter)', async () => {
+    let answer!: (source: { id: string; title: string }) => void;
+    const createSource = vi.fn(
+      () => new Promise<{ id: string; title: string }>(r => (answer = r))
+    );
+    const picker = { list: () => signal([]), createSource };
+    const std = stdWith(picker);
+    await openOffer(picker, 'create', std);
+    await openOffer(picker, 'create', std);
+    expect(createSource).toHaveBeenCalledOnce();
+    answer({ id: 's-9', title: 'New' });
+    await vi.waitFor(() => expect(reconnect).toHaveBeenCalledOnce());
+    // Settled: a later gesture asks again.
+    await openOffer(picker, 'create', std);
+    expect(createSource).toHaveBeenCalledTimes(2);
+    answer({ id: 's-10', title: 'New' });
+    await vi.waitFor(() => expect(reconnect).toHaveBeenCalledTimes(2));
+  });
+
+  test('a naming step left open while the page turns read-only asks the host nothing', async () => {
+    const createSource = vi.fn(async () => ({ id: 's-9', title: 'Risques' }));
+    const picker = {
+      list: () => signal([]),
+      createSource,
+      sourceName: { suggest: () => 'Risques', check: () => 'ok' as const },
+    };
+    const std = stdWith(picker);
+    await openOffer(picker, 'create', std);
+    await vi.waitFor(() =>
+      expect(byTestId('database-unreadable-create-create')).not.toBeNull()
+    );
+    (std.store as { readonly: boolean }).readonly = true;
+    byTestId('database-unreadable-create-create')!.click();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(createSource).not.toHaveBeenCalled();
+    expect(reconnect).not.toHaveBeenCalled();
   });
 
   test('"create" without naming creates in the block\'s database at once, never a database, never asks placeView', async () => {

@@ -5,7 +5,7 @@ import type {
   DataSourcePickerUnreadableViewAction,
   DataSourcePickerUnreadableViewActions,
 } from '@labre/affine-shared/services';
-import type { ReadonlySignal } from '@preact/signals-core';
+import { type ReadonlySignal, untracked } from '@preact/signals-core';
 
 import type {
   HostedSourceUnavailableReason,
@@ -53,21 +53,26 @@ export function hostUnreadableViewAction(
 ): ReadonlySignal<DataSourcePickerUnreadableViewActions | null> | null {
   const home = model.props.externalSourceId;
   const reason = askedReason(state);
-  if (!picker?.unreadableViewAction || !home || !reason) return null;
+  const ask = picker?.unreadableViewAction;
+  if (!ask || !home || !reason) return null;
   const view = model.props.views.find(view => view.id === viewId) as
     | { sourceId?: unknown }
     | undefined;
   const sourceId =
     typeof view?.sourceId === 'string' ? view.sourceId : undefined;
   try {
-    return picker.unreadableViewAction({
-      databaseId: viewDatabaseId(view) ?? home,
-      ...(sourceId === undefined ? {} : { sourceId }),
-      viewId,
-      docId: model.store.id,
-      blockId: model.id,
-      reason,
-    });
+    // Asked while the notice draws: a signal the host reads in its body
+    // must not subscribe the render (`noViewAction` is asked outside one).
+    return untracked(() =>
+      ask.call(picker, {
+        databaseId: viewDatabaseId(view) ?? home,
+        ...(sourceId === undefined ? {} : { sourceId }),
+        viewId,
+        docId: model.store.id,
+        blockId: model.id,
+        reason,
+      })
+    );
   } catch (error) {
     console.error(error);
     return null;

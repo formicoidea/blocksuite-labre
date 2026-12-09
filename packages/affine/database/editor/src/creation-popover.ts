@@ -27,6 +27,7 @@ import {
   named,
   namingStepOptions,
   newSourceEntry,
+  sourceSearch,
 } from './new-source-entry.js';
 import {
   DATABASE_CREATION_LINK_EXISTING,
@@ -107,14 +108,19 @@ function connectExisting(
   });
 }
 
-/** The existing sources, every pick connecting through `placeView`. */
+/**
+ * The existing sources, every pick connecting through `placeView`; those of
+ * `databaseId` alone when given.
+ */
 function existingSourceItems(
   std: BlockStdScope,
   picker: DataSourcePickerService,
   blockId: string,
-  viewId: string | undefined
+  viewId: string | undefined,
+  databaseId?: string
 ): MenuConfig[] {
   return dataSourcePickerItems(std, picker, {
+    ...(databaseId === undefined ? {} : { databaseId }),
     offerCreate: false,
     // `offerCreate: false`: every pick here is an existing source.
     onPick: ({ database, sourceId }) =>
@@ -189,15 +195,29 @@ async function createSourceForView(
 ) {
   const databaseId = databaseModel(std, blockId)?.props.externalSourceId;
   const createSource = picker.createSource;
-  if (databaseId === undefined || !createSource) return;
-  const source = await createSource.call(
-    picker,
-    databaseId,
-    ...named(sourceName)
-  );
-  if (!source) return;
-  connectBlock(std, blockId, viewId, { id: databaseId }, source.id);
+  // Re-read here: the naming step may have stayed open while the page
+  // turned read-only.
+  if (databaseId === undefined || !createSource || std.store.readonly) return;
+  // One creation at a time per view: a double click or a second Enter
+  // while the host answers would leave an orphan source and two undo steps.
+  const key = `${std.store.id}/${blockId}/${viewId ?? ''}`;
+  if (creating.has(key)) return;
+  creating.add(key);
+  try {
+    const source = await createSource.call(
+      picker,
+      databaseId,
+      ...named(sourceName)
+    );
+    if (!source) return;
+    connectBlock(std, blockId, viewId, { id: databaseId }, source.id);
+  } finally {
+    creating.delete(key);
+  }
 }
+
+/** The views whose `create` is waiting for the host (`createSourceForView`). */
+const creating = new Set<string>();
 
 /**
  * One part of the popover, for a host's action under a view whose source
@@ -215,11 +235,17 @@ function openOffer(
   const t = (wording: readonly [string, string]) =>
     translateKey(std, wording[0], wording[1]);
   if (request.offer === 'pick') {
+    // The block's own database, as a view's "Source" list: picking another
+    // one without `crossDatabaseViews` would move the block, and its other
+    // views with it (`reconnectDatabaseView`).
+    const home = databaseModel(std, blockId)?.props.externalSourceId;
+    const scope = picker.crossDatabaseViews === true ? undefined : home;
     popMenu(target, {
       options: {
         title: { text: t(PICKER_TITLE) },
         testId: 'database-unreadable-pick',
-        items: existingSourceItems(std, picker, blockId, viewId),
+        ...(scope === undefined ? {} : { search: sourceSearch(std) }),
+        items: existingSourceItems(std, picker, blockId, viewId, scope),
       },
     });
     return;

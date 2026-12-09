@@ -2014,10 +2014,20 @@ seam.
 - **Degraded.** `pick` and `create` need the `core-database` bundle (core reaches it
   through `DatabaseCreationMenuIdentifier`, whose request gains `offer` and `opener`: a
   registry between library packages, no seams row); `create` needs `createSource`;
-  `pick` needs a database in `list()`. An action the library cannot honour is not
-  drawn; `run` always is. `null` keeps the library's state: "Connect a source" for a
-  missing source under `requireSource`, the bare notice otherwise. A non-null answer
-  replaces "Connect a source".
+  `pick` needs a source of the block's database in `list()` (of any database with
+  `crossDatabaseViews`, as a view's "Source": a foreign pick would move the block and
+  its other views). An action the library cannot honour is not drawn; `run` always
+  is. `null` keeps the library's state: "Connect a source" for a missing source under
+  `requireSource`, the bare notice otherwise. A non-null answer replaces "Connect a
+  source" even when every action is filtered out (`pick` over an empty list, `create`
+  without `createSource`): no button is drawn then; answer `null` to keep the
+  library's state.
+- **Robustness.** The host is asked once per view, state, source and database, inside
+  `untracked` (a signal read in its body subscribes no render); a signal whose value
+  throws is logged once per key, a throwing `run` once per click. `create` runs once
+  per view while the host answers, and re-reads `store.readonly` before calling it.
+  When a `pick` or `create` opened from the keyboard lands, the focus that fell with
+  the notice goes to the view's "⋯" (`restoreFocus`), only if nobody holds it.
 - **Accessibility.** The status (title and hint) stays the one live region: with
   buttons it moves to an inner element of the notice's frame and the buttons follow it,
   outside, as in `data-view-no-view`; the test id stays on the frame. Each button is in

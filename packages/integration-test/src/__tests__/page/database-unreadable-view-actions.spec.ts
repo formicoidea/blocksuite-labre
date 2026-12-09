@@ -36,10 +36,12 @@ import { setupEditor } from '../utils/setup.js';
  *   library's; a write (Yjs update, undo step) on mounting them;
  * - a `run` not reached by a click or by Enter from the keyboard, or not
  *   handed its button;
- * - `pick` not listing the host's sources on the button, or a pick not
+ * - `pick` not listing the block's database's sources on the button, or a pick not
  *   re-pointing the view in one undo step;
  * - a button on a read-only document; a signal flip not redrawing;
- *   a third action drawn;
+ *   a third action drawn; the host asked again on a redraw (a flip, a
+ *   read-only toggle and back);
+ * - the focus lost to the body when a keyboard `pick` lands;
  * - a missing source under `requireSource` keeping "Connect a source"
  *   beside the host's actions, or losing it when the host answers `null`.
  */
@@ -283,29 +285,40 @@ describe("the host's actions under an unreadable view (#758)", () => {
     expect(restore).toHaveBeenCalledWith(buttons[0]);
   });
 
-  test('"pick" lists the sources on the button and re-points the view in one undo step', async () => {
+  test('"pick" lists the sources on the button, re-points the view in one undo step, and the focus survives a late answer', async () => {
     const answer$ = signal<DataSourcePickerUnreadableViewActions | null>(
       TRASHED_ACTIONS
     );
+    let later: (() => void) | undefined;
     cleanup = await setupEditor('page', [
       hostSources,
-      pickerWith(answer$).extension,
+      pickerWith(answer$, {
+        placeView: request => {
+          later = () => request.place();
+        },
+      }).extension,
     ]);
     const model = writeDatabase();
     sources[`${PLAN}/src-a`] = { unavailable: 'trashed' };
     await settle();
-    byTestId('database-source-action-pick')!.click();
+    // From the keyboard: the focus must survive the button's removal.
+    byTestId('database-source-action-pick')!.focus();
+    await userEvent.keyboard('{Enter}');
     await settle();
     expect(byTestId('database-unreadable-pick')).not.toBeNull();
-    const plan = [
-      ...document.querySelectorAll<HTMLElement>(
-        '[data-testid="database-unreadable-pick"] affine-menu-sub-menu'
-      ),
-    ].find(item => item.textContent?.includes('Plan'))!;
-    plan.click();
-    await settle();
     byTestId('data-source-picker-source-src-b')!.click();
     await settle();
+    // The host answers after the menu closed (a dialog of its own): the
+    // notice, and the button the menu gave the focus back to, go only now.
+    expect(byTestId('database-source-trashed')).not.toBeNull();
+    later!();
+    await settle();
+    await vi.waitFor(() =>
+      expect(
+        document.activeElement?.hasAttribute('data-view-focus-fallback')
+      ).toBe(true)
+    );
+    expect(blockOf(model).contains(document.activeElement)).toBe(true);
 
     expect((model.props.views[0] as { sourceId?: string }).sourceId).toBe(
       'src-b'
@@ -322,10 +335,8 @@ describe("the host's actions under an unreadable view (#758)", () => {
 
   test('never on a read-only document; a flip redraws; a third action is not drawn', async () => {
     const answer$ = signal<DataSourcePickerUnreadableViewActions | null>(null);
-    cleanup = await setupEditor('page', [
-      hostSources,
-      pickerWith(answer$).extension,
-    ]);
+    const { asked, extension } = pickerWith(answer$);
+    cleanup = await setupEditor('page', [hostSources, extension]);
     const model = writeDatabase();
     sources[`${PLAN}/src-a`] = { unavailable: 'trashed' };
     await settle();
@@ -355,6 +366,12 @@ describe("the host's actions under an unreadable view (#758)", () => {
     expect(notice().querySelector('data-view-component-button')).toBe(null);
     expect(notice().getAttribute('role')).toBe('status');
     window.doc.readonly = false;
+    await settle();
+    expect(
+      notice().querySelectorAll('data-view-component-button')
+    ).toHaveLength(2);
+    // Asked once for this view and state, whatever redrew the notice.
+    expect(asked).toHaveBeenCalledTimes(1);
   });
 
   test('a missing source under requireSource: the host actions replace "Connect a source", null gives it back', async () => {

@@ -334,6 +334,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     this._dataSource = undefined;
     this._dataViewRootLogic = undefined;
     this._unreadableAnswers.clear();
+    this._unreadableThrew.clear();
     this._sourceVersion++;
     this.requestUpdate();
   }
@@ -749,11 +750,27 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     try {
       return this._unreadableAnswers.get(key)?.value ?? null;
     } catch (error) {
-      // A host signal that throws keeps the library's notice.
-      console.error(error);
+      // A host signal that throws keeps the library's notice, logged once
+      // per key rather than at every render.
+      if (!this._unreadableThrew.has(key)) {
+        this._unreadableThrew.add(key);
+        console.error(error);
+      }
       return null;
     }
   }
+
+  /** The keys whose host signal threw, already logged. */
+  private readonly _unreadableThrew = new Set<string>();
+
+  /**
+   * A `pick` or `create` opened from the keyboard: its write takes the
+   * notice, and the focused button with it, away later (the host may answer
+   * `placeView` or `createSource` after the menu closed). The next local
+   * write of `views` then asks the renderer to `restoreFocus`, which moves
+   * the focus to the re-pointed view's "⋯" only when it fell to the body.
+   */
+  private _focusAfterRepoint = false;
 
   /** Whether the library can honour `action` here (issue #758). */
   private readonly canOfferUnreadable = (
@@ -766,7 +783,14 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     }
     if (action.kind === 'create') return !!picker.createSource;
     this._pickerList$ ??= picker.list();
-    return this._pickerList$.value.length > 0;
+    // The list `pick` opens: the block's own database, unless a view may
+    // read another one (`crossDatabaseViews`).
+    const home = this.model.props.externalSourceId;
+    return this._pickerList$.value.some(
+      database =>
+        (picker.crossDatabaseViews === true || database.id === home) &&
+        database.sources.length > 0
+    );
   };
 
   /** One stable handler per button: `data-view-component-button` binds once. */
@@ -781,16 +805,23 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     if (!drawn || !action || this.store.readonly) return;
     const button = event.currentTarget as HTMLElement;
     if (action.kind === 'run') {
-      action.run(button);
+      try {
+        action.run(button);
+      } catch (error) {
+        console.error(error);
+      }
       return;
     }
+    const opener = keyboardOpener(event);
+    // A mouse click moves no focus (`popupTargetReturningFocus`).
+    this._focusAfterRepoint = opener !== undefined;
     this.std.getOptional(DatabaseCreationMenuIdentifier)?.open({
       std: this.std,
       blockId: this.blockId,
       anchor: button,
       viewId: drawn.viewId,
       offer: action.kind,
-      opener: keyboardOpener(event),
+      opener,
     });
   }
 
@@ -1035,6 +1066,19 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
         this.querySelector('affine-data-view-renderer')
       )
     );
+    // A keyboard `pick` / `create` under an unreadable view (#758): the
+    // re-point is a local write of `views`; once it lands, the focus that
+    // fell with the notice's button goes to the view's "⋯".
+    this.disposables.add(
+      this.model.store.slots.blockUpdated.subscribe(event => {
+        if (!this._focusAfterRepoint || !event.isLocal) return;
+        if (event.type !== 'update' || event.id !== this.model.id) return;
+        if (event.props.key !== 'views') return;
+        this._focusAfterRepoint = false;
+        const renderer = this.querySelector('affine-data-view-renderer');
+        renderer?.restoreFocus().catch(console.error);
+      })
+    );
 
     // Rebuild the source whenever the block is re-pointed at (or detached from)
     // an external collection. The first (synchronous) emission is skipped: the
@@ -1053,6 +1097,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     this._dataSource = undefined;
     this._dataViewRootLogic = undefined;
     this._unreadableAnswers.clear();
+    this._unreadableThrew.clear();
     super.disconnectedCallback();
   }
 

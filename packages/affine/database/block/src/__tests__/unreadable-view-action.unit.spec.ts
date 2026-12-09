@@ -17,6 +17,8 @@
  *   another one (`crossDatabaseViews`: the view's stored `databaseId`), or
  *   without its `sourceId`, `viewId`, document and block;
  * - a resolver's `null` not reaching the host as `'missing'`;
+ * - a signal read in the host's body subscribing the render that asks it
+ *   (asked inside `untracked`, as `noViewAction` is asked outside one);
  * - a host that throws breaking the notice instead of keeping the
  *   library's state (`null`, the error logged once);
  * - more than two buttons drawn (product owner, 2026-12-09), a warning on
@@ -29,7 +31,7 @@
  */
 import type { DatabaseBlockModel } from '@labre/affine-model';
 import type { DataSourcePickerService } from '@labre/affine-shared/services';
-import { signal } from '@preact/signals-core';
+import { effect, signal } from '@preact/signals-core';
 import { describe, expect, test, vi } from 'vitest';
 
 import {
@@ -122,6 +124,24 @@ describe('the host is asked for the actions of an unreadable view (#758)', () =>
       hostUnreadableViewAction(picker(ask), model('host:plan'), 'v1', 'unknown')
     ).toBe(null);
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  test('a signal the host reads in its body does not subscribe the caller', () => {
+    const tracked = signal(0);
+    const answer = signal(null);
+    let runs = 0;
+    const dispose = effect(() => {
+      runs++;
+      hostUnreadableViewAction(
+        picker(() => (tracked.value, answer)),
+        model('db-plan'),
+        'v1',
+        'trashed'
+      );
+    });
+    tracked.value = 1;
+    dispose();
+    expect(runs).toBe(1);
   });
 
   test("a host that throws keeps the library's state", () => {
