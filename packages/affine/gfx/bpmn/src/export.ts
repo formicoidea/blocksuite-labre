@@ -1259,6 +1259,9 @@ function endsOf(
   return { source, target };
 }
 
+/** A connector end's centre, as a fraction of its element's box. */
+const CENTRE_ANCHOR = [0.5, 0.5] as const;
+
 /**
  * Where an edge is drawn, in surface coordinates.
  *
@@ -1266,9 +1269,16 @@ function endsOf(
  * the board is on screen — so a document that has been loaded but never
  * rendered has none. When it is there it is the truth (it is the polyline the
  * user is looking at, elbows and all); when it is not, the straight line
- * between the two centres is the honest fallback, and it is what every tool
+ * between the two ends is the honest fallback, and it is what every tool
  * draws for a flow it has no routing for. Two waypoints is also the minimum
  * `di:Edge` accepts.
+ *
+ * Each end of that line is the end's ANCHOR when it is pinned to its node,
+ * the centre otherwise: the reader takes the side a flow leaves and enters by
+ * from the first and the last waypoint (#777), so a fallback through the
+ * centres would hand the next read a flow with no side and break the fixed
+ * point. Only for an end on the node itself: an end on a named node's group
+ * (#776) is a fraction of the GROUP's box, not of the node's.
  */
 function waypointsOf(
   connector: ConnectorElementModel,
@@ -1279,10 +1289,16 @@ function waypointsOf(
   if (Array.isArray(path) && path.length >= 2) {
     return path.map(point => [point[0], point[1]] as const);
   }
-  return [
-    [source.bound.x + source.bound.w / 2, source.bound.y + source.bound.h / 2],
-    [target.bound.x + target.bound.w / 2, target.bound.y + target.bound.h / 2],
-  ];
+  const at = (
+    end: ConnectorElementModel['source'] | undefined,
+    node: PlannedNode
+  ): readonly [number, number] => {
+    const { x, y, w, h } = node.bound;
+    const [px, py] =
+      end?.id === node.model.id && end.position ? end.position : CENTRE_ANCHOR;
+    return [x + w * px, y + h * py];
+  };
+  return [at(connector.source, source), at(connector.target, target)];
 }
 
 /**

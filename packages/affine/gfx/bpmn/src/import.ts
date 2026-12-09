@@ -271,7 +271,7 @@ export const BPMN_IMPORT_ERRORS = {
  * | the body of an expanded sub-process                         | quarantined | drawn collapsed; the body and its DI survive in the document |
  * | lane nesting (`childLaneSet`)                               | quarantined | flat lanes with joined names; the nesting survives  |
  * | `definitions`-level `<import>`                              | quarantined | single-file import only                             |
- * | an edge's explicit `di:waypoint` routing                    | **lost**    | re-routed from the two ends, and it says so         |
+ * | an edge's explicit `di:waypoint` routing                    | **lost**    | re-routed from the two ends, and it says so; the SIDE each end leaves and enters by is kept, from the first and last waypoint (#777) |
  * | a CARRIED shape's position, once the drawing has moved      | **lost**   | the fragment is verbatim, so it keeps the file's own coordinates while the rest is translated to the plane origin. The export warns; nothing is lost, something is displaced |
  * | an `xmlns:` binding one of Labre's own four prefixes elsewhere | **lost on export** | kept in the document; not written back, because it would rebind the prefix every `dc:Bounds` in the file is under. The fragments carried under it ARE written, and are then read under Labre's binding — reinterpreted rather than lost, which is the worse of the two, so the export warns about both halves |
  * | an `xmlns:` declared on anything but `definitions`               | **lost**   | the reader carries declarations off `definitions` only, so a fragment relying on one scoped to its own ancestor comes back unparseable. bpmn.io and Camunda both hoist to `definitions`, so this is theoretical on a real file |
@@ -626,9 +626,13 @@ interface DiShape {
 
 interface DiEdge {
   waypoints: number;
+  /** The waypoints that parse, in order: the ends say the sides (#777). */
+  points: Point[];
   index: number;
   element: XmlElement;
 }
+
+type Point = readonly [number, number];
 
 /** A `dc:Bounds` child, as four numbers — `null` when it has none, or junk. */
 function boundsOf(shape: XmlElement): Rect | null {
@@ -641,6 +645,89 @@ function boundsOf(shape: XmlElement): Rect | null {
   );
   if (numbers.some(value => !Number.isFinite(value))) return null;
   return { x: numbers[0], y: numbers[1], w: numbers[2], h: numbers[3] };
+}
+
+/** A `di:waypoint` as two numbers — `null` when either is missing or junk. */
+function pointOf(waypoint: XmlElement): Point | null {
+  const x = Number(attrOf(waypoint, 'x') ?? Number.NaN);
+  const y = Number(attrOf(waypoint, 'y') ?? Number.NaN);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return null;
+  return [x, y];
+}
+
+/** A connector end's anchor, a fraction of its element's box. */
+type Anchor = [number, number];
+
+/**
+ * Inside this fraction of a box's half-extent, on both axes, a waypoint names
+ * no side: Signavio writes a flow's ends at the two centres, and a point that
+ * deep in the shape is an aim, not an exit.
+ */
+const INSIDE_HALF = 0.5;
+
+/** Below this, two normalised distances are a tie: the point is on a corner. */
+const CORNER_TIE = 1e-6;
+
+/** Halfway along a box's side, and across it: a side midpoint, the centre. */
+const MID = 0.5;
+
+/**
+ * The kinds a connector attaches to at the centre only, so a flow end on them
+ * names no side. A copy of the `true` rows of `BPMN_CENTRE_ANCHORED`
+ * (`affine-model`), because importing that value would pull the model — Yjs,
+ * nanoid — into the headless `./interchange` entry
+ * (`interchange-headless.unit.spec.ts`); `import-flow-sides.unit.spec.ts`
+ * holds the two equal.
+ */
+export const BPMN_CENTRE_ONLY_KINDS: ReadonlySet<BpmnNodeKind> = new Set([
+  'group',
+]);
+
+/** A fresh centre anchor, what every flow end was before #777. */
+const centreAnchor = (): Anchor => [MID, MID];
+
+/**
+ * The anchor a flow end is pinned to, read off the waypoint where it touches
+ * its element (#777).
+ *
+ * Losing an edge's BENDS is a documented loss (the loss table), but the SIDE a
+ * flow leaves and enters by is most of a BPMN layout and survives re-routing.
+ * The side is the axis on which the waypoint lies furthest out, measured in
+ * half-extents so a diamond and a circle read like their box; on an exact
+ * corner the segment the flow runs along breaks the tie, and a 45° segment
+ * goes horizontal, the way a process reads.
+ *
+ * A FLOW OBJECT snaps to the side's midpoint, exactly: on a gateway that is
+ * the vertex, on an event the cardinal point, and only those four literals
+ * get the connector's own exit tangent (`getConnectableRelativePosition`,
+ * `gfx/connector`). A POOL keeps the file's offset along the side: it is
+ * wide, and two message flows meet one side at two places.
+ *
+ * `[0.5, 0.5]` — the centre, which is what every end was before — for a
+ * degenerate box or a waypoint in the inner half of the shape.
+ */
+function flowEndAnchor(
+  box: Rect,
+  point: Point,
+  toward: Point,
+  pool: boolean
+): Anchor {
+  if (box.w <= 0 || box.h <= 0) return centreAnchor();
+  const [cx, cy] = [box.x + box.w * MID, box.y + box.h * MID];
+  const nx = (point[0] - cx) / (box.w * MID);
+  const ny = (point[1] - cy) / (box.h * MID);
+  if (Math.abs(nx) < INSIDE_HALF && Math.abs(ny) < INSIDE_HALF) {
+    return centreAnchor();
+  }
+  const horizontal =
+    Math.abs(Math.abs(nx) - Math.abs(ny)) > CORNER_TIE
+      ? Math.abs(nx) > Math.abs(ny)
+      : Math.abs(toward[0] - point[0]) >= Math.abs(toward[1] - point[1]);
+  const along = (offset: number, extent: number) =>
+    pool ? Math.min(1, Math.max(0, offset / extent)) : MID;
+  return horizontal
+    ? [nx < 0 ? 0 : 1, along(point[1] - box.y, box.h)]
+    : [along(point[0] - box.x, box.w), ny < 0 ? 0 : 1];
 }
 
 /** Whether a DI child is the shape's `bpmndi:BPMNLabel`. */
@@ -728,12 +815,16 @@ function diagramIndex(definitions: XmlElement): {
             element: child,
           });
         } else if (child.localName === 'BPMNEdge' && !edges.has(target)) {
+          const waypoints = childrenOf(child).filter(
+            point =>
+              point.namespaceURI === BPMN_NS.di &&
+              point.localName === 'waypoint'
+          );
           edges.set(target, {
-            waypoints: childrenOf(child).filter(
-              point =>
-                point.namespaceURI === BPMN_NS.di &&
-                point.localName === 'waypoint'
-            ).length,
+            waypoints: waypoints.length,
+            points: waypoints
+              .map(pointOf)
+              .filter((point): point is Point => point !== null),
             index: index++,
             element: child,
           });
@@ -1446,6 +1537,12 @@ export function importBpmnXml(
 
   /* ── Pools, from participants ──────────────────────────────────────── */
 
+  /**
+   * Source id → the box a flow end is read against (#777): every pool and node
+   * the file drew, but a centre-only kind (a group), which has no side.
+   */
+  const endBoxes = new Map<string, { box: Rect; pool: boolean }>();
+
   const processById = new Map<string, XmlElement>();
   for (const process of processes) {
     const id = attrOf(process, 'id');
@@ -1523,6 +1620,9 @@ export function importBpmnXml(
     };
     drafts.push(draft);
     if (process) poolOfProcess.set(process, draft);
+    if (sourceId !== undefined && bounds) {
+      endBoxes.set(sourceId, { box: bounds, pool: true });
+    }
     if (!bounds) {
       const name = (draft.props.name as string | undefined) || 'unnamed';
       note({
@@ -1972,7 +2072,12 @@ export function importBpmnXml(
       });
     }
 
-    if (sourceId !== undefined && bounds) nodeBounds.set(sourceId, bounds);
+    if (sourceId !== undefined && bounds) {
+      nodeBounds.set(sourceId, bounds);
+      if (!BPMN_CENTRE_ONLY_KINDS.has(kind)) {
+        endBoxes.set(sourceId, { box: bounds, pool: false });
+      }
+    }
     if (!bounds) {
       note({
         kind: 'invented-layout',
@@ -2088,14 +2193,26 @@ export function importBpmnXml(
       sortShapeExtras(di?.element, payload, sourceId);
       if (di && di.waypoints > 2) explicitRoutes++;
 
+      // The bends are lost, the sides are not: the first and the last waypoint
+      // pin each end to the side the file drew it on (#777). No routing, one
+      // point, an undrawn end or a centre-only one: the centre, as before.
+      const points = di?.points ?? [];
+      const last = points.length - 1;
+      const anchorOf = (end: string, at: number, toward: number): Anchor => {
+        const drawn = last >= 1 ? endBoxes.get(end) : undefined;
+        return drawn
+          ? flowEndAnchor(drawn.box, points[at], points[toward], drawn.pool)
+          : centreAnchor();
+      };
+
       const name = attrOf(element, 'name');
       drafts.push({
         props: {
           ...connectorProps(role),
           // The SOURCE FILE's ids — the caller remaps them onto the ones the
           // surface minted. See the module comment.
-          source: { id: from, position: [0.5, 0.5] },
-          target: { id: to, position: [0.5, 0.5] },
+          source: { id: from, position: anchorOf(from, 0, 1) },
+          target: { id: to, position: anchorOf(to, last, last - 1) },
           ...(name ? { text: name } : {}),
         },
         payload,
