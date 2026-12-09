@@ -1127,10 +1127,22 @@ interface PlannedNode {
 
 /**
  * What an edge can point at: a planned node, or — for a message flow only — a
- * participant, which BPMN 2.0 allows as either end (§10.6, #829). The three
- * fields every edge reads off its ends, and nothing a pool does not have.
+ * participant, which BPMN 2.0 allows as either end (§10.6, #829). The fields
+ * every edge reads off its ends, and nothing a pool does not have.
  */
-type PlannedEnd = Pick<PlannedNode, 'id' | 'bound' | 'scope'>;
+interface PlannedEnd {
+  /** The id `sourceRef` / `targetRef` name: the node's, or the participant's. */
+  id: string;
+  /**
+   * The SURFACE id of what the connector is attached to — the node's model,
+   * or the pool — which is what a stored end's `position` is relative to
+   * (`waypointsOf`, #777).
+   */
+  modelId: string;
+  bound: Bound;
+  /** A `processes` index, or {@link COLLABORATION}. */
+  scope: number;
+}
 
 interface PlannedEdge {
   model: ConnectorElementModel;
@@ -1298,11 +1310,11 @@ function waypointsOf(
   }
   const at = (
     end: ConnectorElementModel['source'] | undefined,
-    node: PlannedNode
+    node: PlannedEnd
   ): readonly [number, number] => {
     const { x, y, w, h } = node.bound;
     const [px, py] =
-      end?.id === node.model.id && end.position ? end.position : CENTRE_ANCHOR;
+      end?.id === node.modelId && end.position ? end.position : CENTRE_ANCHOR;
     return [x + w * px, y + h * py];
   };
   return [at(connector.source, source), at(connector.target, target)];
@@ -1586,13 +1598,22 @@ export function exportBpmnXmlWithWarnings(
     if (!process.pool || !process.participantId) continue;
     participantEnds.set(process.pool.id, {
       id: process.participantId,
+      modelId: process.pool.id,
       bound: process.pool.elementBound,
       scope: COLLABORATION,
     });
   }
-  const endOf = (id: string, element: PlannedEdge['element']) =>
-    nodeOf(id) ??
-    (element === 'messageFlow' ? participantEnds.get(id) : undefined);
+  const endOf = (
+    id: string,
+    element: PlannedEdge['element']
+  ): PlannedEnd | undefined => {
+    const node = nodeOf(id);
+    if (node) {
+      const { id: nodeId, bound, scope } = node;
+      return { id: nodeId, modelId: node.model.id, bound, scope };
+    }
+    return element === 'messageFlow' ? participantEnds.get(id) : undefined;
+  };
 
   for (const connector of board.connectors) {
     const element = EDGE_ELEMENT[String(connector.role ?? '')];

@@ -63,6 +63,13 @@ const SOURCE = `<?xml version="1.0" encoding="UTF-8"?>
   </bpmndi:BPMNDiagram>
 </bpmn:definitions>`;
 
+/** The Bank pool's box in {@link SOURCE}, and where each flow touches its top. */
+const BANK = { x: 100, w: 600 };
+const PAYMENT_X = 330;
+const RECEIPT_X = 370;
+/** Decimal places an anchor keeps through the round trip. */
+const ANCHOR_DIGITS = 6;
+
 /** Both flows of {@link SOURCE}: one each way. */
 const FLOWS_EACH_WAY = 2;
 
@@ -164,5 +171,42 @@ describe('a message flow that ends on a pool (#829)', () => {
     );
     expect(messageFlows(second)).toEqual(messageFlows(doc));
     expectReferencesResolve(second);
+  });
+
+  it('keeps where it meets the pool through an unrendered export', () => {
+    // The import pins a pool end at the file's OFFSET along the side (#777),
+    // and the stub board is never rendered, so the export writes its end
+    // waypoint from that anchor. Compared against the anchor's own surface id
+    // — the pool's — a participant end that read `model.id` would throw here.
+    const pinned = (elements: typeof imported.elements, name: string) => {
+      const flow = elements.find(
+        element =>
+          element.role === BPMN_ROLE.messageFlow && element.text === name
+      )!;
+      const ends = flow as unknown as Record<string, { position?: number[] }>;
+      return [ends.source.position, ends.target.position];
+    };
+    // Payment lands on Bank's TOP side, Receipt leaves it: each at its offset.
+    expect(pinned(imported.elements, 'Payment')[1]).toEqual([
+      (PAYMENT_X - BANK.x) / BANK.w,
+      0,
+    ]);
+    expect(pinned(imported.elements, 'Receipt')[0]).toEqual([
+      (RECEIPT_X - BANK.x) / BANK.w,
+      0,
+    ]);
+
+    const again = importBpmnXml(outcome.text).elements;
+    const close = (left: unknown, right: unknown) =>
+      (left as number[][]).forEach((anchor, end) =>
+        anchor.forEach((value, axis) =>
+          expect(value).toBeCloseTo(
+            (right as number[][])[end][axis],
+            ANCHOR_DIGITS
+          )
+        )
+      );
+    close(pinned(again, 'Payment'), pinned(imported.elements, 'Payment'));
+    close(pinned(again, 'Receipt'), pinned(imported.elements, 'Receipt'));
   });
 });
