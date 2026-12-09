@@ -1,5 +1,25 @@
 # @labre/affine-widget-drag-handle
 
+## 4.11.0
+
+### Patch Changes
+
+- Updated dependencies [af6689a]
+- Updated dependencies [ce29ba4]
+  - @labre/global@4.11.0
+  - @labre/affine-shared@4.11.0
+  - @labre/affine-block-callout@4.11.0
+  - @labre/affine-block-embed@4.11.0
+  - @labre/affine-block-list@4.11.0
+  - @labre/affine-block-note@4.11.0
+  - @labre/affine-block-paragraph@4.11.0
+  - @labre/affine-block-surface@4.11.0
+  - @labre/affine-components@4.11.0
+  - @labre/affine-ext-loader@4.11.0
+  - @labre/affine-model@4.11.0
+  - @labre/std@4.11.0
+  - @labre/store@4.11.0
+
 ## 4.10.0
 
 ### Patch Changes

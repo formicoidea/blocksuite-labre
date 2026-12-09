@@ -1,5 +1,32 @@
 # @labre/affine-database-editor
 
+## 4.11.0
+
+### Minor Changes
+
+- ce29ba4: A host may put its own actions under a database view whose source cannot be read (issue #758): `DataSourcePickerService.unreadableViewAction?(view)` receives the view, its source, its database and the reason (`'missing'`, `'trashed'`, `'not-open'`, `'unshared'`), and answers a signal of `{ hint?, actions }`. At most two buttons are drawn, in the host's order, under the same status: `pick` lists the host's sources of the block's database (every database with `crossDatabaseViews`) and re-points the view through `placeView`, `create` names a new source and calls `createSource` in the block's database, `run` is the host's own. `null`, or no method, keeps the 4.10 notices; a non-null answer whose actions are all filtered out draws no button and still replaces "Connect a source". Never drawn on a read-only document; the status stays the one live region.
+
+  Two deviations from the issue's text: `pick` places with gesture `'connect'` and the view's `viewId`, not `'change-source'`; and the buttons are drawn alike, with no primary variant (the host's order is the emphasis).
+
+  `@labre/affine-database-engine` exports three keyboard helpers from its root entry: `activateOnEnterOrSpace`, `keyboardOpener` and `popupTargetReturningFocus`.
+
+### Patch Changes
+
+- 3cdf4d1: "Source" in the settings of a view whose source cannot be read (missing or unavailable) no longer leaves the view emptied of its columns, filters and grouping, with keys still naming the old source's properties: the pick, and a source created from its search, rebuild the view over the new source as "Connect a source" does (issue #831).
+- Updated dependencies [88944d2]
+- Updated dependencies [05a6ccc]
+- Updated dependencies [af6689a]
+- Updated dependencies [ce29ba4]
+  - @labre/affine-database-block@4.11.0
+  - @labre/affine-database-engine@4.11.0
+  - @labre/global@4.11.0
+  - @labre/affine-shared@4.11.0
+  - @labre/affine-components@4.11.0
+  - @labre/affine-ext-loader@4.11.0
+  - @labre/affine-widget-slash-menu@4.11.0
+  - @labre/std@4.11.0
+  - @labre/store@4.11.0
+
 ## 4.10.0
 
 ### Patch Changes
