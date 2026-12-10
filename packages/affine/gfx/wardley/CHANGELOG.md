@@ -1,5 +1,27 @@
 # @labre/affine-gfx-wardley
 
+## 5.0.0
+
+### Patch Changes
+
+- f19512f: An OWM map's `label [x, y]` now moves the name on the canvas. On a `component`, `market` or `ecosystem` line (the lines onlinewardleymaps reads it on) the name is drawn at that offset, measured from OWM's default `[5, -10]` (`[15, -30]` for an ecosystem), which stays the usual slot right of the node; the export writes `label [x, y]` back from where the name sits, once, and nothing when it sits at the default, so moving a name on the canvas moves it in the file too. On an anchor, a climate arrow or a pipeline line the modifier is carried verbatim, as before. A map imported by an earlier version keeps the offset its file gave until its name is moved. An imported map (OWM or SVG) now groups each node with its name, as the toolbar does, so dragging a component takes its name along; the OWM and renderer JSON exports and the Labre SVG reader read whose name is whose from that group first, so a name renamed, swapped or dragged across the map stays on its node. Nothing new is stored.
+- Updated dependencies [6094855]
+- Updated dependencies [e925796]
+  - @labre/affine-gfx-connector@5.0.0
+  - @labre/global@5.0.0
+  - @labre/affine-shared@5.0.0
+  - @labre/affine-components@5.0.0
+  - @labre/affine-gfx-shape@5.0.0
+  - @labre/affine-block-surface@5.0.0
+  - @labre/affine-ext-loader@5.0.0
+  - @labre/affine-gfx-group@5.0.0
+  - @labre/affine-gfx-pointer@5.0.0
+  - @labre/affine-gfx-template@5.0.0
+  - @labre/affine-model@5.0.0
+  - @labre/affine-widget-edgeless-toolbar@5.0.0
+  - @labre/std@5.0.0
+  - @labre/store@5.0.0
+
 ## 4.12.0
 
 ### Patch Changes
