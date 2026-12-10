@@ -17,7 +17,7 @@ import { ShapeType } from '@labre/affine/model';
 import { SelectionPaneProvider } from '@labre/affine/shared/services';
 import { DEFAULT_LAYER_ID, type GfxModel } from '@labre/affine/std/gfx';
 import { Bound } from '@labre/global/gfx';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 import * as Y from 'yjs';
 

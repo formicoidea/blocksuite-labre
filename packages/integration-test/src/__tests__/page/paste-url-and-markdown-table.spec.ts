@@ -4,7 +4,7 @@ import { AFFINE_TOOLBAR_WIDGET } from '@labre/affine/widgets/toolbar';
 import type { RichText } from '@labre/affine-rich-text';
 import { IS_MAC } from '@labre/global/env';
 import type { BlockModel } from '@labre/store';
-import { commands, userEvent } from '@vitest/browser/context';
+import { commands, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

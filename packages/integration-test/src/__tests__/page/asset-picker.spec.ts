@@ -29,7 +29,7 @@ import { SlashMenuConfigIdentifier } from '@labre/affine/widgets/slash-menu';
 import { AFFINE_TOOLBAR_WIDGET } from '@labre/affine/widgets/toolbar';
 import { BlockSelection, type BlockStdScope, TextSelection } from '@labre/std';
 import type { BlockModel } from '@labre/store';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

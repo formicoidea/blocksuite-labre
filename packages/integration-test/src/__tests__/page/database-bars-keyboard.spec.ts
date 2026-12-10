@@ -1,7 +1,7 @@
 import { DatabaseBlockDataSource } from '@labre/affine/blocks/database';
 import type { DatabaseBlockModel } from '@labre/affine/model';
 import { Text } from '@labre/store';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { pointerMoveTo } from '../utils/pointer.js';

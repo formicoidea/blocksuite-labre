@@ -2,7 +2,7 @@ import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
 import type { BlockFlags } from '@labre/affine/flags';
 import { ConnectorMode, type ShapeElementModel } from '@labre/affine/model';
 import { AFFINE_TOOLBAR_WIDGET } from '@labre/affine/widgets/toolbar';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

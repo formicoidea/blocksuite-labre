@@ -13,7 +13,7 @@ import { AFFINE_TOOLBAR_WIDGET } from '@labre/affine/widgets/toolbar';
 import type { RichText } from '@labre/affine-rich-text';
 import { TextSelection } from '@labre/std';
 import { Text } from '@labre/store';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

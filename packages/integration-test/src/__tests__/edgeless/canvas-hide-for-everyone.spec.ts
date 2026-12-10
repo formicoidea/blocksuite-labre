@@ -31,7 +31,7 @@ import {
 } from '@labre/affine/std/gfx';
 import { WARDLEY_BACKGROUND, WARDLEY_ROLE } from '@labre/affine-gfx-wardley';
 import { Bound } from '@labre/global/gfx';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 import * as Y from 'yjs';
 

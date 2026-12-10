@@ -32,7 +32,7 @@ import { DatabaseBlockDataSource } from '@labre/affine/blocks/database';
 import type { DatabaseBlockModel } from '@labre/affine/model';
 import type { ExtensionType, Store } from '@labre/store';
 import { Text } from '@labre/store';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { deepQueryAll } from '../utils/deep-query.js';

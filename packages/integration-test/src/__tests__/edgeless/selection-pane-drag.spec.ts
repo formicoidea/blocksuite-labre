@@ -17,7 +17,7 @@ import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
 import { ShapeType } from '@labre/affine/model';
 import { SelectionPaneProvider } from '@labre/affine/shared/services';
 import type { GfxModel } from '@labre/affine/std/gfx';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';

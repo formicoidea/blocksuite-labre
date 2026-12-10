@@ -6,7 +6,7 @@ import { AFFINE_TOOLBAR_WIDGET } from '@labre/affine/widgets/toolbar';
 import type { RichText } from '@labre/affine-rich-text';
 import { TextSelection } from '@labre/std';
 import { Text } from '@labre/store';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { describe, expect, test, vi } from 'vitest';
 
 import { addNote, getDocRootBlock } from '../utils/edgeless.js';

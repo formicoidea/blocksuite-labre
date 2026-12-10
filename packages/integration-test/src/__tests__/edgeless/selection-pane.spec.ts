@@ -29,7 +29,7 @@ import { CommandDescriptorIdentifier } from '@labre/affine/std';
 import type { GfxModel } from '@labre/affine/std/gfx';
 import type { EdgelessSelectionPaneWidget } from '@labre/affine/widgets/edgeless-toolbar';
 import { type ExtensionType, Text } from '@labre/store';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

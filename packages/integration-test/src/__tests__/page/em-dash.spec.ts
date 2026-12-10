@@ -1,7 +1,7 @@
 import type { RichText } from '@labre/affine-rich-text';
 import { TextSelection } from '@labre/std';
 import { Text } from '@labre/store';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

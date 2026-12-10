@@ -25,7 +25,7 @@ import {
   popupTargetFromElement,
 } from '@labre/affine/components/context-menu';
 import { signal } from '@preact/signals-core';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

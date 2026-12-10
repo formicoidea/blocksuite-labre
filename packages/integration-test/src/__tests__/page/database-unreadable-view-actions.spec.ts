@@ -17,7 +17,7 @@ import {
 } from '@labre/affine/shared/services';
 import { type ExtensionType, type Store, Text } from '@labre/store';
 import { type ReadonlySignal, signal } from '@preact/signals-core';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';

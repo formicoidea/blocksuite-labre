@@ -1,11 +1,11 @@
-import { commands } from '@vitest/browser/context';
+import { commands } from 'vitest/browser';
 
 /**
  * The page's JS heap, through the DevTools protocol (the commands live in
  * `vitest.config.ts`): a full garbage collection, then the exact used size.
  * For a spec that counts what a teardown left alive, never for a timing.
  */
-declare module '@vitest/browser/context' {
+declare module 'vitest/browser' {
   interface BrowserCommands {
     collectGarbage: () => Promise<void>;
     heapUsage: () => Promise<number>;

@@ -35,7 +35,7 @@ import {
   type EdgelessToolbarWidget,
 } from '@labre/affine/widgets/edgeless-toolbar';
 import { SurfaceSelection } from '@labre/std';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { addNote, getDocRootBlock } from '../utils/edgeless.js';

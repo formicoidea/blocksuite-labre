@@ -26,7 +26,7 @@ import { replaceIdMiddleware } from '@labre/affine/shared/adapters';
 import type { SurfaceBlockModel } from '@labre/affine/std/gfx';
 import { AFFINE_TOOLBAR_WIDGET } from '@labre/affine/widgets/toolbar';
 import { Schema, type Store, Transformer } from '@labre/store';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 import * as Y from 'yjs';
 

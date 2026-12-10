@@ -9,7 +9,7 @@
  * reach (it was a `<div>` with a click handler); that control drawn on a
  * read-only document.
  */
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { addNote } from '../utils/edgeless.js';
