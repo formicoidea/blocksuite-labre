@@ -316,6 +316,13 @@ export const ConnectorInteraction =
   GfxViewInteractionExtension<ConnectorElementView>(ConnectorElementView.type, {
     handleResize: ({ model, gfx }) => {
       const initialPath = model.absolutePath;
+      // Read once, with `initialPath`: the matrix of every move is the total
+      // since the gesture started, so it applies to these, never to what the
+      // previous move wrote (`ConnectorElementModel.resize`).
+      const initial = {
+        curveControlPoint: model.curveControlPoint,
+        orthogonalRoute: model.orthogonalRoute,
+      };
 
       return {
         beforeResize(context): void {
@@ -340,11 +347,12 @@ export const ConnectorInteraction =
           model.stash('source');
           model.stash('target');
           model.stash('curveControlPoint');
+          model.stash('orthogonalRoute');
         },
 
         onResizeMove(context): void {
           const { matrix } = context;
-          const props = model.resize(initialPath, matrix);
+          const props = model.resize(initialPath, matrix, initial);
 
           gfx.updateElement(model, props);
         },
@@ -354,11 +362,19 @@ export const ConnectorInteraction =
           model.pop('source');
           model.pop('target');
           model.pop('curveControlPoint');
+          model.pop('orthogonalRoute');
         },
       };
     },
     handleRotate({ model, gfx }) {
       const initialPath = model.absolutePath;
+      // Read once, with `initialPath`: the matrix of every move is the total
+      // since the gesture started, so it applies to these, never to what the
+      // previous move wrote (`ConnectorElementModel.resize`).
+      const initial = {
+        curveControlPoint: model.curveControlPoint,
+        orthogonalRoute: model.orthogonalRoute,
+      };
 
       return {
         onRotateStart(): void {
@@ -366,11 +382,12 @@ export const ConnectorInteraction =
           model.stash('source');
           model.stash('target');
           model.stash('curveControlPoint');
+          model.stash('orthogonalRoute');
         },
 
         onRotateMove(context): void {
           const { matrix } = context;
-          const props = model.resize(initialPath, matrix);
+          const props = model.resize(initialPath, matrix, initial);
 
           gfx.updateElement(model, props);
         },
@@ -380,6 +397,7 @@ export const ConnectorInteraction =
           model.pop('source');
           model.pop('target');
           model.pop('curveControlPoint');
+          model.pop('orthogonalRoute');
         },
       };
     },

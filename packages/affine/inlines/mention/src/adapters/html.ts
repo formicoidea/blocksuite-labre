@@ -13,7 +13,7 @@ export const mentionDeltaToHtmlAdapterMatcher =
       children: [
         {
           type: 'text',
-          value: mentionText(delta.attributes?.mention?.member, provider),
+          value: mentionText(delta.attributes?.mention, provider),
         },
       ],
     }),

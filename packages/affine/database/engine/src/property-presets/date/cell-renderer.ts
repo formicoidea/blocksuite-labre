@@ -4,13 +4,15 @@ import {
   WINDOW_PADDING,
 } from '@labre/affine-components/context-menu';
 import { DatePicker } from '@labre/affine-components/date-picker';
-import { formatLocale } from '@labre/affine-shared/services';
+import { DATE_MODE_PAST, formatLocale } from '@labre/affine-shared/services';
+import { isDatePast, readDateMode } from '@labre/affine-shared/utils';
+import { styleMap } from '@labre/global/lit';
 import { createLitPortal } from '@labre/affine-components/portal';
 import { IS_MOBILE } from '@labre/global/env';
 import { flip, offset, shift } from '@floating-ui/dom';
 import { computed, signal } from '@preact/signals-core';
 import { format } from 'date-fns/format';
-import { html } from 'lit';
+import { html, nothing } from 'lit';
 
 import { BaseCellRenderer } from '../../core/property/index.js';
 import { createFromBaseCellRenderer } from '../../core/property/renderer.js';
@@ -191,8 +193,33 @@ export class DateCell extends BaseCellRenderer<number, number> {
     this._prevPortalAbortController?.abort();
   }
 
+  /**
+   * Whether the stored date shows as past (`isDatePast`, ADR 0061): only a
+   * due or an expiry date. A property with no mode is never red, unlike a
+   * dated mention, so every date column stored before the setting existed
+   * looks as it did. Read from stored data whatever the flags say: a colour
+   * is content-safe, so core paints it even where the editing chrome is
+   * absent.
+   */
+  past$ = computed(() => {
+    const value = this.value$.value;
+    if (typeof value !== 'number') return false;
+    const mode = readDateMode(this.property.data$.value.mode);
+    if (mode === undefined) return false;
+    // ponytail: "now" is read when the value or the mode changes, so a cell
+    // on screen across midnight turns red at its next change. A day timer
+    // if a host ever keeps a table open for days.
+    return isDatePast(value, mode, Date.now());
+  });
+
   override render() {
-    return html` <div class="${dateCellStyle} date">
+    const past = this.past$.value;
+    return html` <div
+      class="${dateCellStyle} date"
+      data-past=${past}
+      title=${past ? this.wording(DATE_MODE_PAST) : nothing}
+      style=${styleMap(past ? { color: 'var(--affine-error-color)' } : {})}
+    >
       ${this.formattedValue$.value}
     </div>`;
   }

@@ -3,7 +3,10 @@ import {
   generateElementId,
   sortIndex,
 } from '@labre/affine-block-surface';
-import type { ConnectorElementModel } from '@labre/affine-model';
+import {
+  type ConnectorElementModel,
+  isOrthogonalRoute,
+} from '@labre/affine-model';
 import { Bound } from '@labre/global/gfx';
 import { assertType } from '@labre/global/utils';
 import type { BlockStdScope } from '@labre/std';
@@ -302,6 +305,22 @@ export const createInsertPlaceMiddleware = (targetPlace: Bound) => {
 
               propVal['position'] = [pos[0] + offset.x, pos[1] + offset.y];
             });
+
+            // The two absolute points a connector may also store travel with
+            // the template like a free end; a malformed route is left as it
+            // is (ADR 0059).
+            const route = val['orthogonalRoute'];
+            if (isOrthogonalRoute(route)) {
+              val['orthogonalRoute'] = route.map(([x, y]) => [
+                x + offset.x,
+                y + offset.y,
+              ]);
+            }
+            const control = val['curveControlPoint'];
+            if (isOrthogonalRoute([control])) {
+              const [x, y] = control as [number, number];
+              val['curveControlPoint'] = [x + offset.x, y + offset.y];
+            }
           }
         });
       }

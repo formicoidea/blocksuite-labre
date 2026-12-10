@@ -102,6 +102,11 @@ export const CONNECTOR_TOOLTIP_CONNECTOR_SHAPE: ChromeWording = [
   'Connector shape',
 ];
 
+export const CONNECTOR_RESET_ROUTE: ChromeWording = [
+  'com.labre.connector.toolbar.reset-route',
+  'Reset route',
+];
+
 /* ── Line jumps at crossings (ADR 0060) ───────────────────────────────── */
 
 export const CONNECTOR_LABEL_CROSSING: ChromeWording = [
@@ -149,6 +154,7 @@ export const CONNECTOR_WORDINGS: readonly ChromeWording[] = [
   CONNECTOR_LABEL_SHAPE,
   CONNECTOR_SHAPE_MENU_ARIA,
   CONNECTOR_TOOLTIP_CONNECTOR_SHAPE,
+  CONNECTOR_RESET_ROUTE,
   CONNECTOR_LABEL_CROSSING,
   CONNECTOR_CROSSING_MENU_ARIA,
   CONNECTOR_CROSSING_FLAT,

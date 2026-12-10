@@ -144,6 +144,54 @@ describe('inverting a typed edge (M3)', () => {
       (model as unknown as { curveControlPoint: unknown }).curveControlPoint
     ).toBe(control);
   });
+
+  it('reverses a hand-moved route, so the line on screen does not change', () => {
+    // ADR 0059: the bends are listed source side first. Swapped ends with the
+    // same order would make the router leave the new source towards the bend
+    // next to the old target.
+    const route = [
+      [200, 50],
+      [200, 250],
+      [260, 250],
+    ];
+    const { model } = fakeEdge({
+      source: { id: 'a' },
+      target: { id: 'b' },
+      orthogonalRoute: route,
+    });
+
+    invertEdge(model);
+
+    expect(model.orthogonalRoute).toEqual([
+      [260, 250],
+      [200, 250],
+      [200, 50],
+    ]);
+    // A copy: the stored array is never reversed in place.
+    expect(route[0]).toEqual([200, 50]);
+
+    invertEdge(model);
+    expect(model.orthogonalRoute).toEqual(route);
+  });
+
+  it('leaves a malformed route exactly as it is', () => {
+    const { model } = fakeEdge({
+      source: { id: 'a' },
+      target: { id: 'b' },
+      orthogonalRoute: 'x',
+    });
+
+    expect(() => invertEdge(model)).not.toThrow();
+    expect(model.orthogonalRoute).toBe('x');
+  });
+
+  it('leaves an absent route absent', () => {
+    const { model } = fakeEdge({ source: { id: 'a' }, target: { id: 'b' } });
+
+    invertEdge(model);
+
+    expect('orthogonalRoute' in model).toBe(false);
+  });
 });
 
 /**

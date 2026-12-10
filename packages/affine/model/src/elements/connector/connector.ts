@@ -37,6 +37,7 @@ import {
 } from '../../consts/index';
 import { type Color, DefaultTheme } from '../../themes/index';
 import { type ConnectorLabelEnd, connectorEndNear } from './end-label.js';
+import { isOrthogonalRoute } from './orthogonal-route.js';
 
 export type SerializedConnection = {
   id?: string;
@@ -111,6 +112,9 @@ export type ConnectorElementProps = BaseElementProps & {
 
   frontEndpointStyle?: PointStyle;
   rearEndpointStyle?: PointStyle;
+
+  /** See {@link ConnectorElementModel.orthogonalRoute} (ADR 0059). */
+  orthogonalRoute?: IVec[];
 } & ConnectorLabelProps;
 
 export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorElementProps> {
@@ -537,6 +541,15 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
       this.curveControlPoint = Vec.add(this.curveControlPoint, offset) as IVec;
     }
 
+    // The custom route is absolute too: the whole connector carries it along.
+    // A single endpoint moving never comes through here, which is what keeps
+    // the route locked when only a bound shape moves (ADR 0059).
+    // A malformed stored value is left exactly as it is (ADR 0059).
+    const route = this.orthogonalRoute;
+    if (isOrthogonalRoute(route)) {
+      this.orthogonalRoute = route.map(point => Vec.add(point, offset) as IVec);
+    }
+
     // Updates Connector's Label position.
     if (this.hasLabel()) {
       const [x, y, w, h] = this.labelXYWH!;
@@ -559,7 +572,25 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
     }
   }
 
-  resize(originalPath: PointLocation[], matrix: DOMMatrix) {
+  /**
+   * The props a resize or rotation by `matrix` gives this connector.
+   *
+   * `matrix` is the gesture's TOTAL transform since it started, so it must be
+   * applied to the values the connector had when it started — `originalPath`,
+   * and `initial` for the two absolute points the connector stores. During
+   * the gesture those two are stashed and rewritten on every move: applying
+   * the total matrix to the CURRENT value compounded it move after move (a
+   * route scaled ×1.25, ×1.5, ×1.75, ×2 was stored ×5.1). Omitted, `initial`
+   * is the current value, which is right for a one-shot call.
+   */
+  resize(
+    originalPath: PointLocation[],
+    matrix: DOMMatrix,
+    initial: {
+      curveControlPoint: IVec | null;
+      orthogonalRoute: unknown;
+    } = this
+  ) {
     this.updatingPath = false;
 
     const path = this.resizePath(originalPath, matrix);
@@ -567,6 +598,7 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
       source?: Connection;
       target?: Connection;
       curveControlPoint?: IVec | null;
+      orthogonalRoute?: IVec[];
     } = {};
 
     if (!this.source.id) {
@@ -583,12 +615,22 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
     }
 
     // Proportionally transform curveControlPoint via the same matrix
-    if (this.curveControlPoint) {
+    if (initial.curveControlPoint) {
       const { x, y } = new DOMPoint(
-        this.curveControlPoint[0],
-        this.curveControlPoint[1]
+        initial.curveControlPoint[0],
+        initial.curveControlPoint[1]
       ).matrixTransform(matrix);
       props.curveControlPoint = [x, y];
+    }
+
+    // Same matrix for the custom route. A scale keeps its segments
+    // axis-aligned; a rotation may not, and the router joins any pair of
+    // stored points that are no longer aligned with an elbow (ADR 0059).
+    if (isOrthogonalRoute(initial.orthogonalRoute)) {
+      props.orthogonalRoute = initial.orthogonalRoute.map(([px, py]) => {
+        const { x, y } = new DOMPoint(px, py).matrixTransform(matrix);
+        return [x, y] as IVec;
+      });
     }
 
     return props;
@@ -724,6 +766,34 @@ export class ConnectorElementModel extends GfxPrimitiveElementModel<ConnectorEle
 
   @field()
   accessor mode: ConnectorMode = DEFAULT_CONNECTOR_MODE;
+
+  /**
+   * The bend points of an ORTHOGONAL connector whose route the user moved by
+   * hand, in absolute model coordinates, from the source side to the target
+   * side. ADR 0059 — a red-zone addition.
+   *
+   * ### What it means
+   *
+   * The interior points of the drawn polyline, ends excluded. The router draws
+   * `source end → stub and elbows → these points → elbows and stub → target
+   * end`, so a bound shape that moves recomputes only the short joins next to
+   * its end: the segments the user placed stay where they were until the next
+   * manual move. Read by the orthogonal mode only; any other mode ignores it,
+   * and LEAVING the orthogonal mode by a local gesture removes it
+   * (`connector-watcher.ts`). Its absence — or anything that is not a list of
+   * finite points — is the automatic route.
+   *
+   * ### Absent by default
+   *
+   * `undefined`, so the key is never written until a segment handle is
+   * dragged, and it is REMOVED (`clearField`), never set to `undefined`, when
+   * the route is reset. A connector nobody re-routed stores exactly the keys it
+   * stored before this field existed; an older client ignores the key and
+   * draws the automatic route. Not `curveControlPoint`'s `null` default, which
+   * is written into every connector.
+   */
+  @field()
+  accessor orthogonalRoute: IVec[] | undefined = undefined;
 
   @derive((path: PointLocation[], instance) => {
     const { x, y } = instance;

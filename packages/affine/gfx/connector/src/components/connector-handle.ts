@@ -14,16 +14,34 @@ import {
   stdContext,
   storeContext,
 } from '@labre/std';
-import { GfxControllerIdentifier } from '@labre/std/gfx';
+import { GfxControllerIdentifier, type GfxModel } from '@labre/std/gfx';
 import type { Store } from '@labre/store';
 import { consume } from '@lit/context';
 import { css, html, LitElement, nothing } from 'lit';
 import { property, query } from 'lit/decorators.js';
+import isEqual from 'lodash-es/isEqual';
 
-import type { ConnectionOverlay } from '../connector-manager';
+import {
+  type ConnectionOverlay,
+  ConnectorPathGenerator,
+} from '../connector-manager';
+import {
+  moveOrthogonalSegment,
+  type OrthogonalPorts,
+  orthogonalSegments,
+  readOrthogonalRoute,
+  segmentAxis,
+  shortenOrthogonalSegment,
+} from '../orthogonal-route.js';
 
 const SIZE = 12;
 const HALF_SIZE = SIZE / 2;
+
+/**
+ * A segment shorter than this on screen gets no handle: the handle would cover
+ * the segment it moves, and the stubs next to a shape are usually this short.
+ */
+const SEGMENT_HANDLE_MIN_LENGTH = 3 * SIZE;
 
 export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
   static override styles = css`
@@ -48,6 +66,12 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
     }
     .line-controller-hidden {
       display: none;
+    }
+    .segment-handle[data-axis='horizontal'] {
+      cursor: ns-resize;
+    }
+    .segment-handle[data-axis='vertical'] {
+      cursor: ew-resize;
     }
   `;
 
@@ -80,6 +104,21 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
       this.connectionOverlay.clear();
       this._curveHandleDisposables.dispose();
     });
+    // The segment handles sit on the drawn path, which the watcher recomputes
+    // in a microtask after anything moves (a bound shape, an undo, a peer):
+    // the `connector` property itself never changes, so nothing else would
+    // repaint them. Bound here, not in `firstUpdated`, because the endpoint
+    // drags rebuild `_disposables` and call this again.
+    const surface = this.gfx.surface;
+    if (surface) {
+      this._disposables.add(
+        surface.elementUpdated.subscribe(({ id, props }) => {
+          if (id === this.connector.id && 'path' in props) {
+            this.requestUpdate();
+          }
+        })
+      );
+    }
   }
 
   private _curveHandleDisposables = new DisposableGroup();
@@ -146,6 +185,149 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
 
   override updated() {
     this._bindCurveMidpointEvents();
+  }
+
+  /**
+   * Slides one segment of an elbowed connector perpendicular to itself
+   * (ADR 0059). The path the gesture works on is the one drawn at pointerdown:
+   * every move recomputes the route from it, so the pointer can come back to
+   * where it started and leave nothing behind.
+   *
+   * One gesture, one undo step: captured before, the route stashed during the
+   * drag (transient, never written to the document per move), popped once at
+   * the end — the stash/pop the resize and rotate handlers use. A click that
+   * does not move writes nothing.
+   */
+  private _startSegmentDrag(e: PointerEvent, index: number) {
+    e.stopPropagation();
+    const { gfx, connector, doc, slots } = this;
+    if (doc.readonly) return;
+
+    const path = connector.absolutePath.map(p => [p[0], p[1]] as IVec);
+    if (index + 1 >= path.length) return;
+    const axis = segmentAxis(path[index], path[index + 1]);
+    if (!axis) return;
+
+    const origin = gfx.viewport.toModelCoordFromClientCoord([
+      e.clientX,
+      e.clientY,
+    ]);
+    const initial = connector.orthogonalRoute;
+    const ports = this._ports();
+
+    doc.captureSync();
+    connector.stash('orthogonalRoute');
+    slots.elementResizeStart.next();
+
+    const drag = new DisposableGroup();
+    let finished = false;
+    const finish = () => {
+      if (finished) return;
+      finished = true;
+      drag.dispose();
+      // Turned read-only mid-drag: put the stashed value back, so the pop
+      // below finds nothing to write.
+      if (doc.readonly) connector.orthogonalRoute = initial;
+      // Inside a store transaction: `pop` writes the Y.Map directly, and
+      // only a write carrying the store's origin is tracked by the undo
+      // manager — the interaction manager wraps its own resize end the same
+      // way. Outside one, the undo step would be the PREVIOUS gesture.
+      doc.transact(() => connector.pop('orthogonalRoute'));
+      doc.captureSync();
+      slots.elementResizeEnd.next();
+    };
+
+    drag.addFromEvent(document, 'pointermove', (event: PointerEvent) => {
+      if (doc.readonly) return;
+      const point = gfx.viewport.toModelCoordFromClientCoord([
+        event.clientX,
+        event.clientY,
+      ]);
+      const offset =
+        axis === 'horizontal' ? point[1] - origin[1] : point[0] - origin[0];
+      connector.orthogonalRoute =
+        moveOrthogonalSegment(path, index, offset, ports) ?? initial;
+    });
+    drag.addFromEvent(document, 'pointerup', finish);
+    drag.addFromEvent(document, 'pointercancel', finish);
+    // Torn down mid-drag (the selection changed under the pointer): still
+    // end the gesture, or the stash would shadow the stored route for good.
+    this._disposables.add(finish);
+  }
+
+  /** The side each end leaves its shape through, as the router draws it. */
+  private _ports(): OrthogonalPorts {
+    const { gfx } = this;
+    return ConnectorPathGenerator.orthogonalPorts(
+      this.connector,
+      id => gfx.getElementById(id) as GfxModel | null
+    );
+  }
+
+  /**
+   * A double-click on a segment handle shortens the detour that segment makes
+   * between its two neighbours to one corner (ADR 0059,
+   * `shortenOrthogonalSegment`). Its two clicks were two segment drags that
+   * did not move, and wrote nothing.
+   *
+   * One gesture, one undo step; nothing written on a read-only store, nor when
+   * there is no detour. Stopped here: the canvas must not read it as its own
+   * double-click, which opens the connector's label editor — the pointerdowns
+   * never reach it already (the drag stops them), this closes the native one.
+   */
+  private _shortenSegment(e: MouseEvent, index: number) {
+    e.stopPropagation();
+    e.preventDefault();
+    const { connector, doc } = this;
+    if (doc.readonly || connector.mode !== ConnectorMode.Orthogonal) return;
+
+    const path = connector.absolutePath.map(p => [p[0], p[1]] as IVec);
+    const bends = shortenOrthogonalSegment(path, index, this._ports());
+    if (!bends) return;
+
+    // No bend left: the straight line is the automatic route's, so the key
+    // goes — when there is a readable one to remove; an unreadable value is
+    // then left as it is. When bends remain, they replace whatever is stored,
+    // an unreadable value included.
+    const stored = readOrthogonalRoute(connector);
+    if (bends.length === 0) {
+      if (!stored) return;
+      doc.captureSync();
+      connector.clearField('orthogonalRoute');
+      return;
+    }
+    if (stored && isEqual(stored, bends)) return;
+    doc.captureSync();
+    this.gfx.updateElement(connector, { orthogonalRoute: bends });
+  }
+
+  private _renderSegmentHandles(zoom: number) {
+    const { connector } = this;
+    if (connector.mode !== ConnectorMode.Orthogonal || this.doc.readonly) {
+      return nothing;
+    }
+
+    const path = connector.path.map(p => [p[0], p[1]] as IVec);
+    return orthogonalSegments(path)
+      .filter(segment => segment.length * zoom >= SEGMENT_HANDLE_MIN_LENGTH)
+      .map(segment => {
+        const screenPoint = Vec.subScalar(
+          Vec.mul(segment.midpoint, zoom),
+          HALF_SIZE
+        );
+        const style = {
+          transform: `translate3d(${screenPoint[0]}px,${screenPoint[1]}px,0)`,
+        };
+        return html`<div
+          class="line-controller segment-handle"
+          data-axis=${segment.axis}
+          data-segment=${segment.index}
+          style=${styleMap(style)}
+          @pointerdown=${(e: PointerEvent) =>
+            this._startSegmentDrag(e, segment.index)}
+          @dblclick=${(e: MouseEvent) => this._shortenSegment(e, segment.index)}
+        ></div>`;
+      });
   }
 
   private _capPointerDown(e: PointerEvent, connection: 'target' | 'source') {
@@ -235,6 +417,7 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
       ></div>
       <div class="line-controller line-end" style=${styleMap(endStyle)}></div>
       ${this._renderCurveMidpointHandle(zoom)}
+      ${this._renderSegmentHandles(zoom)}
     `;
   }
 
