@@ -5,10 +5,18 @@ import {
   type PopupTarget,
 } from '@labre/affine-components/context-menu';
 import {
+  DATE_MODE_MENU,
+  DATE_MODE_NONE,
+  DATE_MODE_WORDINGS,
   TOOLBAR_DELETE,
   TOOLBAR_DUPLICATE,
 } from '@labre/affine-shared/services';
-import type { InsertToPosition } from '@labre/affine-shared/utils';
+import {
+  DATE_MODES,
+  type DateMode,
+  type InsertToPosition,
+  readDateMode,
+} from '@labre/affine-shared/utils';
 import { DeleteIcon, DuplicateIcon, ViewIcon } from '@blocksuite/icons/lit';
 import { autoPlacement, offset, shift } from '@floating-ui/dom';
 import { html } from 'lit/static-html.js';
@@ -130,6 +138,53 @@ export const typeConfig = (
   });
 };
 
+/**
+ * "Date mode" of a date property (ADR 0061): None, Due date, Expiry date or
+ * Start date, stored as the property's `data.mode` (absent for none) and
+ * shared by every view. A due or an expiry date turns its past cells red
+ * (`isDatePast`); None and a start date never do. Shown only on a date
+ * property whose data can be written and whose source is not locked by its
+ * host.
+ */
+export const dateModeConfig = (
+  property: Property,
+  wording: Wording = englishWording
+): MenuConfig => {
+  const current = () => readDateMode(property.data$.value.mode);
+  const nameOf = (mode: DateMode | undefined) =>
+    wording(mode ? DATE_MODE_WORDINGS[mode] : DATE_MODE_NONE);
+  return menu.subMenu({
+    name: wording(DATE_MODE_MENU),
+    hide: () =>
+      property.type$.value !== 'date' ||
+      property.dataCanSet === false ||
+      property.nameCanSet === false,
+    postfix: html`<div
+      style="color: var(--affine-text-secondary-color);font-size: 14px;"
+    >
+      ${nameOf(current())}
+    </div>`,
+    options: {
+      title: { text: wording(DATE_MODE_MENU) },
+      items: [
+        menu.group({
+          items: [undefined, ...DATE_MODES].map(mode =>
+            menu.action({
+              name: nameOf(mode),
+              isSelected: current() === mode,
+              testId: `dv-date-mode-${mode ?? 'none'}`,
+              select: () => {
+                if (current() === mode) return;
+                property.dataUpdate(() => ({ mode }));
+              },
+            })
+          ),
+        }),
+      ],
+    },
+  });
+};
+
 /** What a property menu's opener adds around the shared entries. */
 export type PropertyMenuSlots = {
   /** Right after the type (the table's "Number Format"). */
@@ -168,6 +223,7 @@ export const propertyMenuItems = (
   return [
     inputConfig(property, wording),
     typeConfig(property, wording),
+    dateModeConfig(property, wording),
     ...(slots.afterType ?? []),
     menu.group({
       items: [

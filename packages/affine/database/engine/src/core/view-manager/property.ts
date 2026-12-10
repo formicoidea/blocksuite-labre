@@ -248,12 +248,18 @@ export abstract class PropertyBase<
     >;
   }
 
+  /**
+   * A key the updater sets to `undefined` is REMOVED, never stored as an
+   * `undefined` value: unsetting an optional setting (the date property's
+   * `mode`, ADR 0061) leaves the data exactly as it was before it was set.
+   */
   dataUpdate(updater: PropertyDataUpdater<Data>): void {
     const data = this.data$.value;
-    this.dataSource.propertyDataSet(this.id, {
-      ...data,
-      ...updater(data),
-    });
+    const next: Record<string, unknown> = { ...data, ...updater(data) };
+    for (const key of Object.keys(next)) {
+      if (next[key] === undefined) delete next[key];
+    }
+    this.dataSource.propertyDataSet(this.id, next);
   }
 
   abstract hideSet(hide: boolean): void;

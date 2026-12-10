@@ -25,6 +25,7 @@ import { html } from 'lit/static-html.js';
 
 import { renderUniLit } from '../../../../../../core';
 import {
+  dateModeConfig,
   inputConfig,
   popNewPropertyMenu,
   typeConfig,
@@ -269,6 +270,7 @@ export class DatabaseHeaderColumn extends SignalWatcher(
         items: [
           inputConfig(this.column),
           typeConfig(this.column),
+          dateModeConfig(this.column, wordingFrom(this)),
           // Number format begin
           ...(enableNumberFormatting
             ? [
