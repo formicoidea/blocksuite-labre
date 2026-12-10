@@ -308,8 +308,9 @@ describe('wardley toolbox', () => {
 /**
  * The OWM reader and the toolbar write the same artefact. The reader lays a
  * whole file out with geometry of its own (a 200-wide label box, a 24-unit
- * anchor, a pipeline as long as its span, no group), so the comparison is on
- * every prop that is NOT geometry: kind, role, shape, fill, rim, words, weight.
+ * anchor, a pipeline as long as its span) and provisional ids of its own, so
+ * the comparison is on every prop that is NOT geometry: kind, role, shape,
+ * fill, rim, words, weight. Both group a node with its name.
  */
 describe('wardley toolbox and the OWM reader', () => {
   const { elements } = importWardleyOwm(`title Parity
@@ -354,10 +355,12 @@ User->Kettle
       { x: cx - w / 2, y: cy - h / 2 },
       name
     );
-    expect(without(owm, 'interchange', 'xywh')).toEqual(
+    expect(without(owm, 'id', 'interchange', 'xywh')).toEqual(
       without(node, 'id', 'xywh')
     );
-    expect(without(nameOf(name), 'xywh')).toEqual(without(label, 'id', 'xywh'));
+    expect(without(nameOf(name), 'id', 'xywh')).toEqual(
+      without(label, 'id', 'xywh')
+    );
   });
 
   it('writes the same market, dots and triangle', () => {
@@ -378,10 +381,10 @@ User->Kettle
     const [body, handle] = wardleyPipelineElements({ x: 0, y: 0 });
     const owmBody = elements.find(e => e.kind === 'pipeline');
     const owmHandle = elements.find(e => e.kind === 'handle');
-    expect(without(owmBody, 'interchange', 'xywh')).toEqual(
+    expect(without(owmBody, 'id', 'interchange', 'xywh')).toEqual(
       without(body, 'id', 'xywh')
     );
-    expect(without(owmHandle, 'interchange', 'xywh')).toEqual(
+    expect(without(owmHandle, 'id', 'interchange', 'xywh')).toEqual(
       without(handle, 'id', 'xywh')
     );
   });

@@ -279,16 +279,18 @@ function mapAndSketch(
     inertias: drawn.inertias.map(inertia => at(inertia.x, inertia.y)),
   };
 
-  const native = layoutWardleyStatements(statements, {
-    onInvented: (element, name, why, whyKey) =>
-      notes.push({
-        kind: 'invented-layout',
-        sourceId: name,
-        element,
-        message: why,
-        ...(whyKey ? { messageKey: whyKey } : {}),
-      }),
-  }).map(provisional);
+  const native = provisional(
+    layoutWardleyStatements(statements, {
+      onInvented: (element, name, why, whyKey) =>
+        notes.push({
+          kind: 'invented-layout',
+          sourceId: name,
+          element,
+          message: why,
+          ...(whyKey ? { messageKey: whyKey } : {}),
+        }),
+    })
+  );
 
   if (drawn.title) native.push(titleProps(drawn.title));
 
@@ -325,19 +327,56 @@ function mapAndSketch(
 }
 
 /**
- * One laid-out element with its OWM identity turned into a provisional local
+ * The laid-out elements with each OWM identity turned into a provisional local
  * id, and the payload gone: the identity wires the connectors
  * (`materializeInterchangeImport`), and a picture carries nothing to round-trip.
+ *
+ * The layout already gave every member of a node's group a local id of its
+ * own (`grouped`, `import.ts`); a member renamed here is renamed in its
+ * group's children too, or the group would hold nothing and the name would
+ * no longer travel with its node.
+ *
+ * Only the FIRST element carrying an identity takes it. A pipeline hangs
+ * under its component and shares its id (`of: owner.id`), and
+ * `materializeInterchangeImport` keeps the first element per local id: had
+ * both been renamed, the circle would sit in the pipeline's group too and the
+ * body in none. A later one keeps the local id its group names it by;
+ * connectors resolve to the first either way.
  */
-function provisional(props: SerializedElementProps): SerializedElementProps {
-  const carried = props.interchange as
-    | Record<string, { id?: unknown }>
-    | undefined;
-  if (carried === undefined) return props;
-  const rest: SerializedElementProps = { ...props };
-  delete rest.interchange;
-  const id = carried[WARDLEY_OWM_FORMAT_ID]?.id;
-  return typeof id === 'string' ? { ...rest, id } : rest;
+function provisional(
+  elements: readonly SerializedElementProps[]
+): SerializedElementProps[] {
+  const renamed = new Map<string, string>();
+  const taken = new Set<string>();
+  const named = elements.map(props => {
+    const carried = props.interchange as
+      | Record<string, { id?: unknown }>
+      | undefined;
+    if (carried === undefined) return props;
+    const rest: SerializedElementProps = { ...props };
+    delete rest.interchange;
+    const id = carried[WARDLEY_OWM_FORMAT_ID]?.id;
+    if (typeof id !== 'string') return rest;
+    if (typeof props.id === 'string') {
+      if (taken.has(id)) return rest;
+      renamed.set(props.id, id);
+    }
+    taken.add(id);
+    return { ...rest, id };
+  });
+  return named.map(props =>
+    props.type === 'group'
+      ? {
+          ...props,
+          children: Object.fromEntries(
+            Object.keys(props.children as object).map(child => [
+              renamed.get(child) ?? child,
+              true,
+            ])
+          ),
+        }
+      : props
+  );
 }
 
 /**

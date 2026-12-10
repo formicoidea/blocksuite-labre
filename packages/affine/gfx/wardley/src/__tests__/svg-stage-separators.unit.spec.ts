@@ -33,7 +33,11 @@ const map = (
 
 const sketched = (source: string) =>
   importWardleySvg(source).elements.filter(
-    props => props.role === undefined && props.type !== 'text'
+    props =>
+      props.role === undefined &&
+      props.type !== 'text' &&
+      // A node and its name are grouped; the group is no sketch.
+      props.type !== 'group'
   );
 
 describe('stage separators of a sketched map (#783)', () => {
