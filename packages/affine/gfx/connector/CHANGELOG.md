@@ -1,5 +1,31 @@
 # @labre/affine-gfx-connector
 
+## 4.12.0
+
+### Minor Changes
+
+- 681d162: Connectors can jump over the connectors they cross (ADR 0060). A new "Crossings" menu in the connector toolbar offers Flat (as before), Bump (a half-circle hop over the connector below) and Gap (the line stops across it), for one connector or a whole selection, framework edges included. A connector only hops over connectors drawn below it, so the one on top jumps and the one underneath stays straight; the hops follow the connectors as they move and appear in the PNG and SVG exports. Straight, elbowed and curved connectors all jump and are jumped over, in every combination; a hand-drawn connector stays flat itself but is still jumped over. Stored as one optional connector field, `crossing` (`'bump'` or `'gap'`, absent for Flat): existing documents are unchanged and older versions draw such a connector flat. New translation keys: `com.labre.connector.toolbar.crossing.label`, `.menu`, `.flat`, `.bump`, `.gap`.
+- 83f4bb2: An elbowed (orthogonal) connector — the master connector and every framework connector — shows a handle on each of its segments when selected: drag one to move that part of the route (a horizontal segment moves up or down, a vertical one left or right; an end segment moves whole too, its end staying on the shape and a leg running along the shape's side to it). Double-click a handle to shorten the detour of that segment to a single corner. The route is kept when a connected shape moves: only the short joins next to that end follow. "Reset route" on the connector toolbar, or switching to another connector shape, gives back the automatic route. Stored in a new optional connector key, `orthogonalRoute`, absent unless a segment was moved (ADR 0059); a paste, a duplicate and "Reverse direction" carry it along. A template insertion moves it with the template.
+
+  Fixed: resizing or rotating a curved connector (with its shapes) compounded the move on its curve handle at every pointer move, so the curve ended far from where it should; it now follows the gesture exactly. A template inserted elsewhere on the board now brings its curved connectors' handles along.
+
+### Patch Changes
+
+- Updated dependencies [681d162]
+- Updated dependencies [3824afb]
+- Updated dependencies [83f4bb2]
+  - @labre/affine-model@4.12.0
+  - @labre/affine-shared@4.12.0
+  - @labre/affine-block-surface@4.12.0
+  - @labre/affine-components@4.12.0
+  - @labre/affine-gfx-text@4.12.0
+  - @labre/affine-rich-text@4.12.0
+  - @labre/affine-widget-edgeless-toolbar@4.12.0
+  - @labre/affine-ext-loader@4.12.0
+  - @labre/global@4.12.0
+  - @labre/std@4.12.0
+  - @labre/store@4.12.0
+
 ## 4.11.0
 
 ### Patch Changes

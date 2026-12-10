@@ -1,5 +1,19 @@
 # @labre/affine-foundation
 
+## 4.12.0
+
+### Patch Changes
+
+- Updated dependencies [3824afb]
+  - @labre/affine-shared@4.12.0
+  - @labre/affine-database-engine@4.12.0
+  - @labre/affine-components@4.12.0
+  - @labre/affine-rich-text@4.12.0
+  - @labre/affine-ext-loader@4.12.0
+  - @labre/global@4.12.0
+  - @labre/std@4.12.0
+  - @labre/store@4.12.0
+
 ## 4.11.0
 
 ### Patch Changes
