@@ -3,7 +3,7 @@ import {
   type ClipboardConfigCreationContext,
   EdgelessCRUDIdentifier,
 } from '@labre/affine-block-surface';
-import type { Connection } from '@labre/affine-model';
+import { type Connection, isOrthogonalRoute } from '@labre/affine-model';
 import { TelemetryProvider } from '@labre/affine-shared/services';
 import { Bound, type SerializedXYWH, Vec } from '@labre/global/gfx';
 import type { BlockStdScope } from '@labre/std';
@@ -85,6 +85,16 @@ export function createCanvasElement(
       target.id = context.oldToNewIdMap.get(target.id) ?? target.id;
     } else if (target.position) {
       target.position = Vec.add(target.position, offset);
+    }
+
+    // A route moved by hand is absolute, like a free end: it travels with the
+    // pasted connector, or the copy would be drawn through the original's
+    // bends. A malformed value is pasted as it was (ADR 0059).
+    const route = clipboardData.orthogonalRoute;
+    if (isOrthogonalRoute(route)) {
+      clipboardData.orthogonalRoute = route.map(point =>
+        Vec.add(point, offset)
+      );
     }
   } else {
     clipboardData.xywh = newXYWH;

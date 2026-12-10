@@ -21,6 +21,7 @@ import type { SurfaceBlockModel } from '@labre/affine-block-surface';
 import { StoreExtensionManager } from '@labre/affine-ext-loader';
 import type { ConnectorElementModel, Connection } from '@labre/affine-model';
 import { ConnectorMode } from '@labre/affine-model';
+import type { IVec } from '@labre/global/gfx';
 import { Text } from '@labre/store';
 import {
   createAutoIncrementIdGenerator,
@@ -177,6 +178,143 @@ describe('the connector watcher and a remote edit', () => {
     await flush();
 
     expect(connector.yMap.get('curveControlPoint')).toBeNull();
+  });
+
+  /*
+   * ADR 0059: a route moved by hand belongs to the orthogonal mode, and
+   * leaving that mode resets it — on the peer that left it, writeable, and
+   * never on the way back in (an undo restores mode and route together).
+   */
+  const ROUTE: IVec[] = [
+    [200, 50],
+    [200, 250],
+  ];
+
+  test.each([{ readonly: true }, { readonly: false }])(
+    'a remote mode change does not reset the orthogonal route (readonly: $readonly)',
+    async ({ readonly }) => {
+      const { store, surface } = createBoard(`route-remote-${readonly}`);
+      const { connectorId, connector } = addConnectedShapes(surface);
+      connector.orthogonalRoute = ROUTE;
+      await flush();
+
+      store.readonly = readonly;
+
+      surface.elementUpdated.next({
+        id: connectorId,
+        props: { mode: ConnectorMode.Curve },
+        oldValues: { mode: ConnectorMode.Orthogonal },
+        local: false,
+      });
+      await flush();
+
+      expect(connector.yMap.get('orthogonalRoute')).toEqual(ROUTE);
+    }
+  );
+
+  test('a local change away from elbowed removes the route key', async () => {
+    const { surface } = createBoard('route-local-leave');
+    const { connectorId, connector } = addConnectedShapes(surface);
+    connector.orthogonalRoute = ROUTE;
+    await flush();
+
+    surface.elementUpdated.next({
+      id: connectorId,
+      props: { mode: ConnectorMode.Curve },
+      oldValues: { mode: ConnectorMode.Orthogonal },
+      local: true,
+    });
+    await flush();
+
+    // Removed, not set to `undefined`: the connector stores what it stored
+    // before anyone moved a segment.
+    expect(connector.yMap.has('orthogonalRoute')).toBe(false);
+  });
+
+  test('a local change TO elbowed keeps the route (what an undo looks like)', async () => {
+    const { surface } = createBoard('route-local-enter');
+    const { connectorId, connector } = addConnectedShapes(surface);
+    connector.orthogonalRoute = ROUTE;
+    await flush();
+
+    surface.elementUpdated.next({
+      id: connectorId,
+      props: { mode: ConnectorMode.Orthogonal },
+      oldValues: { mode: ConnectorMode.Curve },
+      local: true,
+    });
+    await flush();
+
+    expect(connector.yMap.get('orthogonalRoute')).toEqual(ROUTE);
+  });
+
+  test('a local mode change on a readonly board writes nothing', async () => {
+    const { store, surface } = createBoard('route-local-readonly');
+    const { connectorId, connector } = addConnectedShapes(surface);
+    connector.orthogonalRoute = ROUTE;
+    await flush();
+
+    store.readonly = true;
+    surface.elementUpdated.next({
+      id: connectorId,
+      props: { mode: ConnectorMode.Straight },
+      oldValues: { mode: ConnectorMode.Orthogonal },
+      local: true,
+    });
+    await flush();
+
+    expect(connector.yMap.get('orthogonalRoute')).toEqual(ROUTE);
+  });
+
+  test('the drawn path of an elbowed connector is its stored route, and moving a shape keeps it', async () => {
+    // What every export (BPMN `absolutePath`, draw.io elbows) reads: the
+    // route the user placed, not the automatic one.
+    const { surface } = createBoard('route-drawn');
+    const sourceId = surface.addElement({
+      type: 'shape',
+      shapeType: 'rect',
+      xywh: '[0,0,100,100]',
+    });
+    const targetId = surface.addElement({
+      type: 'shape',
+      shapeType: 'rect',
+      xywh: '[400,300,100,100]',
+    });
+    const connectorId = surface.addElement({
+      type: 'connector',
+      mode: ConnectorMode.Orthogonal,
+      source: { id: sourceId, position: [1, 0.5] },
+      target: { id: targetId, position: [0, 0.5] },
+      orthogonalRoute: [
+        [300, 50],
+        [300, 350],
+      ],
+    });
+    const connector = surface.getElementById(
+      connectorId
+    ) as ConnectorElementModel;
+    await flush();
+
+    const drawn = () => connector.absolutePath.map(p => [p[0], p[1]]);
+    expect(drawn()).toEqual([
+      [100, 50],
+      [300, 50],
+      [300, 350],
+      [400, 350],
+    ]);
+
+    surface.updateElement(targetId, { xywh: '[400,380,100,100]' });
+    await flush();
+
+    // The vertical segment the user placed stays at x = 300; only the join
+    // next to the moved target is recomputed, and the stored route is intact.
+    expect(drawn()[0]).toEqual([100, 50]);
+    expect(drawn()[drawn().length - 1]).toEqual([400, 430]);
+    expect(drawn().filter(([x]) => x === 300).length).toBeGreaterThanOrEqual(2);
+    expect(connector.yMap.get('orthogonalRoute')).toEqual([
+      [300, 50],
+      [300, 350],
+    ]);
   });
 
   test('an update for an element that is already gone does not throw', () => {

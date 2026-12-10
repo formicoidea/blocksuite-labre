@@ -1,5 +1,10 @@
-import type { Connection, ConnectorElementModel } from '@labre/affine-model';
+import {
+  type Connection,
+  type ConnectorElementModel,
+  isOrthogonalRoute,
+} from '@labre/affine-model';
 import { TelemetryProvider } from '@labre/affine-shared/services';
+import type { IVec } from '@labre/global/gfx';
 import type {
   AnyCommandDescriptor,
   BlockStdScope,
@@ -32,6 +37,13 @@ import {
  * on screen. "Mirroring" it would visibly move the curve — that would be a bug,
  * not a fix, and a unit test pins the rendered path against the day somebody
  * tidies this up.
+ *
+ * ## What it DOES reverse: the hand-moved route
+ *
+ * `orthogonalRoute` lists its bends from the source side to the target side
+ * (ADR 0059). Swapping the ends without reversing it would make the router
+ * leave the new source towards the bend that used to sit next to the target:
+ * the same points, a different line. Reversed, the line on screen is unchanged.
  *
  * ## Why it writes through the surface and not through `EdgelessCRUDIdentifier`
  *
@@ -126,6 +138,15 @@ export function invertEdge(model: ConnectorElementModel): void {
     // `b.flip-direction` does on a typed edge.
     frontEndpointStyle: model.rearEndpointStyle,
     rearEndpointStyle: model.frontEndpointStyle,
+    // Only when there is a readable one: an absent route stays absent, a
+    // malformed one is left exactly as it is.
+    ...(isOrthogonalRoute(model.orthogonalRoute)
+      ? {
+          orthogonalRoute: model.orthogonalRoute
+            .map(([x, y]) => [x, y] as IVec)
+            .reverse(),
+        }
+      : {}),
   });
 }
 

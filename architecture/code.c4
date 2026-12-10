@@ -298,7 +298,7 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/model
       metadata {
         path 'packages/affine/model'
-        files '153'
+        files '154'
       }
       blocks = folder 'blocks/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/model/src/blocks
@@ -318,7 +318,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/model/src/elements
         metadata {
           path 'packages/affine/model/src/elements'
-          files '68'
+          files '69'
         }
       }
       src = folder 'src/' {
@@ -1906,7 +1906,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/connector
         metadata {
           path 'packages/affine/gfx/connector'
-          files '36'
+          files '37'
         }
         adapter = folder 'adapter/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/connector/src/adapter
@@ -1947,7 +1947,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/connector/src
           metadata {
             path 'packages/affine/gfx/connector/src'
-            files '8'
+            files '9'
           }
         }
         text = folder 'text/' {
@@ -3718,7 +3718,7 @@ model {
   features.blocks.root -[uses]-> framework.global_ '24 imports'
   features.blocks.root -[uses]-> framework.std '55 imports, 20 type-only'
   features.blocks.root -[uses]-> framework.store '15 imports, 10 type-only'
-  features.blocks.root -[uses]-> model_.model_ '24 imports, 6 type-only'
+  features.blocks.root -[uses]-> model_.model_ '24 imports, 5 type-only'
   features.blocks.surface -[uses]-> features.components '5 imports, 1 type-only'
   features.blocks.surface -[uses]-> features.ext-loader '2 imports'
   features.blocks.surface -[uses]-> features.shared '67 imports, 14 type-only'
@@ -3875,10 +3875,10 @@ model {
   features.gfx.connector -[uses]-> features.rich-text '1 import, 1 type-only'
   features.gfx.connector -[uses]-> features.shared '14 imports, 1 type-only'
   features.gfx.connector -[uses]-> features.widgets.edgeless-toolbar '5 imports, 1 type-only'
-  features.gfx.connector -[uses]-> framework.global_ '22 imports, 2 type-only'
+  features.gfx.connector -[uses]-> framework.global_ '24 imports, 4 type-only'
   features.gfx.connector -[uses]-> framework.std '24 imports, 8 type-only'
   features.gfx.connector -[uses]-> framework.store '2 imports, 2 type-only'
-  features.gfx.connector -[uses]-> model_.model_ '20 imports, 4 type-only'
+  features.gfx.connector -[uses]-> model_.model_ '21 imports, 3 type-only'
   features.gfx.cynefin-estuarine -[uses]-> features.blocks.surface '18 imports, 5 type-only'
   features.gfx.cynefin-estuarine -[uses]-> features.components '2 imports, 1 type-only'
   features.gfx.cynefin-estuarine -[uses]-> features.ext-loader '1 import'
@@ -4025,7 +4025,7 @@ model {
   features.gfx.template -[uses]-> framework.global_ '10 imports, 1 type-only'
   features.gfx.template -[uses]-> framework.std '18 imports, 10 type-only'
   features.gfx.template -[uses]-> framework.store '3 imports, 2 type-only'
-  features.gfx.template -[uses]-> model_.model_ '5 imports, 2 type-only'
+  features.gfx.template -[uses]-> model_.model_ '5 imports, 1 type-only'
   features.gfx.text -[uses]-> features.blocks.surface '9 imports'
   features.gfx.text -[uses]-> features.components '3 imports'
   features.gfx.text -[uses]-> features.ext-loader '2 imports'
@@ -4282,7 +4282,7 @@ model {
   framework.store -[uses]-> framework.global_ '30 imports, 3 type-only'
   framework.store -[uses]-> framework.sync '2 imports, 1 type-only'
   framework.sync -[uses]-> framework.global_ '3 imports, 2 type-only'
-  model_.model_ -[uses]-> framework.global_ '40 imports, 16 type-only'
+  model_.model_ -[uses]-> framework.global_ '41 imports, 17 type-only'
   model_.model_ -[uses]-> framework.std '48 imports, 9 type-only'
   model_.model_ -[uses]-> framework.store '36 imports, 1 type-only'
   tooling.integration-test -[uses]-> assembly.all '10 imports, 2 type-only'
@@ -5379,7 +5379,7 @@ model {
   features.blocks.root.edgeless -[imports]-> framework.std.gfx '18 imports, 5 type-only'
   features.blocks.root.edgeless -[imports]-> framework.std.src '15 imports, 10 type-only'
   features.blocks.root.edgeless -[imports]-> framework.store.src '8 imports, 5 type-only'
-  features.blocks.root.edgeless -[imports]-> model_.model_.src '13 imports, 4 type-only'
+  features.blocks.root.edgeless -[imports]-> model_.model_.src '13 imports, 3 type-only'
   features.blocks.root.keyboard -[imports]-> features.blocks.embed.src '1 import'
   features.blocks.root.keyboard -[imports]-> features.blocks.paragraph.src '1 import'
   features.blocks.root.keyboard -[imports]-> features.blocks.root.edgeless '1 import'
@@ -6302,7 +6302,7 @@ model {
   features.gfx.connector.adapter -[imports]-> features.blocks.surface.src '2 imports'
   features.gfx.connector.adapter -[imports]-> framework.store.src '1 import, 1 type-only'
   features.gfx.connector.components -[imports]-> features.blocks.surface.src '1 import'
-  features.gfx.connector.components -[imports]-> features.gfx.connector.src '1 import, 1 type-only'
+  features.gfx.connector.components -[imports]-> features.gfx.connector.src '2 imports'
   features.gfx.connector.components -[imports]-> framework.global_.disposable '1 import'
   features.gfx.connector.components -[imports]-> framework.global_.gfx '1 import'
   features.gfx.connector.components -[imports]-> framework.global_.lit '1 import'
@@ -6311,11 +6311,11 @@ model {
   features.gfx.connector.components -[imports]-> framework.store.src '1 import, 1 type-only'
   features.gfx.connector.components -[imports]-> model_.model_.src '1 import'
   features.gfx.connector.direction -[imports]-> features.shared.services '2 imports'
-  features.gfx.connector.direction -[imports]-> framework.global_.gfx '1 import, 1 type-only'
+  features.gfx.connector.direction -[imports]-> framework.global_.gfx '2 imports, 2 type-only'
   features.gfx.connector.direction -[imports]-> framework.global_.lit '1 import'
   features.gfx.connector.direction -[imports]-> framework.std.gfx '4 imports'
   features.gfx.connector.direction -[imports]-> framework.std.src '3 imports, 2 type-only'
-  features.gfx.connector.direction -[imports]-> model_.model_.src '4 imports, 3 type-only'
+  features.gfx.connector.direction -[imports]-> model_.model_.src '4 imports, 2 type-only'
   features.gfx.connector.element-renderer -[imports]-> features.blocks.surface.src '4 imports, 2 type-only'
   features.gfx.connector.element-renderer -[imports]-> features.gfx.connector.src '1 import'
   features.gfx.connector.element-renderer -[imports]-> features.gfx.connector.text '2 imports'
@@ -6338,11 +6338,11 @@ model {
   features.gfx.connector.src -[imports]-> features.gfx.connector.view_ '1 import'
   features.gfx.connector.src -[imports]-> features.shared.services '3 imports'
   features.gfx.connector.src -[imports]-> framework.global_.exceptions '1 import'
-  features.gfx.connector.src -[imports]-> framework.global_.gfx '3 imports'
+  features.gfx.connector.src -[imports]-> framework.global_.gfx '4 imports, 1 type-only'
   features.gfx.connector.src -[imports]-> framework.global_.utils '1 import'
   features.gfx.connector.src -[imports]-> framework.std.gfx '3 imports, 2 type-only'
   features.gfx.connector.src -[imports]-> framework.std.src '3 imports, 2 type-only'
-  features.gfx.connector.src -[imports]-> model_.model_.src '4 imports'
+  features.gfx.connector.src -[imports]-> model_.model_.src '5 imports'
   features.gfx.connector.text -[imports]-> features.blocks.surface.src '1 import'
   features.gfx.connector.text -[imports]-> features.gfx.connector.src '1 import'
   features.gfx.connector.text -[imports]-> features.gfx.text.src '2 imports'
@@ -6361,7 +6361,7 @@ model {
   features.gfx.connector.toolbar -[imports]-> features.components.context-menu '1 import'
   features.gfx.connector.toolbar -[imports]-> features.components.edgeless-line-styles-panel '1 import, 1 type-only'
   features.gfx.connector.toolbar -[imports]-> features.gfx.connector.direction '2 imports'
-  features.gfx.connector.toolbar -[imports]-> features.gfx.connector.src '8 imports'
+  features.gfx.connector.toolbar -[imports]-> features.gfx.connector.src '9 imports'
   features.gfx.connector.toolbar -[imports]-> features.gfx.connector.text '1 import'
   features.gfx.connector.toolbar -[imports]-> features.gfx.text.src '1 import'
   features.gfx.connector.toolbar -[imports]-> features.shared.services '4 imports'
@@ -6810,7 +6810,7 @@ model {
   features.gfx.template.services -[imports]-> framework.std.gfx '2 imports'
   features.gfx.template.services -[imports]-> framework.std.src '2 imports, 2 type-only'
   features.gfx.template.services -[imports]-> framework.store.src '2 imports, 1 type-only'
-  features.gfx.template.services -[imports]-> model_.model_.src '2 imports, 2 type-only'
+  features.gfx.template.services -[imports]-> model_.model_.src '2 imports, 1 type-only'
   features.gfx.template.src -[imports]-> features.blocks.surface.src '1 import'
   features.gfx.template.src -[imports]-> features.ext-loader.src '1 import'
   features.gfx.template.src -[imports]-> features.gfx.template.toolbar '11 imports, 3 type-only'
@@ -7721,7 +7721,7 @@ model {
   model_.model_.consts -[imports]-> framework.global_.gfx '1 import, 1 type-only'
   model_.model_.consts -[imports]-> model_.model_.themes '1 import, 1 type-only'
   model_.model_.consts -[imports]-> model_.model_.utils '4 imports'
-  model_.model_.elements -[imports]-> framework.global_.gfx '35 imports, 14 type-only'
+  model_.model_.elements -[imports]-> framework.global_.gfx '36 imports, 15 type-only'
   model_.model_.elements -[imports]-> framework.global_.utils '1 import'
   model_.model_.elements -[imports]-> framework.std.gfx '36 imports, 6 type-only'
   model_.model_.elements -[imports]-> model_.model_.blocks '1 import, 1 type-only'
