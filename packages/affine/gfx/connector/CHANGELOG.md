@@ -1,5 +1,27 @@
 # @labre/affine-gfx-connector
 
+## 5.0.0
+
+### Minor Changes
+
+- 6094855: Hold Shift while drawing a connector, or while dragging the end handle of a selected one, to snap its angle to 15-degree steps (horizontal, vertical, 45 degrees and every step between). The snapped end stays free: it does not attach to a shape under the pointer, and the other end keeps its role, so a typed connector keeps its direction. Quick connect (the arrows around a selected shape) is unchanged. Ported from upstream AFFiNE. New exports: `snapPointToAngle` and `ANGLE_SNAP_STEP_DEGREES` in `@labre/global/gfx` and `getConnectorSnapOrigin` in the connector package.
+
+### Patch Changes
+
+- Updated dependencies [6094855]
+- Updated dependencies [e925796]
+  - @labre/global@5.0.0
+  - @labre/affine-shared@5.0.0
+  - @labre/affine-components@5.0.0
+  - @labre/affine-block-surface@5.0.0
+  - @labre/affine-ext-loader@5.0.0
+  - @labre/affine-gfx-text@5.0.0
+  - @labre/affine-model@5.0.0
+  - @labre/affine-rich-text@5.0.0
+  - @labre/affine-widget-edgeless-toolbar@5.0.0
+  - @labre/std@5.0.0
+  - @labre/store@5.0.0
+
 ## 4.12.0
 
 ### Minor Changes

@@ -1,5 +1,24 @@
 # @labre/affine-block-image
 
+## 5.0.0
+
+### Patch Changes
+
+- a1349f2: A picked image whose file has no MIME type is now inserted instead of silently dropped (#842, port of toeverything/AFFiNE#16069). Some file pickers hand out files with an empty `type` (`showOpenFilePicker()` in the Android WebView, some HEIC/AVIF or extension-less files); `addImageBlocks`, `addSiblingImageBlocks` and `addImages` now recognise such a file from its first bytes and keep it as an image. Typed files behave as before.
+- Updated dependencies [6094855]
+- Updated dependencies [e925796]
+  - @labre/global@5.0.0
+  - @labre/affine-shared@5.0.0
+  - @labre/affine-components@5.0.0
+  - @labre/affine-gfx-shape@5.0.0
+  - @labre/affine-block-surface@5.0.0
+  - @labre/affine-ext-loader@5.0.0
+  - @labre/affine-gfx-turbo-renderer@5.0.0
+  - @labre/affine-model@5.0.0
+  - @labre/affine-widget-slash-menu@5.0.0
+  - @labre/std@5.0.0
+  - @labre/store@5.0.0
+
 ## 4.12.0
 
 ### Patch Changes

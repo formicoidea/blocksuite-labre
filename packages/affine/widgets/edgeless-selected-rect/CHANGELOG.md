@@ -1,5 +1,25 @@
 # @labre/affine-widget-edgeless-selected-rect
 
+## 5.0.0
+
+### Patch Changes
+
+- Updated dependencies [6094855]
+- Updated dependencies [e925796]
+  - @labre/affine-gfx-connector@5.0.0
+  - @labre/global@5.0.0
+  - @labre/affine-shared@5.0.0
+  - @labre/affine-components@5.0.0
+  - @labre/affine-gfx-mindmap@5.0.0
+  - @labre/affine-gfx-shape@5.0.0
+  - @labre/affine-block-frame@5.0.0
+  - @labre/affine-block-surface@5.0.0
+  - @labre/affine-ext-loader@5.0.0
+  - @labre/affine-gfx-text@5.0.0
+  - @labre/affine-inline-reference@5.0.0
+  - @labre/affine-model@5.0.0
+  - @labre/std@5.0.0
+
 ## 4.12.0
 
 ### Patch Changes

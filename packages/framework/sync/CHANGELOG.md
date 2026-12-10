@@ -1,5 +1,12 @@
 # @labre/sync
 
+## 5.0.0
+
+### Patch Changes
+
+- Updated dependencies [6094855]
+  - @labre/global@5.0.0
+
 ## 4.12.0
 
 ### Patch Changes
