@@ -10,6 +10,7 @@ import { BlockSelection } from '@labre/std';
 import { html } from 'lit';
 import { property } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { styleMap } from '@labre/global/lit';
 
 import { EmbedBlockComponent } from '../common/embed-block-element.js';
@@ -104,9 +105,16 @@ export class EmbedLoomBlockComponent extends EmbedBlockComponent<
     const titleIcon = loading ? LoadingIcon() : LoomIcon;
     const titleText = loading ? 'Loading...' : title;
     const descriptionText = loading ? '' : description;
+    // `buildUrl` reads the proxy URL signal: a `setImageProxyURL` made after
+    // this card was drawn re-renders it (#844).
+    const bannerSrc = image ? imageProxyService.buildUrl(image) : '';
     const bannerImage =
-      !loading && image
-        ? html`<img src=${imageProxyService.buildUrl(image)} alt="banner" />`
+      !loading && bannerSrc
+        ? html`<img
+            src=${bannerSrc}
+            alt="banner"
+            crossorigin=${ifDefined(imageProxyService.crossOriginOf(bannerSrc))}
+          />`
         : EmbedCardBannerIcon;
 
     return this.renderEmbed(

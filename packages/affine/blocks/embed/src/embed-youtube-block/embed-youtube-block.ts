@@ -13,6 +13,7 @@ import { BlockSelection } from '@labre/std';
 import { html, nothing } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { styleMap } from '@labre/global/lit';
 
 import { EmbedBlockComponent } from '../common/embed-block-element.js';
@@ -118,16 +119,29 @@ export class EmbedYoutubeBlockComponent extends EmbedBlockComponent<
     const titleIcon = loading ? LoadingIcon() : YoutubeIcon;
     const titleText = loading ? 'Loading...' : title;
     const descriptionText = loading ? null : description;
+    // `buildUrl` reads the proxy URL signal: a `setImageProxyURL` made after
+    // this card was drawn re-renders it (#844).
+    const bannerSrc = image ? imageProxyService.buildUrl(image) : '';
     const bannerImage =
-      !loading && image
-        ? html`<img src=${imageProxyService.buildUrl(image)} alt="banner" />`
+      !loading && bannerSrc
+        ? html`<img
+            src=${bannerSrc}
+            alt="banner"
+            crossorigin=${ifDefined(imageProxyService.crossOriginOf(bannerSrc))}
+          />`
         : EmbedCardBannerIcon;
 
+    const creatorSrc = creatorImage
+      ? imageProxyService.buildUrl(creatorImage)
+      : '';
     const creatorImageEl =
-      !loading && creatorImage
+      !loading && creatorSrc
         ? html`<img
-            src=${imageProxyService.buildUrl(creatorImage)}
+            src=${creatorSrc}
             alt="creator"
+            crossorigin=${ifDefined(
+              imageProxyService.crossOriginOf(creatorSrc)
+            )}
           />`
         : nothing;
 

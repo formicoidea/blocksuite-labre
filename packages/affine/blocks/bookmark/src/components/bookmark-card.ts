@@ -13,6 +13,7 @@ import { isGfxBlockComponent, ShadowlessElement } from '@labre/std';
 import { html } from 'lit';
 import { property } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 
 import type { BookmarkBlockComponent } from '../bookmark-block.js';
 import { styles } from '../styles.js';
@@ -76,13 +77,23 @@ export class BookmarkCard extends SignalWatcher(
     const { EmbedCardBannerIcon } = getEmbedCardIcons(theme);
     const imageProxyService = this.bookmark.store.get(ImageProxyService);
 
+    // `buildUrl` reads the proxy URL signal: a `setImageProxyURL` made after
+    // this card was drawn re-renders it (#844).
+    const proxiedImage = (url: string, alt: string) => {
+      const src = imageProxyService.buildUrl(url);
+      return html`<img
+        src=${src}
+        alt=${alt}
+        crossorigin=${ifDefined(imageProxyService.crossOriginOf(src))}
+      />`;
+    };
     const iconAlt = translateKey(std, ...BOOKMARK_ALT_ICON);
     const bannerAlt = translateKey(std, ...BOOKMARK_ALT_BANNER);
 
     const titleIcon = this.loading
       ? LoadingIcon()
       : icon
-        ? html`<img src=${imageProxyService.buildUrl(icon)} alt=${iconAlt} />`
+        ? proxiedImage(icon, iconAlt)
         : WebIcon16;
 
     const descriptionText = this.loading
@@ -95,10 +106,7 @@ export class BookmarkCard extends SignalWatcher(
 
     const bannerImage =
       !this.loading && image
-        ? html`<img
-            src=${imageProxyService.buildUrl(image)}
-            alt=${bannerAlt}
-          />`
+        ? proxiedImage(image, bannerAlt)
         : EmbedCardBannerIcon;
 
     return html`
