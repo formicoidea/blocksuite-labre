@@ -24,14 +24,14 @@ import {
   ShapeType,
 } from '@labre/affine/model';
 import { IS_MAC } from '@labre/global/env';
-import { commands, userEvent } from '@vitest/browser/context';
+import { commands, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';
 import { getDocRootBlock } from '../utils/edgeless.js';
 import { setupEditor } from '../utils/setup.js';
 
-declare module '@vitest/browser/context' {
+declare module 'vitest/browser' {
   interface BrowserCommands {
     /** Grant or take back the clipboard permissions (`vitest.config.ts`). */
     systemClipboard: (granted: boolean) => Promise<void>;

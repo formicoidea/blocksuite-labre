@@ -13,7 +13,7 @@ One line per concern: `concern — the product or service chosen (+ the ADR, if 
 
 - Rendering + state — Lit web components in light DOM for blocks, `@preact/signals-core`, Yjs as the only model (docs/principles.md, part 1)
 - Build — `tsc -b` on the whole workspace; esbuild only inside `scripts/*.mjs`
-- Tests — Vitest 3 (happy-dom, browser mode with Playwright chromium where the canvas is needed); no Playwright e2e project of its own
+- Tests — Vitest 4 (happy-dom, browser mode with Playwright chromium through `@vitest/browser-playwright` where the canvas is needed); no Playwright e2e project of its own
 - Formatting — Prettier only; no ESLint, no stylelint
 - Versioning + publication — changesets (`@labre/*` as one fixed group), manual `ci:version` / `ci:publish` by a maintainer with npm rights on `@formicoidea`; no release workflow in CI (docs/contribute/05-release.md)
 - Analytics, notifications, search, i18n, image proxy — none here: seams the host fills (ADR 0003, docs/integrate/04-host-seams.md)
@@ -49,7 +49,7 @@ One line per location: `path in this repo — what lives there (counterpart in t
 
 ## Gates — owned by the tooling, not by this file
 
-- The enforced rules live in their config files — read them, never a paraphrase: `tsconfig.json` (strict, `noImplicitOverride`, `noUnusedLocals`, `verbatimModuleSyntax`, composite references), `.prettierrc`, `.prettierignore`, `.commitlintrc.json`, `.husky/*` (commit-msg → commitlint, pre-commit → lint-staged Prettier), `.github/workflows/*`, `.changeset/config.json`, `vitest.workspace.ts`, `package.json` scripts.
+- The enforced rules live in their config files — read them, never a paraphrase: `tsconfig.json` (strict, `noImplicitOverride`, `noUnusedLocals`, `verbatimModuleSyntax`, composite references), `.prettierrc`, `.prettierignore`, `.commitlintrc.json`, `.husky/*` (commit-msg → commitlint, pre-commit → lint-staged Prettier), `.github/workflows/*`, `.changeset/config.json`, `vitest.config.ts`, `package.json` scripts.
 - Prettier is the only formatter. Never hand-format, never add a formatting lint rule.
 - Conventional commits with a closed scope list: `page`, `edgeless`, `database`, `blocks`, `store`, `sync`, `std`, `presets`, `playground`, `inline`, `lit`, `examples`. No `wardley`, `bpmn` or `ddd` scope: canvas frameworks use `edgeless`, `blocks` when unsure. Subject sentence-case or fully lowercase; identifiers with a capital go in the body. The hook checks the message, `pr-title-lint.yml` checks the PR title.
 - `yarn build` is `tsc -b` on the whole workspace, **tests included**. A partial `tsc -b <package>` may reuse a stale `.tsbuildinfo` and skip a file you just added: `--force` after adding a test.
@@ -163,7 +163,7 @@ Entry points, not an exhaustive list. Nothing is authorised by omission: if your
 
 ## Testing
 
-- Unit: Vitest, `src/__tests__/**/*.unit.spec.ts`, happy-dom by default, browser mode where the canvas is needed (`framework/std`, `blocks/surface` and a few other blocks in their `vitest.config.ts`; `gfx/bpmn` and `gfx/wardley` in a `vitest.browser.config.ts`). Root `vitest.workspace.ts` lists every package with tests; `yarn test:unit` runs them all; one package runs from the directory its config expects (_Commands and local setup_).
+- Unit: Vitest, `src/__tests__/**/*.unit.spec.ts`, happy-dom by default, browser mode where the canvas is needed (`framework/std`, `blocks/surface` and a few other blocks in their `vitest.config.ts`; `gfx/bpmn` and `gfx/wardley` in a `vitest.browser.config.ts`). Root `vitest.config.ts` lists every package with tests under `test.projects`; `yarn test:unit` runs them all; one package runs from the directory its config expects (_Commands and local setup_).
 - Integration: `packages/integration-test/src/__tests__/**/*.spec.ts`, Vitest browser mode on Playwright chromium, 1024×768, `isolate: false`, headless and `retry: 3` in CI. `yarn test:integration` (`scripts/test-integration.mjs`) runs it as two browser sessions in sequence (`--shard=1/2`, `--shard=2/2`), because the shared page keeps memory per test and one session over the whole suite outgrows the runner (docs/lessons.md 39). Keep `--no-file-parallelism` (in the script): the suite is load-sensitive. `setupEditor('edgeless' | 'page')` sets `window.doc` and `window.editor`.
 - Each session shares one page, so the WHOLE integration suite gates a PR: a spec that passes alone can fail after another. It runs in the PR's CI (`test.yml`, free on this public repo), not in `ci:local`, and the usine guard refuses the merge until every check of the head commit is green; locally, run the specs you touched. A gesture never presses "the middle of the canvas" (the page left it anywhere): `dragModel` (`__tests__/utils/canvas-gesture.ts`) sets the camera and presses a point derived from the model; `__tests__/utils/pointer.ts` drives the real mouse a step at a time for a gesture watched mid-way (a drag's ghost, its drop line); a real copy then paste grants the clipboard with the `systemClipboard(true)` command and takes it back with `systemClipboard(false)` in a `finally`.
 - A feature or a bug fix ships with its test, colocated; the file starts with a docblock saying why the spec exists. Slow tests are a design smell, not a timeout bump. No focused test in a commit.

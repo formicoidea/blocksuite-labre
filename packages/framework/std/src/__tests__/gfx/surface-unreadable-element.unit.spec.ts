@@ -38,7 +38,14 @@ import {
   createAutoIncrementIdGenerator,
   TestWorkspace,
 } from '@labre/store/test';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  describe,
+  expect,
+  type MockInstance,
+  test,
+  vi,
+} from 'vitest';
 import {
   applyUpdate,
   Doc as YDoc,
@@ -290,7 +297,7 @@ function sync(raw: YDoc, to: YDoc) {
   );
 }
 
-function skippedWarnings(warn: ReturnType<typeof vi.spyOn>) {
+function skippedWarnings(warn: MockInstance<typeof console.warn>) {
   return warn.mock.calls.filter(([message]) =>
     String(message).includes('cannot read')
   );

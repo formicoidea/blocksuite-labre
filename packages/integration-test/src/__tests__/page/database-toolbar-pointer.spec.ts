@@ -6,7 +6,7 @@ import {
 import type { DatabaseBlockModel, RootBlockModel } from '@labre/affine/model';
 import type { EditorHost } from '@labre/std';
 import { Text } from '@labre/store';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { pointerMoveTo } from '../utils/pointer.js';

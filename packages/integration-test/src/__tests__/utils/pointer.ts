@@ -1,11 +1,11 @@
-import { commands } from '@vitest/browser/context';
+import { commands } from 'vitest/browser';
 
 /**
  * Real pointer input a step at a time, for gestures that must be observed
  * while they happen (a drag's ghost, its drop line). The commands themselves
  * live in `vitest.config.ts` and drive Playwright's mouse.
  */
-declare module '@vitest/browser/context' {
+declare module 'vitest/browser' {
   interface BrowserCommands {
     pointerMoveTo: (
       selector: string,

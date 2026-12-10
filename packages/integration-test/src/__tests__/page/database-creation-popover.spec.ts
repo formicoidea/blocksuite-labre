@@ -57,7 +57,7 @@ import { SlashMenuConfigIdentifier } from '@labre/affine/widgets/slash-menu';
 import { BlockSelection, type BlockStdScope, TextSelection } from '@labre/std';
 import { type BlockModel, type ExtensionType, Text } from '@labre/store';
 import { computed, signal } from '@preact/signals-core';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import {
   afterAll,
   afterEach,
@@ -65,6 +65,7 @@ import {
   beforeEach,
   describe,
   expect,
+  type Mock,
   test,
   vi,
 } from 'vitest';
@@ -155,8 +156,8 @@ let requireSource: boolean | undefined;
 describe('creating a database with a host picker', () => {
   let std!: BlockStdScope;
   let noteId!: string;
-  let createDatabase!: ReturnType<typeof vi.fn>;
-  let createDatabaseFrom!: ReturnType<typeof vi.fn>;
+  let createDatabase!: Mock<() => Promise<DataSourcePickerDatabase>>;
+  let createDatabaseFrom!: Mock<() => Promise<DataSourcePickerDatabase>>;
   let created!: string[];
 
   beforeEach(async () => {

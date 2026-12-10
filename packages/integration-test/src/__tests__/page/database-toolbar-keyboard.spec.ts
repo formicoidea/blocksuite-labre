@@ -7,7 +7,7 @@ import type { DatabaseBlockModel } from '@labre/affine/model';
 import type { EditorHost } from '@labre/std';
 import type { ExtensionType, Store } from '@labre/store';
 import { Text } from '@labre/store';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { drawnLineWidth } from '../utils/focus-ring.js';

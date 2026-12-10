@@ -1,5 +1,5 @@
-/// <reference types="@vitest/browser/providers/playwright" />
 import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin';
+import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 import type { BrowserCommand } from 'vitest/node';
 
@@ -93,7 +93,7 @@ export default defineConfig(_configEnv =>
         enabled: true,
         headless: process.env.CI === 'true',
         instances: [{ browser: 'chromium' }],
-        provider: 'playwright',
+        provider: playwright(),
         commands: {
           pointerMoveTo,
           pointerDown,

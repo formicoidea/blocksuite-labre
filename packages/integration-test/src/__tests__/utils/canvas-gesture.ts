@@ -1,7 +1,7 @@
 import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
 import { DefaultTool } from '@labre/affine/blocks/surface';
 import type { GfxModel } from '@labre/std/gfx';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { expect } from 'vitest';
 
 import { wait } from './common.js';

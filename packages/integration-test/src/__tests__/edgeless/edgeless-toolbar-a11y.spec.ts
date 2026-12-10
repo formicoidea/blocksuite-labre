@@ -5,7 +5,7 @@ import {
   EDGELESS_TOOLBAR_WIDGET,
   type EdgelessToolbarWidget,
 } from '@labre/affine/widgets/edgeless-toolbar';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';

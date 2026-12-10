@@ -43,7 +43,7 @@ when in doubt.
 ## Tests
 
 ```bash
-yarn test:unit                  # every unit suite (vitest workspace)
+yarn test:unit                  # every unit suite (root vitest projects)
 yarn test:integration           # browser suite, chromium, serial
 npx vitest run --config packages/affine/gfx/wardley/vitest.config.ts roles   # one package, one filter
 cd packages/affine/all && npx vitest run registry                              # same, other kind of config

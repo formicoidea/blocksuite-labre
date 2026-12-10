@@ -23,7 +23,7 @@ import {
 } from '@labre/affine/widgets/edgeless-toolbar';
 import type { ShapeElementModel } from '@labre/affine/model';
 import { SurfaceSelection } from '@labre/std';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { deepQueryAll } from '../utils/deep-query.js';

@@ -35,7 +35,7 @@ import {
   ownLayerOf,
 } from '@labre/affine/std/gfx';
 import { Text } from '@labre/store';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

@@ -18,7 +18,7 @@ import {
 import type { ExtensionType, Store } from '@labre/store';
 import { Text } from '@labre/store';
 import { signal } from '@preact/signals-core';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { pointerMoveTo } from '../utils/pointer.js';

@@ -38,7 +38,7 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "vitest": "3.2.7"
+    "vitest": "4.1.12"
   },
   "exports": {
     ".": "./src/index.ts",

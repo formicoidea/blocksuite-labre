@@ -24,7 +24,7 @@ import type { FrameBlockModel } from '@labre/affine/model';
 import { getRegisteredCommands, runCommand } from '@labre/affine/std';
 import { generateKeyBetweenV2 } from '@labre/affine/std/gfx';
 import { Text } from '@labre/store';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

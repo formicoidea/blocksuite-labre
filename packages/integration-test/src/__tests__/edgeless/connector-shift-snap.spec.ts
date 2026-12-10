@@ -3,7 +3,7 @@ import { DefaultTool } from '@labre/affine/blocks/surface';
 import { ConnectorTool } from '@labre/affine/gfx/connector';
 import { type ConnectorElementModel, ConnectorMode } from '@labre/affine/model';
 import type { IVec } from '@labre/global/gfx';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

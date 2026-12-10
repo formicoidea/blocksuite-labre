@@ -4,7 +4,7 @@ import type { EditorHost } from '@labre/std';
 import type { InlineEditor } from '@labre/std/inline';
 import type { ExtensionType, Store } from '@labre/store';
 import { Text } from '@labre/store';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';

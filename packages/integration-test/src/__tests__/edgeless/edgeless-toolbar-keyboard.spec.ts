@@ -15,7 +15,7 @@ import {
 import type { RichText } from '@labre/affine-rich-text';
 import { SurfaceSelection } from '@labre/std';
 import { Text } from '@labre/store';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import {
   afterAll,
   afterEach,

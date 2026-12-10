@@ -2,7 +2,7 @@ import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
 import { DefaultTool } from '@labre/affine/blocks/surface';
 import { type ConnectorElementModel, ConnectorMode } from '@labre/affine/model';
 import type { IVec } from '@labre/global/gfx';
-import { page, userEvent } from '@vitest/browser/context';
+import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

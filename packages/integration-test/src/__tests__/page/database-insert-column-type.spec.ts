@@ -6,7 +6,7 @@ import {
 import { FeatureFlagService } from '@labre/affine/shared/services';
 import type { DatabaseBlockModel } from '@labre/affine-model';
 import { Text } from '@labre/store';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

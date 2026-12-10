@@ -17,7 +17,7 @@
 import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
 import { PanTool } from '@labre/affine/gfx/pointer';
 import { Bound } from '@labre/global/gfx';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';

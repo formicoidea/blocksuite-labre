@@ -13,7 +13,7 @@
  */
 import type { TableSelectionData } from '@labre/affine/blocks/table';
 import { Text } from '@labre/store';
-import { userEvent } from '@vitest/browser/context';
+import { userEvent } from 'vitest/browser';
 import { beforeEach, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';

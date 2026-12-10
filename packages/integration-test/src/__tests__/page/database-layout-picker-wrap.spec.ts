@@ -4,7 +4,7 @@ import type { DatabaseBlockModel } from '@labre/affine/model';
 import type { BlockStdScope } from '@labre/std';
 import type { ExtensionType, Store } from '@labre/store';
 import { Text } from '@labre/store';
-import { page } from '@vitest/browser/context';
+import { page } from 'vitest/browser';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';
