@@ -118,7 +118,7 @@ elbows), a paste or duplicate (`clipboard/canvas.ts`, by the paste offset), a
 template insertion (`template-middlewares.ts`, by the insertion offset, the
 curve's control point included). A stored value that is not a list of finite
 points (`isOrthogonalRoute`, in the model so every transform reads one rule)
-is not drawn and is left exactly as it is by every one of these. `edge.invert-direction` reverses the list, so the line on
+is not drawn and is left exactly as it is by every one of these. So is a route of more than `MAX_ORTHOGONAL_ROUTE_POINTS` (256) points: the router is quadratic on it, and a hostile peer's 50 000-point route froze every viewer; a segment drag that would store past the bound is refused. `edge.invert-direction` reverses the list, so the line on
 screen is unchanged when the ends swap.
 
 ## Consequences

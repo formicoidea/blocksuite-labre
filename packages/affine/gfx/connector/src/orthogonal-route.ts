@@ -1,4 +1,7 @@
-import { isOrthogonalRoute } from '@labre/affine-model';
+import {
+  isOrthogonalRoute,
+  MAX_ORTHOGONAL_ROUTE_POINTS,
+} from '@labre/affine-model';
 import type { IVec } from '@labre/global/gfx';
 
 /**
@@ -402,5 +405,8 @@ export function moveOrthogonalSegment(
     ...path.slice(index + 2),
   ]);
   const bends = next.slice(1, -1);
+  // Past the bound the stored route would read as malformed and draw the
+  // automatic one: refuse the drag rather than lose the user's route.
+  if (bends.length > MAX_ORTHOGONAL_ROUTE_POINTS) return null;
   return bends.length > 0 ? bends : null;
 }

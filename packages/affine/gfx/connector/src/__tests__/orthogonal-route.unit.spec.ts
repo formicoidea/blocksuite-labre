@@ -22,7 +22,7 @@
  *   itself, a target entered from below its top port, a stored bend dropped
  *   by the simplification and then lost on the next drag).
  */
-import { isOrthogonalRoute } from '@labre/affine-model';
+import { MAX_ORTHOGONAL_ROUTE_POINTS } from '@labre/affine-model';
 import type { IVec } from '@labre/global/gfx';
 import { describe, expect, test } from 'vitest';
 
@@ -350,7 +350,6 @@ describe('reading a stored route', () => {
     { value: [[1]] },
     { value: [{ x: 1, y: 2 }] },
   ])('$value is no route', ({ value }) => {
-    expect(isOrthogonalRoute(value)).toBe(false);
     expect(readOrthogonalRoute({ orthogonalRoute: value })).toBeNull();
   });
 
@@ -566,5 +565,26 @@ describe('moving a segment next to a stored straight-through bend', () => {
     const path: IVec[] = [START, [200, 50], [200, 150], [200, 250], END];
     const bends = moveOrthogonalSegment(path, 0, 20)!;
     expect(bends).toContainEqual([200, 150]);
+  });
+});
+
+describe('the stored route bound', () => {
+  /** A staircase whose interior points number exactly `interior`. */
+  const staircase = (interior: number): IVec[] =>
+    Array.from({ length: interior + 2 }, (_, k) => [
+      Math.ceil(k / 2) * 10,
+      Math.floor(k / 2) * 10,
+    ]);
+
+  test('a route longer than the bound is no route', () => {
+    const long = staircase(MAX_ORTHOGONAL_ROUTE_POINTS + 1).slice(1, -1);
+    expect(readOrthogonalRoute({ orthogonalRoute: long })).toBeNull();
+  });
+
+  test('a drag that would store past the bound is refused, not truncated', () => {
+    const path = staircase(MAX_ORTHOGONAL_ROUTE_POINTS);
+    // Moving the first (end) segment adds the elbow pair: two points too many.
+    expect(moveOrthogonalSegment(path, 0, 5)).toBeNull();
+    expect(moveOrthogonalSegment(staircase(10), 0, 5)).not.toBeNull();
   });
 });

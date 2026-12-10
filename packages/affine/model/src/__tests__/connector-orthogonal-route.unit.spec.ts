@@ -2,7 +2,11 @@ import { Bound, PointLocation } from '@labre/global/gfx';
 import { describe, expect, test } from 'vitest';
 import * as Y from 'yjs';
 
-import { ConnectorElementModel, isOrthogonalRoute } from '../index.js';
+import {
+  ConnectorElementModel,
+  isOrthogonalRoute,
+  MAX_ORTHOGONAL_ROUTE_POINTS,
+} from '../index.js';
 
 /**
  * `orthogonalRoute` — the RED ZONE half of ADR 0059.
@@ -193,5 +197,27 @@ describe('isOrthogonalRoute', () => {
         [10, 0],
       ])
     ).toBe(true);
+  });
+});
+
+describe('the route length bound', () => {
+  // A peer can store any array: an unbounded one froze every viewer in the
+  // router (final review of ADR 0059), so past the bound it is malformed.
+  const route = (n: number) => Array.from({ length: n }, (_, i) => [i, i % 2]);
+
+  test('a route at the bound is a route, one point more is not', () => {
+    expect(isOrthogonalRoute(route(MAX_ORTHOGONAL_ROUTE_POINTS))).toBe(true);
+    expect(isOrthogonalRoute(route(MAX_ORTHOGONAL_ROUTE_POINTS + 1))).toBe(
+      false
+    );
+  });
+
+  test('an oversized route is left as it is by a move', () => {
+    const { model, yMap } = connector();
+    model.xywh = '[0,0,100,50]';
+    const huge = route(50_000);
+    yMap.set('orthogonalRoute', huge);
+    model.moveTo(new Bound(10, 5, 100, 50));
+    expect(yMap.get('orthogonalRoute')).toBe(huge);
   });
 });
