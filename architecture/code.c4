@@ -712,7 +712,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/image
         metadata {
           path 'packages/affine/blocks/image'
-          files '41'
+          files '42'
         }
         adapters = folder 'adapters/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/image/src/adapters
@@ -767,7 +767,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/image/src
           metadata {
             path 'packages/affine/blocks/image/src'
-            files '13'
+            files '14'
           }
         }
         turbo = folder 'turbo/' {
