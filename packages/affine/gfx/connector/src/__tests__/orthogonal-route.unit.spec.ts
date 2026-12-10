@@ -817,6 +817,49 @@ describe('an end segment slid as a whole (the along-side leg)', () => {
     expectOrthogonal(path);
   });
 
+  /**
+   * Round-2 review: the projection can land a bend exactly on its port (the
+   * segment after the stub's leg dragged back onto the port's line, then the
+   * shape moved more than a stub toward it). Dropped as a bend on an end, it
+   * must not leave a square loop through the anchor.
+   */
+  test('a bend projected onto its own port is dropped, not looped through', () => {
+    const path = routeThroughBends({
+      start: [130, 50],
+      startStub: [150, 50],
+      bends: [
+        [120, 50],
+        [250, 50],
+        [250, 350],
+      ],
+      endStub: END_STUB,
+      end: END,
+      startBound: { x: 30, y: 0, w: 100, h: 100 },
+    });
+    expect(path.slice(0, 3)).toEqual([
+      [130, 50],
+      [250, 50],
+      [250, 350],
+    ]);
+    expectOrthogonal(path);
+  });
+
+  test('the same at the target: a last bend projected onto its port is dropped', () => {
+    const path = routeThroughBends({
+      start: START,
+      startStub: START_STUB,
+      bends: [
+        [200, 50],
+        [200, 350],
+        [280, 350],
+      ],
+      endStub: [250, 350],
+      end: [270, 350],
+      endBound: { x: 270, y: 300, w: 100, h: 100 },
+    });
+    expect(path).toEqual([START, [200, 50], [200, 350], [270, 350]]);
+  });
+
   test('a shape moved past the bend (beyond its far side): the stub, not the side', () => {
     const bends: IVec[] = [
       [100, -40],

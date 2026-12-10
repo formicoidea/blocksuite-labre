@@ -290,8 +290,10 @@ export type OrthogonalRouteInput = {
  * - The first leg leaves the source port in the stub's direction, or runs
  *   along the port's side when the first stored bend lies on that side's line
  *   (an end segment the user slid as a whole); the last one mirrors it at the
- *   target. A shape that moved past the bends, or off that line, is never
- *   crossed backwards from its own port: the stub comes back.
+ *   target. A shape moved along that line keeps the along-side leg; moved
+ *   toward it, the bend left inside its slab is drawn back on the line
+ *   ({@link ontoSide}); moved away, or past the bend, it is never crossed
+ *   backwards from its own port: the stub comes back (ADR 0059).
  * - No leg runs back over the previous one; where a single elbow would, a
  *   two-elbow detour goes round.
  * - Every stored bend is a point of the path, corner or not.
@@ -300,9 +302,11 @@ export type OrthogonalRouteInput = {
 export function routeThroughBends(input: OrthogonalRouteInput): IVec[] {
   const { start, startStub, end, endStub } = input;
   // A bend on an end is that end: it adds nothing but a zero-length leg.
-  const bends = dedupe(input.bends).filter(
-    bend => !samePoint(bend, start) && !samePoint(bend, end)
-  );
+  // Dropped again after the projection, which can land a bend on its port
+  // (round-2 review: a square loop through the anchor otherwise).
+  const offEnds = (points: IVec[]) =>
+    points.filter(bend => !samePoint(bend, start) && !samePoint(bend, end));
+  let bends = offEnds(dedupe(input.bends));
   if (bends.length > 1) {
     const n = bends.length;
     bends[0] = ontoSide(
@@ -319,6 +323,7 @@ export function routeThroughBends(input: OrthogonalRouteInput): IVec[] {
       bends[n - 1],
       bends[n - 2]
     );
+    bends = offEnds(bends);
   }
   const stored = (point: IVec) => bends.some(bend => samePoint(bend, point));
 
@@ -335,8 +340,9 @@ export function routeThroughBends(input: OrthogonalRouteInput): IVec[] {
   // along that same leg AND the stored route does not turn straight back from
   // it — then the stub is needed to go round. Nor when the first bend sits on
   // the line of the port's side: the route leaves ALONG the side, straight
-  // from the anchor (an end segment slid as a whole). A shape moved off that
-  // line takes the stub back.
+  // from the anchor (an end segment slid as a whole). A shape moved toward
+  // that leg had its bend drawn back on the line above; moved away, or past
+  // the bend, it takes the stub back.
   const outward = direction(start, startStub);
   const first = bends[0] ?? endStub;
   const afterFirst = bends.length > 1 ? direction(bends[0], bends[1]) : null;
