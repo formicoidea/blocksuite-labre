@@ -230,6 +230,41 @@ function alongSide(port: IVec, dir: IVec | null, point: IVec) {
   return dir[0] !== 0 ? near(point[0], port[0]) : near(point[1], port[1]);
 }
 
+/** The box of a bound end's shape (a `Bound` fits). */
+export type RouteBox = { x: number; y: number; w: number; h: number };
+
+/**
+ * An end bend left BEHIND its port's side, inside the slab of its own shape —
+ * the shape moved toward the leg that ran along that side — drawn back on
+ * the side's line, so the route keeps running along the side instead of
+ * going back through its shape (recette B4, 2026-12-10). Only when the leg to
+ * the neighbouring bend runs along the port's axis and that neighbour lies
+ * ahead of the side: the projection then keeps every leg orthogonal. A bend
+ * beyond the shape's far side is a shape moved past its bends, which the stub
+ * and join handle. Draw-time only, nothing is written.
+ */
+function ontoSide(
+  port: IVec,
+  dir: IVec | null,
+  box: RouteBox | null | undefined,
+  bend: IVec,
+  neighbour: IVec
+): IVec {
+  if (!dir || !box) return bend;
+  const axis = dir[0] !== 0 ? 0 : 1;
+  const min = axis === 0 ? box.x : box.y;
+  const max = min + (axis === 0 ? box.w : box.h);
+  const depth = (p: IVec) => (p[axis] - port[axis]) * dir[axis];
+  if (depth(bend) >= -ROUTE_ALIGN_EPSILON) return bend;
+  if (bend[axis] < min - ROUTE_ALIGN_EPSILON) return bend;
+  if (bend[axis] > max + ROUTE_ALIGN_EPSILON) return bend;
+  if (depth(neighbour) <= ROUTE_ALIGN_EPSILON) return bend;
+  if (!near(bend[1 - axis], neighbour[1 - axis])) return bend;
+  const projected = copy(bend);
+  projected[axis] = port[axis];
+  return projected;
+}
+
 export type OrthogonalRouteInput = {
   /** The source end, on its shape (or free). */
   start: IVec;
@@ -241,6 +276,10 @@ export type OrthogonalRouteInput = {
   endStub: IVec;
   /** The target end, on its shape (or free). */
   end: IVec;
+  /** The source's shape when bound; absent, no bend is drawn on its side. */
+  startBound?: RouteBox | null;
+  /** The target's shape when bound, the same. */
+  endBound?: RouteBox | null;
 };
 
 /**
@@ -264,6 +303,23 @@ export function routeThroughBends(input: OrthogonalRouteInput): IVec[] {
   const bends = dedupe(input.bends).filter(
     bend => !samePoint(bend, start) && !samePoint(bend, end)
   );
+  if (bends.length > 1) {
+    const n = bends.length;
+    bends[0] = ontoSide(
+      start,
+      direction(start, startStub),
+      input.startBound,
+      bends[0],
+      bends[1]
+    );
+    bends[n - 1] = ontoSide(
+      end,
+      direction(end, endStub),
+      input.endBound,
+      bends[n - 1],
+      bends[n - 2]
+    );
+  }
   const stored = (point: IVec) => bends.some(bend => samePoint(bend, point));
 
   const out: IVec[] = [copy(start)];

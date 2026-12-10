@@ -708,7 +708,7 @@ describe('an end segment slid as a whole (the along-side leg)', () => {
     expect(moveOrthogonalSegment(last, 3, -15, PORTS)).not.toBeNull();
   });
 
-  test('a shape moved along its side keeps the leg; moved off it, the stub comes back', () => {
+  test('a shape moved along its side keeps the leg; moved away from it, the stub comes back', () => {
     const bends: IVec[] = [
       [100, 20],
       [200, 20],
@@ -724,17 +724,115 @@ describe('an end segment slid as a whole (the along-side leg)', () => {
     });
     expect(along).toEqual([[100, 60], ...bends, END]);
 
-    // Right 10: the bend is no longer on the side's line. The stub and a
-    // join take over, as for any shape moved past its bends.
+    // Left 10, away from the bend: the stub and a join take over, as for any
+    // shape moved past its bends.
     const off = routeThroughBends({
-      start: [110, 50],
-      startStub: [130, 50],
+      start: [90, 50],
+      startStub: [110, 50],
       bends,
       endStub: END_STUB,
       end: END,
     });
     expectWellFormed(off, bends, [1, 0], [1, 0]);
-    expect(off[1]).toEqual([130, 50]);
+    expect(off[1]).toEqual([110, 50]);
+  });
+
+  /**
+   * Recette B4 (2026-12-10): the shape moved TOWARD its along-side leg left
+   * the first bend behind the side, and the stub + join drew the route back
+   * through the shape. The bend is now drawn on the side's line (draw-time
+   * only); nothing in the drawn path enters the shape.
+   */
+  test.each([10, 15, 64])(
+    'a shape moved %i toward its along-side leg keeps the leg on its side',
+    dx => {
+      // The shape was [0, 0, 100, 80]; moved right by dx, its side is at 100 + dx.
+      const side = 100 + dx;
+      const bends: IVec[] = [
+        [100, -40],
+        [250, -40],
+        [250, 280],
+      ];
+      const path = routeThroughBends({
+        start: [side, 40],
+        startStub: [side + 20, 40],
+        bends,
+        endStub: END_STUB,
+        end: END,
+        startBound: { x: dx, y: 0, w: 100, h: 80 },
+      });
+      expect(path.slice(0, 3)).toEqual([
+        [side, 40],
+        [side, -40],
+        [250, -40],
+      ]);
+      expectOrthogonal(path);
+      // Shape bound [dx, 0, 100, 80]: no point strictly inside.
+      for (const [x, y] of path) {
+        expect(x > dx && x < side && y > 0 && y < 80, `${[x, y]} inside`).toBe(
+          false
+        );
+      }
+    }
+  );
+
+  test('the target end mirrors it: a last bend left behind the side is drawn on it', () => {
+    // The target's left side was at x = 300, the leg ran up it from
+    // (300, 420); the shape moved left by 20, the bend is now behind x = 280.
+    const path = routeThroughBends({
+      start: START,
+      startStub: [120, 50],
+      bends: [
+        [200, 50],
+        [200, 420],
+        [300, 420],
+      ],
+      endStub: [260, 350],
+      end: [280, 350],
+      endBound: { x: 280, y: 300, w: 100, h: 100 },
+    });
+    expect(path.slice(-3)).toEqual([
+      [200, 420],
+      [280, 420],
+      [280, 350],
+    ]);
+    expectOrthogonal(path);
+  });
+
+  test('a neighbouring bend behind the side too: no projection, the old fallback', () => {
+    const bends: IVec[] = [
+      [100, -40],
+      [105, -40],
+      [105, 280],
+    ];
+    const path = routeThroughBends({
+      start: [115, 40],
+      startStub: [135, 40],
+      bends,
+      endStub: END_STUB,
+      end: END,
+      startBound: { x: 15, y: 0, w: 100, h: 80 },
+    });
+    expect(path[1]).toEqual([135, 40]);
+    expectOrthogonal(path);
+  });
+
+  test('a shape moved past the bend (beyond its far side): the stub, not the side', () => {
+    const bends: IVec[] = [
+      [100, -40],
+      [400, -40],
+      [400, 280],
+    ];
+    const path = routeThroughBends({
+      start: [250, 40],
+      startStub: [270, 40],
+      bends,
+      endStub: END_STUB,
+      end: END,
+      startBound: { x: 150, y: 0, w: 100, h: 80 },
+    });
+    expectWellFormed(path, bends, [1, 0], [1, 0]);
+    expect(path[1]).toEqual([270, 40]);
   });
 
   test('a free end has no side: the segment slides like an interior one', () => {

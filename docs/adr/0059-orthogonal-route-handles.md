@@ -70,10 +70,17 @@ it. The stub is skipped too when the first (last) bend lies on the line
 through the port PARALLEL to its side, perpendicular to the way out: the
 route then leaves (enters) ALONG the side, straight from the anchor — what an
 end segment slid as a whole stores (below). That reading needs no new field:
-it is a position of the first bend relative to the port, so a shape later
-moved off that line (sideways, or the anchor switching side) falls back to
-the stub and a join, exactly as for a shape moved past its bends; a shape
-moved along the line keeps the along-side leg. Two consecutive points are
+it is a position of the first bend relative to the port. A shape moved along
+the line keeps the along-side leg. A shape moved TOWARD the leg leaves the
+bend behind its side, inside its own slab (between the side and the opposite
+side): that bend is drawn back on the side's line, so the leg follows the
+side instead of the route running back through the shape — only when the leg
+from that bend to the next runs along the way out and the next bend lies
+ahead of the side, which keeps every leg orthogonal; the stored value is not
+touched (recette B4, 2026-12-10). A shape moved AWAY from the leg, past the
+bend beyond its far side, or with the anchor switching side, falls back to
+the stub and a join, exactly as for a shape moved past its bends. The router
+receives the end shapes' bounds for that test alone. Two consecutive points are
 joined by a straight leg, one elbow, or — when both single elbows would fold
 back over the leg before or after — a two-elbow detour offset by the stub
 length. A shape moved past the bends is therefore never crossed backwards

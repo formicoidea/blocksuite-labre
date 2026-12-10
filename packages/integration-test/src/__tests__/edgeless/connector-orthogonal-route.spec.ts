@@ -100,7 +100,7 @@ describe('moving a segment of an elbowed connector', () => {
       connectorId
     ) as ConnectorElementModel;
     await wait(50);
-    return { surface, targetId, connectorId, connector };
+    return { surface, sourceId, targetId, connectorId, connector };
   }
 
   /** Selects the connector and waits for its segment handles. */
@@ -245,6 +245,53 @@ describe('moving a segment of an elbowed connector', () => {
     expect(connector.orthogonalRoute![0][0]).toBeCloseTo(100, 0);
 
     edgeless.gfx.selection.clear();
+  });
+
+  /**
+   * Recette B4 (2026-12-10): after the first segment was slid up, the source
+   * moved TOWARD its along-side leg drew the route back through the shape
+   * (stub, then a join to the bend left behind the side). The leg now follows
+   * the side; moved away, the stub comes back as before.
+   */
+  test('the source moved toward its along-side leg is never crossed', async () => {
+    const { service } = edgeless;
+    const { sourceId, connectorId, connector } = await board();
+    const first = segmentWhere(
+      connector,
+      (a, b) =>
+        Math.abs(a[0] - 100) < 0.5 &&
+        Math.abs(a[1] - 50) < 0.5 &&
+        Math.abs(a[1] - b[1]) < 0.5
+    );
+    aimAt(first.midpoint);
+    await select(connectorId);
+    await dragHandle(0, first.midpoint, [0, -60]);
+    edgeless.gfx.selection.clear();
+    const stored = connector.orthogonalRoute;
+    expect(stored![0][0]).toBeCloseTo(100, 0);
+
+    for (const dx of [15, 64]) {
+      service.crud.updateElement(sourceId, { xywh: `[${dx},0,100,100]` });
+      await wait(50);
+      const path = connector.absolutePath;
+      const inside = path.filter(
+        ([x, y]) => x > dx + 0.5 && x < dx + 99.5 && y > 0.5 && y < 99.5
+      );
+      expect(inside, JSON.stringify(path)).toEqual([]);
+      expect(path[1][0]).toBeCloseTo(100 + dx, 0);
+      expect(path[1][1]).toBeCloseTo(-10, 0);
+    }
+
+    // Moved away (left): a stub out of the right side, then the stored bends.
+    service.crud.updateElement(sourceId, { xywh: '[-15,0,100,100]' });
+    await wait(50);
+    const away = connector.absolutePath;
+    expect(away[0][0]).toBeCloseTo(85, 0);
+    expect(away[1][0]).toBeGreaterThan(85);
+    expect(Math.abs(away[1][1] - away[0][1])).toBeLessThan(0.5);
+
+    // Drawing wrote nothing.
+    expect(connector.orthogonalRoute).toEqual(stored);
   });
 
   test('a double-click on a handle shortens its detour to one corner', async () => {

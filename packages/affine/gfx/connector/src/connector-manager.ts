@@ -1588,7 +1588,12 @@ export class PathGenerator {
       warnDegenerateRouteOnce();
       return [];
     }
-    return routeThroughBends({ ...ends, bends });
+    return routeThroughBends({
+      ...ends,
+      bends,
+      startBound: input.startBound,
+      endBound: input.endBound,
+    });
   }
 
   /**
