@@ -622,6 +622,31 @@ export function toDegree(radian: number) {
   return (radian * 180) / Math.PI;
 }
 
+/** The angle step of a connector's Shift snap, in degrees. */
+export const ANGLE_SNAP_STEP_DEGREES = 15;
+
+/**
+ * Rotates `point` about `origin` onto the nearest multiple of
+ * `ANGLE_SNAP_STEP_DEGREES`, keeping its distance to `origin` — the Shift snap
+ * of a connector's free end (#843, upstream toeverything/AFFiNE#16056).
+ * Returns `point` unchanged when it coincides with `origin`: there is no angle
+ * to snap.
+ */
+export function snapPointToAngle(origin: IVec, point: IVec): IVec {
+  const dx = point[0] - origin[0];
+  const dy = point[1] - origin[1];
+  const radius = Math.hypot(dx, dy);
+  if (radius === 0) return point;
+
+  const step = toRadian(ANGLE_SNAP_STEP_DEGREES);
+  const snapped = Math.round(Math.atan2(dy, dx) / step) * step;
+
+  return [
+    origin[0] + radius * Math.cos(snapped),
+    origin[1] + radius * Math.sin(snapped),
+  ];
+}
+
 // 0 means x axis, 1 means y axis
 export function isOverlap(
   line1: IVec[],

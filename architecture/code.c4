@@ -1906,7 +1906,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/connector
         metadata {
           path 'packages/affine/gfx/connector'
-          files '41'
+          files '42'
         }
         adapter = folder 'adapter/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/connector/src/adapter
@@ -1947,7 +1947,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/connector/src
           metadata {
             path 'packages/affine/gfx/connector/src'
-            files '9'
+            files '10'
           }
         }
         text = folder 'text/' {
@@ -3875,7 +3875,7 @@ model {
   features.gfx.connector -[uses]-> features.rich-text '1 import, 1 type-only'
   features.gfx.connector -[uses]-> features.shared '14 imports, 1 type-only'
   features.gfx.connector -[uses]-> features.widgets.edgeless-toolbar '5 imports, 1 type-only'
-  features.gfx.connector -[uses]-> framework.global_ '27 imports, 6 type-only'
+  features.gfx.connector -[uses]-> framework.global_ '28 imports, 6 type-only'
   features.gfx.connector -[uses]-> framework.std '27 imports, 8 type-only'
   features.gfx.connector -[uses]-> framework.store '2 imports, 2 type-only'
   features.gfx.connector -[uses]-> model_.model_ '23 imports, 3 type-only'
@@ -6302,7 +6302,7 @@ model {
   features.gfx.connector.adapter -[imports]-> features.blocks.surface.src '2 imports'
   features.gfx.connector.adapter -[imports]-> framework.store.src '1 import, 1 type-only'
   features.gfx.connector.components -[imports]-> features.blocks.surface.src '1 import'
-  features.gfx.connector.components -[imports]-> features.gfx.connector.src '2 imports'
+  features.gfx.connector.components -[imports]-> features.gfx.connector.src '3 imports'
   features.gfx.connector.components -[imports]-> framework.global_.disposable '1 import'
   features.gfx.connector.components -[imports]-> framework.global_.gfx '1 import'
   features.gfx.connector.components -[imports]-> framework.global_.lit '1 import'
@@ -6340,7 +6340,7 @@ model {
   features.gfx.connector.src -[imports]-> features.gfx.connector.view_ '1 import'
   features.gfx.connector.src -[imports]-> features.shared.services '3 imports'
   features.gfx.connector.src -[imports]-> framework.global_.exceptions '1 import'
-  features.gfx.connector.src -[imports]-> framework.global_.gfx '4 imports, 1 type-only'
+  features.gfx.connector.src -[imports]-> framework.global_.gfx '5 imports, 1 type-only'
   features.gfx.connector.src -[imports]-> framework.global_.utils '1 import'
   features.gfx.connector.src -[imports]-> framework.std.gfx '3 imports, 2 type-only'
   features.gfx.connector.src -[imports]-> framework.std.src '3 imports, 2 type-only'

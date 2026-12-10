@@ -28,8 +28,10 @@ import {
   ConnectorEndpointLocations,
   ConnectorEndpointLocationsOnTriangle,
   ConnectorEndpointLocationsWithCenter,
+  getConnectorSnapOrigin,
   isCenterAnchorEligible,
 } from './connector-manager';
+import { resolveConnectorDragPoint } from './connector-snap.js';
 
 enum ConnectorToolMode {
   // Dragging connect
@@ -182,7 +184,12 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
   }
 
   override dragMove(e: PointerEventState) {
-    this.findTargetByPoint([e.x, e.y]);
+    // Quick connect follows the pointer without a drag of its own and keeps
+    // binding to the shape under it, so Shift only snaps when dragging (#843).
+    this.findTargetByPoint(
+      [e.x, e.y],
+      e.keys.shift && this._mode === ConnectorToolMode.Dragging
+    );
   }
 
   override dragStart() {
@@ -191,12 +198,35 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
     this._createConnector();
   }
 
-  findTargetByPoint(point: IVec) {
+  findTargetByPoint(point: IVec, shift = false) {
     if (!this._connector || !this.gfx.surface) return;
 
     const { _connector } = this;
 
     point = this.gfx.viewport.toModelCoord(point[0], point[1]);
+
+    // Holding Shift snaps the angle to 15 degree steps and keeps the target
+    // free, so no element is highlighted or bound (#843). The angle is
+    // measured from where the source will be once the target is free, which
+    // for a source bound to an element without a fixed anchor depends on the
+    // snapped point itself. Only the target moves: the source stays the
+    // source (ADR 0010).
+    const snap = resolveConnectorDragPoint({
+      origin: shift
+        ? (getConnectorSnapOrigin(_connector, 'source', id =>
+            this.gfx.getElementById(id)
+          ) ??
+          this._startPoint ??
+          point)
+        : undefined,
+      point,
+      shift,
+    });
+    if (snap.snapped) {
+      this._overlay?.clear();
+      this.gfx.updateElement(_connector, { target: { position: snap.point } });
+      return;
+    }
 
     const excludedIds = [];
     if (_connector.source?.id) {

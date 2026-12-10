@@ -43,6 +43,7 @@ import type {
 import { effect } from '@preact/signals-core';
 import last from 'lodash-es/last';
 
+import type { SnapOrigin } from './connector-snap.js';
 import {
   type OrthogonalPorts,
   outwardDirection,
@@ -500,6 +501,44 @@ export function getNearestConnectableAnchor(
     anchors.map(a => a.point),
     point
   );
+}
+
+/**
+ * Where the angle of a connector is measured from when its other endpoint is
+ * dragged with Shift held (#843, upstream toeverything/AFFiNE#16056). The
+ * element is read directly instead of the connector path, which is generated
+ * lazily and may still be empty.
+ *
+ * - a free endpoint is its own position;
+ * - an endpoint bound to a fixed anchor is that anchor on the element — a
+ *   centre anchor too: the path clips it to the outline along the line to the
+ *   other end, which keeps the angle measured from the centre;
+ * - an endpoint bound to an element without an anchor floats between the
+ *   element's anchors (`getAnchors` with the centre, exactly what
+ *   `ConnectorPathGenerator` picks the nearest from), see `SnapOrigin`.
+ *
+ * Returns undefined when the bound element cannot be found.
+ */
+export function getConnectorSnapOrigin(
+  connector: { source: Connection; target: Connection },
+  endpoint: 'source' | 'target',
+  getElementById: (id: string) => GfxModel | null
+): SnapOrigin | undefined {
+  const { id, position } = connector[endpoint];
+  if (!id) return position;
+
+  const element = getElementById(id);
+  if (!element) return undefined;
+
+  if (position) {
+    const point = element.getRelativePointLocation(position);
+    return [point[0], point[1]];
+  }
+  return {
+    anchors: getAnchors(element).map(
+      (anchor): IVec => [anchor.point[0], anchor.point[1]]
+    ),
+  };
 }
 
 /** A rotation turns a bound about its centre, so the centre needs none. */
