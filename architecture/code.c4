@@ -6300,7 +6300,7 @@ model {
   features.gfx.connector.adapter -[imports]-> features.blocks.surface.src '2 imports'
   features.gfx.connector.adapter -[imports]-> framework.store.src '1 import, 1 type-only'
   features.gfx.connector.components -[imports]-> features.blocks.surface.src '1 import'
-  features.gfx.connector.components -[imports]-> features.gfx.connector.src '2 imports, 1 type-only'
+  features.gfx.connector.components -[imports]-> features.gfx.connector.src '2 imports'
   features.gfx.connector.components -[imports]-> framework.global_.disposable '1 import'
   features.gfx.connector.components -[imports]-> framework.global_.gfx '1 import'
   features.gfx.connector.components -[imports]-> framework.global_.lit '1 import'
