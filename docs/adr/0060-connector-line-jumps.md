@@ -97,10 +97,46 @@ down; it always rises toward the top of the screen (toward the left on a
 vertical segment), whatever direction the connector runs, so a bundle of
 parallel lines hops the same way. A gap is a `moveTo` across the hop.
 
+### 3b. Curved connectors, both ways
+
+Straight, elbowed and curved connectors hop over each other in every
+combination. A curve is drawn as one cubic bezier per pair of path points
+(the `absOut` / `absIn` handles), so:
+
+- **below**, a curve is sampled into a polyline (`curvePolyline`) and is then
+  an ordinary "other path". Each cubic gets
+  `n = clamp(ceil(sqrt(0.75 × dd / 1)), 1, 64)` evenly spaced segments
+  (Wang's flatness bound, `dd` the largest second difference of the control
+  points): the polyline stays within one model unit of the drawn curve, and a
+  hostile control point buys at most 64 segments (a NaN one, one). The
+  polyline only places the crossings, the curve is drawn from its own control
+  points, and a hop at least 12 units wide hides one unit of offset; half a
+  unit cost a third more samples for nothing visible. The samples are cached
+  per path array, which a connector replaces and never mutates;
+- **above**, a curve is planned per cubic (`planCurveCrossings`) with the
+  rules of a segment: crossings found on its sampled polyline, the end,
+  head and junction skips measured along the sampled length, merges within
+  `2r`. A sampling vertex is **not** a corner: a crossing on one hops, where
+  the polyline rule would have skipped it. A hop is kept as the two curve
+  parameters of its ends;
+- **drawing** (`traceCurveCrossingPlan`) cuts the cubic at the hop parameters
+  (De Casteljau), so the curve keeps its exact shape between hops, and draws
+  over each hop the bump or gap of a straight line on the chord between its
+  two ends, the radius shrunk to half the chord when the chord is shorter
+  than `2r`. A cubic with no hop is drawn with its own control points, as the
+  plain curve is.
+
+The pair budget counts sampled segments, so a curve spends it faster than a
+straight line; the 500-connector budget test runs a second scene with a third
+of the connectors curved. A curve above scans the others once per run of eight
+samples, narrowed to their segments near that run, rather than once per
+sample segment.
+
 ### 4. Painting and exports
 
 The canvas renderer (`element-renderer/index.ts`) traces the plan instead of
-the plain polyline. The PNG export and the SVG export replay that renderer
+the plain polyline or curve (`traceConnectorCrossingPlan` picks the tracer by
+plan kind). The PNG export and the SVG export replay that renderer
 (svgcanvas records `arc` as an SVG arc), so both draw the same hops.
 
 A connector is repainted per stacking canvas; when a connector's `xywh`,
@@ -118,14 +154,19 @@ one. Read-only stores write nothing. A value this client does not know (one
 appended by a newer client) shows as Flat and is preserved: picking Flat on it
 is a no-op, never a `clearField`.
 
-## Scope of v1, and what it deliberately leaves out
+## Scope, and what it deliberately leaves out
 
-- **Curved connectors** never hop and are ignored as "below": a bezier is not
-  a polyline (ponytail: sample it).
-- **Hand-drawn (`rough`) connectors** do not hop: rough.js draws its own
-  jittered polyline (ponytail: split the run at the hops).
+- **Curved connectors are in scope**, above and below (§3b). The first
+  draft left them out, and the PO's recette showed why that cannot ship: on a
+  board where every connector was set to Bump, no bump appeared, because
+  every crossing involved a curve.
+- **Hand-drawn (`rough`) connectors** do not hop themselves: rough.js draws
+  its own jittered path, which takes no arc (ponytail: split the run at the
+  hops). They are still hopped over, their ideal path standing for the
+  jittered one.
 - **The DOM renderer** (behind `enable_dom_renderer`, off by default) draws
-  flat (ponytail in `connector-dom/index.ts`).
+  every connector flat, straight and curved alike (ponytail in
+  `connector-dom/index.ts`).
 - **Not a remembered style**: the last-used connector style
   (`EditPropsStore`, `ConnectorSchema`) has no `crossing`, and drops it, so
   the next connector drawn is flat. Line jumps mark particular lines, not a
@@ -145,9 +186,13 @@ is a no-op, never a `clearField`.
   copy and duplicate carry it (`serialize` is the Y.Map, and unknown props
   are preserved on write, PR #73), so the hop comes back on a newer client.
 - Painting cost: one plan per hopping connector per paint of its layer, held
-  by a budget test (500 crossing orthogonal connectors, all in bump mode,
-  under `FRAME_BUDGET_MS = 16`, `crossings-below.unit.spec.ts`). Flat
-  connectors, the default, pay nothing.
+  by two budget tests (500 crossing orthogonal connectors, all in bump mode,
+  and the same scene with a third of them curved, under
+  `FRAME_BUDGET_MS = 16`, `crossings-below.unit.spec.ts`). Flat connectors,
+  the default, pay nothing. A curve costs more than a straight line (its
+  sampled segments); the samples are cached per path, the plans are not.
+- Still flat: a hand-drawn connector itself, and every connector under the
+  DOM renderer. Both are `ponytail:` lines with their upgrade path.
 - `GridManager.search`'s caller audit gains a "paint, line jumps" row.
 
 ## What stays loadable

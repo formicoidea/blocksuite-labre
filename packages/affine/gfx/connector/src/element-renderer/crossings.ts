@@ -1,4 +1,4 @@
-import type { IVec } from '@labre/global/gfx';
+import type { IVec, PointLocation } from '@labre/global/gfx';
 
 import { DEFAULT_ARROW_SIZE } from './utils.js';
 
@@ -23,6 +23,11 @@ import { DEFAULT_ARROW_SIZE } from './utils.js';
  *   back does not cross it;
  * - two hops closer than `2 * radius` on one segment are one wider hop, so
  *   two crossings never draw two overlapping half-circles.
+ *
+ * A curved connector takes part both ways (ADR 0060): below, its bezier is
+ * sampled into a polyline (`curvePolyline`); above, the same rules hold on
+ * each cubic as on a segment, measured along the sampled curve, and the
+ * sampling vertices are not corners (`planCurveCrossings`).
  */
 
 /** One hop on one segment: distances from the segment's start, `end > start`. */
@@ -144,7 +149,9 @@ interface Box {
  * per frame, over every connector below it (the 500-connector budget of
  * `crossings-below.unit.spec.ts`). Plain loops and scalar arithmetic on
  * purpose: the array-method version allocated a vector per segment test and
- * cost twice the frame.
+ * cost twice the frame. Indexed reads rather than array destructuring in the
+ * segment loop too: with sampled curves below, destructuring each point cost
+ * two and a half times the mixed budget scene.
  */
 
 function boxOf(points: readonly IVec[]): Box {
@@ -185,6 +192,33 @@ const boxesMeet = (a: Box, b: Box) =>
 interface Other {
   points: readonly IVec[];
   box: Box;
+  /** The segments worth scanning, `[from, to)`; the whole path when absent. */
+  from?: number;
+  to?: number;
+}
+
+/**
+ * `other` narrowed to the run of its segments whose boxes meet `box`, or
+ * `null` when none does. A curve above scans the others once per run of
+ * samples instead of once per sample segment: the mixed budget scene spent
+ * most of its frame scanning far segments of long sampled curves.
+ */
+function narrowedTo(other: Other, box: Box): Other | null {
+  const { points } = other;
+  const meets = (j: number) =>
+    boxesMeet(box, {
+      minX: Math.min(points[j][0], points[j + 1][0]),
+      minY: Math.min(points[j][1], points[j + 1][1]),
+      maxX: Math.max(points[j][0], points[j + 1][0]),
+      maxY: Math.max(points[j][1], points[j + 1][1]),
+    });
+  const segments = points.length - 1;
+  let from = 0;
+  while (from < segments && !meets(from)) from++;
+  if (from === segments) return null;
+  let to = segments;
+  while (!meets(to - 1)) to--;
+  return { ...other, from, to };
 }
 
 /**
@@ -222,22 +256,44 @@ function crossingsAlong(
   startSkip: number,
   endSkip: number
 ): number[] {
-  const [ax, ay] = a0;
+  const ax = a0[0];
+  const ay = a0[1];
   const dax = a1[0] - ax;
   const day = a1[1] - ay;
   const la = Math.hypot(dax, day);
-  const segmentBox = boxOf([a0, a1]);
+  const minX = Math.min(ax, a1[0]);
+  const minY = Math.min(ay, a1[1]);
+  const maxX = Math.max(ax, a1[0]);
+  const maxY = Math.max(ay, a1[1]);
+  const segmentBox: Box = { minX, minY, maxX, maxY };
   const alongs: number[] = [];
 
   for (const other of others) {
     if (!boxesMeet(segmentBox, other.box)) continue;
     const points = other.points;
-    const [fx, fy] = points[0];
-    const [lx, ly] = points[points.length - 1];
-    for (let j = 0; j < points.length - 1; j++) {
-      const [bx, by] = points[j];
-      const dbx = points[j + 1][0] - bx;
-      const dby = points[j + 1][1] - by;
+    const fx = points[0][0];
+    const fy = points[0][1];
+    const lx = points[points.length - 1][0];
+    const ly = points[points.length - 1][1];
+    const to = other.to ?? points.length - 1;
+    for (let j = other.from ?? 0; j < to; j++) {
+      // Indexed reads, not destructuring: this is the innermost loop.
+      const bx = points[j][0];
+      const by = points[j][1];
+      const ex = points[j + 1][0];
+      const ey = points[j + 1][1];
+      // Both ends past one side of this segment's box: no crossing. A sampled
+      // curve below has many short segments, most of them far away.
+      if (
+        (bx < minX && ex < minX) ||
+        (bx > maxX && ex > maxX) ||
+        (by < minY && ey < minY) ||
+        (by > maxY && ey > maxY)
+      ) {
+        continue;
+      }
+      const dbx = ex - bx;
+      const dby = ey - by;
       const denominator = dax * dby - day * dbx;
       if (Math.abs(denominator) <= PARALLEL_SINE * la * Math.hypot(dbx, dby)) {
         continue;
@@ -292,6 +348,36 @@ export interface CrossingHeads {
 const NO_HEADS: CrossingHeads = { front: false, rear: false };
 
 /**
+ * The polylines of `below` whose box meets the one of `points`, or `null`
+ * when none does or when testing them would cost more than
+ * `MAX_SEGMENT_PAIRS`.
+ */
+function othersWithinBudget(
+  points: readonly IVec[],
+  below: readonly (readonly IVec[])[]
+): Other[] | null {
+  const ownBox = boxOf(points);
+  const others = below
+    .filter(other => other.length >= MIN_POLYLINE_POINTS)
+    .map(other => ({ points: other, box: cachedBoxOf(other) }))
+    .filter(other => boxesMeet(ownBox, other.box));
+  if (others.length === 0) return null;
+
+  const pairs =
+    (points.length - 1) *
+    others.reduce((sum, other) => sum + other.points.length - 1, 0);
+  return pairs > MAX_SEGMENT_PAIRS ? null : others;
+}
+
+/**
+ * How far from an end that carries a head a crossing must sit: a hop is
+ * centred on its crossing, so it clears the head when its centre sits one
+ * radius past it.
+ */
+const headSkipOf = (radius: number, strokeWidth: number) =>
+  radius + HEAD_LENGTH_PER_STROKE * strokeWidth;
+
+/**
  * The hops of `path` over every polyline of `below`, or `null` when there is
  * none — the renderer then draws the plain polyline, exactly as a flat
  * connector does.
@@ -314,21 +400,10 @@ export function planCrossings(
   // A stored stroke width is document data: a negative or NaN one gives no
   // radius, and `ctx.arc` throws on a negative one, aborting the frame.
   if (!(radius > 0)) return null;
-  const ownBox = boxOf(points);
-  const others = below
-    .filter(other => other.length >= MIN_POLYLINE_POINTS)
-    .map(other => ({ points: other, box: cachedBoxOf(other) }))
-    .filter(other => boxesMeet(ownBox, other.box));
-  if (others.length === 0) return null;
+  const others = othersWithinBudget(points, below);
+  if (!others) return null;
 
-  const pairs =
-    (points.length - 1) *
-    others.reduce((sum, other) => sum + other.points.length - 1, 0);
-  if (pairs > MAX_SEGMENT_PAIRS) return null;
-
-  // A hop is centred on its crossing, so it clears a head when its centre
-  // sits one radius past it.
-  const headSkip = radius + HEAD_LENGTH_PER_STROKE * strokeWidth;
+  const headSkip = headSkipOf(radius, strokeWidth);
   const last = points.length - 2;
 
   // A merged hop can grow past a corner only if two crossings sit within
@@ -354,6 +429,229 @@ export function planCrossings(
     : null;
 }
 
+/** A cubic bezier: its start, the two control points, its end. */
+export type Cubic = [IVec, IVec, IVec, IVec];
+
+/**
+ * A hop on one cubic of a curve: the curve parameters where it starts and
+ * ends, `0 <= from < to <= 1`.
+ */
+export interface CurveCrossingHop {
+  from: number;
+  to: number;
+}
+
+/**
+ * What the renderer draws instead of the plain curve: the cubics of the path,
+ * one per pair of points as the renderer draws them, and the hops of each,
+ * sorted along it. `hops[i]` belongs to `curves[i]`.
+ */
+export interface CurveCrossingPlan {
+  curves: Cubic[];
+  hops: CurveCrossingHop[][];
+  radius: number;
+}
+
+/** Either plan: the renderer traces it with `traceConnectorCrossingPlan`. */
+export type ConnectorCrossingPlan = CrossingPlan | CurveCrossingPlan;
+
+/**
+ * How far, in model units, a sampled curve may stray from its bezier. It only
+ * places the crossings: the curve is still drawn from its own control points,
+ * and a hop at least twelve units wide hides one unit of offset. Half a unit
+ * cost the mixed budget scene a third more samples, and its frame under a
+ * parallel run.
+ */
+const CURVE_TOLERANCE = 1;
+
+/**
+ * The most segments one cubic is sampled into, whatever its control points
+ * say: they are document data, and a hostile one must not buy a huge
+ * polyline.
+ */
+const MAX_CUBIC_SEGMENTS = 64;
+
+/** How many sample segments of a curve share one search for nearby paths. */
+const SAMPLE_RUN = 8;
+
+/**
+ * The flatness bound of a cubic (Wang's formula): `n` segments keep the
+ * polyline within the tolerance of the curve when
+ * `n >= sqrt(3 * (3 - 1) / 8 * dd / tolerance)`, `dd` the largest second
+ * difference of the control points.
+ */
+const CUBIC_FLATNESS = 0.75;
+
+/** The cubics a curved path is drawn as, one per pair of points. */
+function cubicsOf(path: readonly PointLocation[]): Cubic[] {
+  return path.slice(0, -1).map((start, index) => {
+    const end = path[index + 1];
+    return [[start[0], start[1]], start.absOut, end.absIn, [end[0], end[1]]];
+  });
+}
+
+/** How many segments keep `cubic`'s polyline within `CURVE_TOLERANCE`. */
+function cubicSegmentCount([p0, p1, p2, p3]: Cubic): number {
+  const dd = Math.max(
+    Math.hypot(p0[0] - 2 * p1[0] + p2[0], p0[1] - 2 * p1[1] + p2[1]),
+    Math.hypot(p1[0] - 2 * p2[0] + p3[0], p1[1] - 2 * p2[1] + p3[1])
+  );
+  const count = Math.ceil(Math.sqrt((CUBIC_FLATNESS * dd) / CURVE_TOLERANCE));
+  // A NaN control point (hostile data) gives a NaN count: one segment.
+  return count >= 1 ? Math.min(count, MAX_CUBIC_SEGMENTS) : 1;
+}
+
+/** The point of `cubic` at parameter `t`; exact at `t = 0` and `t = 1`. */
+function cubicPoint([p0, p1, p2, p3]: Cubic, t: number): IVec {
+  const mt = 1 - t;
+  const a = mt * mt * mt;
+  const b = 3 * mt * mt * t;
+  const c = 3 * mt * t * t;
+  const d = t * t * t;
+  return [
+    a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0],
+    a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1],
+  ];
+}
+
+/**
+ * A curve sampled into a polyline: `points[first[i]]` to
+ * `points[first[i + 1]]` is cubic `i`, at evenly spaced parameters; the last
+ * point of a cubic is the first of the next.
+ */
+interface CurveSamples {
+  cubics: Cubic[];
+  points: IVec[];
+  first: number[];
+}
+
+function sampleCurve(path: readonly PointLocation[]): CurveSamples {
+  const cubics = cubicsOf(path);
+  const points: IVec[] = cubics.length > 0 ? [cubics[0][0]] : [];
+  const first: number[] = [0];
+  cubics.forEach(cubic => {
+    const count = cubicSegmentCount(cubic);
+    points.push(
+      ...Array.from({ length: count }, (_, k) =>
+        cubicPoint(cubic, (k + 1) / count)
+      )
+    );
+    first.push(points.length - 1);
+  });
+  return { cubics, points, first };
+}
+
+/**
+ * The samples of a curved path, remembered per array: a connector's
+ * `absolutePath` is replaced, never mutated, so a curve is sampled once per
+ * shape, not once per paint of every connector above it.
+ */
+const curveSamples = new WeakMap<readonly PointLocation[], CurveSamples>();
+
+function cachedCurveSamples(path: readonly PointLocation[]): CurveSamples {
+  let samples = curveSamples.get(path);
+  if (!samples) {
+    samples = sampleCurve(path);
+    curveSamples.set(path, samples);
+  }
+  return samples;
+}
+
+/**
+ * A curved connector's path as the polyline a connector above it hops over,
+ * within `CURVE_TOLERANCE` of the drawn bezier. The same array for the same
+ * path, so its box is cached too.
+ */
+export function curvePolyline(path: readonly PointLocation[]): readonly IVec[] {
+  return cachedCurveSamples(path).points;
+}
+
+/**
+ * The parameter, on a cubic sampled evenly, of the point `distance` along
+ * its polyline; `lengths[k]` is the length up to sample `k`.
+ */
+function parameterAt(lengths: readonly number[], distance: number): number {
+  const segments = lengths.length - 1;
+  // The segment that holds `distance`: the last one when it is past the end.
+  const reached = lengths.findIndex(
+    (sum, index) => index > 0 && sum >= distance
+  );
+  const k = reached > 0 ? reached - 1 : segments - 1;
+  const span = lengths[k + 1] - lengths[k];
+  const fraction = span > 0 ? (distance - lengths[k]) / span : 0;
+  return Math.min(1, Math.max(0, (k + fraction) / segments));
+}
+
+/**
+ * The hops of a curved `path` over every polyline of `below`, or `null` when
+ * there is none — the renderer then draws the plain curve.
+ *
+ * The rules of `planCrossings`, with a cubic in the place of a segment: no
+ * hop within `radius` of either end of a cubic (past the head at an end that
+ * carries one), none at an end of the other path, crossings closer than
+ * `2 * radius` merged. Distances are measured along the sampled curve, and a
+ * sampling vertex is NOT a corner: a crossing on or next to one hops like any
+ * other. A hop is returned as the curve parameters of its two ends.
+ */
+export function planCurveCrossings(
+  path: readonly PointLocation[],
+  below: readonly (readonly IVec[])[],
+  strokeWidth: number,
+  heads: CrossingHeads = NO_HEADS
+): CurveCrossingPlan | null {
+  if (path.length < MIN_POLYLINE_POINTS || below.length === 0) return null;
+  const radius = crossingRadius(strokeWidth);
+  if (!(radius > 0)) return null;
+
+  const { cubics, points, first } = cachedCurveSamples(path);
+  const others = othersWithinBudget(points, below);
+  if (!others) return null;
+
+  const headSkip = headSkipOf(radius, strokeWidth);
+  const last = cubics.length - 1;
+
+  const hops = cubics.map((_, index) => {
+    const startSkip = index === 0 && heads.front ? headSkip : radius;
+    const endSkip = index === last && heads.rear ? headSkip : radius;
+    const samples = points.slice(first[index], first[index + 1] + 1);
+    const lengths = [0];
+    const alongs: number[] = [];
+    let nearby: readonly Other[] = others;
+    samples.slice(0, -1).forEach((start, k) => {
+      // The others near a run of samples, narrowed to their segments near it,
+      // found once per run rather than once per short sample segment.
+      if (k % SAMPLE_RUN === 0) {
+        const runBox = boxOf(samples.slice(k, k + SAMPLE_RUN + 1));
+        nearby = others.flatMap(other => {
+          if (!boxesMeet(runBox, other.box)) return [];
+          return narrowedTo(other, runBox) ?? [];
+        });
+      }
+      const end = samples[k + 1];
+      const offset = lengths[k];
+      // No skip inside the cubic: its sampling vertices are not corners.
+      crossingsAlong(start, end, nearby, radius, 0, 0).forEach(along =>
+        alongs.push(offset + along)
+      );
+      lengths.push(offset + length(sub(end, start)));
+    });
+    const total = lengths[lengths.length - 1];
+    // A crossing exactly on a sampling vertex is found on both of its
+    // segments, and merges into one hop.
+    return mergeIntoHops(
+      alongs.filter(along => along >= startSkip && along <= total - endSkip),
+      radius
+    ).map(hop => ({
+      from: parameterAt(lengths, hop.start),
+      to: parameterAt(lengths, hop.end),
+    }));
+  });
+
+  return hops.some(cubic => cubic.length > 0)
+    ? { curves: cubics, hops, radius }
+    : null;
+}
+
 /** The point `distance` along `from → to`, pushed `lift` along `normal`. */
 function pointAlong(
   from: IVec,
@@ -371,17 +669,77 @@ function pointAlong(
 /** The subset of a 2D context the planned path is traced into. */
 export type CrossingPathSink = Pick<
   CanvasRenderingContext2D,
-  'moveTo' | 'lineTo' | 'arc'
+  'moveTo' | 'lineTo' | 'arc' | 'bezierCurveTo'
 >;
 
+/** The directions a hop on one straight line is drawn with. */
+interface HopFrame {
+  unit: IVec;
+  normal: IVec;
+  /** Whether the arcs run counter-clockwise, so the bump rises. */
+  flip: boolean;
+  backward: number;
+  up: number;
+  forward: number;
+}
+
 /**
- * Traces `plan` into `sink`: straight between hops, and over each hop either
- * a bump — a quarter circle up, a straight top when merged hops made it wider
- * than `2 * radius`, a quarter circle down — or a gap, a `moveTo` across it.
- *
- * The bump always rises toward the top of the screen (toward the left on a
- * vertical segment), whatever direction the connector runs in, so a column of
- * parallel connectors hops the same way.
+ * The frame of a hop on `start → end`: its normal points toward the top of
+ * the screen (toward the left on a vertical line), whatever direction the
+ * line runs in, so a column of parallel connectors hops the same way.
+ */
+function hopFrame(start: IVec, end: IVec): HopFrame {
+  const delta = sub(end, start);
+  const lineLength = length(delta);
+  const unit: IVec = [delta[0] / lineLength, delta[1] / lineLength];
+  // The clockwise normal in screen space (y down); flipped when it points
+  // down, or right on a vertical segment.
+  const clockwise: IVec = [unit[1], -unit[0]];
+  const flip =
+    clockwise[1] > 0 ||
+    (Math.abs(clockwise[1]) < COLLINEAR_SINE && clockwise[0] > 0);
+  const normal: IVec = flip ? [-clockwise[0], -clockwise[1]] : clockwise;
+  return {
+    unit,
+    normal,
+    flip,
+    backward: Math.atan2(-unit[1], -unit[0]),
+    up: Math.atan2(normal[1], normal[0]),
+    forward: Math.atan2(unit[1], unit[0]),
+  };
+}
+
+/**
+ * One hop, the pen already at its start (`hopStart` along the line from
+ * `origin`): a bump — a quarter circle up, a straight top when merged hops
+ * made it wider than `2 * radius`, a quarter circle down — or a gap, a
+ * `moveTo` across it.
+ */
+function traceHop(
+  sink: CrossingPathSink,
+  origin: IVec,
+  frame: HopFrame,
+  hop: CrossingHop,
+  radius: number,
+  mode: 'bump' | 'gap'
+): void {
+  const { unit, normal, flip, backward, up, forward } = frame;
+  if (mode === 'gap') {
+    const after = pointAlong(origin, unit, hop.end);
+    sink.moveTo(after[0], after[1]);
+    return;
+  }
+  const rise = pointAlong(origin, unit, hop.start + radius);
+  sink.arc(rise[0], rise[1], radius, backward, up, flip);
+  const fall = pointAlong(origin, unit, hop.end - radius);
+  const top = pointAlong(origin, unit, hop.end - radius, normal, radius);
+  sink.lineTo(top[0], top[1]);
+  sink.arc(fall[0], fall[1], radius, up, forward, flip);
+}
+
+/**
+ * Traces `plan` into `sink`: straight between hops, a bump or a gap over each
+ * one (`traceHop`).
  */
 export function traceCrossingPlan(
   sink: CrossingPathSink,
@@ -393,36 +751,99 @@ export function traceCrossingPlan(
 
   points.slice(0, -1).forEach((start, index) => {
     const end = points[index + 1];
-    const delta = sub(end, start);
-    const segmentLength = length(delta);
-    const unit: IVec = [delta[0] / segmentLength, delta[1] / segmentLength];
-    // The clockwise normal in screen space (y down); flipped when it points
-    // down, or right on a vertical segment.
-    const clockwise: IVec = [unit[1], -unit[0]];
-    const flip =
-      clockwise[1] > 0 ||
-      (Math.abs(clockwise[1]) < COLLINEAR_SINE && clockwise[0] > 0);
-    const normal: IVec = flip ? [-clockwise[0], -clockwise[1]] : clockwise;
-    const backward = Math.atan2(-unit[1], -unit[0]);
-    const up = Math.atan2(normal[1], normal[0]);
-    const forward = Math.atan2(unit[1], unit[0]);
+    const frame = hopFrame(start, end);
 
     hops[index].forEach(hop => {
-      const before = pointAlong(start, unit, hop.start);
+      const before = pointAlong(start, frame.unit, hop.start);
       sink.lineTo(before[0], before[1]);
-      if (mode === 'gap') {
-        const after = pointAlong(start, unit, hop.end);
-        sink.moveTo(after[0], after[1]);
-        return;
-      }
-      const rise = pointAlong(start, unit, hop.start + radius);
-      sink.arc(rise[0], rise[1], radius, backward, up, flip);
-      const fall = pointAlong(start, unit, hop.end - radius);
-      const top = pointAlong(start, unit, hop.end - radius, normal, radius);
-      sink.lineTo(top[0], top[1]);
-      sink.arc(fall[0], fall[1], radius, up, forward, flip);
+      traceHop(sink, start, frame, hop, radius, mode);
     });
 
     sink.lineTo(end[0], end[1]);
   });
+}
+
+const lerp = (a: IVec, b: IVec, t: number): IVec => [
+  a[0] * (1 - t) + b[0] * t,
+  a[1] * (1 - t) + b[1] * t,
+];
+
+/** De Casteljau: `cubic` cut at `t` into the curve before and after. */
+function splitCubic(cubic: Cubic, t: number): [Cubic, Cubic] {
+  const [p0, p1, p2, p3] = cubic;
+  const a = lerp(p0, p1, t);
+  const b = lerp(p1, p2, t);
+  const c = lerp(p2, p3, t);
+  const d = lerp(a, b, t);
+  const e = lerp(b, c, t);
+  const f = lerp(d, e, t);
+  return [
+    [p0, a, d, f],
+    [f, e, c, p3],
+  ];
+}
+
+/** The part of `cubic` between parameters `from` and `to`; `[0, 1]` is itself. */
+function sliceCubic(cubic: Cubic, from: number, to: number): Cubic {
+  const tail = from > 0 ? splitCubic(cubic, from)[1] : cubic;
+  if (to >= 1) return tail;
+  const rest = 1 - from;
+  return splitCubic(tail, rest > 0 ? (to - from) / rest : 0)[0];
+}
+
+/**
+ * Traces a curve `plan` into `sink`: the bezier between hops, cut at the hop
+ * parameters so the curve keeps its exact shape, and over each hop the bump
+ * or gap of a straight line, on the chord between the hop's two ends. A chord
+ * is a little shorter than its arc, so the bump's radius shrinks to fit it.
+ * A cubic with no hop is drawn with its own control points, as the plain
+ * curve is.
+ */
+export function traceCurveCrossingPlan(
+  sink: CrossingPathSink,
+  plan: CurveCrossingPlan,
+  mode: 'bump' | 'gap'
+): void {
+  const { curves, hops, radius } = plan;
+  sink.moveTo(curves[0][0][0], curves[0][0][1]);
+
+  const curveTo = ([, c1, c2, end]: Cubic) =>
+    sink.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], end[0], end[1]);
+
+  curves.forEach((cubic, index) => {
+    let from = 0;
+    hops[index].forEach(hop => {
+      const before = sliceCubic(cubic, from, hop.from);
+      curveTo(before);
+      const start = before[3];
+      const end = cubicPoint(cubic, hop.to);
+      const chord = length(sub(end, start));
+      // Two hop ends on one point (a degenerate cubic): nothing to hop.
+      if (chord > 0) {
+        traceHop(
+          sink,
+          start,
+          hopFrame(start, end),
+          { start: 0, end: chord },
+          Math.min(radius, chord / 2),
+          mode
+        );
+      }
+      from = hop.to;
+    });
+    curveTo(sliceCubic(cubic, from, 1));
+  });
+}
+
+/** Traces either plan into `sink`, as the canvas renderer draws it. */
+export function traceConnectorCrossingPlan(
+  sink: CrossingPathSink,
+  plan: ConnectorCrossingPlan,
+  mode: 'bump' | 'gap'
+): void {
+  if ('curves' in plan) {
+    traceCurveCrossingPlan(sink, plan, mode);
+  } else {
+    traceCrossingPlan(sink, plan, mode);
+  }
 }

@@ -34,10 +34,14 @@ describe('connector crossings', () => {
     return cleanup;
   });
 
-  /** A free-ended straight connector, no heads: only the line is drawn. */
-  const addLine = (from: [number, number], to: [number, number]) => {
+  /** A free-ended connector, straight by default, no heads: only the line is drawn. */
+  const addLine = (
+    from: [number, number],
+    to: [number, number],
+    mode: ConnectorMode = ConnectorMode.Straight
+  ) => {
     const id = edgeless.service.crud.addElement('connector', {
-      mode: ConnectorMode.Straight,
+      mode,
       source: { position: from },
       target: { position: to },
       frontEndpointStyle: PointStyle.None,
@@ -164,6 +168,32 @@ describe('connector crossings', () => {
     expect(
       exportedPaths(above.id).some(d => (d.match(/M/g) ?? []).length >= 2)
     ).toBe(true);
+  });
+
+  /*
+   * The PO's recette: every connector of a board set to Bump, and no bump,
+   * because every crossing involved a curve. A free curve gets handles along
+   * its longer axis, so each curve below is an S, symmetric about (300, 300),
+   * crossing the straight line there once, far from every end.
+   */
+  test('a curve hops over a straight line, and a straight line over a curve', async () => {
+    const below = addLine([300, 100], [300, 500]);
+    const curveAbove = addLine([100, 200], [500, 400], ConnectorMode.Curve);
+    curveAbove.crossing = 'bump';
+    await wait();
+    expect(hasArc(curveAbove.id)).toBe(true);
+
+    below.crossing = 'bump';
+    await wait();
+    // The line below has nothing to jump over, whatever its own mode.
+    expect(hasArc(below.id)).toBe(false);
+
+    const curveBelow = addLine([200, 600], [400, 1000], ConnectorMode.Curve);
+    const lineAbove = addLine([100, 800], [500, 800]);
+    lineAbove.crossing = 'bump';
+    await wait();
+    expect(hasArc(lineAbove.id)).toBe(true);
+    expect(hasArc(curveBelow.id)).toBe(false);
   });
 
   test('the next connector is flat: a crossing is not a remembered style', async () => {

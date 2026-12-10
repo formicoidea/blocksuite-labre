@@ -7,19 +7,28 @@
  * a hop straddling a corner, a hop on an arrow head, two half-circles
  * overlapping, a hop where two lines run along each other, a hop where a
  * connector merely ENDS on this one. Pure functions, so every rule is pinned
- * here on plain polylines; which connectors count as "below" is
+ * here on plain polylines and curves; which connectors count as "below" is
  * `crossings-below.unit.spec.ts`.
+ *
+ * The curve cases exist because the PO's recette set every connector of a
+ * board to Bump and saw no bump: every crossing there involved a curve, which
+ * the first version left out. A curve is sampled to find its crossings, and a
+ * sampling vertex must never act as a corner and swallow a hop.
  */
-import type { IVec } from '@labre/global/gfx';
+import { type IVec, PointLocation } from '@labre/global/gfx';
 import { describe, expect, test } from 'vitest';
 
 import {
   type CrossingPathSink,
   crossingRadius,
+  curvePolyline,
   MAX_SEGMENT_PAIRS,
   planCrossings,
+  planCurveCrossings,
   simplifyPolyline,
+  traceConnectorCrossingPlan,
   traceCrossingPlan,
+  traceCurveCrossingPlan,
 } from '../element-renderer/crossings.js';
 
 const STROKE = 2;
@@ -40,7 +49,7 @@ const verticalAt = (x: number): IVec[] => [
   [x, 200],
 ];
 
-const hopCount = (plan: ReturnType<typeof planCrossings>) =>
+const hopCount = (plan: { hops: unknown[][] } | null) =>
   plan?.hops.reduce((sum, segment) => sum + segment.length, 0) ?? 0;
 
 describe('crossingRadius', () => {
@@ -296,6 +305,8 @@ function recordingSink() {
     lineTo: (x, y) => calls.push(['lineTo', x, y]),
     arc: (x, y, radius, start, end, ccw) =>
       calls.push(['arc', x, y, radius, start, end, ccw ? 1 : 0]),
+    bezierCurveTo: (c1x, c1y, c2x, c2y, x, y) =>
+      calls.push(['bezierCurveTo', c1x, c1y, c2x, c2y, x, y]),
   };
   const named = (name: string) => calls.filter(call => call[0] === name);
   return { calls, sink, named };
@@ -350,5 +361,194 @@ describe('traceCrossingPlan', () => {
       ['moveTo', 100 + R, 100],
       ['moveTo', 300 + R, 100],
     ]);
+  });
+});
+
+/** A curve point with its handles, relative, as the connector manager sets them. */
+const curvePoint = (point: IVec, into: IVec = [0, 0], out: IVec = [0, 0]) =>
+  new PointLocation(point, [0, 0], into, out);
+
+/** A symmetric arch from (-200, 100) to (200, 100), its top at (0, -50): one cubic. */
+const ARCH = [
+  curvePoint([-200, 100], [0, 0], [0, -200]),
+  curvePoint([200, 100], [0, -200]),
+];
+
+/** A vertical line through `x`, from y = -150 to y = 50: it crosses the arch once. */
+const archCrosserAt = (x: number): IVec[] => [
+  [x, -150],
+  [x, 50],
+];
+
+const distance = (a: IVec, b: IVec) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+describe('curvePolyline', () => {
+  test('stays within the tolerance of the bezier, and ends on its ends', () => {
+    const polyline = curvePolyline(ARCH);
+
+    expect(polyline[0]).toEqual([-200, 100]);
+    expect(polyline.at(-1)).toEqual([200, 100]);
+    expect(polyline.length).toBeGreaterThan(2);
+    // The chord under the curve's top (0, -50) sags at most one unit.
+    const top = polyline.findIndex(([x]) => x >= 0);
+    const [[x0, y0], [x1, y1]] = [polyline[top - 1], polyline[top]];
+    const chordY = y0 + ((y1 - y0) * (0 - x0)) / (x1 - x0);
+    expect(Math.abs(chordY - -50)).toBeLessThanOrEqual(1);
+  });
+
+  test('the same array for the same path: a curve is sampled once per shape', () => {
+    expect(curvePolyline(ARCH)).toBe(curvePolyline(ARCH));
+  });
+
+  test('hostile handles buy a bounded polyline; NaN ones a single segment', () => {
+    const huge = [
+      curvePoint([0, 0], [0, 0], [1e12, -1e12]),
+      curvePoint([10, 0], [-1e12, 1e12]),
+    ];
+    expect(curvePolyline(huge).length).toBeLessThanOrEqual(65);
+
+    const broken = [
+      curvePoint([0, 0], [0, 0], [NaN, NaN]),
+      curvePoint([10, 0]),
+    ];
+    expect(curvePolyline(broken)).toHaveLength(2);
+  });
+});
+
+describe('planCurveCrossings', () => {
+  test('a crossing ON a sampling vertex hops: sampling vertices are not corners', () => {
+    // A sampling vertex near the top, where the vertical crosser reaches.
+    const polyline = curvePolyline(ARCH);
+    const vertex = polyline[Math.floor(polyline.length / 2)];
+
+    const plan = planCurveCrossings(ARCH, [archCrosserAt(vertex[0])], STROKE);
+
+    expect(hopCount(plan)).toBe(1);
+    const [hop] = plan!.hops[0];
+    expect(hop.from).toBeLessThan(hop.to);
+  });
+
+  test('a crossing at the middle of a symmetric arch straddles t = 0.5', () => {
+    const [hop] = planCurveCrossings(ARCH, [archCrosserAt(0)], STROKE)!.hops[0];
+    expect(hop.from).toBeCloseTo(1 - hop.to, 6);
+    expect(hop.from).toBeLessThan(0.5);
+  });
+
+  test('crossings anywhere along the curve each hop once', () => {
+    const plan = planCurveCrossings(
+      ARCH,
+      [archCrosserAt(-100), archCrosserAt(0), archCrosserAt(100)],
+      STROKE
+    );
+
+    expect(hopCount(plan)).toBe(3);
+    const froms = plan!.hops[0].map(hop => hop.from);
+    expect(froms).toEqual([...froms].sort((a, b) => a - b));
+  });
+
+  test('the hop ends sit one radius along the curve from the crossing', () => {
+    const plan = planCurveCrossings(ARCH, [archCrosserAt(0)], STROKE)!;
+    const { sink, named } = recordingSink();
+    traceCurveCrossingPlan(sink, plan, 'gap');
+
+    // The first piece ends where the hop starts; the gap jumps to its end.
+    const [, , , , , x, y] = named('bezierCurveTo')[0];
+    const [, ax, ay] = named('moveTo')[1];
+    // On the flat top of the arch the arc is almost its chord: within the
+    // sampling tolerance of one radius.
+    expect(Math.abs(distance([x, y], [0, -50]) - R)).toBeLessThan(1);
+    expect(Math.abs(distance([ax, ay], [0, -50]) - R)).toBeLessThan(1);
+  });
+
+  test('no hop within the radius of an end, nor over a head', () => {
+    // The arch leaves (-200, 100) straight up: a horizontal line at y = 96
+    // crosses it about 4 units along, within one radius of the start.
+    const nearStart: IVec[] = [
+      [-260, 96],
+      [-140, 96],
+    ];
+    expect(planCurveCrossings(ARCH, [nearStart], STROKE)).toBeNull();
+
+    // About 12 units along: past the radius, but not past a head (radius +
+    // 7.5 stroke widths = 21).
+    const fartherIn: IVec[] = [
+      [-260, 88],
+      [-140, 88],
+    ];
+    expect(hopCount(planCurveCrossings(ARCH, [fartherIn], STROKE))).toBe(1);
+    expect(
+      planCurveCrossings(ARCH, [fartherIn], STROKE, {
+        front: true,
+        rear: false,
+      })
+    ).toBeNull();
+  });
+
+  test('no hop where the other connector ends on the curve: a junction', () => {
+    // Ends 5 units past the arch's top: it crosses, within one radius of its end.
+    const endingOnIt: IVec[] = [
+      [0, -150],
+      [0, -45],
+    ];
+    expect(planCurveCrossings(ARCH, [endingOnIt], STROKE)).toBeNull();
+  });
+
+  test('nothing below, a bad stroke width, or no crossing: no plan', () => {
+    expect(planCurveCrossings(ARCH, [], STROKE)).toBeNull();
+    expect(planCurveCrossings(ARCH, [archCrosserAt(0)], NaN)).toBeNull();
+    expect(planCurveCrossings(ARCH, [verticalAt(1000)], STROKE)).toBeNull();
+  });
+});
+
+describe('traceCurveCrossingPlan', () => {
+  test('bump: the bezier around the hop, two quarter circles over it, ending on the end', () => {
+    const plan = planCurveCrossings(ARCH, [archCrosserAt(0)], STROKE)!;
+    const { sink, named, calls } = recordingSink();
+    traceCurveCrossingPlan(sink, plan, 'bump');
+
+    expect(named('arc')).toHaveLength(2);
+    expect(named('bezierCurveTo')).toHaveLength(2);
+    expect(named('moveTo')).toEqual([['moveTo', -200, 100]]);
+    expect(calls.at(-1)?.slice(-2)).toEqual([200, 100]);
+    // The bump rises above the arch's flat top (y down).
+    expect(named('lineTo').some(call => call[2] < -50 - R + 1)).toBe(true);
+  });
+
+  test('a cubic with no hop is drawn with its own control points, as the plain curve is', () => {
+    // Two cubics: the arch, then a tail to the right that nothing crosses.
+    const path = [
+      curvePoint([-200, 100], [0, 0], [0, -200]),
+      curvePoint([200, 100], [0, -200], [50, 0]),
+      curvePoint([400, 100], [-50, 0]),
+    ];
+    const plan = planCurveCrossings(path, [archCrosserAt(0)], STROKE)!;
+    expect(plan.hops.map(hops => hops.length)).toEqual([1, 0]);
+
+    const { sink, named } = recordingSink();
+    traceCurveCrossingPlan(sink, plan, 'bump');
+
+    expect(named('bezierCurveTo').at(-1)).toEqual([
+      'bezierCurveTo',
+      250,
+      100,
+      350,
+      100,
+      400,
+      100,
+    ]);
+  });
+
+  test('either plan traces through one entry point', () => {
+    const curve = planCurveCrossings(ARCH, [archCrosserAt(0)], STROKE)!;
+    const line = planCrossings(HORIZONTAL, [verticalAt(200)], STROKE)!;
+
+    const curved = recordingSink();
+    traceConnectorCrossingPlan(curved.sink, curve, 'bump');
+    expect(curved.named('bezierCurveTo').length).toBeGreaterThan(0);
+
+    const straight = recordingSink();
+    traceConnectorCrossingPlan(straight.sink, line, 'bump');
+    expect(straight.named('bezierCurveTo')).toHaveLength(0);
+    expect(straight.named('arc')).toHaveLength(2);
   });
 });

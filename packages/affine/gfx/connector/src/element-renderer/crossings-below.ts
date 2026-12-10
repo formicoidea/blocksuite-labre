@@ -14,7 +14,13 @@ import {
   type LayerManager,
 } from '@labre/std/gfx';
 
-import { type CrossingPlan, planCrossings } from './crossings.js';
+import {
+  type ConnectorCrossingPlan,
+  type Cubic,
+  curvePolyline,
+  planCrossings,
+  planCurveCrossings,
+} from './crossings.js';
 
 /**
  * Who a `bump` / `gap` connector hops over, read from the canvas the renderer
@@ -39,13 +45,8 @@ export function crossingModeOf(
 }
 
 /**
- * Whether a connector of this shape can hop in v1: a polyline the planner can
- * cut.
- *
- * ponytail: a curved connector never hops, and is ignored as "below" — its
- * bezier is not a polyline. Upgrade: sample the bezier
- * (`getBezierParameters`) into a polyline for "below", and trace the hop on
- * the sampled curve for "above".
+ * Whether a connector of this kind can hop: straight, elbowed and curved ones
+ * all do (a curve's hops are cut into its bezier, ADR 0060).
  *
  * ponytail: a hand-drawn (`rough`) connector does not hop either — rough.js
  * draws its own jittered polyline, which takes no arc. Upgrade: split the
@@ -53,7 +54,17 @@ export function crossingModeOf(
  * bump.
  */
 function canHop(model: ConnectorElementModel): boolean {
-  return model.mode !== ConnectorMode.Curve && !model.rough;
+  return !model.rough;
+}
+
+/**
+ * A connector's path as the polyline a connector above it hops over: a curve
+ * is sampled within one model unit of its bezier (`curvePolyline`).
+ */
+function polylineOf(connector: ConnectorElementModel): readonly IVec[] {
+  return connector.mode === ConnectorMode.Curve
+    ? curvePolyline(connector.absolutePath)
+    : connector.absolutePath;
 }
 
 /** A path needs two points to have a segment to hop on. */
@@ -98,12 +109,13 @@ export function paintRanks(
 
 /**
  * The hops `model` draws on this canvas, in its own frame (the one `path` is
- * in), or `null` to draw the plain polyline.
+ * in), or `null` to draw the plain path. A curved connector gets a curve plan
+ * (`planCurveCrossings`), any other a polyline plan.
  */
 export function crossingPlanOf(
   model: ConnectorElementModel | LocalConnectorElementModel,
   renderer: CanvasRenderer
-): CrossingPlan | null {
+): ConnectorCrossingPlan | null {
   if (crossingModeOf(model) === null) return null;
   const connector = model as ConnectorElementModel;
   if (!canHop(connector) || connector.path.length < MIN_PATH_POINTS) {
@@ -125,26 +137,40 @@ export function crossingPlanOf(
     .filter(
       other =>
         (ranks.get(other) ?? Infinity) < own &&
-        other.mode !== ConnectorMode.Curve &&
         isPainted(other, localVisibility)
     )
-    .map(other => other.absolutePath);
+    .map(polylineOf);
 
   // Planned on the canvas, where every path already is; a hop is a distance
-  // along a segment, so only the points move to the connector's own frame.
+  // along a segment or a parameter on a cubic, so only the points move to the
+  // connector's own frame.
+  const heads = {
+    front: connector.frontEndpointStyle !== PointStyle.None,
+    rear: connector.rearEndpointStyle !== PointStyle.None,
+  };
+  const [x, y] = connector.deserializedXYWH;
+  const toOwnFrame = ([px, py]: IVec): IVec => [px - x, py - y];
+
+  if (connector.mode === ConnectorMode.Curve) {
+    const plan = planCurveCrossings(
+      connector.absolutePath,
+      below,
+      connector.strokeWidth,
+      heads
+    );
+    if (!plan) return null;
+    return {
+      ...plan,
+      curves: plan.curves.map(cubic => cubic.map(toOwnFrame) as Cubic),
+    };
+  }
+
   const plan = planCrossings(
     connector.absolutePath,
     below,
     connector.strokeWidth,
-    {
-      front: connector.frontEndpointStyle !== PointStyle.None,
-      rear: connector.rearEndpointStyle !== PointStyle.None,
-    }
+    heads
   );
   if (!plan) return null;
-  const [x, y] = connector.deserializedXYWH;
-  return {
-    ...plan,
-    points: plan.points.map<IVec>(([px, py]) => [px - x, py - y]),
-  };
+  return { ...plan, points: plan.points.map(toOwnFrame) };
 }

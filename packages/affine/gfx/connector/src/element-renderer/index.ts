@@ -33,7 +33,10 @@ import type * as Y from 'yjs';
 
 import { isConnectorWithEndLabel } from '../connector-manager.js';
 import { paintedCentreLabelXYWH } from '../text/label-box.js';
-import { type CrossingPlan, traceCrossingPlan } from './crossings.js';
+import {
+  type ConnectorCrossingPlan,
+  traceConnectorCrossingPlan,
+} from './crossings.js';
 import { crossingModeOf, crossingPlanOf } from './crossings-below.js';
 import {
   DEFAULT_ARROW_SIZE,
@@ -202,7 +205,7 @@ function renderPoints(
   dash: boolean,
   curve: boolean,
   stroke: string,
-  crossings: CrossingPlan | null
+  crossings: ConnectorCrossingPlan | null
 ) {
   const { seed, strokeWidth, roughness, rough } = model;
   const crossingMode = crossingModeOf(model);
@@ -232,7 +235,12 @@ function renderPoints(
     ctx.lineCap = 'round';
     dash && ctx.setLineDash([12, 12]);
     ctx.beginPath();
-    if (curve) {
+    if (crossings && crossingMode) {
+      // Line jumps over the connectors painted below, on a polyline or a
+      // curve (ADR 0060). The PNG and SVG exports replay this renderer, so
+      // they draw the same hops.
+      traceConnectorCrossingPlan(ctx, crossings, crossingMode);
+    } else if (curve) {
       points.forEach((point, index) => {
         if (index === 0) {
           ctx.moveTo(point[0], point[1]);
@@ -248,10 +256,6 @@ function renderPoints(
           );
         }
       });
-    } else if (crossings && crossingMode) {
-      // Line jumps over the connectors painted below (ADR 0060). The PNG and
-      // SVG exports replay this renderer, so they draw the same hops.
-      traceCrossingPlan(ctx, crossings, crossingMode);
     } else {
       points.forEach((point, index) => {
         if (index === 0) {
