@@ -10,6 +10,7 @@ import { BlockSelection, isGfxBlockComponent } from '@labre/std';
 import { html, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '@labre/global/lit';
 
@@ -143,9 +144,16 @@ export class EmbedGithubBlockComponent extends EmbedBlockComponent<
     const statusText = loading ? '' : status;
     const titleText = loading ? 'Loading...' : title;
     const descriptionText = loading ? '' : description;
+    // `buildUrl` reads the proxy URL signal: a `setImageProxyURL` made after
+    // this card was drawn re-renders it (#844).
+    const bannerSrc = image ? imageProxyService.buildUrl(image) : '';
     const bannerImage =
-      !loading && image
-        ? html`<img src=${imageProxyService.buildUrl(image)} alt="banner" />`
+      !loading && bannerSrc
+        ? html`<img
+            src=${bannerSrc}
+            alt="banner"
+            crossorigin=${ifDefined(imageProxyService.crossOriginOf(bannerSrc))}
+          />`
         : EmbedCardBannerIcon;
 
     let dateText = '';

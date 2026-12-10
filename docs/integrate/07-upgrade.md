@@ -55,6 +55,18 @@ Typical changes a host sees, from the Labre app's history:
 Six weeks of library in one hop produced three compile breaks and one silent
 behaviour change. Upgrade at every minor.
 
+## 4.x → 5.0 (proxied images load with `crossorigin`)
+
+No compile break, and stored documents are untouched. The major is for one
+silent behaviour change on hosts that set their own image proxy (#844, port of
+toeverything/AFFiNE#16009). What a host sees:
+
+| Kind                | Change                                                                                                                                                                                                               | What to do                                                                                                                                                 |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| a behaviour changes | a link-card image whose source goes through `ImageProxyService` (bookmark favicon and banner, GitHub / Loom / YouTube banners, YouTube creator, citation and footnote favicons) loads with `crossorigin="anonymous"` | your proxy answers with `Access-Control-Allow-Origin` for the app's origin, or those images no longer display. With `setImageProxyURL('')` nothing changes |
+| a behaviour changes | `setImageProxyURL` called after the editor mounted re-renders the cards already drawn                                                                                                                                | nothing                                                                                                                                                    |
+| an API is added     | `ImageProxyService.crossOriginOf(src)`: `'anonymous'` for a source served by the proxy, `undefined` otherwise                                                                                                        | nothing                                                                                                                                                    |
+
 ## 4.0 → the next release (a disposed store lets go)
 
 No compile break for a host that uses the library's workspace classes (the

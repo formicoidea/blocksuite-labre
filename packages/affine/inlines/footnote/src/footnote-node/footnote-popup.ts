@@ -18,6 +18,7 @@ import { computed, signal } from '@preact/signals-core';
 import { baseTheme } from '@toeverything/theme';
 import { css, html, LitElement, nothing, unsafeCSS } from 'lit';
 import { property } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 
 import type { FootNotePopupClickHandler } from './footnote-config';
 
@@ -89,6 +90,9 @@ export class FootNotePopup extends SignalWatcher(WithDisposable(LitElement)) {
         ? html`<img
             src=${imageSrc}
             alt="${translateKey(this.std, ...FAVICON_ALT)}"
+            crossorigin=${ifDefined(
+              this.imageProxyService.crossOriginOf(imageSrc)
+            )}
           />`
         : WebIcon16;
     }

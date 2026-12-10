@@ -1,3 +1,4 @@
+import { ImageProxyService } from '@labre/affine-shared/adapters';
 import { translateKey } from '@labre/affine-shared/services';
 import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import { SignalWatcher, WithDisposable } from '@labre/global/lit';
@@ -15,6 +16,7 @@ import {
 } from 'lit';
 import { property } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 
 import { FAVICON_ALT } from '../translations.js';
 
@@ -121,7 +123,16 @@ export class CitationCard extends SignalWatcher(WithDisposable(LitElement)) {
       const alt = this.std
         ? translateKey(this.std, ...FAVICON_ALT)
         : FAVICON_ALT[1];
-      return html`<img src="${icon}" alt="${alt}" />`;
+      // A string icon may come through the image proxy (a bookmark's favicon):
+      // only then is it loaded with `crossorigin` (#844).
+      const crossOrigin = this.std
+        ?.getOptional(ImageProxyService)
+        ?.crossOriginOf(icon);
+      return html`<img
+        src="${icon}"
+        alt="${alt}"
+        crossorigin=${ifDefined(crossOrigin)}
+      />`;
     }
     return icon;
   };
