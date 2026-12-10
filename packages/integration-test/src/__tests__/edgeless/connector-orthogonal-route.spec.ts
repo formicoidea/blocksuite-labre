@@ -341,4 +341,51 @@ describe('moving a segment of an elbowed connector', () => {
 
     edgeless.gfx.selection.clear();
   });
+
+  /**
+   * Round-3 review: a double-click leaves ONE stored bend, which the
+   * along-side projection skipped — the source then moved toward that leg
+   * was crossed again.
+   */
+  test('a double-clicked route followed by a source moved toward it is never crossed', async () => {
+    const { service } = edgeless;
+    const { sourceId, connectorId, connector } = await board();
+
+    // The first segment slid up (what the drag stores), then shortened.
+    service.crud.updateElement(connectorId, {
+      orthogonalRoute: [
+        [100, -10],
+        [250, -10],
+        [250, 350],
+      ],
+    });
+    await wait(50);
+    const down = segmentWhere(
+      connector,
+      (a, b) => Math.abs(a[0] - 250) < 0.5 && Math.abs(b[0] - 250) < 0.5
+    );
+    aimAt(down.midpoint);
+    await select(connectorId);
+    const handle = deepQueryAll(document, '.segment-handle').find(
+      el => el.dataset.segment === String(down.index)
+    );
+    expect(handle, 'the vertical segment has a handle').toBeTruthy();
+    await userEvent.dblClick(page.elementLocator(handle!));
+    await edgeless.updateComplete;
+    await wait(100);
+    expect(connector.orthogonalRoute).toEqual([[100, 350]]);
+    edgeless.gfx.selection.clear();
+
+    for (const dx of [15, 40]) {
+      service.crud.updateElement(sourceId, { xywh: `[${dx},0,100,100]` });
+      await wait(50);
+      const path = connector.absolutePath;
+      const inside = path.filter(
+        ([x, y]) => x > dx + 0.5 && x < dx + 99.5 && y > 0.5 && y < 99.5
+      );
+      expect(inside, JSON.stringify(path)).toEqual([]);
+      expect(path[1][0]).toBeCloseTo(100 + dx, 0);
+    }
+    expect(connector.orthogonalRoute).toEqual([[100, 350]]);
+  });
 });

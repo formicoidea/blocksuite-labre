@@ -860,6 +860,48 @@ describe('an end segment slid as a whole (the along-side leg)', () => {
     expect(path).toEqual([START, [200, 50], [200, 350], [270, 350]]);
   });
 
+  /**
+   * Round-3 review: a double-click leaves ONE stored bend; the projection
+   * skipped it and a shape moved toward its leg was crossed again. A lone
+   * bend has the other end's stub for neighbour.
+   */
+  test.each([15, 40])(
+    'a lone bend (after a double-click) follows a source moved %i toward it',
+    dx => {
+      const side = 100 + dx;
+      const path = routeThroughBends({
+        start: [side, 20],
+        startStub: [side + 20, 20],
+        bends: [[100, 80]],
+        endStub: [380, 80],
+        end: [400, 80],
+        startBound: { x: dx, y: 0, w: 100, h: 100 },
+        endBound: { x: 400, y: 30, w: 100, h: 100 },
+      });
+      expect(path).toEqual([
+        [side, 20],
+        [side, 80],
+        [400, 80],
+      ]);
+    }
+  );
+
+  test('the same at the target: a lone bend follows a target moved toward it', () => {
+    const path = routeThroughBends({
+      start: [0, 80],
+      startStub: [20, 80],
+      bends: [[300, 80]],
+      endStub: [265, 20],
+      end: [285, 20],
+      endBound: { x: 285, y: 0, w: 100, h: 100 },
+    });
+    expect(path).toEqual([
+      [0, 80],
+      [285, 80],
+      [285, 20],
+    ]);
+  });
+
   test('a shape moved past the bend (beyond its far side): the stub, not the side', () => {
     const bends: IVec[] = [
       [100, -40],

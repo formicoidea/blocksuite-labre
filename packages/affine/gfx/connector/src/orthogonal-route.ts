@@ -307,21 +307,23 @@ export function routeThroughBends(input: OrthogonalRouteInput): IVec[] {
   const offEnds = (points: IVec[]) =>
     points.filter(bend => !samePoint(bend, start) && !samePoint(bend, end));
   let bends = offEnds(dedupe(input.bends));
-  if (bends.length > 1) {
+  // A single bend (what a double-click leaves) has the other end's stub for
+  // neighbour, and its second projection reads the first (round-3 review).
+  if (bends.length > 0) {
     const n = bends.length;
     bends[0] = ontoSide(
       start,
       direction(start, startStub),
       input.startBound,
       bends[0],
-      bends[1]
+      bends[1] ?? endStub
     );
     bends[n - 1] = ontoSide(
       end,
       direction(end, endStub),
       input.endBound,
       bends[n - 1],
-      bends[n - 2]
+      bends[n - 2] ?? startStub
     );
     bends = offEnds(bends);
   }
