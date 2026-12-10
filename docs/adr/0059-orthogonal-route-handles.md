@@ -66,10 +66,18 @@ drag would freeze the route without it. The first leg always leaves the source
 port in its stub's direction and the last one enters the target port in its
 stub's: the stub is skipped only when the first (last) bend already lies
 straight ahead along that leg and the route does not turn straight back from
-it. Two consecutive points are joined by a straight leg, one elbow, or — when
-both single elbows would fold back over the leg before or after — a
-two-elbow detour offset by the stub length. A shape moved past the bends is
-therefore never crossed backwards from its own port. Hence:
+it. The stub is skipped too when the first (last) bend lies on the line
+through the port PARALLEL to its side, perpendicular to the way out: the
+route then leaves (enters) ALONG the side, straight from the anchor — what an
+end segment slid as a whole stores (below). That reading needs no new field:
+it is a position of the first bend relative to the port, so a shape later
+moved off that line (sideways, or the anchor switching side) falls back to
+the stub and a join, exactly as for a shape moved past its bends; a shape
+moved along the line keeps the along-side leg. Two consecutive points are
+joined by a straight leg, one elbow, or — when both single elbows would fold
+back over the leg before or after — a two-elbow detour offset by the stub
+length. A shape moved past the bends is therefore never crossed backwards
+from its own port. Hence:
 
 - the segments between two stored bends never move when a bound shape does —
   only the stubs and joins next to the moved end are recomputed (acceptance
@@ -84,15 +92,54 @@ is the user's manual move (acceptance 4).
 A selected elbowed connector shows one handle at the midpoint of each segment
 long enough to grab (`<edgeless-connector-handle>`, hidden on a read-only
 store). A horizontal segment drags vertically only, a vertical one
-horizontally only. The first drag freezes the drawn bends into the field;
-dragging an END segment keeps a short piece at the end (20 units, less on a
-short segment) and inserts the elbow pair that keeps the path attached to its
-shape (`moveOrthogonalSegment`).
+horizontally only. The first drag freezes the drawn bends into the field
+(`moveOrthogonalSegment`).
+
+An END segment moves as a whole like the others (PO, recette of 2026-12-09,
+replacing a first version that kept a 20-unit stub at the port and inserted
+an elbow pair — "it breaks in two"). The anchor stays fixed; the link from it
+does not leave orthogonally to the box but runs PARALLEL to the box's side,
+directly from the anchor, to the end of the moved segment. A horizontal first
+segment leaving a right side, dragged up by `dy`: anchor → up the side →
+`(anchor.x, anchor.y + dy)` → the moved segment. Still fully orthogonal, so the
+stored format is unchanged. The same holds for the last segment and for ports
+on every side. Decided on the open cases:
+
+- **A free end** has no side: its end segment slides the same way, the leg
+  from the end being the neighbour that stretches, as for an interior segment.
+- **The along-side leg itself**, now a segment parallel to the side, drags
+  perpendicular to it like any other: away from the box it becomes an
+  ordinary leg out of the port; INTO the box the drag is refused (the route
+  stays as it was for those pointer positions) rather than drawn through the
+  shape. The handle reads the side each end leaves through from the router's
+  own stubs (`ConnectorPathGenerator.orthogonalPorts`), so the rule is the
+  router's, not a second guess.
 
 One gesture is one undo step: `captureSync` at pointerdown, the field stashed
 during the drag (transient, nothing written per move), popped once at the end
 inside a store transaction (the undo manager only tracks the store's origin).
 A click that does not move writes nothing; the drag re-checks `readonly`.
+
+### Shortening a detour
+
+A double-click on a segment handle replaces the detour that segment makes
+between its two neighbours by the shortest orthogonal link, ONE corner
+(`shortenOrthogonalSegment`): for segment `i`, `path[i-1]` and `path[i+2]`
+stay and what lies between them becomes an L. Of its two corners the one
+kept leaves the source and enters the target as a port allows (outward or
+along the side, never back through its own shape), then gives the shorter
+path once collinear legs merge and a leg folding back over the previous one
+is dropped (such a corner only shortens further), then, on a tie, moves the
+clicked segment least. A first or last segment has the port as its fixed end.
+When the link is no shorter than what is drawn — a Z or a staircase, no
+detour — nothing is written; when it leaves no bend at all (the two ends
+aligned), the key is removed and the connector takes the automatic route.
+
+One gesture, one undo step (`captureSync` before the single write), a
+read-only store writes nothing, an unchanged route is not written. The
+handle's pointerdowns never reach the canvas (the drag stops them), so the
+canvas never counts a double-click there, and the native `dblclick` is
+stopped on the handle: the connector's label editor does not open.
 
 ### Resetting it
 

@@ -14,17 +14,24 @@ import {
   stdContext,
   storeContext,
 } from '@labre/std';
-import { GfxControllerIdentifier } from '@labre/std/gfx';
+import { GfxControllerIdentifier, type GfxModel } from '@labre/std/gfx';
 import type { Store } from '@labre/store';
 import { consume } from '@lit/context';
 import { css, html, LitElement, nothing } from 'lit';
 import { property, query } from 'lit/decorators.js';
+import isEqual from 'lodash-es/isEqual';
 
-import type { ConnectionOverlay } from '../connector-manager';
+import {
+  type ConnectionOverlay,
+  ConnectorPathGenerator,
+} from '../connector-manager';
 import {
   moveOrthogonalSegment,
+  type OrthogonalPorts,
   orthogonalSegments,
+  readOrthogonalRoute,
   segmentAxis,
+  shortenOrthogonalSegment,
 } from '../orthogonal-route.js';
 
 const SIZE = 12;
@@ -206,6 +213,7 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
       e.clientY,
     ]);
     const initial = connector.orthogonalRoute;
+    const ports = this._ports();
 
     doc.captureSync();
     connector.stash('orthogonalRoute');
@@ -238,13 +246,59 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
       const offset =
         axis === 'horizontal' ? point[1] - origin[1] : point[0] - origin[0];
       connector.orthogonalRoute =
-        moveOrthogonalSegment(path, index, offset) ?? initial;
+        moveOrthogonalSegment(path, index, offset, ports) ?? initial;
     });
     drag.addFromEvent(document, 'pointerup', finish);
     drag.addFromEvent(document, 'pointercancel', finish);
     // Torn down mid-drag (the selection changed under the pointer): still
     // end the gesture, or the stash would shadow the stored route for good.
     this._disposables.add(finish);
+  }
+
+  /** The side each end leaves its shape through, as the router draws it. */
+  private _ports(): OrthogonalPorts {
+    const { gfx } = this;
+    return ConnectorPathGenerator.orthogonalPorts(
+      this.connector,
+      id => gfx.getElementById(id) as GfxModel | null
+    );
+  }
+
+  /**
+   * A double-click on a segment handle shortens the detour that segment makes
+   * between its two neighbours to one corner (ADR 0059,
+   * `shortenOrthogonalSegment`). Its two clicks were two segment drags that
+   * did not move, and wrote nothing.
+   *
+   * One gesture, one undo step; nothing written on a read-only store, nor when
+   * there is no detour. Stopped here: the canvas must not read it as its own
+   * double-click, which opens the connector's label editor — the pointerdowns
+   * never reach it already (the drag stops them), this closes the native one.
+   */
+  private _shortenSegment(e: MouseEvent, index: number) {
+    e.stopPropagation();
+    e.preventDefault();
+    const { connector, doc } = this;
+    if (doc.readonly || connector.mode !== ConnectorMode.Orthogonal) return;
+
+    const path = connector.absolutePath.map(p => [p[0], p[1]] as IVec);
+    const bends = shortenOrthogonalSegment(path, index, this._ports());
+    if (!bends) return;
+
+    // No bend left: the straight line is the automatic route's, so the key
+    // goes — when there is a readable one to remove; an unreadable value is
+    // then left as it is. When bends remain, they replace whatever is stored,
+    // an unreadable value included.
+    const stored = readOrthogonalRoute(connector);
+    if (bends.length === 0) {
+      if (!stored) return;
+      doc.captureSync();
+      connector.clearField('orthogonalRoute');
+      return;
+    }
+    if (stored && isEqual(stored, bends)) return;
+    doc.captureSync();
+    this.gfx.updateElement(connector, { orthogonalRoute: bends });
   }
 
   private _renderSegmentHandles(zoom: number) {
@@ -271,6 +325,7 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
           style=${styleMap(style)}
           @pointerdown=${(e: PointerEvent) =>
             this._startSegmentDrag(e, segment.index)}
+          @dblclick=${(e: MouseEvent) => this._shortenSegment(e, segment.index)}
         ></div>`;
       });
   }

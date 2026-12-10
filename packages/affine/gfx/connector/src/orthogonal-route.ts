@@ -16,7 +16,11 @@ import type { IVec } from '@labre/global/gfx';
  *   shape that moves therefore recomputes only the short joins next to its end;
  *   the segments between two stored bends never move.
  * - {@link moveOrthogonalSegment} is the gesture: one segment of the drawn
- *   path slid perpendicular to itself, and the bends that result.
+ *   path slid perpendicular to itself, and the bends that result. An end
+ *   segment slides whole too: its anchor stays, and a leg ALONG the shape's
+ *   side joins it to the moved segment.
+ * - {@link shortenOrthogonalSegment} is the double-click: the detour a segment
+ *   makes between its two neighbours replaced by one corner.
  *
  * Nothing here reads a model or writes one: the router and the handle call it,
  * and `orthogonal-route.unit.spec.ts` holds the invariants (every segment
@@ -32,9 +36,9 @@ import type { IVec } from '@labre/global/gfx';
 export const ROUTE_ALIGN_EPSILON = 0.5;
 
 /**
- * How far from a bound end a dragged END segment bends away. The router's own
- * stub is at most this long (`computeOffset` caps it at 20), so the elbow the
- * gesture inserts never lands beyond the stub the router would draw.
+ * How far a two-elbow detour stands off the point it goes round, where a
+ * single elbow would fold back over a leg. The router's own stub is at most
+ * this long (`computeOffset` caps it at 20).
  */
 export const ROUTE_ELBOW_LENGTH = 20;
 
@@ -68,6 +72,22 @@ function direction(a: IVec, b: IVec): IVec | null {
   if (axis === 'vertical') return [0, Math.sign(b[1] - a[1])];
   return null;
 }
+
+/**
+ * The direction a port leaves its shape, from the port to its stub: out of the
+ * side the port is on. `null` for a free end, whose stub is the end itself.
+ */
+export const outwardDirection = (port: IVec, stub: IVec): IVec | null =>
+  direction(port, stub);
+
+/**
+ * The outward direction of each end of a connector ({@link
+ * outwardDirection}), `null` for a free end. `end` points OUT of the target
+ * shape, as `start` points out of the source.
+ */
+export type OrthogonalPorts = { start: IVec | null; end: IVec | null };
+
+const NO_PORTS: OrthogonalPorts = { start: null, end: null };
 
 const sameDirection = (a: IVec | null, b: IVec | null) =>
   !!a && !!b && a[0] === b[0] && a[1] === b[1];
@@ -199,6 +219,17 @@ function ahead(from: IVec, dir: IVec | null, point: IVec) {
   return sameDirection(dir, direction(from, point));
 }
 
+/**
+ * Whether `point` lies on the line through `port` parallel to the side the
+ * port is on (perpendicular to `dir`, its outward or inward direction): the
+ * leg `port → point` then runs ALONG the shape's side — the leg an end segment
+ * slid as a whole leaves behind (ADR 0059).
+ */
+function alongSide(port: IVec, dir: IVec | null, point: IVec) {
+  if (!dir || samePoint(port, point)) return false;
+  return dir[0] !== 0 ? near(point[0], port[0]) : near(point[1], port[1]);
+}
+
 export type OrthogonalRouteInput = {
   /** The source end, on its shape (or free). */
   start: IVec;
@@ -217,9 +248,11 @@ export type OrthogonalRouteInput = {
  *
  * - Every segment is axis-aligned (within {@link ROUTE_ALIGN_EPSILON}) and the
  *   path is continuous from `start` to `end`.
- * - The first leg leaves the source port in the stub's direction, the last
- *   one enters the target port in its stub's direction: a shape that moved
- *   past the bends is never crossed backwards from its own port.
+ * - The first leg leaves the source port in the stub's direction, or runs
+ *   along the port's side when the first stored bend lies on that side's line
+ *   (an end segment the user slid as a whole); the last one mirrors it at the
+ *   target. A shape that moved past the bends, or off that line, is never
+ *   crossed backwards from its own port: the stub comes back.
  * - No leg runs back over the previous one; where a single elbow would, a
  *   two-elbow detour goes round.
  * - Every stored bend is a point of the path, corner or not.
@@ -244,11 +277,20 @@ export function routeThroughBends(input: OrthogonalRouteInput): IVec[] {
 
   // The stub is the first leg unless the first bend already lies further
   // along that same leg AND the stored route does not turn straight back from
-  // it — then the stub is needed to go round.
+  // it — then the stub is needed to go round. Nor when the first bend sits on
+  // the line of the port's side: the route leaves ALONG the side, straight
+  // from the anchor (an end segment slid as a whole). A shape moved off that
+  // line takes the stub back.
   const outward = direction(start, startStub);
   const first = bends[0] ?? endStub;
   const afterFirst = bends.length > 1 ? direction(bends[0], bends[1]) : null;
-  if (
+  const leavesAlongSide =
+    bends.length > 0 &&
+    alongSide(start, outward, bends[0]) &&
+    !opposite(direction(start, bends[0]), afterFirst);
+  if (leavesAlongSide) {
+    arriving = null;
+  } else if (
     outward &&
     !(ahead(start, outward, first) && !opposite(outward, afterFirst))
   ) {
@@ -265,8 +307,14 @@ export function routeThroughBends(input: OrthogonalRouteInput): IVec[] {
     bends.length > 1
       ? direction(bends[bends.length - 2], bends[bends.length - 1])
       : null;
+  const entersAlongSide =
+    bends.length > 0 &&
+    alongSide(end, inward, last) &&
+    !opposite(beforeLast, direction(last, end));
   const useEndStub =
-    !!inward && !(ahead(last, inward, end) && !opposite(beforeLast, inward));
+    !!inward &&
+    !entersAlongSide &&
+    !(ahead(last, inward, end) && !opposite(beforeLast, inward));
   const waypoints: { point: IVec; leaving: IVec | null }[] = bends.map(
     (point, i) => ({
       point,
@@ -330,38 +378,39 @@ function dropFoldBacks(points: IVec[]): IVec[] {
   return out;
 }
 
-/** `from` moved `distance` towards `to`. */
-function toward(from: IVec, to: IVec, distance: number): IVec {
-  const dir = direction(from, to);
-  if (!dir) return copy(from);
-  return [from[0] + dir[0] * distance, from[1] + dir[1] * distance];
-}
-
 /**
  * The bends of a path after one of its segments slid `offset` model units
  * perpendicular to itself (down / right positive): a horizontal segment moves
  * vertically, a vertical one horizontally, and its two neighbours stretch to
  * stay attached.
  *
- * The two ends of the path are pinned to their shapes, so an END segment
- * cannot move as a whole: it keeps a short piece at the end
- * ({@link ROUTE_ELBOW_LENGTH}, less on a short segment) and bends away from
- * it — the elbow pair that keeps the path continuous.
+ * An END segment slides whole as well (PO, recette of 2026-12-09): its anchor
+ * stays where it is, and the leg from the anchor to the moved segment runs
+ * PARALLEL to the shape's side — no stub out of the port, no elbow pair. The
+ * drawn path is still fully orthogonal, so the stored format is unchanged;
+ * {@link routeThroughBends} recognises the leg by its first (last) bend lying
+ * on the side's line. A free end has no side: the same leg is drawn, as for an
+ * interior segment whose neighbour stretches.
+ *
+ * `ports` names the side each bound end leaves through. An end segment that
+ * already runs along its side cannot be slid INTO its own shape: that drag is
+ * refused (the route stays as it was) rather than drawn through the shape.
  *
  * A neighbour that runs along the same line as the moved segment (a stored
  * bend that is not a corner at the moment) cannot stretch: the segment bends
  * away from it with a zero-length elbow instead, so no leg turns diagonal.
  *
  * Returns `null` when nothing changes (no such segment, a diagonal one, a zero
- * offset), so a caller writes nothing; otherwise the interior points of the new
- * path, ready to store. Only repeated points and a leg folding straight back
- * over the previous one are removed: a point that is merely not a corner is
- * kept, since it may be a stored bend the user placed.
+ * offset, a refused drag), so a caller writes nothing; otherwise the interior
+ * points of the new path, ready to store. Only repeated points and a leg
+ * folding straight back over the previous one are removed: a point that is
+ * merely not a corner is kept, since it may be a stored bend the user placed.
  */
 export function moveOrthogonalSegment(
   path: IVec[],
   index: number,
-  offset: number
+  offset: number,
+  ports: OrthogonalPorts = NO_PORTS
 ): IVec[] | null {
   if (!Number.isFinite(offset) || Math.abs(offset) < ROUTE_ALIGN_EPSILON) {
     return null;
@@ -376,27 +425,19 @@ export function moveOrthogonalSegment(
 
   const shift: IVec = axis === 'horizontal' ? [0, offset] : [offset, 0];
   const moved = (p: IVec): IVec => [p[0] + shift[0], p[1] + shift[1]];
-  const length = Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]);
   const firstIsEnd = index === 0;
   const lastIsEnd = index + 1 === path.length - 1;
-  const elbowLength = Math.min(
-    ROUTE_ELBOW_LENGTH,
-    length / (firstIsEnd && lastIsEnd ? 3 : 2)
-  );
 
-  const alongBefore = !firstIsEnd && segmentAxis(path[index - 1], a) === axis;
-  const alongAfter = !lastIsEnd && segmentAxis(b, path[index + 2]) === axis;
+  // Into its own shape: the end segment runs along the side and the drag
+  // pushes it back past the port.
+  const towards = direction([0, 0], shift);
+  if (firstIsEnd && opposite(towards, ports.start)) return null;
+  if (lastIsEnd && opposite(towards, ports.end)) return null;
 
-  const lead: IVec[] = firstIsEnd
-    ? [copy(a), toward(a, b, elbowLength), moved(toward(a, b, elbowLength))]
-    : alongBefore
-      ? [copy(a), moved(a)]
-      : [moved(a)];
-  const trail: IVec[] = lastIsEnd
-    ? [moved(toward(b, a, elbowLength)), toward(b, a, elbowLength), copy(b)]
-    : alongAfter
-      ? [moved(b), copy(b)]
-      : [moved(b)];
+  const pinnedBefore = firstIsEnd || segmentAxis(path[index - 1], a) === axis;
+  const pinnedAfter = lastIsEnd || segmentAxis(b, path[index + 2]) === axis;
+  const lead: IVec[] = pinnedBefore ? [copy(a), moved(a)] : [moved(a)];
+  const trail: IVec[] = pinnedAfter ? [moved(b), copy(b)] : [moved(b)];
 
   const next = dropFoldBacks([
     ...path.slice(0, index),
@@ -409,4 +450,105 @@ export function moveOrthogonalSegment(
   // automatic one: refuse the drag rather than lose the user's route.
   if (bends.length > MAX_ORTHOGONAL_ROUTE_POINTS) return null;
   return bends.length > 0 ? bends : null;
+}
+
+function pathLength(path: IVec[]): number {
+  return path
+    .slice(1)
+    .reduce(
+      (sum, point, i) =>
+        sum + Math.abs(point[0] - path[i][0]) + Math.abs(point[1] - path[i][1]),
+      0
+    );
+}
+
+/**
+ * Whether a path leaves its source and enters its target the way a port
+ * allows: outward or along the side, never back through its own shape.
+ */
+function respectsPorts(path: IVec[], ports: OrthogonalPorts): boolean {
+  const first = direction(path[0], path[1]);
+  const last = direction(path[path.length - 2], path[path.length - 1]);
+  return !opposite(first, ports.start) && !sameDirection(last, ports.end);
+}
+
+/**
+ * The bends of a path after the double-click on one of its segments: the
+ * detour the segment makes between its two neighbours replaced by the
+ * shortest orthogonal link, ONE corner (PO, recette of 2026-12-09).
+ *
+ * For segment `index` (`path[index] → path[index + 1]`) the points
+ * `path[index - 1]` and `path[index + 2]` stay; what lies between them becomes
+ * an L. Of its two corners, the one kept:
+ *
+ * - leaves the source and enters the target as a port allows (`ports`):
+ *   outward or along the side, never through its own shape;
+ * - gives the shorter path once collinear legs merge and a leg running back
+ *   over the one before is folded away — a corner that turns the next leg
+ *   back only shortens the path further;
+ * - on a tie, moves the clicked segment least.
+ *
+ * A first (last) segment has the port as its fixed end: the anchor stays and
+ * the link from it obeys the same port rule.
+ *
+ * Returns `null` when there is nothing to shorten (the segment is not a
+ * detour, an index out of range, a diagonal), so a caller writes nothing; an
+ * EMPTY list when the shortest link is the straight line between the two ends
+ * — no bend, which a caller stores by removing the route; otherwise the
+ * interior points of the new path. Points outside the replaced stretch are
+ * kept, corner or not, as {@link moveOrthogonalSegment} keeps them.
+ */
+export function shortenOrthogonalSegment(
+  path: IVec[],
+  index: number,
+  ports: OrthogonalPorts = NO_PORTS
+): IVec[] | null {
+  if (!Number.isInteger(index) || index < 0 || index >= path.length - 1) {
+    return null;
+  }
+  const a = path[index];
+  const axis = segmentAxis(a, path[index + 1]);
+  if (!axis) return null;
+
+  const from = Math.max(index - 1, 0);
+  const to = Math.min(index + 2, path.length - 1);
+  const p = path[from];
+  const q = path[to];
+  const before = path.slice(0, from);
+  const after = path.slice(to + 1);
+  const outside = [...before, ...after];
+  const keep = (point: IVec) => outside.some(o => samePoint(o, point));
+  const current = pathLength(path);
+
+  type Candidate = { next: IVec[]; length: number; moved: number };
+  const candidates: Candidate[] = [
+    [p[0], q[1]],
+    [q[0], p[1]],
+  ].flatMap(corner => {
+    const next = simplifyOrthogonalPath(
+      dropFoldBacks([...before, p, corner as IVec, q, ...after]),
+      keep
+    );
+    if (next.length < 2 || !respectsPorts(next, ports)) return [];
+    const length = pathLength(next);
+    if (length > current - ROUTE_ALIGN_EPSILON) return [];
+    const moved =
+      axis === 'horizontal'
+        ? Math.abs(corner[1] - a[1])
+        : Math.abs(corner[0] - a[0]);
+    return [{ next, length, moved }];
+  });
+  const best = candidates.reduce<Candidate | null>((kept, candidate) => {
+    if (!kept) return candidate;
+    if (candidate.length < kept.length - ROUTE_ALIGN_EPSILON) return candidate;
+    if (near(candidate.length, kept.length) && candidate.moved < kept.moved) {
+      return candidate;
+    }
+    return kept;
+  }, null);
+  if (!best) return null;
+
+  const bends = best.next.slice(1, -1);
+  if (bends.length > MAX_ORTHOGONAL_ROUTE_POINTS) return null;
+  return bends;
 }

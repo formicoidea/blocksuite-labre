@@ -8,6 +8,8 @@
  * the bends of the automatic route reproduce the automatic route (so the first
  * drag "freezes" nothing visible), a bound shape that moves recomputes only the
  * joins next to it, and an unreadable stored value is the automatic route.
+ * Also the ports the segment handle reads (`orthogonalPorts`), and an end
+ * segment slid as a whole drawn along its side with no stub.
  *
  * The elements are the stubs of `orthogonal-degenerate-route.unit.spec.ts`:
  * `getBoundWithRotation` needs `DOMRect`, hence the DOM environment.
@@ -184,5 +186,42 @@ describe('an orthogonal connector with a stored route', () => {
     ];
 
     expect(route(connector, elements)).toEqual(straight);
+  });
+});
+
+describe('an end segment slid along its side, through the router', () => {
+  it('names the side each end leaves through, free ends excepted', () => {
+    const { elements, connector } = board();
+    const getter = (id: string) => elements[id] ?? null;
+    expect(ConnectorPathGenerator.orthogonalPorts(connector, getter)).toEqual({
+      start: [1, 0],
+      end: [-1, 0],
+    });
+
+    const free = makeConnector(
+      { id: 'a', position: [1, 0.5] },
+      { position: [600, 600] }
+    );
+    expect(ConnectorPathGenerator.orthogonalPorts(free, getter)).toEqual({
+      start: [1, 0],
+      end: null,
+    });
+  });
+
+  it('draws the leg along the side straight from the anchor, no stub', () => {
+    const { elements, connector } = board();
+    // The first segment dragged 30 up: up the right side, then across.
+    const bends: IVec[] = [
+      [100, 20],
+      [300, 20],
+      [300, 350],
+    ];
+    connector.orthogonalRoute = bends;
+
+    expect(route(connector, elements)).toEqual([
+      [100, 50],
+      ...bends,
+      [400, 350],
+    ]);
   });
 });

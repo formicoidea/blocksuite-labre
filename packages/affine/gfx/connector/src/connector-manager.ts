@@ -43,7 +43,12 @@ import type {
 import { effect } from '@preact/signals-core';
 import last from 'lodash-es/last';
 
-import { readOrthogonalRoute, routeThroughBends } from './orthogonal-route.js';
+import {
+  type OrthogonalPorts,
+  outwardDirection,
+  readOrthogonalRoute,
+  routeThroughBends,
+} from './orthogonal-route.js';
 import { measuredLabelSize } from './text/label-box.js';
 
 export type Connectable = Exclude<
@@ -1578,11 +1583,22 @@ export class PathGenerator {
     input: OrthogonalConnectorInput,
     bends: IVec[]
   ): IVec[] {
-    const { startPoint: start, endPoint: end } = input;
-    if (!isFinitePoint(start) || !isFinitePoint(end)) {
+    const ends = this._orthogonalStubs(input);
+    if (!ends) {
       warnDegenerateRouteOnce();
       return [];
     }
+    return routeThroughBends({ ...ends, bends });
+  }
+
+  /**
+   * The two ends of an orthogonal route and their stubs, as the automatic
+   * router computes them; a stub is its end when the end is free or the stub
+   * code cannot push it out of its bound. `null` for a non-finite end.
+   */
+  protected _orthogonalStubs(input: OrthogonalConnectorInput) {
+    const { startPoint: start, endPoint: end } = input;
+    if (!isFinitePoint(start) || !isFinitePoint(end)) return null;
     let startStub: IVec = [start[0], start[1]];
     let endStub: IVec = [end[0], end[1]];
     if (
@@ -1591,16 +1607,15 @@ export class PathGenerator {
     ) {
       const [, , nextStartPoint, lastEndPoint] =
         this._prepareOrthogonalConnectorInfo(input);
-      startStub = nextStartPoint;
-      endStub = lastEndPoint;
+      startStub = [nextStartPoint[0], nextStartPoint[1]];
+      endStub = [lastEndPoint[0], lastEndPoint[1]];
     }
-    return routeThroughBends({
-      start: [start[0], start[1]],
+    return {
+      start: [start[0], start[1]] as IVec,
       startStub,
-      bends,
       endStub,
-      end: [end[0], end[1]],
-    });
+      end: [end[0], end[1]] as IVec,
+    };
   }
 }
 
@@ -1778,6 +1793,49 @@ export class ConnectorPathGenerator extends PathGenerator {
     return this._adjustCenterAnchorEndpoints(connector, startPoint, endPoint);
   }
 
+  /** The ends and bounds the orthogonal router works on, or `null`. */
+  private _orthogonalInput(
+    connector: ConnectorElementModel | LocalConnectorElementModel
+  ): OrthogonalConnectorInput | null {
+    const start = this._getConnectorEndElement(connector, 'source');
+    const end = this._getConnectorEndElement(connector, 'target');
+
+    const [startPoint, endPoint] = this._computeStartEndPoint(connector);
+    // _computeStartEndPoint returns [] when an endpoint cannot be resolved
+    // (e.g. its element is gone and no position is stored) — bail out
+    // instead of feeding undefined points to the orthogonal router.
+    if (!startPoint || !endPoint) return null;
+
+    const startBound = start
+      ? Bound.from(getBoundWithRotation(rBound(start)))
+      : null;
+    const endBound = end ? Bound.from(getBoundWithRotation(rBound(end))) : null;
+    return { startPoint, endPoint, startBound, endBound };
+  }
+
+  /**
+   * The side each end of an elbowed connector leaves its shape through, as
+   * the router's stubs say it (ADR 0059): what the segment handle needs to
+   * keep a slid end segment out of its own shape and a shortened route
+   * leaving its ports the right way. `null` for a free end, or both when the
+   * ends cannot be resolved.
+   */
+  static orthogonalPorts(
+    connector: ConnectorElementModel | LocalConnectorElementModel,
+    elementGetter: (id: string) => GfxModel | null
+  ): OrthogonalPorts {
+    const instance = new ConnectorPathGenerator({
+      getElementById: elementGetter,
+    });
+    const input = instance._orthogonalInput(connector);
+    const ends = input && instance._orthogonalStubs(input);
+    if (!ends) return { start: null, end: null };
+    return {
+      start: outwardDirection(ends.start, ends.startStub),
+      end: outwardDirection(ends.end, ends.endStub),
+    };
+  }
+
   private _generateConnectorPath(
     connector: ConnectorElementModel | LocalConnectorElementModel
   ) {
@@ -1785,22 +1843,8 @@ export class ConnectorPathGenerator extends PathGenerator {
     if (mode === ConnectorMode.Straight) {
       return this._generateStraightConnectorPath(connector);
     } else if (mode === ConnectorMode.Orthogonal) {
-      const start = this._getConnectorEndElement(connector, 'source');
-      const end = this._getConnectorEndElement(connector, 'target');
-
-      const [startPoint, endPoint] = this._computeStartEndPoint(connector);
-      // _computeStartEndPoint returns [] when an endpoint cannot be resolved
-      // (e.g. its element is gone and no position is stored) — bail out
-      // instead of feeding undefined points to the orthogonal router.
-      if (!startPoint || !endPoint) return [];
-
-      const startBound = start
-        ? Bound.from(getBoundWithRotation(rBound(start)))
-        : null;
-      const endBound = end
-        ? Bound.from(getBoundWithRotation(rBound(end)))
-        : null;
-      const input = { startPoint, endPoint, startBound, endBound };
+      const input = this._orthogonalInput(connector);
+      if (!input) return [];
       // A route moved by hand replaces the search; an unreadable one reads as
       // absent (ADR 0059).
       const route = readOrthogonalRoute(connector);

@@ -11,8 +11,13 @@
  * - the route is continuous and starts and ends on the connector's ends;
  * - moving an END recomputes only the stubs and elbows next to it — the
  *   stored bends stay on the path, where they were;
- * - a segment drag moves exactly that segment, perpendicular to itself, and an
- *   end segment gets the elbow pair that keeps it attached to its shape;
+ * - a segment drag moves exactly that segment, perpendicular to itself; an END
+ *   segment moves whole too, its anchor fixed and a leg running ALONG the
+ *   shape's side (the PO's recette of 2026-12-09 replaced the former 20-unit
+ *   stub and elbow pair, "it breaks in two": the tests that pinned the pair
+ *   now pin the along-side leg), and is never slid into its own shape;
+ * - the double-click shortens a detour to one corner, leaves the ports the
+ *   way they allow, and writes nothing when there is no detour;
  * - degenerate input (a zero offset, a diagonal, an index out of range, an
  *   unreadable stored value) changes nothing rather than drawing garbage;
  * - a shape moved PAST the bends, its port on any side, at either end, still
@@ -28,10 +33,12 @@ import { describe, expect, test } from 'vitest';
 
 import {
   moveOrthogonalSegment,
+  type OrthogonalPorts,
   orthogonalSegments,
   readOrthogonalRoute,
   ROUTE_ALIGN_EPSILON,
   routeThroughBends,
+  shortenOrthogonalSegment,
   simplifyOrthogonalPath,
 } from '../orthogonal-route';
 
@@ -75,6 +82,19 @@ const AUTO: IVec[] = [
   [200, 250],
   [300, 250],
 ];
+/** The source leaves through its right side, the target through its left. */
+const PORTS: OrthogonalPorts = { start: [1, 0], end: [-1, 0] };
+
+/** The connector of the two shapes above drawn through `bends`. */
+function route(bends: IVec[]) {
+  return routeThroughBends({
+    start: START,
+    startStub: START_STUB,
+    bends,
+    endStub: END_STUB,
+    end: END,
+  });
+}
 
 describe('routeThroughBends', () => {
   test('the bends of the automatic route draw the automatic route again', () => {
@@ -219,49 +239,55 @@ describe('moveOrthogonalSegment', () => {
     ]);
   });
 
-  test('an end segment keeps its end and gets an elbow pair', () => {
-    // The first segment, horizontal from the source, dragged 30 down.
-    const bends = moveOrthogonalSegment(AUTO, 0, 30)!;
-    const path = [AUTO[0], ...bends, AUTO[3]];
-    expectOrthogonal(path);
-    expect(path[0]).toEqual(START);
-    expect(bends[0]).toEqual([120, 50]);
-    expect(bends[1]).toEqual([120, 80]);
-    expect(bends[2]).toEqual([200, 80]);
+  test('an end segment slides whole: the anchor stays, a leg runs along the side', () => {
+    // The PO's example: the first segment, horizontal out of the right side,
+    // dragged 30 up. Anchor, then straight up the side, then the segment.
+    const bends = moveOrthogonalSegment(AUTO, 0, -30, PORTS)!;
+    expect(bends).toEqual([
+      [100, 20],
+      [200, 20],
+      [200, 250],
+    ]);
+    // Drawn as stored: no stub out of the port, no elbow pair.
+    expect(route(bends)).toEqual([START, ...bends, END]);
   });
 
-  test('the last segment keeps the target end', () => {
-    const bends = moveOrthogonalSegment(AUTO, 2, -30)!;
-    const path = [AUTO[0], ...bends, AUTO[3]];
-    expectOrthogonal(path);
-    expect(path[path.length - 1]).toEqual(END);
-    expect(bends[bends.length - 1]).toEqual([280, 250]);
+  test('the last segment slides whole the same way, into its target', () => {
+    const bends = moveOrthogonalSegment(AUTO, 2, -30, PORTS)!;
+    expect(bends).toEqual([
+      [200, 50],
+      [200, 220],
+      [300, 220],
+    ]);
+    expect(route(bends)).toEqual([START, ...bends, END]);
   });
 
-  test('a single straight segment gets an elbow pair at each end', () => {
+  test('a single straight segment gets a leg along each side', () => {
     const straight: IVec[] = [
       [0, 0],
       [300, 0],
     ];
-    const bends = moveOrthogonalSegment(straight, 0, 50)!;
-    const path = [straight[0], ...bends, straight[1]];
-    expectOrthogonal(path);
+    const bends = moveOrthogonalSegment(straight, 0, 50, {
+      start: [1, 0],
+      end: [-1, 0],
+    })!;
     expect(bends).toEqual([
-      [20, 0],
-      [20, 50],
-      [280, 50],
-      [280, 0],
+      [0, 50],
+      [300, 50],
     ]);
   });
 
-  test('a short end segment bends halfway, not beyond its far end', () => {
+  test('a short end segment moves whole too, however short', () => {
     const path: IVec[] = [
       [0, 0],
       [10, 0],
       [10, 100],
     ];
     const bends = moveOrthogonalSegment(path, 0, 20)!;
-    expect(bends[0]).toEqual([5, 0]);
+    expect(bends).toEqual([
+      [0, 20],
+      [10, 20],
+    ]);
     expectOrthogonal([path[0], ...bends, path[2]]);
   });
 
@@ -583,8 +609,273 @@ describe('the stored route bound', () => {
 
   test('a drag that would store past the bound is refused, not truncated', () => {
     const path = staircase(MAX_ORTHOGONAL_ROUTE_POINTS);
-    // Moving the first (end) segment adds the elbow pair: two points too many.
+    // Moving the first (end) segment adds the along-side corner: one point
+    // too many.
     expect(moveOrthogonalSegment(path, 0, 5)).toBeNull();
     expect(moveOrthogonalSegment(staircase(10), 0, 5)).not.toBeNull();
+  });
+});
+
+/** The unit vector perpendicular to an axis direction, pointing down / right. */
+const across = (d: IVec): IVec => [Math.abs(d[1]), Math.abs(d[0])];
+
+const plus = (...vs: IVec[]): IVec => [
+  vs.reduce((sum, v) => sum + v[0], 0),
+  vs.reduce((sum, v) => sum + v[1], 0),
+];
+
+const times = (k: number, v: IVec): IVec => [k * v[0], k * v[1]];
+
+const negate = (v: IVec): IVec => [-v[0] || 0, -v[1] || 0];
+
+describe('an end segment slid as a whole (the along-side leg)', () => {
+  test.each(SIDES)('the source, port on its %s side', side => {
+    const { at: p, d } = port([0, 0], side);
+    const n = across(d);
+    // Out of the port, across, then on into a target entered the same way.
+    const end = plus(p, times(200, d), times(100, n));
+    const path: IVec[] = [
+      p,
+      plus(p, times(100, d)),
+      plus(p, times(100, d), times(100, n)),
+      end,
+    ];
+    const bends = moveOrthogonalSegment(path, 0, 30, {
+      start: d,
+      end: negate(d),
+    })!;
+    expect(bends[0]).toEqual(plus(p, times(30, n)));
+
+    const drawn = routeThroughBends({
+      start: p,
+      startStub: plus(p, times(20, d)),
+      bends,
+      endStub: plus(end, times(-20, d)),
+      end,
+    });
+    expectOrthogonal(drawn);
+    expect(drawn).toEqual([p, ...bends, end]);
+    // The first leg runs along the side: perpendicular to the way out.
+    expect(legDirection(drawn[0], drawn[1])).toEqual(n);
+  });
+
+  test.each(SIDES)('the target, port on its %s side', side => {
+    const { at: e, d } = port([0, 0], side);
+    const n = across(d);
+    const start = plus(e, times(200, d), times(100, n));
+    const path: IVec[] = [
+      start,
+      plus(e, times(100, d), times(100, n)),
+      plus(e, times(100, d)),
+      e,
+    ];
+    const bends = moveOrthogonalSegment(path, 2, 30, {
+      start: null,
+      end: d,
+    })!;
+    expect(bends[bends.length - 1]).toEqual(plus(e, times(30, n)));
+
+    const drawn = routeThroughBends({
+      start,
+      startStub: start,
+      bends,
+      endStub: plus(e, times(20, d)),
+      end: e,
+    });
+    expectOrthogonal(drawn);
+    expect(drawn).toEqual([start, ...bends, e]);
+    expect(
+      legDirection(drawn[drawn.length - 2], drawn[drawn.length - 1])
+    ).toEqual(negate(n));
+  });
+
+  test('the along-side leg is never slid into its own shape', () => {
+    // After the first drag the first segment IS the leg along the right side.
+    const path: IVec[] = [START, [100, 20], [200, 20], [200, 250], END];
+    expect(moveOrthogonalSegment(path, 0, -15, PORTS)).toBeNull();
+    // Away from the shape it is an ordinary drag: the route leaves straight
+    // out of the port, no stub needed.
+    const bends = moveOrthogonalSegment(path, 0, 15, PORTS)!;
+    expect(bends.slice(0, 2)).toEqual([
+      [115, 50],
+      [115, 20],
+    ]);
+    expect(route(bends)).toEqual([START, ...bends, END]);
+
+    // The target's leg the same: the target spans x 300..400.
+    const last: IVec[] = [START, [200, 50], [200, 280], [300, 280], END];
+    expect(moveOrthogonalSegment(last, 3, 15, PORTS)).toBeNull();
+    expect(moveOrthogonalSegment(last, 3, -15, PORTS)).not.toBeNull();
+  });
+
+  test('a shape moved along its side keeps the leg; moved off it, the stub comes back', () => {
+    const bends: IVec[] = [
+      [100, 20],
+      [200, 20],
+      [200, 250],
+    ];
+    // Down 10, still on the line x = 100: the leg along the side stays.
+    const along = routeThroughBends({
+      start: [100, 60],
+      startStub: [120, 60],
+      bends,
+      endStub: END_STUB,
+      end: END,
+    });
+    expect(along).toEqual([[100, 60], ...bends, END]);
+
+    // Right 10: the bend is no longer on the side's line. The stub and a
+    // join take over, as for any shape moved past its bends.
+    const off = routeThroughBends({
+      start: [110, 50],
+      startStub: [130, 50],
+      bends,
+      endStub: END_STUB,
+      end: END,
+    });
+    expectWellFormed(off, bends, [1, 0], [1, 0]);
+    expect(off[1]).toEqual([130, 50]);
+  });
+
+  test('a free end has no side: the segment slides like an interior one', () => {
+    const path: IVec[] = [
+      [0, 0],
+      [100, 0],
+      [100, 100],
+    ];
+    const bends = moveOrthogonalSegment(path, 0, -30)!;
+    expect(bends).toEqual([
+      [0, -30],
+      [100, -30],
+    ]);
+    expect(
+      routeThroughBends({
+        start: [0, 0],
+        startStub: [0, 0],
+        bends,
+        endStub: [100, 100],
+        end: [100, 100],
+      })
+    ).toEqual([[0, 0], ...bends, [100, 100]]);
+  });
+});
+
+describe('shortenOrthogonalSegment (the double-click)', () => {
+  test('a U in the middle becomes one corner, the one moving the segment least', () => {
+    const path: IVec[] = [
+      [0, 0],
+      [100, 0],
+      [100, -80],
+      [300, -80],
+      [300, 40],
+      [400, 40],
+    ];
+    // Both corners give 440; (300, 0) moves the segment 80, (100, 40) 120.
+    expect(shortenOrthogonalSegment(path, 2, PORTS)).toEqual([
+      [300, 0],
+      [300, 40],
+    ]);
+  });
+
+  test('a detour between two aligned points leaves no bend at all', () => {
+    const path: IVec[] = [
+      [0, 0],
+      [100, 0],
+      [100, -80],
+      [300, -80],
+      [300, 0],
+      [400, 0],
+    ];
+    expect(shortenOrthogonalSegment(path, 2)).toEqual([]);
+  });
+
+  test('a slid first segment, double-clicked, gives the automatic route back', () => {
+    const path: IVec[] = [START, [100, 20], [200, 20], [200, 250], END];
+    const auto = AUTO.slice(1, -1);
+    // The moved segment, and the leg along the side: either shortens it.
+    expect(shortenOrthogonalSegment(path, 1, PORTS)).toEqual(auto);
+    expect(shortenOrthogonalSegment(path, 0, PORTS)).toEqual(auto);
+    expect(route(auto)).toEqual(AUTO);
+  });
+
+  test('a slid last segment, double-clicked on its leg, the same', () => {
+    const path: IVec[] = [START, [200, 50], [200, 280], [300, 280], END];
+    expect(shortenOrthogonalSegment(path, 3, PORTS)).toEqual(AUTO.slice(1, -1));
+  });
+
+  test.each([
+    { name: 'the first segment of a Z', index: 0 },
+    { name: 'the middle of a Z', index: 1 },
+    { name: 'the last segment of a Z', index: 2 },
+    { name: 'an index out of range', index: 3 },
+    { name: 'a negative index', index: -1 },
+  ])('no detour, nothing to write: $name', ({ index }) => {
+    expect(shortenOrthogonalSegment(AUTO, index, PORTS)).toBeNull();
+  });
+
+  test('a staircase is already the shortest: nothing to write', () => {
+    const path: IVec[] = [START, [200, 50], [200, 220], [300, 220], END];
+    for (let index = 0; index < path.length - 1; index++) {
+      expect(shortenOrthogonalSegment(path, index, PORTS)).toBeNull();
+    }
+  });
+
+  test('a diagonal is not a segment', () => {
+    expect(
+      shortenOrthogonalSegment(
+        [
+          [0, 0],
+          [50, 50],
+          [100, 50],
+        ],
+        0
+      )
+    ).toBeNull();
+  });
+
+  test('the shorter corner is refused when it leaves through the source', () => {
+    const path: IVec[] = [
+      [100, 50],
+      [120, 50],
+      [120, 20],
+      [60, 20],
+      [60, 40],
+      [0, 40],
+    ];
+    // Unbound, the corner (60, 50) wins: 110 against 150.
+    expect(shortenOrthogonalSegment(path, 1)).toEqual([
+      [60, 50],
+      [60, 40],
+    ]);
+    // Out of a right side, (60, 50) runs back through the shape: the other.
+    expect(
+      shortenOrthogonalSegment(path, 1, { start: [1, 0], end: null })
+    ).toEqual([
+      [100, 20],
+      [60, 20],
+      [60, 40],
+    ]);
+  });
+
+  test('the shorter corner is refused when it enters the target from behind', () => {
+    const path: IVec[] = [
+      [0, 40],
+      [60, 40],
+      [60, 20],
+      [120, 20],
+      [120, 50],
+      [100, 50],
+    ];
+    expect(shortenOrthogonalSegment(path, 3)).toEqual([
+      [60, 40],
+      [60, 50],
+    ]);
+    expect(
+      shortenOrthogonalSegment(path, 3, { start: null, end: [1, 0] })
+    ).toEqual([
+      [60, 40],
+      [60, 20],
+      [100, 20],
+    ]);
   });
 });
