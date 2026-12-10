@@ -1,5 +1,6 @@
 import { format } from 'date-fns/format';
 import { parse } from 'date-fns/parse';
+import { DATE_MODES } from '@labre/affine-shared/utils';
 import zod from 'zod';
 
 import { t } from '../../core/logical/type-presets.js';
@@ -11,7 +12,11 @@ export const datePropertyModelConfig = datePropertyType.modelConfig({
   name: DATA_VIEW_TYPE_DATE[1],
   nameWording: DATA_VIEW_TYPE_DATE,
   propertyData: {
-    schema: zod.object({}),
+    // `mode` (ADR 0061): what the dates of this property mean, absent for
+    // none. Never written by default, so a table that never chose one stays
+    // byte-identical; read through `readDateMode`, which takes a mode a newer
+    // client appended as none.
+    schema: zod.object({ mode: zod.enum(DATE_MODES).optional() }),
     default: () => ({}),
   },
   jsonValue: {

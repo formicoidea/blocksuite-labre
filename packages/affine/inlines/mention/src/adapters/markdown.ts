@@ -10,6 +10,6 @@ export const mentionDeltaToMarkdownAdapterMatcher =
     match: delta => !!delta.attributes?.mention,
     toAST: (delta, _context, provider) => ({
       type: 'text',
-      value: mentionText(delta.attributes?.mention?.member, provider),
+      value: mentionText(delta.attributes?.mention, provider),
     }),
   });

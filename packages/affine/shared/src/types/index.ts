@@ -1,6 +1,8 @@
 import type { FootNote, ReferenceInfo } from '@labre/affine-model';
 import type { InlineEditor } from '@labre/std/inline';
 import type { BlockModel } from '@labre/store';
+
+import type { DateMode } from '../utils/date-mode.js';
 export * from './uni-component';
 
 export type NoteChildrenFlavour =
@@ -63,6 +65,14 @@ export type AffineTextAttributes = AffineTextStyleAttributes & {
   mention?: {
     member: string;
     notification?: string;
+    /**
+     * A calendar day the mention carries, as its UTC midnight (ADR 0061),
+     * absent unless set from the chip's popover. Written with `dateMode` or
+     * alone.
+     */
+    date?: number;
+    /** What `date` means; absent is no mode. Append-only (`DATE_MODES`). */
+    dateMode?: DateMode;
   } | null;
   [key: `comment-${string}`]: boolean | null;
   /**
