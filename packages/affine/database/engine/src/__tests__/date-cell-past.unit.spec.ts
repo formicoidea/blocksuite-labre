@@ -1,12 +1,14 @@
 /**
  * A date cell turns red when its date is past, by the property's date mode
- * (ADR 0061) and the same rule as a dated @-mention (`isDatePast`): no mode,
- * a due date and an expiry date turn red from the day after; a start date
- * never does. The colour is read from stored data in core, whatever flag
- * removes the editing chrome.
+ * (ADR 0061, `isDatePast`): a due date and an expiry date turn red from the
+ * day after; no mode, an unknown mode and a start date never do, so a date
+ * column stored before the setting existed looks as it did (unlike a dated
+ * @-mention, red with no mode). The colour is read from stored data in core,
+ * whatever flag removes the editing chrome.
  *
  * What it would have caught:
  * - a past cell drawn in the ordinary colour, or a start date drawn red;
+ * - every existing date column turning red the day this shipped;
  * - a date today drawn late;
  * - a mode change not repainting the cell.
  */
@@ -64,11 +66,11 @@ async function dateCell(value: number | null, data: Record<string, unknown>) {
 
 describe('a past date cell (ADR 0061)', () => {
   it.each([
-    ['no mode', {}, true],
+    ['no mode', {}, false],
     ['a due date', { mode: 'due' }, true],
     ['an expiry date', { mode: 'expire' }, true],
     ['a start date', { mode: 'start' }, false],
-    ['a mode from a newer client', { mode: 'deadline' }, true],
+    ['a mode from a newer client', { mode: 'deadline' }, false],
   ])('with %s is red: %s', async (_label, data, red) => {
     const { box } = await dateCell(Date.now() - 3 * DAY, data);
     expect(box().dataset.past).toBe(String(red));

@@ -4,6 +4,7 @@ import type { AffineTextAttributes } from '@labre/affine-shared/types';
 import { isoDay } from '@labre/affine-shared/utils';
 import type { ServiceProvider } from '@labre/global/di';
 
+import { readMentionDate } from '../mention-date.js';
 import {
   MENTION_INACTIVE_MEMBER,
   MENTION_UNKNOWN_MEMBER,
@@ -28,10 +29,8 @@ export function mentionText(
   provider: ServiceProvider | undefined
 ): string {
   const who = memberText(mention?.member, provider);
-  const date = mention?.date;
-  return typeof date === 'number' && Number.isFinite(date)
-    ? `${who} (${isoDay(date)})`
-    : who;
+  const { date } = readMentionDate(mention);
+  return date === undefined ? who : `${who} (${isoDay(date)})`;
 }
 
 function memberText(

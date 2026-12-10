@@ -146,7 +146,6 @@ export class AffineMention extends SignalWatcher(
       blockId: block.blockId,
       member,
     });
-    return this._dateMenu;
   }
 
   /**

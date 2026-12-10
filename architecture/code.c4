@@ -7043,7 +7043,7 @@ model {
   features.inlines.link_.src -[imports]-> features.shared.types '3 imports, 3 type-only'
   features.inlines.link_.src -[imports]-> framework.std.inline '3 imports'
   features.inlines.link_.src -[imports]-> framework.std.src '3 imports, 1 type-only'
-  features.inlines.mention.adapters -[imports]-> features.inlines.mention.src '1 import'
+  features.inlines.mention.adapters -[imports]-> features.inlines.mention.src '2 imports'
   features.inlines.mention.adapters -[imports]-> features.shared.adapters '4 imports'
   features.inlines.mention.adapters -[imports]-> features.shared.services '1 import'
   features.inlines.mention.adapters -[imports]-> features.shared.types '1 import, 1 type-only'

@@ -150,6 +150,13 @@ describe('#795 a mention writes the words its chip shows', () => {
     expect(bare.plain).toBe('Ping @Unknown Member (2026-12-25)');
   });
 
+  test('a date out of the Date range (hostile document) exports the name alone, without throwing', async () => {
+    const out = await writeAll('u1', provider(users), { date: 1e20 });
+    expect(out.plain).toBe('Ping @Ana');
+    expect(out.markdown).toBe('Ping @Ana');
+    expect(out.html).toContain('<span>@Ana</span>');
+  });
+
   test('the wording goes through the host catalogue', async () => {
     const french = TranslationExtension({
       t: key =>

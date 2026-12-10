@@ -194,15 +194,18 @@ export class DateCell extends BaseCellRenderer<number, number> {
   }
 
   /**
-   * Whether the stored date shows as past: by the property's mode, the rule
-   * a dated mention follows too (`isDatePast`, ADR 0061). Read from stored
-   * data whatever the flags say: a colour is content-safe, so core paints it
-   * even where the editing chrome is absent.
+   * Whether the stored date shows as past (`isDatePast`, ADR 0061): only a
+   * due or an expiry date. A property with no mode is never red, unlike a
+   * dated mention, so every date column stored before the setting existed
+   * looks as it did. Read from stored data whatever the flags say: a colour
+   * is content-safe, so core paints it even where the editing chrome is
+   * absent.
    */
   past$ = computed(() => {
     const value = this.value$.value;
     if (typeof value !== 'number') return false;
     const mode = readDateMode(this.property.data$.value.mode);
+    if (mode === undefined) return false;
     // ponytail: "now" is read when the value or the mode changes, so a cell
     // on screen across midnight turns red at its next change. A day timer
     // if a host ever keeps a table open for days.

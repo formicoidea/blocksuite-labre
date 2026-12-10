@@ -36,6 +36,7 @@ import {
   mentionAttributeSchema,
   type MentionDateTarget,
   popMentionDateMenu,
+  readMentionDate,
   writeMentionDate,
 } from '@labre/affine-inline-mention';
 import type { ParagraphBlockModel } from '@labre/affine-model';
@@ -174,7 +175,7 @@ describe('the stored mention attribute (ADR 0061)', () => {
     });
     expect(
       writeMentionDate(target, { date: CHRISTMAS_NOON, dateMode: 'due' })
-    ).toMatchObject({ wrote: true });
+    ).not.toBeNull();
     expect(storedMention(yText)).toEqual({
       member: 'u1',
       notification: 'n1',
@@ -193,7 +194,7 @@ describe('the stored mention attribute (ADR 0061)', () => {
       date: CHRISTMAS,
       dateMode: 'expire',
     });
-    expect(writeMentionDate(target, {})).toMatchObject({ wrote: true });
+    expect(writeMentionDate(target, {})).not.toBeNull();
     const mention = storedMention(yText)!;
     expect(mention).toEqual({ member: 'u1' });
     expect(Object.keys(mention)).toEqual(['member']);
@@ -209,7 +210,9 @@ describe('the stored mention attribute (ADR 0061)', () => {
     store.doc.spaceDoc.on('update', u => updates.push(u));
     expect(
       writeMentionDate(target, { date: CHRISTMAS_NOON, dateMode: 'start' })
-    ).toMatchObject({ wrote: false });
+    ).toEqual({
+      mention: { member: 'u1', date: CHRISTMAS, dateMode: 'start' },
+    });
     expect(updates).toEqual([]);
     expect(store.canUndo).toBe(false);
   });
@@ -274,13 +277,13 @@ describe('the host hears a local gesture only (UserService.onMentionDateChange)'
 
   test('a host without the callback, or without a user service, still gets the write', () => {
     const bare = setup(undefined, {});
-    expect(writeMentionDate(bare.target, { date: CHRISTMAS })).toMatchObject({
-      wrote: true,
+    writeMentionDate(bare.target, { date: CHRISTMAS });
+    expect(storedMention(bare.yText)).toEqual({
+      member: 'u1',
+      date: CHRISTMAS,
     });
     const none = setup();
-    expect(writeMentionDate(none.target, { date: CHRISTMAS })).toMatchObject({
-      wrote: true,
-    });
+    writeMentionDate(none.target, { date: CHRISTMAS });
     expect(storedMention(none.yText)).toEqual({
       member: 'u1',
       date: CHRISTMAS,
@@ -294,9 +297,7 @@ describe('a popover whose mention moved or went away', () => {
     asPeer(store, () => yText.insert(0, 'xx'));
     // `target.index` still says 5, where the text now holds a space.
     expect(locateMention(target)?.index).toBe(7);
-    expect(writeMentionDate(target, { date: CHRISTMAS })).toMatchObject({
-      wrote: true,
-    });
+    expect(writeMentionDate(target, { date: CHRISTMAS })).not.toBeNull();
     expect(storedMention(yText, 7)).toEqual({ member: 'u1', date: CHRISTMAS });
     expect(yText.toString().slice(0, 7)).toBe('xxPing ');
     expect(storedMention(yText, 5)).toBeUndefined();
@@ -397,6 +398,16 @@ describe('the chip', () => {
     expect(span.hasAttribute('title')).toBe(false);
   });
 
+  test('a date out of the Date range (hostile document) shows the name alone, without throwing', async () => {
+    const span = await chip({ member: 'u1', date: 1e20, dateMode: 'due' });
+    expect(span.textContent?.replace(/\u200b/g, '')).toBe('@Ana');
+    expect(span.dataset.past).toBe('false');
+    expect(readMentionDate({ member: 'u1', date: 1e20 })).toEqual({});
+    expect(readMentionDate({ member: 'u1', date: -8.64e15 })).toEqual({
+      date: -8.64e15,
+    });
+  });
+
   test('readonly: the date shows, the popover does not open', async () => {
     const span = await chip(
       { member: 'u1', date: dayOf(Date.now() - 3 * DAY) },
@@ -404,7 +415,12 @@ describe('the chip', () => {
     );
     expect(span.dataset.past).toBe('true');
     const node = span.closest('affine-mention')!;
-    expect(node.openDateMenu()).toBeUndefined();
+    const menus = () =>
+      document.querySelectorAll('[data-testid="mention-date-menu"]').length;
+    const before = menus();
+    node.openDateMenu();
+    span.click();
+    expect(menus()).toBe(before);
   });
 });
 

@@ -15,7 +15,8 @@ export type DateMode = (typeof DATE_MODES)[number];
 /**
  * The stored value as a mode this client knows, `undefined` otherwise: a
  * mode appended by a newer client reads as no mode here, so its date still
- * shows and still turns red when past.
+ * shows, coloured as no mode is (a mention red when past, a database cell
+ * never).
  */
 export function readDateMode(value: unknown): DateMode | undefined {
   return (DATE_MODES as readonly unknown[]).includes(value)

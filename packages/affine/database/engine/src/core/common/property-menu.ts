@@ -141,9 +141,10 @@ export const typeConfig = (
 /**
  * "Date mode" of a date property (ADR 0061): None, Due date, Expiry date or
  * Start date, stored as the property's `data.mode` (absent for none) and
- * shared by every view. Its cells turn red when past by the same rule as a
- * dated mention (`isDatePast`). Shown only on a date property whose data
- * can be written and whose source is not locked by its host.
+ * shared by every view. A due or an expiry date turns its past cells red
+ * (`isDatePast`); None and a start date never do. Shown only on a date
+ * property whose data can be written and whose source is not locked by its
+ * host.
  */
 export const dateModeConfig = (
   property: Property,

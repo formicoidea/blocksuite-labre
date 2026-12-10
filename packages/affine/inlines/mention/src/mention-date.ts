@@ -84,12 +84,23 @@ export function locateMention(
   );
 }
 
-/** The date and mode a mention attribute stores, as this client reads them. */
+/**
+ * The date and mode a mention attribute stores, as this client reads them.
+ * A date outside what a `Date` holds (±8.64e15 ms, a hostile or corrupt
+ * shared document) reads as no date: `toISOString` and `Intl` would throw
+ * on it, taking the chip's render and every export of the line with them.
+ */
 export function readMentionDate(
   mention: AffineTextAttributes['mention']
 ): MentionDate {
   const date = mention?.date;
-  if (typeof date !== 'number' || !Number.isFinite(date)) return {};
+  if (
+    typeof date !== 'number' ||
+    !Number.isFinite(date) ||
+    Math.abs(date) > 8.64e15
+  ) {
+    return {};
+  }
   const dateMode = readDateMode(mention?.dateMode);
   return dateMode ? { date, dateMode } : { date };
 }
@@ -119,14 +130,14 @@ export function mentionWithDate(
  * a local gesture of the popover: a remote edit, a paste or an undo never
  * comes through here, so the host is never told about one.
  *
- * Returns the mention as stored afterwards and whether this call wrote it;
- * nothing is written, nor told, when nothing changes. `null` when it cannot
- * write: a readonly store, or a mention no longer found (`locateMention`).
+ * Returns the mention as stored afterwards; nothing is written, nor told,
+ * when nothing changes. `null` when it cannot write: a readonly store, or a
+ * mention no longer found (`locateMention`).
  */
 export function writeMentionDate(
   target: MentionDateTarget,
   next: MentionDate
-): { wrote: boolean; mention: MentionAttribute } | null {
+): { mention: MentionAttribute } | null {
   const { std, editor } = target;
   if (std.store.readonly || editor.isReadonly) return null;
   const located = locateMention(target);
@@ -137,7 +148,7 @@ export function writeMentionDate(
     attribute.date === current.date &&
     attribute.dateMode === current.dateMode
   ) {
-    return { wrote: false, mention: current };
+    return { mention: current };
   }
 
   std.store.captureSync();
@@ -158,7 +169,7 @@ export function writeMentionDate(
     ...(written.date === undefined ? {} : { day: isoDay(written.date) }),
     previous: readMentionDate(current),
   });
-  return { wrote: true, mention: attribute };
+  return { mention: attribute };
 }
 
 /**

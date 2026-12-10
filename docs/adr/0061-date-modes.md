@@ -35,7 +35,10 @@ what the date means.
 (`DATE_MODES`, `packages/affine/shared/src/utils/date-mode.ts`). The values
 are stored: append-only, never renamed. No mode is the ABSENCE of the key,
 never a fourth value. `readDateMode` reads any other stored value as no mode,
-so a mode a newer client appends still shows its date and still turns red.
+so a mode a newer client appends still shows its date, coloured as no mode
+is (below). A mention date outside what a `Date` holds (±8.64e15 ms, a
+hostile shared document) reads as no date (`readMentionDate`): formatting it
+would throw in the chip and in every export.
 The four labels are `com.labre.date-mode.*` chrome keys, worded once for both
 callers. `affine/shared` is the lowest package both the mention inline and
 the database engine already import: no new edge.
@@ -44,8 +47,11 @@ the database engine already import: no new edge.
 calendar day is before the viewer's LOCAL today. A due date today is not
 late. The date's own day is read in `zone`: `'local'` for a database cell,
 `'utc'` for a mention (below). A start date is never
-shown as past, its passing being the expected outcome; no mode, `'due'` and
-`'expire'` are. This is an assumption of the library, stated here: the
+shown as past, its passing being the expected outcome. On a mention, no
+mode, `'due'` and `'expire'` are. In a database cell only `'due'` and
+`'expire'` are: no mode is never red there, so every date column stored
+before the setting existed looks unchanged (`isDatePast` is called only
+for a mode). This is an assumption of the library, stated here: the
 product owner asked for "red when past" and did not single out the start
 date. "Now" is read at render; a chip or a cell on screen across midnight
 turns red at its next render (a `ponytail:` line names the upgrade).
@@ -105,8 +111,8 @@ set from a "Date mode" sub-menu right after "Type" in the property menu
 (`dateModeConfig`, `core/common/property-menu.ts`): every opener of that
 menu offers it (the table headers, the properties list, mobile), on a date
 property whose data can be written and whose source is not locked. The
-setting belongs to the property, so every view reads it. A cell paints red
-by the same `isDatePast`, reading the cell's stored instant on the viewer's
+setting belongs to the property, so every view reads it. A cell of a due or
+an expiry date paints red by the same `isDatePast`, reading the cell's stored instant on the viewer's
 local clock as it always has: how a date cell stores is unchanged. Both live in `@labre/affine-database-engine`,
 published in core, where the property menus already live; the colour is
 read from stored data and depends on no flag (ADR 0009).
