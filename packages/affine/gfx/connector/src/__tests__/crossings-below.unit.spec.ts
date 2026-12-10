@@ -136,7 +136,7 @@ function fakeRenderer(
     grid: {
       search: (
         { x, y, w, h }: Bound,
-        options: { filter: [(model: unknown) => boolean] }
+        options: { filter: (model: unknown) => boolean }
       ) => {
         const found: ConnectorElementModel[] = [];
         for (let cx = cellOf(x - widest); cx <= cellOf(x + w); cx++) {
@@ -148,7 +148,7 @@ function fakeRenderer(
                 x <= b.x + b.w &&
                 b.y <= y + h &&
                 y <= b.y + b.h &&
-                options.filter[0](model)
+                options.filter(model)
               ) {
                 found.push(model);
               }

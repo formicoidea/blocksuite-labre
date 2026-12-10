@@ -154,14 +154,17 @@ interface Box {
  * two and a half times the mixed budget scene.
  */
 
-function boxOf(points: readonly IVec[]): Box {
+/** The box of `points[from..to]`, both included; the whole array by default. */
+function boxOf(points: readonly IVec[], from = 0, to = points.length - 1): Box {
   const box: Box = {
     minX: Infinity,
     minY: Infinity,
     maxX: -Infinity,
     maxY: -Infinity,
   };
-  for (const [x, y] of points) {
+  for (let i = from; i <= to; i++) {
+    const x = points[i][0];
+    const y = points[i][1];
     if (x < box.minX) box.minX = x;
     if (y < box.minY) box.minY = y;
     if (x > box.maxX) box.maxX = x;
@@ -170,31 +173,64 @@ function boxOf(points: readonly IVec[]): Box {
   return box;
 }
 
-/**
- * The box of a polyline, remembered per array: a connector's `absolutePath`
- * is replaced, never mutated, when it moves, and every connector above it
- * asks for its box on every paint.
- */
-const boxes = new WeakMap<readonly IVec[], Box>();
-
-function cachedBoxOf(points: readonly IVec[]): Box {
-  let box = boxes.get(points);
-  if (!box) {
-    box = boxOf(points);
-    boxes.set(points, box);
-  }
-  return box;
-}
-
 const boxesMeet = (a: Box, b: Box) =>
   a.minX <= b.maxX && b.minX <= a.maxX && a.minY <= b.maxY && b.minY <= a.maxY;
+
+/**
+ * How many segments share one box in the broad phase: a run of a polyline
+ * below whose box misses a segment is skipped whole, and a curve above
+ * searches for nearby paths once per run of its samples.
+ */
+const SAMPLE_RUN = 8;
+
+/** The boxes of `points`' runs of `SAMPLE_RUN` segments, in order. */
+function runBoxesOf(points: readonly IVec[], from = 0, to = points.length - 1) {
+  const boxes: Box[] = [];
+  for (let k = from; k < to; k += SAMPLE_RUN) {
+    boxes.push(boxOf(points, k, Math.min(k + SAMPLE_RUN, to)));
+  }
+  return boxes;
+}
 
 interface Other {
   points: readonly IVec[];
   box: Box;
+  /** `runs[r]` holds segments `r * SAMPLE_RUN` to `(r + 1) * SAMPLE_RUN - 1`. */
+  runs: Box[];
   /** The segments worth scanning, `[from, to)`; the whole path when absent. */
   from?: number;
   to?: number;
+}
+
+/**
+ * A polyline below, with its boxes, remembered per array: a connector's
+ * `absolutePath` (and a curve's samples) is replaced, never mutated, when it
+ * moves, and every connector above it asks for it on every paint.
+ */
+const othersByPath = new WeakMap<readonly IVec[], Other>();
+
+function cachedOtherOf(points: readonly IVec[]): Other {
+  let other = othersByPath.get(points);
+  if (!other) {
+    other = { points, box: boxOf(points), runs: runBoxesOf(points) };
+    othersByPath.set(points, other);
+  }
+  return other;
+}
+
+/**
+ * A connector's own path, simplified, remembered per array for the same
+ * reason: it is replanned on every paint and moves far less often.
+ */
+const simplifiedPaths = new WeakMap<readonly IVec[], IVec[]>();
+
+function cachedSimplified(path: readonly IVec[]): IVec[] {
+  let points = simplifiedPaths.get(path);
+  if (!points) {
+    points = simplifyPolyline(path);
+    simplifiedPaths.set(path, points);
+  }
+  return points;
 }
 
 /**
@@ -205,20 +241,19 @@ interface Other {
  */
 function narrowedTo(other: Other, box: Box): Other | null {
   const { points } = other;
-  const meets = (j: number) =>
-    boxesMeet(box, {
-      minX: Math.min(points[j][0], points[j + 1][0]),
-      minY: Math.min(points[j][1], points[j + 1][1]),
-      maxX: Math.max(points[j][0], points[j + 1][0]),
-      maxY: Math.max(points[j][1], points[j + 1][1]),
-    });
+  // Segment `j` misses `box` when both its ends lie past one of its sides.
+  const misses = (j: number) =>
+    (points[j][0] < box.minX && points[j + 1][0] < box.minX) ||
+    (points[j][0] > box.maxX && points[j + 1][0] > box.maxX) ||
+    (points[j][1] < box.minY && points[j + 1][1] < box.minY) ||
+    (points[j][1] > box.maxY && points[j + 1][1] > box.maxY);
   const segments = points.length - 1;
   let from = 0;
-  while (from < segments && !meets(from)) from++;
+  while (from < segments && misses(from)) from++;
   if (from === segments) return null;
   let to = segments;
-  while (!meets(to - 1)) to--;
-  return { ...other, from, to };
+  while (misses(to - 1)) to--;
+  return { points, box: other.box, runs: other.runs, from, to };
 }
 
 /**
@@ -265,18 +300,44 @@ function crossingsAlong(
   const minY = Math.min(ay, a1[1]);
   const maxX = Math.max(ax, a1[0]);
   const maxY = Math.max(ay, a1[1]);
-  const segmentBox: Box = { minX, minY, maxX, maxY };
   const alongs: number[] = [];
+  // A NaN or infinite end (hostile document data) crosses nothing. Checked
+  // here because the box rejects below are written `a > b || …`, which every
+  // comparison with NaN fails, so they would let it through to the maths.
+  if (!Number.isFinite(minX + minY + maxX + maxY)) return alongs;
 
   for (const other of others) {
-    if (!boxesMeet(segmentBox, other.box)) continue;
+    const box = other.box;
+    if (
+      minX > box.maxX ||
+      box.minX > maxX ||
+      minY > box.maxY ||
+      box.minY > maxY
+    ) {
+      continue;
+    }
     const points = other.points;
     const fx = points[0][0];
     const fy = points[0][1];
     const lx = points[points.length - 1][0];
     const ly = points[points.length - 1][1];
     const to = other.to ?? points.length - 1;
+    const runs = other.runs;
     for (let j = other.from ?? 0; j < to; j++) {
+      // A run whose box misses this segment's holds no segment the test
+      // below would keep: skip it whole.
+      if (j % SAMPLE_RUN === 0) {
+        const run = runs[j / SAMPLE_RUN];
+        if (
+          minX > run.maxX ||
+          run.minX > maxX ||
+          minY > run.maxY ||
+          run.minY > maxY
+        ) {
+          j += SAMPLE_RUN - 1;
+          continue;
+        }
+      }
       // Indexed reads, not destructuring: this is the innermost loop.
       const bx = points[j][0];
       const by = points[j][1];
@@ -300,10 +361,11 @@ function crossingsAlong(
       }
       const ox = bx - ax;
       const oy = by - ay;
+      // Written to fail on NaN: a NaN point of the other path reaches here.
       const t = (ox * dby - oy * dbx) / denominator;
-      if (t < 0 || t > 1) continue;
+      if (!(t >= 0 && t <= 1)) continue;
       const u = (ox * day - oy * dax) / denominator;
-      if (u < 0 || u > 1) continue;
+      if (!(u >= 0 && u <= 1)) continue;
       // A vertex is the end of one segment and the start of the next: judged
       // once, from the segment it starts (an end vertex is a junction).
       if (u >= 1 - VERTEX_PARAMETER) continue;
@@ -356,16 +418,19 @@ function othersWithinBudget(
   points: readonly IVec[],
   below: readonly (readonly IVec[])[]
 ): Other[] | null {
-  const ownBox = boxOf(points);
-  const others = below
-    .filter(other => other.length >= MIN_POLYLINE_POINTS)
-    .map(other => ({ points: other, box: cachedBoxOf(other) }))
-    .filter(other => boxesMeet(ownBox, other.box));
+  const ownBox = cachedOtherOf(points).box;
+  const others: Other[] = [];
+  let otherSegments = 0;
+  for (const polyline of below) {
+    if (polyline.length < MIN_POLYLINE_POINTS) continue;
+    const other = cachedOtherOf(polyline);
+    if (!boxesMeet(ownBox, other.box)) continue;
+    others.push(other);
+    otherSegments += polyline.length - 1;
+  }
   if (others.length === 0) return null;
 
-  const pairs =
-    (points.length - 1) *
-    others.reduce((sum, other) => sum + other.points.length - 1, 0);
+  const pairs = (points.length - 1) * otherSegments;
   return pairs > MAX_SEGMENT_PAIRS ? null : others;
 }
 
@@ -393,8 +458,9 @@ export function planCrossings(
   strokeWidth: number,
   heads: CrossingHeads = NO_HEADS
 ): CrossingPlan | null {
-  const points = simplifyPolyline(path);
-  if (points.length < MIN_POLYLINE_POINTS || below.length === 0) return null;
+  if (below.length === 0) return null;
+  const points = cachedSimplified(path);
+  if (points.length < MIN_POLYLINE_POINTS) return null;
 
   const radius = crossingRadius(strokeWidth);
   // A stored stroke width is document data: a negative or NaN one gives no
@@ -471,9 +537,6 @@ const CURVE_TOLERANCE = 1;
  */
 const MAX_CUBIC_SEGMENTS = 64;
 
-/** How many sample segments of a curve share one search for nearby paths. */
-const SAMPLE_RUN = 8;
-
 /**
  * The flatness bound of a cubic (Wang's formula): `n` segments keep the
  * polyline within the tolerance of the curve when
@@ -523,6 +586,14 @@ interface CurveSamples {
   cubics: Cubic[];
   points: IVec[];
   first: number[];
+  /** Per cubic, `lengths[i][k]`: the sampled length up to its sample `k`. */
+  lengths: number[][];
+  /**
+   * Per cubic, the box of each run of `SAMPLE_RUN` sample segments: what a
+   * curve above searches the others with. Like the rest, it depends on the
+   * path alone, so it is built once per shape and not once per paint.
+   */
+  runBoxes: Box[][];
 }
 
 function sampleCurve(path: readonly PointLocation[]): CurveSamples {
@@ -538,7 +609,17 @@ function sampleCurve(path: readonly PointLocation[]): CurveSamples {
     );
     first.push(points.length - 1);
   });
-  return { cubics, points, first };
+  const lengths = cubics.map((_, index) => {
+    const sums = [0];
+    for (let k = first[index]; k < first[index + 1]; k++) {
+      sums.push(sums[sums.length - 1] + length(sub(points[k + 1], points[k])));
+    }
+    return sums;
+  });
+  const runBoxes = cubics.map((_, index) =>
+    runBoxesOf(points, first[index], first[index + 1])
+  );
+  return { cubics, points, first, lengths, runBoxes };
 }
 
 /**
@@ -603,7 +684,13 @@ export function planCurveCrossings(
   const radius = crossingRadius(strokeWidth);
   if (!(radius > 0)) return null;
 
-  const { cubics, points, first } = cachedCurveSamples(path);
+  const {
+    cubics,
+    points,
+    first,
+    lengths: cubicLengths,
+    runBoxes,
+  } = cachedCurveSamples(path);
   const others = othersWithinBudget(points, below);
   if (!others) return null;
 
@@ -613,28 +700,36 @@ export function planCurveCrossings(
   const hops = cubics.map((_, index) => {
     const startSkip = index === 0 && heads.front ? headSkip : radius;
     const endSkip = index === last && heads.rear ? headSkip : radius;
-    const samples = points.slice(first[index], first[index + 1] + 1);
-    const lengths = [0];
+    const lengths = cubicLengths[index];
+    const base = first[index];
     const alongs: number[] = [];
-    let nearby: readonly Other[] = others;
-    samples.slice(0, -1).forEach((start, k) => {
+    let nearby: Other[] = [];
+    for (let k = 0; base + k < first[index + 1]; k++) {
       // The others near a run of samples, narrowed to their segments near it,
       // found once per run rather than once per short sample segment.
       if (k % SAMPLE_RUN === 0) {
-        const runBox = boxOf(samples.slice(k, k + SAMPLE_RUN + 1));
-        nearby = others.flatMap(other => {
-          if (!boxesMeet(runBox, other.box)) return [];
-          return narrowedTo(other, runBox) ?? [];
-        });
+        const runBox = runBoxes[index][k / SAMPLE_RUN];
+        nearby = [];
+        for (const other of others) {
+          if (!boxesMeet(runBox, other.box)) continue;
+          const narrowed = narrowedTo(other, runBox);
+          if (narrowed) nearby.push(narrowed);
+        }
       }
-      const end = samples[k + 1];
+      if (nearby.length === 0) continue;
       const offset = lengths[k];
       // No skip inside the cubic: its sampling vertices are not corners.
-      crossingsAlong(start, end, nearby, radius, 0, 0).forEach(along =>
-        alongs.push(offset + along)
-      );
-      lengths.push(offset + length(sub(end, start)));
-    });
+      for (const along of crossingsAlong(
+        points[base + k],
+        points[base + k + 1],
+        nearby,
+        radius,
+        0,
+        0
+      )) {
+        alongs.push(offset + along);
+      }
+    }
     const total = lengths[lengths.length - 1];
     // A crossing exactly on a sampling vertex is found on both of its
     // segments, and merges into one hop.

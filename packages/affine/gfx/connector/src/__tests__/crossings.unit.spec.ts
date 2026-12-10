@@ -226,6 +226,59 @@ describe('planCrossings', () => {
     expect(planCrossings(HORIZONTAL, [verticalAt(200)], NaN)).toBeNull();
   });
 
+  /**
+   * A NaN coordinate (hostile document data) must never reach the
+   * intersection maths: every comparison with NaN is false, so a reject
+   * written as `a > b || …` lets it through and the plan gains a NaN hop,
+   * which `ctx.arc` draws as nothing and the SVG export as `NaN` attributes.
+   */
+  test('a NaN point, on this path or one below, never yields a NaN hop', () => {
+    const finite = (plan: ReturnType<typeof planCrossings>) =>
+      plan === null ||
+      plan.hops.flat().every(hop => isFinite(hop.start) && isFinite(hop.end));
+
+    expect(
+      finite(
+        planCrossings(
+          [
+            [0, 100],
+            [NaN, 100],
+          ],
+          [verticalAt(200)],
+          STROKE
+        )
+      )
+    ).toBe(true);
+    expect(
+      finite(
+        planCrossings(
+          HORIZONTAL,
+          [
+            [
+              [200, 0],
+              [NaN, 200],
+            ],
+          ],
+          STROKE
+        )
+      )
+    ).toBe(true);
+    // A sane crosser next to the hostile one still hops.
+    const plan = planCrossings(
+      HORIZONTAL,
+      [
+        [
+          [100, 0],
+          [NaN, 200],
+        ],
+        verticalAt(300),
+      ],
+      STROKE
+    );
+    expect(finite(plan)).toBe(true);
+    expect(hopCount(plan)).toBe(1);
+  });
+
   test('a hostile document: past the pair budget the connector draws flat, at once', () => {
     // Crossers spread along the line, each one a real crossing.
     const crossers = (count: number) =>

@@ -67,6 +67,17 @@ function polylineOf(connector: ConnectorElementModel): readonly IVec[] {
     : connector.absolutePath;
 }
 
+/**
+ * The candidates of a plan: connectors alone, as a set. Unsorted on purpose —
+ * the planner reads the paint order from `paintRanks`, and the grid's sort
+ * by `compare` walks layers and group chains for every hopping connector on
+ * every paint. One object for every search: no filter rebuilt per call.
+ */
+const CONNECTOR_SEARCH = {
+  filter: (model: unknown) => model instanceof ConnectorElementModel,
+  useSet: true,
+} as const;
+
 /** A path needs two points to have a segment to hop on. */
 const MIN_PATH_POINTS = 2;
 
@@ -128,18 +139,16 @@ export function crossingPlanOf(
   if (own === undefined) return null;
 
   const { localVisibility } = renderer.std.get(GfxControllerIdentifier);
+  const below: (readonly IVec[])[] = [];
   // The search's filter already kept connectors alone.
-  const candidates = renderer.grid.search(connector.elementBound, {
-    filter: [candidate => candidate instanceof ConnectorElementModel],
-  }) as ConnectorElementModel[];
-  const below = candidates
+  for (const other of renderer.grid.search(
+    connector.elementBound,
+    CONNECTOR_SEARCH
+  ) as Set<ConnectorElementModel>) {
     // The rank before the field reads: about half the candidates are above.
-    .filter(
-      other =>
-        (ranks.get(other) ?? Infinity) < own &&
-        isPainted(other, localVisibility)
-    )
-    .map(polylineOf);
+    if ((ranks.get(other) ?? Infinity) >= own) continue;
+    if (isPainted(other, localVisibility)) below.push(polylineOf(other));
+  }
 
   // Planned on the canvas, where every path already is; a hop is a distance
   // along a segment or a parameter on a cubic, so only the points move to the

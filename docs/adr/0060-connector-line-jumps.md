@@ -130,7 +130,11 @@ The pair budget counts sampled segments, so a curve spends it faster than a
 straight line; the 500-connector budget test runs a second scene with a third
 of the connectors curved. A curve above scans the others once per run of eight
 samples, narrowed to their segments near that run, rather than once per
-sample segment.
+sample segment. Everything that depends on one path alone (its box, the boxes
+of its runs of eight segments, a curve's samples and lengths, a polyline's
+simplified form) is built once per path array, which a move replaces; a run
+whose box misses a segment is skipped whole. The grid is searched unsorted
+(`useSet`): the paint order comes from the rank table.
 
 ### 4. Painting and exports
 
