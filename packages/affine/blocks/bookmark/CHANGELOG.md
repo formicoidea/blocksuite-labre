@@ -1,5 +1,25 @@
 # @labre/affine-block-bookmark
 
+## 4.12.0
+
+### Patch Changes
+
+- Updated dependencies [681d162]
+- Updated dependencies [3824afb]
+- Updated dependencies [83f4bb2]
+  - @labre/affine-model@4.12.0
+  - @labre/affine-shared@4.12.0
+  - @labre/affine-block-attachment@4.12.0
+  - @labre/affine-block-embed@4.12.0
+  - @labre/affine-block-embed-doc@4.12.0
+  - @labre/affine-block-surface@4.12.0
+  - @labre/affine-components@4.12.0
+  - @labre/affine-widget-slash-menu@4.12.0
+  - @labre/affine-ext-loader@4.12.0
+  - @labre/global@4.12.0
+  - @labre/std@4.12.0
+  - @labre/store@4.12.0
+
 ## 4.11.0
 
 ### Patch Changes
