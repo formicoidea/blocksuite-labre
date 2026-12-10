@@ -82,6 +82,19 @@ const HEAD_LENGTH_PER_STROKE = DEFAULT_ARROW_SIZE / 2;
 /** A polyline needs two points to have a segment. */
 const MIN_POLYLINE_POINTS = 2;
 
+/**
+ * The most segment pairs one plan may test. A document is shared, so its
+ * paths are hostile input: past this the connector draws flat rather than
+ * freeze every viewer's paint loop. A routed connector on a busy board tests
+ * a few hundred pairs; the 500-connector budget scene stays far below it.
+ *
+ * ponytail: a per-plan ceiling, recomputed on every paint, so a board of
+ * N hopping connectors still costs N × this at worst. Upgrade: cache each
+ * plan keyed on the path revisions of the connector and of those below it,
+ * then raise the ceiling.
+ */
+export const MAX_SEGMENT_PAIRS = 20_000;
+
 /** The hop radius of a connector of this stroke width. */
 export function crossingRadius(strokeWidth: number): number {
   return Math.min(
@@ -298,12 +311,20 @@ export function planCrossings(
   if (points.length < MIN_POLYLINE_POINTS || below.length === 0) return null;
 
   const radius = crossingRadius(strokeWidth);
+  // A stored stroke width is document data: a negative or NaN one gives no
+  // radius, and `ctx.arc` throws on a negative one, aborting the frame.
+  if (!(radius > 0)) return null;
   const ownBox = boxOf(points);
   const others = below
     .filter(other => other.length >= MIN_POLYLINE_POINTS)
     .map(other => ({ points: other, box: cachedBoxOf(other) }))
     .filter(other => boxesMeet(ownBox, other.box));
   if (others.length === 0) return null;
+
+  const pairs =
+    (points.length - 1) *
+    others.reduce((sum, other) => sum + other.points.length - 1, 0);
+  if (pairs > MAX_SEGMENT_PAIRS) return null;
 
   // A hop is centred on its crossing, so it clears a head when its centre
   // sits one radius past it.

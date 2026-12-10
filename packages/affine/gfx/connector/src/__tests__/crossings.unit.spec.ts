@@ -16,6 +16,7 @@ import { describe, expect, test } from 'vitest';
 import {
   type CrossingPathSink,
   crossingRadius,
+  MAX_SEGMENT_PAIRS,
   planCrossings,
   simplifyPolyline,
   traceCrossingPlan,
@@ -23,6 +24,9 @@ import {
 
 const STROKE = 2;
 const R = crossingRadius(STROKE);
+
+/** Generous on a loaded machine: counting the pairs is all the work. */
+const HOSTILE_PLAN_MS = 200;
 
 /** A horizontal path from x = 0 to x = 400 at y = 100. */
 const HORIZONTAL: IVec[] = [
@@ -206,6 +210,26 @@ describe('planCrossings', () => {
       [300, 0],
     ];
     expect(planCrossings(HORIZONTAL, [touches], STROKE)).toBeNull();
+  });
+
+  test('a negative or NaN stroke width plans nothing rather than a negative arc', () => {
+    expect(planCrossings(HORIZONTAL, [verticalAt(200)], -2)).toBeNull();
+    expect(planCrossings(HORIZONTAL, [verticalAt(200)], NaN)).toBeNull();
+  });
+
+  test('a hostile document: past the pair budget the connector draws flat, at once', () => {
+    // Crossers spread along the line, each one a real crossing.
+    const crossers = (count: number) =>
+      Array.from({ length: count }, (_, i) =>
+        verticalAt(R + 1 + (i * (400 - 2 * R - 2)) / count)
+      );
+    expect(planCrossings(HORIZONTAL, crossers(100), STROKE)).not.toBeNull();
+
+    const hostile = crossers(MAX_SEGMENT_PAIRS + 1);
+    const start = performance.now();
+    expect(planCrossings(HORIZONTAL, hostile, STROKE)).toBeNull();
+    // The pairs were counted, never tested.
+    expect(performance.now() - start).toBeLessThan(HOSTILE_PLAN_MS);
   });
 
   test('an orthogonal route crossing a grid: one hop per crossing', () => {

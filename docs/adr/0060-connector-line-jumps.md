@@ -85,7 +85,12 @@ Polylines in, hops out:
 - crossings closer than `2r` on one segment merge into one wider hop, so two
   half circles never overlap;
 - `r = max(6, 2 × strokeWidth)`, capped at `7.5 × strokeWidth`, the margin of
-  the label clip the renderer draws the stroke inside.
+  the label clip the renderer draws the stroke inside; a stroke width that
+  gives no positive radius plans no hop;
+- a work budget: a plan that would test more than `MAX_SEGMENT_PAIRS`
+  (20 000) segment pairs draws flat, so a hostile shared document cannot
+  freeze the paint loop; a per-connector plan cache keyed on path revisions
+  is the way to raise it.
 
 A bump is a quarter circle up, a straight top when merged, a quarter circle
 down; it always rises toward the top of the screen (toward the left on a
