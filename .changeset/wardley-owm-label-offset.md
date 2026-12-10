@@ -1,0 +1,5 @@
+---
+'@labre/affine-gfx-wardley': patch
+---
+
+An OWM map's `label [x, y]` now moves the name on the canvas. On a `component`, `market` or `ecosystem` line (the lines onlinewardleymaps reads it on) the name is drawn at that offset, measured from OWM's default `[5, -10]` (`[15, -30]` for an ecosystem), which stays the usual slot right of the node; the export writes `label [x, y]` back from where the name sits, once, and nothing when it sits at the default, so moving a name on the canvas moves it in the file too. On an anchor, a climate arrow or a pipeline line the modifier is carried verbatim, as before. A map imported by an earlier version keeps the offset its file gave until its name is moved. An imported map (OWM or SVG) now groups each node with its name, as the toolbar does, so dragging a component takes its name along; the OWM and renderer JSON exports and the Labre SVG reader read whose name is whose from that group first, so a name renamed, swapped or dragged across the map stays on its node. Nothing new is stored.

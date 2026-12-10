@@ -73,6 +73,7 @@ export function fakeNode(
   options: {
     role?: string | undefined;
     interchange?: Record<string, ForeignInterchange>;
+    groups?: readonly string[];
   } = {}
 ): WardleyNodeElementModel {
   const node = Object.create(WardleyNodeElementModel.prototype) as Record<
@@ -92,6 +93,8 @@ export function fakeNode(
       writable: true,
       enumerable: true,
     },
+    // Shadows the model accessor, which asks a surface; innermost first.
+    groups: { value: (options.groups ?? []).map(id => ({ id })) },
   });
   return node as unknown as WardleyNodeElementModel;
 }
@@ -103,6 +106,8 @@ export function fakeText(
   options: {
     role?: string;
     interchange?: Record<string, ForeignInterchange>;
+    textAlign?: unknown;
+    groups?: readonly string[];
   } = {}
 ): TextElementModel {
   const element = Object.create(TextElementModel.prototype) as Record<
@@ -113,6 +118,10 @@ export function fakeText(
     id: { value: id, enumerable: true },
     text: { value: text, enumerable: true },
     role: { value: options.role, enumerable: true },
+    // Shadows the model accessor, which needs a Y.Map; the writer reads it to
+    // tell a name it can place by its start (`label [x, y]`) from one it cannot.
+    textAlign: { value: options.textAlign, enumerable: true },
+    groups: { value: (options.groups ?? []).map(id => ({ id })) },
     elementBound: { value: new Bound(...bound) },
     interchange: {
       value: options.interchange,
@@ -291,6 +300,30 @@ export function boardFromProps(elements: readonly Props[]): WardleyExportBoard {
     }
   });
 
+  // A group's children name provisional ids, resolved the way
+  // `materializeInterchangeImport` does: source id first, then local id.
+  const byLocal = new Map<string, string>();
+  elements.forEach((props, index) => {
+    if (typeof props.id === 'string' && !byLocal.has(props.id)) {
+      byLocal.set(props.id, surfaceIds[index]);
+    }
+  });
+  const parentOf = new Map<string, string>();
+  elements.forEach((props, index) => {
+    if (props.type !== 'group') return;
+    for (const child of Object.keys(props.children as object)) {
+      const id = bySource.get(child) ?? byLocal.get(child) ?? child;
+      if (!parentOf.has(id)) parentOf.set(id, surfaceIds[index]);
+    }
+  });
+  const groupsOf = (id: string) => {
+    const chain: string[] = [];
+    for (let at = parentOf.get(id); at !== undefined; at = parentOf.get(at)) {
+      chain.push(at);
+    }
+    return chain;
+  };
+
   const built = board({});
   elements.forEach((props, index) => {
     const id = surfaceIds[index];
@@ -306,12 +339,15 @@ export function boardFromProps(elements: readonly Props[]): WardleyExportBoard {
         fakeNode(id, props.kind as WardleyNodeKind, bound, {
           role: props.role as string | undefined,
           interchange: carried,
+          groups: groupsOf(id),
         })
       );
     } else if (props.type === 'text') {
       const text = fakeText(id, String(props.text ?? ''), bound, {
         role: props.role as string | undefined,
         interchange: carried,
+        textAlign: props.textAlign,
+        groups: groupsOf(id),
       });
       if (props.role === WARDLEY_ROLE.label) built.labels.push(text);
       else built.notes.push(text);

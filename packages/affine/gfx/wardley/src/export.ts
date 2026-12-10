@@ -6,6 +6,7 @@ import type {
   WardleyNodeKind,
   WardleyNodeElementModel,
 } from '@labre/affine-model';
+import { TextAlign } from '@labre/affine-model/headless';
 import { safeFilename } from '@labre/affine-shared/headless';
 import type {
   ForeignInterchange,
@@ -83,8 +84,10 @@ export const WARDLEY_OWM_FORMAT_ID = 'owm';
  *   which is D6's stated asymmetry (delete the map and the residue goes with
  *   it) and is where `profileId` already lives for the same reason.
  * - `@self` — the line an element WAS. Used for the verbatim tail of a mapped
- *   line, i.e. everything the writer would otherwise drop: `label [x, y]`,
- *   `(build)`, `inertia`, a trailing comment.
+ *   line, i.e. everything the writer would otherwise drop: `(build)`,
+ *   `inertia`, a trailing comment — and `label [x, y]` on the lines OWM does
+ *   not read one on. On a component, market or ecosystem line the offset is
+ *   drawn instead, as where the name sits ({@link readOwmLabel}).
  */
 export const OWM_SCOPE = {
   document: '@document',
@@ -336,6 +339,153 @@ const LABEL_MATCH_TOLERANCE = 24;
 export const OWM_LABEL_WIDTH = 200;
 export const OWM_LABEL_HEIGHT = LABEL_FONT_SIZE + 8;
 
+/* ── A name's offset, `label [x, y]` ──────────────────────────────────── */
+
+/**
+ * The kinds whose line OWM reads a `label [x, y]` on, each with the
+ * `increaseLabelSpacing` its strategy declares (0 reads as 1).
+ *
+ * Read against onlinewardleymaps' `setLabel` (`constants/extractionFunctions.ts`):
+ * only the component family runs it — `component`, `market` (×1) and
+ * `ecosystem` (×3, so its default is `[15, -30]`) — and a Labre `method` is
+ * written as a component. `anchor`, the climate arrows and a plain `pipeline`
+ * line never read one, so on those lines `label [...]` stays in the carried
+ * tail, verbatim, as any modifier this pack does not draw.
+ */
+const OWM_LABEL_SPACING: Partial<Record<WardleyNodeKind, number>> = {
+  component: 1,
+  method: 1,
+  market: 1,
+  ecosystem: 3,
+};
+
+/** OWM's `defaultLabelOffset` (`constants/defaults.ts`), in its pixels. */
+const OWM_DEFAULT_LABEL = { x: 5, y: -10 };
+
+/**
+ * The size OWM writes a name at (`ComponentTextSymbol`, `14px`).
+ *
+ * It is the unit an offset is measured in. OWM sizes its map to the browser
+ * window unless a `size` line pins it, and adds `label [x, y]` to the node's
+ * centre in fixed pixels whatever that size is: the offset is relative to the
+ * WORDS, never to the plot. So it is scaled by the ratio of the two name
+ * sizes, and not by the plot as the renderer JSON's is (`renderer-json.ts`,
+ * whose renderer declares its canvas).
+ */
+const OWM_NAME_FONT_SIZE = 14;
+const OWM_LABEL_SCALE = LABEL_FONT_SIZE / OWM_NAME_FONT_SIZE;
+
+/** An offset as OWM writes one: the name's start, from the node's centre. */
+export interface OwmLabelOffset {
+  x: number;
+  y: number;
+}
+
+/** Whether OWM reads `label [x, y]` on this kind's line. */
+export function owmReadsLabel(kind: string): boolean {
+  return OWM_LABEL_SPACING[kind as WardleyNodeKind] !== undefined;
+}
+
+function owmDefaultLabel(kind: string): OwmLabelOffset {
+  const spacing = OWM_LABEL_SPACING[kind as WardleyNodeKind] ?? 1;
+  return { x: OWM_DEFAULT_LABEL.x * spacing, y: OWM_DEFAULT_LABEL.y * spacing };
+}
+
+/**
+ * How far an OWM offset moves a name from the toolbox's slot (right of the
+ * node, centred on it), in surface units.
+ *
+ * OWM's DEFAULT offset IS that slot, the way the renderer JSON's is
+ * (`jsonLabelShift`): a file that says nothing and a file that spells the
+ * default draw the same name, and a name nobody moved writes nothing back.
+ * Only the difference from the default moves it, so the slot keeps its own
+ * alignment and the inverse needs no measurement of the words.
+ */
+export function owmLabelShift(
+  kind: string,
+  offset: OwmLabelOffset
+): { x: number; y: number } {
+  const base = owmDefaultLabel(kind);
+  return {
+    x: (offset.x - base.x) * OWM_LABEL_SCALE,
+    y: (offset.y - base.y) * OWM_LABEL_SCALE,
+  };
+}
+
+/** The inverse of {@link owmLabelShift}, to two decimals as OWM writes one. */
+function owmLabelOffset(
+  kind: string,
+  shift: { x: number; y: number }
+): OwmLabelOffset {
+  const base = owmDefaultLabel(kind);
+  return {
+    x: roundLabel(shift.x / OWM_LABEL_SCALE + base.x),
+    y: roundLabel(shift.y / OWM_LABEL_SCALE + base.y),
+  };
+}
+
+/** Half an OWM pixel: closer to the default than that is the default. */
+const OWM_LABEL_TOLERANCE = 0.5;
+
+/** Whether an offset is OWM's default for the kind, so nothing need be written. */
+function isDefaultOwmLabel(kind: string, offset: OwmLabelOffset): boolean {
+  const base = owmDefaultLabel(kind);
+  return (
+    Math.abs(offset.x - base.x) < OWM_LABEL_TOLERANCE &&
+    Math.abs(offset.y - base.y) < OWM_LABEL_TOLERANCE
+  );
+}
+
+/** `label [x, y]`, numbers as short as they are exact (`12`, `-8.5`). */
+function owmLabelText(offset: OwmLabelOffset): string {
+  return `label [${offset.x}, ${offset.y}]`;
+}
+
+/** Two decimals, as OWM's `toFixed(2)` writes a name somebody dragged. */
+const LABEL_DECIMALS = 100;
+const roundLabel = (value: number) => {
+  const rounded = Math.round(value * LABEL_DECIMALS) / LABEL_DECIMALS;
+  return Object.is(rounded, -0) ? 0 : rounded;
+};
+
+/** What opens the modifier, as OWM's `split('label [')` spells it. */
+const OWM_LABEL_OPENER = 'label [';
+
+/**
+ * The FIRST `label [x, y]` in a line's tail, and the tail without it.
+ *
+ * OWM's own reading (`setLabel`): the text after `label [` up to the next `]`,
+ * split on the comma. A pair this cannot make two numbers of is not taken:
+ * `offset` is `undefined` and the tail is returned whole, so the modifier
+ * stays carried verbatim rather than being half-read.
+ */
+export function readOwmLabel(tail: string): {
+  offset?: OwmLabelOffset;
+  rest: string;
+} {
+  // Two `indexOf`s and no regex: a pattern with a leading `\s*` rescans every
+  // run of spaces from each of its positions, which is quadratic on a line
+  // that ends in thousands of them — and a file is untrusted input.
+  const start = tail.indexOf(OWM_LABEL_OPENER);
+  if (start === -1) return { rest: tail };
+  const close = tail.indexOf(']', start + OWM_LABEL_OPENER.length);
+  if (close === -1) return { rest: tail };
+  // `parseFloat`, as OWM's: `[, 5]` is no pair there, where `Number('')` is 0.
+  const [x, y] = tail
+    .slice(start + OWM_LABEL_OPENER.length, close)
+    .split(',')
+    .map(part => Number.parseFloat(part));
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return { rest: tail };
+  }
+  // The modifier leaves with the spaces in front of it: ` label [12, -8]`
+  // out of ` label [12, -8] (build)` leaves ` (build)`.
+  return {
+    offset: { x, y },
+    rest: tail.slice(0, start).trimEnd() + tail.slice(close + 1),
+  };
+}
+
 type Box = { x: number; y: number; w: number; h: number };
 
 const boxOf = (element: {
@@ -378,12 +528,16 @@ export interface LabelledNode {
   kind: string;
   role?: string;
   elementBound: { x: number; y: number; w: number; h: number };
+  /** The groups holding it, innermost first (a model's `groups`). */
+  groups?: readonly { id: string }[];
 }
 
 /** What {@link matchLabels} reads of a label. */
 export interface LabelBox {
   text?: unknown;
   elementBound: { x: number; y: number; w: number; h: number };
+  /** The groups holding it, innermost first (a model's `groups`). */
+  groups?: readonly { id: string }[];
 }
 
 /**
@@ -421,24 +575,42 @@ export function matchLabels(
   nodes: readonly LabelledNode[],
   labels: readonly LabelBox[]
 ): Map<string, string> {
+  const byNode = new Map<string, string>();
+  for (const [id, label] of matchNodeLabels(nodes, labels)) {
+    byNode.set(id, textOf(label));
+  }
+  return byNode;
+}
+
+/**
+ * Whether a node may own a label at all.
+ *
+ * A handle sits on the pipeline body's top edge, directly under the name the
+ * BODY owns, and would win it from the body every time. A roleless node is a
+ * glyph's own wiring (a market's three inner dots) and names nothing. An AREA
+ * claims none either, and it is the one that would do real damage: a zone is
+ * drawn around the components it groups, so its box sits next to every label
+ * on the map and would win one from the artefact it belongs to.
+ */
+function takesAName(node: LabelledNode): boolean {
+  return (
+    node.kind !== 'handle' &&
+    node.kind !== 'porter' &&
+    node.kind !== 'area' &&
+    node.role !== undefined
+  );
+}
+
+/** {@link matchLabels}, answering with the label itself rather than its text. */
+function matchLabelElements<N extends LabelledNode, L extends LabelBox>(
+  nodes: readonly N[],
+  labels: readonly L[]
+): Map<string, L> {
   type Pair = { distance: number; node: number; label: number };
-  const pairs: Pair[] = [];
+  const candidates: Pair[] = [];
 
   nodes.forEach((node, nodeIndex) => {
-    // A handle sits on the pipeline body's top edge, directly under the name
-    // the BODY owns, and would win it from the body every time. A roleless node
-    // is a glyph's own wiring (a market's three inner dots) and names nothing.
-    // An AREA claims none either, and it is the one that would do real damage:
-    // a zone is drawn around the components it groups, so its box sits next to
-    // every label on the map and would win one from the artefact it belongs to.
-    if (
-      node.kind === 'handle' ||
-      node.kind === 'porter' ||
-      node.kind === 'area' ||
-      node.role === undefined
-    ) {
-      return;
-    }
+    if (!takesAName(node)) return;
     const nodeBox = boxOf(node);
     labels.forEach((label, labelIndex) => {
       const labelBox = boxOf(label);
@@ -448,25 +620,103 @@ export function matchLabels(
         )
       );
       if (distance <= LABEL_MATCH_TOLERANCE) {
-        pairs.push({ distance, node: nodeIndex, label: labelIndex });
+        candidates.push({ distance, node: nodeIndex, label: labelIndex });
       }
     });
   });
 
-  pairs.sort(
+  candidates.sort(
     (a, b) => a.distance - b.distance || a.node - b.node || a.label - b.label
   );
 
-  const byNode = new Map<string, string>();
+  const byNode = new Map<string, L>();
   const takenLabels = new Set<number>();
   const takenNodes = new Set<number>();
-  for (const pair of pairs) {
+  for (const pair of candidates) {
     if (takenNodes.has(pair.node) || takenLabels.has(pair.label)) continue;
     takenNodes.add(pair.node);
     takenLabels.add(pair.label);
-    byNode.set(nodes[pair.node].id, textOf(labels[pair.label]));
+    byNode.set(nodes[pair.node].id, labels[pair.label]);
   }
   return byNode;
+}
+
+/**
+ * The label grouped with each node: the stored link between an artefact and
+ * its name, which the toolbox, the shipped maps and the OWM import all write
+ * (`toolbox.ts`, `templates/maps.ts`, `import.ts`).
+ *
+ * A label belongs to the innermost group on its chain that directly holds a
+ * node able to take a name — its own group for a component, a market (whose
+ * dots name nothing) or a climate arrow, the outer group for a pipeline,
+ * whose name sits in a group with the handle and that group in one with the
+ * body. A group is trusted only when it is unambiguous: exactly one such node
+ * and exactly one label. A group somebody drew around several artefacts names
+ * nothing, and its members fall through to the geometry.
+ */
+function matchLabelsByGroup<N extends LabelledNode, L extends LabelBox>(
+  nodes: readonly N[],
+  labels: readonly L[]
+): Map<string, L> {
+  const nodesIn = new Map<string, N[]>();
+  for (const node of nodes) {
+    const group = node.groups?.[0]?.id;
+    if (group === undefined || !takesAName(node)) continue;
+    nodesIn.set(group, [...(nodesIn.get(group) ?? []), node]);
+  }
+  const labelsIn = new Map<string, L[]>();
+  for (const label of labels) {
+    const group = label.groups?.find(g => nodesIn.has(g.id))?.id;
+    if (group === undefined) continue;
+    labelsIn.set(group, [...(labelsIn.get(group) ?? []), label]);
+  }
+  const matched = new Map<string, L>();
+  for (const [group, owners] of nodesIn) {
+    const named = labelsIn.get(group);
+    if (owners.length === 1 && named?.length === 1) {
+      matched.set(owners[0].id, named[0]);
+    }
+  }
+  return matched;
+}
+
+/**
+ * Which label names which node: by GROUP first ({@link matchLabelsByGroup}),
+ * then by place ({@link matchLabelElements}) for what no group settles.
+ *
+ * The group is the answer whenever the document has one, and no amount of
+ * moving or renaming changes it: two names swapped by hand stay swapped, a
+ * chain of renames is kept, a name dragged across the map still names its
+ * node. The toolbox, the shipped maps and the imports all write it.
+ *
+ * What is left — a node a user ungrouped from its name, a hand-made text, a
+ * map imported before the import grouped it — is matched by place, exactly as
+ * before groups were read. Nothing else is read: a name's text or a node's
+ * OWM id once stood in for the group here, and every such guess lost a
+ * user's rename on some board (two copies of one map, a name swapped by
+ * hand), where place alone loses nothing it did not already.
+ *
+ * Shared by the OWM writer and, through {@link matchLabels}, by the renderer
+ * JSON writer and Labre's own SVG reader, so a map is named the same way
+ * whichever file it leaves as or comes back from.
+ */
+export function matchNodeLabels<N extends LabelledNode, L extends LabelBox>(
+  nodes: readonly N[],
+  labels: readonly L[]
+): Map<string, L> {
+  const matched = matchLabelsByGroup(nodes, labels);
+  const claimed = new Set(matched.values());
+  // ponytail: place only past the group, so an UNGROUPED name moved further
+  // than LABEL_MATCH_TOLERANCE from its slot is not found: the OWM writer then
+  // falls back to the name the node's file gave it (offset and rename lost),
+  // and a node drawn here leaves unnamed. Ceiling: a name a user ungrouped and
+  // dragged away. Upgrade: none needed while the imports and the toolbox
+  // group every node with its name.
+  const byPlace = matchLabelElements(
+    nodes.filter(node => !matched.has(node.id)),
+    labels.filter(label => !claimed.has(label))
+  );
+  return new Map([...matched, ...byPlace]);
 }
 
 /** A text element's string, whether it is a `Y.Text` or a test's plain one. */
@@ -587,7 +837,10 @@ export function exportWardleyOwmWithWarnings(
   }
 
   /* Names, resolved once and read by every section. */
-  const nameByNode = matchLabels(board.nodes, board.labels);
+  const labelByNode = matchNodeLabels(board.nodes, board.labels);
+  const nameByNode = new Map(
+    [...labelByNode].map(([id, label]) => [id, textOf(label)])
+  );
   const unnamed: WardleyNodeElementModel[] = [];
   // MEMOIZED, and it is not an optimization: a node is asked for its name once
   // per section it appears in — its own line, and every link that ends on it —
@@ -644,6 +897,44 @@ export function exportWardleyOwmWithWarnings(
     return `[${owmNumber(visibility)}, ${owmNumber(evolution)}]`;
   };
 
+  /**
+   * What follows a node line's pair: `label [x, y]` read off where its name
+   * IS, then the tail the line carried — so a name moved on the canvas moves
+   * in the file too.
+   *
+   * A map imported before the name was drawn at its offset still carries
+   * `label [x, y]` in its stored tail, with the name at the default slot. The
+   * tail wins there: the drawing at the default says nothing, the tail is what
+   * the file said, and dropping it would lose a modifier the import promised
+   * to give back. Once the name is moved, the drawing is the newer statement
+   * and replaces the tail's, so the line never says `label` twice.
+   *
+   * Only a left-aligned name: OWM places a name by where its words START, and
+   * a centred or right-aligned box has no start this writer can measure.
+   */
+  const modifiersOf = (node: WardleyNodeElementModel): string => {
+    const tail = tailOf(node);
+    const label = labelByNode.get(node.id);
+    if (
+      label === undefined ||
+      !owmReadsLabel(node.kind) ||
+      (label.textAlign ?? TextAlign.Left) !== TextAlign.Left
+    ) {
+      return tail;
+    }
+    const at = boxOf(node);
+    const box = boxOf(label);
+    // Measured from the box's top-left corner, never its centre: editing a
+    // left-aligned name resizes the box to its words and keeps that corner
+    // (`EdgelessTextEditor`), so a renamed name nobody moved stays a default.
+    const offset = owmLabelOffset(node.kind, {
+      x: box.x - (at.x + at.w + LABEL_GAP),
+      y: box.y - (at.y + at.h / 2 - OWM_LABEL_HEIGHT / 2),
+    });
+    if (isDefaultOwmLabel(node.kind, offset)) return tail;
+    return ` ${owmLabelText(offset)}${readOwmLabel(tail).rest}`;
+  };
+
   /* ── Sections ─────────────────────────────────────────────────────── */
 
   const nodeLines: string[] = [];
@@ -690,7 +981,7 @@ export function exportWardleyOwmWithWarnings(
     if (keyword === undefined) continue;
     if (node.kind === 'method') methodNodes.push(name);
     nodeLines.push(
-      `${keyword} ${owmName(name)} ${pair(node, name)}${tailOf(node)}`
+      `${keyword} ${owmName(name)} ${pair(node, name)}${modifiersOf(node)}`
     );
   }
 

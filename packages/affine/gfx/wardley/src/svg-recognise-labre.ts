@@ -49,6 +49,8 @@ interface Marked {
   box: { x: number; y: number; w: number; h: number };
   source?: string;
   target?: string;
+  /** `data-labre-group`: the group holding it on the canvas, if any. */
+  group?: string;
 }
 
 /** A bound a marker states, as four finite numbers, or `undefined`. */
@@ -124,6 +126,7 @@ export function recogniseLabreExport(
       box,
       source: element.getAttribute('data-labre-source') ?? undefined,
       target: element.getAttribute('data-labre-target') ?? undefined,
+      group: element.getAttribute('data-labre-group') ?? undefined,
     });
   }
   const byId = new Map(marked.map(entry => [entry.id, entry]));
@@ -139,6 +142,20 @@ export function recogniseLabreExport(
   }
 
   /* Names, matched the way the OWM export matches them. */
+  // By group first: every element's `data-labre-group`, and each group's own
+  // (a group is marked too, so a pipeline's nested pair is walked up), is the
+  // link the canvas stored between a node and its name. What no group
+  // settles falls back to place, with the limit `matchNodeLabels` states.
+  const groupsOf = (entry: Marked) => {
+    const chain: { id: string }[] = [];
+    const seen = new Set<string>();
+    for (let id = entry.group; id !== undefined && !seen.has(id); ) {
+      seen.add(id);
+      chain.push({ id });
+      id = byId.get(id)?.group;
+    }
+    return chain;
+  };
   const named = marked.filter(entry => entry.type === 'wardleyNode');
   const labels = withRole(WARDLEY_ROLE.label);
   const names = matchLabels(
@@ -147,10 +164,12 @@ export function recogniseLabreExport(
       kind: entry.role?.slice('wardley:'.length) ?? '',
       role: entry.role,
       elementBound: entry.box,
+      groups: groupsOf(entry),
     })),
     labels.map(entry => ({
       text: drawnText(entry.element),
       elementBound: entry.box,
+      groups: groupsOf(entry),
     }))
   );
 

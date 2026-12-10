@@ -26,7 +26,11 @@ import {
   OWM_KEYWORDS,
   OWM_TITLE_ATTR,
   owmDefaultPlot,
+  type OwmLabelOffset,
+  owmLabelShift,
   owmPointOf,
+  owmReadsLabel,
+  readOwmLabel,
   WARDLEY_OWM_FORMAT_ID,
 } from './export.js';
 import {
@@ -165,10 +169,14 @@ export const WARDLEY_OWM_IMPORT_REMARKS = {
  * **Quarantined** is empty, and that is a finding rather than an omission: see
  * the loss table.
  *
- * A mapped line keeps its own tail too — `label [12, -8]`, `(build)`,
- * `inertia`, a trailing comment — under `attrs['@self'].tail` on the artefact
- * it belongs to, so the modifiers this pack does not draw come back on the
- * line they were written on rather than at the bottom of the file.
+ * A mapped line keeps its own tail too — `(build)`, `inertia`, a trailing
+ * comment — under `attrs['@self'].tail` on the artefact it belongs to, so the
+ * modifiers this pack does not draw come back on the line they were written
+ * on rather than at the bottom of the file. `label [12, -8]` is drawn on the
+ * lines OWM reads it on (component, market, ecosystem): the name sits at that
+ * offset and the export writes it back from where the name IS, so it leaves
+ * the tail. On an anchor, a climate arrow or a pipeline, which OWM never reads
+ * it on, it stays in the tail like any other modifier.
  *
  * ## The loss table
  *
@@ -185,7 +193,8 @@ export const WARDLEY_OWM_IMPORT_REMARKS = {
  * | `evolve X [-> Y] m`                                                   | mapped      | an evolved twin at the same height plus a change arrow, written back from the arrow                                    |
  * | `A->B` links                                                          | mapped      | a `wardley:dependency` connector, consumer → what it needs, never inverted                                             |
  * | `title`                                                               | mapped      | consumed as the board's own name; written back from the board's name (see the two rows below)                          |
- * | a mapped line's TAIL — `label [x, y]`, `(build)`, `inertia`, comments | carried     | invisible on the canvas, re-appended to the very line it came off                                                      |
+ * | `label [x, y]` on a component / market / ecosystem line              | mapped      | the name drawn at that offset from the toolbox slot (OWM's default `[5, -10]` IS that slot); written back from where the name sits, right after the coordinates, and not at all when it sits at the default |
+ * | a mapped line's TAIL — `(build)`, `inertia`, comments, `label [x, y]` elsewhere | carried | invisible on the canvas, re-appended to the very line it came off                                                |
  * | `style`, `annotation(s)`, `attitudes`, `submap`, `url`, `size`, the axis-label overrides | carried | invisible on the canvas, re-emitted verbatim at the end of the file          |
  * | flow links (`+>`, `+<`, `+<>`, `+'…'>`) and a link with a `;` context | carried     | not drawn — a flow is not a dependency — and re-emitted verbatim                                                       |
  * | a `pipeline` with a `{ … }` body                                      | carried     | the block is kept whole and written back whole; the pack draws no pipeline children                                    |
@@ -381,6 +390,11 @@ export interface WardleyNodeStatement {
   evolution: number;
   tail: string;
   invented: boolean;
+  /**
+   * Where the line put its name, `label [x, y]` in OWM pixels; absent when
+   * the line says nothing. Already taken out of `tail`, so it is written once.
+   */
+  labelOffset?: OwmLabelOffset;
 }
 
 /**
@@ -612,13 +626,19 @@ export function importWardleyOwm(
       const bracket = readBracket(rest);
       const named = name || `${keyword} ${index + 1}`;
       const place = placeOf(bracket, keyword, named, index);
+      // The offset is DRAWN on the lines OWM reads one on, and so leaves the
+      // carried tail; on any other line it stays there, verbatim.
+      const label = owmReadsLabel(NODE_KEYWORDS[keyword])
+        ? readOwmLabel(bracket.tail)
+        : { rest: bracket.tail };
       nodeStatements.push({
         keyword,
         name: named,
         visibility: place.visibility,
         evolution: place.evolution,
-        tail: bracket.tail,
+        tail: label.rest,
         invented: place.invented,
+        ...(label.offset ? { labelOffset: label.offset } : {}),
       });
       continue;
     }
@@ -948,7 +968,8 @@ export function layoutWardleyStatements(
         cx,
         cy,
         statement.tail,
-        mintHandle
+        mintHandle,
+        statement.labelOffset
       )
     );
   }
@@ -972,7 +993,7 @@ export function layoutWardleyStatements(
     const width = Math.max(right - left, 1);
     const centre = left + width / 2;
 
-    elements.push({
+    const body: SerializedElementProps = {
       type: 'wardleyNode',
       kind: 'pipeline',
       role: WARDLEY_ROLE.pipeline,
@@ -986,8 +1007,8 @@ export function layoutWardleyStatements(
       radius: 0,
       xywh: `[${left},${top},${width},${PIPELINE_HEIGHT}]`,
       interchange: payload({ id: identity(pipeline), tail: pipeline.tail }),
-    });
-    elements.push({
+    };
+    const handle: SerializedElementProps = {
       type: 'wardleyNode',
       kind: 'handle',
       role: WARDLEY_ROLE.handle,
@@ -1004,15 +1025,26 @@ export function layoutWardleyStatements(
         id: mintHandle(`${identity(pipeline)} handle`),
         element: 'pipeline',
       }),
-    });
-    elements.push(
-      label(
-        pipeline.name,
-        centre - OWM_LABEL_WIDTH / 2,
-        top - LABEL_GAP - OWM_LABEL_HEIGHT,
-        TextAlign.Center
-      )
+    };
+    const name = label(
+      pipeline.name,
+      centre - OWM_LABEL_WIDTH / 2,
+      top - LABEL_GAP - OWM_LABEL_HEIGHT,
+      TextAlign.Center
     );
+    // (handle + name), then (body + that group): `wardleyPipelineElements`.
+    const inner = grouped(
+      `${identity(pipeline)} handle`,
+      [handle, name],
+      mintHandle
+    );
+    const [, , innerGroup] = inner;
+    const [outerBody, , outerGroup] = grouped(
+      identity(pipeline),
+      [body, innerGroup],
+      mintHandle
+    );
+    elements.push(outerBody, ...inner, outerGroup);
   }
 
   for (const note of noteStatements) {
@@ -1047,7 +1079,7 @@ export function layoutWardleyStatements(
     const handle = mintHandle(`evolve ${identity(evolution)}`);
     twinHandles.push(handle);
 
-    elements.push({
+    const twin: SerializedElementProps = {
       type: 'wardleyNode',
       kind: 'component',
       role: WARDLEY_ROLE.component,
@@ -1069,14 +1101,21 @@ export function layoutWardleyStatements(
         element: 'evolve',
         tail: evolution.tail,
       }),
-    });
+    };
     elements.push(
-      label(
-        evolution.becomes,
-        cx + NODE_SIZE / 2 + LABEL_GAP,
-        cy - OWM_LABEL_HEIGHT / 2,
-        TextAlign.Left,
-        WARDLEY_RED
+      ...grouped(
+        handle,
+        [
+          twin,
+          label(
+            evolution.becomes,
+            cx + NODE_SIZE / 2 + LABEL_GAP,
+            cy - OWM_LABEL_HEIGHT / 2,
+            TextAlign.Left,
+            WARDLEY_RED
+          ),
+        ],
+        mintHandle
       )
     );
   }
@@ -1153,6 +1192,39 @@ function label(
   };
 }
 
+/**
+ * `members`, then the group that makes them one artefact: the toolbox's
+ * assembly (`toolbox.ts`), so a map read from a file and one drawn by hand
+ * are the same document. Dragging a component moves its name, and the
+ * writers read whose name a label is from this group before any geometry
+ * (`matchNodeLabels`, `export.ts`); without it a name moved by `label [x, y]`
+ * or renamed after the import could only be guessed back.
+ *
+ * Every member and the group get a provisional id, through which
+ * `materializeInterchangeImport` resolves a group's children before the
+ * surface replaces it. Minted like a handle, so it is never a name the file
+ * declared: a source id would win that lookup.
+ */
+function grouped(
+  stem: string,
+  members: readonly SerializedElementProps[],
+  mintHandle: (stem: string) => string
+): SerializedElementProps[] {
+  const named = members.map(member =>
+    typeof member.id === 'string'
+      ? member
+      : { ...member, id: mintHandle(`${stem} ${String(member.type)}`) }
+  );
+  return [
+    ...named,
+    {
+      type: 'group',
+      id: mintHandle(`${stem} group`),
+      children: Object.fromEntries(named.map(member => [member.id, true])),
+    },
+  ];
+}
+
 /** The circle (or composite) one positioned statement draws, plus its name. */
 function artefact(
   keyword: NodeKeyword,
@@ -1161,7 +1233,8 @@ function artefact(
   cx: number,
   cy: number,
   tail: string,
-  mintHandle: (stem: string) => string
+  mintHandle: (stem: string) => string,
+  labelOffset?: OwmLabelOffset
 ): SerializedElementProps[] {
   // The two climate annotations are the only statements this reader draws as
   // something other than a circle: a fat polygon, at the canonical size the
@@ -1182,23 +1255,27 @@ function artefact(
     // label with nothing in it would be an empty box nobody asked for. The DSL
     // reader always names one, so this only ever drops a label for the SVG.
     if (name.length === 0) return [arrow];
-    return [
-      arrow,
-      label(
-        name,
-        rightwards
-          ? cx + w / 2 + LABEL_GAP
-          : cx - w / 2 - LABEL_GAP - OWM_LABEL_WIDTH,
-        cy - OWM_LABEL_HEIGHT / 2,
-        rightwards ? TextAlign.Left : TextAlign.Right,
-        NODE_STROKE,
-        // SemiBold, exactly as the sub-menu draws one. The recette of #212
-        // caught the two paths disagreeing: a climate arrow is an annotation
-        // laid over a map already full of names, and where it came from is not
-        // something the reader should be able to see.
-        FontWeight.SemiBold
-      ),
-    ];
+    return grouped(
+      id,
+      [
+        arrow,
+        label(
+          name,
+          rightwards
+            ? cx + w / 2 + LABEL_GAP
+            : cx - w / 2 - LABEL_GAP - OWM_LABEL_WIDTH,
+          cy - OWM_LABEL_HEIGHT / 2,
+          rightwards ? TextAlign.Left : TextAlign.Right,
+          NODE_STROKE,
+          // SemiBold, exactly as the sub-menu draws one. The recette of #212
+          // caught the two paths disagreeing: a climate arrow is an annotation
+          // laid over a map already full of names, and where it came from is not
+          // something the reader should be able to see.
+          FontWeight.SemiBold
+        ),
+      ],
+      mintHandle
+    );
   }
 
   const diameter =
@@ -1225,14 +1302,16 @@ function artefact(
     interchange: payload({ id, tail }),
   };
 
+  // The toolbox slot, moved by the line's `label [x, y]` when it has one.
+  const shift = labelOffset ? owmLabelShift(kind, labelOffset) : { x: 0, y: 0 };
   const named = label(
     name,
-    cx + diameter / 2 + LABEL_GAP,
-    cy - OWM_LABEL_HEIGHT / 2,
+    cx + diameter / 2 + LABEL_GAP + shift.x,
+    cy - OWM_LABEL_HEIGHT / 2 + shift.y,
     TextAlign.Left
   );
 
-  if (keyword !== 'market') return [circle, named];
+  if (keyword !== 'market') return grouped(id, [circle, named], mintHandle);
 
   // A market is a COMPOSITE on this canvas: the outer circle plus three inner
   // dots wired into a triangle (`createWardleyMarket`). The dots and their
@@ -1278,7 +1357,7 @@ function artefact(
     rearEndpointStyle: PointStyle.None,
   }));
 
-  return [circle, ...dots, ...triangle, named];
+  return grouped(id, [circle, ...dots, ...triangle, named], mintHandle);
 }
 
 /** The anchor circle `templates/maps.ts` draws — a person, and larger for it. */

@@ -827,6 +827,99 @@ describe('every producer marker survives sanitising', () => {
   });
 });
 
+/* ── Groups, as the surface will resolve them ─────────────────────────── */
+
+/**
+ * Every artefact the import groups with its name is ONE group's member.
+ *
+ * Round-4 review of the group-first naming (10/12): an onlinewardleymaps
+ * pipeline hangs under its component and shares its id, and the SVG path
+ * turned that id into BOTH elements' provisional id. The surface keeps the
+ * first element per local id, so the component circle landed in its own
+ * group and in the pipeline's, and the pipeline body in none: dragging the
+ * pipeline's name moved the component. Read here exactly as
+ * `materializeInterchangeImport` reads it: a source id first, then a local id,
+ * first element wins.
+ */
+describe('the groups an import writes', () => {
+  function groupsOf(elements: readonly SerializedElementProps[]) {
+    const bySource = new Map<string, number>();
+    const byLocal = new Map<string, number>();
+    elements.forEach((props, index) => {
+      const source = (
+        props.interchange as Record<string, { id?: unknown }> | undefined
+      )?.owm?.id;
+      if (typeof source === 'string' && !bySource.has(source)) {
+        bySource.set(source, index);
+      }
+      if (typeof props.id === 'string' && !byLocal.has(props.id)) {
+        byLocal.set(props.id, index);
+      }
+    });
+    const memberOf = new Map<number, number[]>();
+    const childrenOf = new Map<number, number[]>();
+    elements.forEach((props, group) => {
+      if (props.type !== 'group') return;
+      const children = Object.keys(props.children as object).map(
+        child => bySource.get(child) ?? byLocal.get(child)
+      );
+      expect(children, `group ${String(props.id)}`).not.toContain(undefined);
+      childrenOf.set(group, children as number[]);
+      for (const child of children as number[]) {
+        memberOf.set(child, [...(memberOf.get(child) ?? []), group]);
+      }
+    });
+    return { memberOf, childrenOf };
+  }
+
+  let pipelines = 0;
+  it.each([
+    [
+      'small.onlinewardleymaps.svg',
+      () => importWardleySvg(SVG_CORPUS.smallOwm),
+    ],
+    ['full.onlinewardleymaps.svg', () => importWardleySvg(SVG_CORPUS.fullOwm)],
+    [
+      'mixed.onlinewardleymaps.svg',
+      () => importWardleySvg(SVG_CORPUS.mixedOwm),
+    ],
+    ['small.owm', () => importWardleyOwm(SVG_CORPUS.smallOwmText)],
+    ['full.owm', () => importWardleyOwm(SVG_CORPUS.fullOwmText)],
+    ['tea-shop.owm', () => importWardleyOwm(SVG_CORPUS.teaShopOwmText)],
+  ] as const)(
+    '%s: one group per member, a pipeline with its name',
+    (_, run) => {
+      const { elements } = run();
+      const { memberOf, childrenOf } = groupsOf(elements);
+
+      for (const [member, groups] of memberOf) {
+        expect(groups, `element ${String(elements[member].id)}`).toHaveLength(
+          1
+        );
+      }
+      elements.forEach((props, body) => {
+        if (props.kind !== 'pipeline') return;
+        pipelines += 1;
+        const [outer] = memberOf.get(body) ?? [];
+        expect(outer, 'the pipeline body is in a group').toBeDefined();
+        const inner = childrenOf
+          .get(outer)!
+          .find(child => elements[child].type === 'group');
+        const nested = (childrenOf.get(inner!) ?? []).map(
+          child => elements[child]
+        );
+        expect(nested.map(member => member.kind ?? member.role).sort()).toEqual(
+          ['handle', WARDLEY_ROLE.label].sort()
+        );
+      });
+    }
+  );
+
+  it('met a pipeline in the corpus, so the check above bites', () => {
+    expect(pipelines).toBeGreaterThan(0);
+  });
+});
+
 /* ── Through the import pipeline ──────────────────────────────────────── */
 
 describe('one import, through the pipeline every framework uses', () => {
