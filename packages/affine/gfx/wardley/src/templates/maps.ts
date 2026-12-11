@@ -1,10 +1,14 @@
 import {
+  backgroundPlot,
+  backgroundZoneBoundaries,
+} from '@labre/affine-block-surface/interchange';
+import {
   makeTemplateSnapshot,
   type SurfaceElementsJSON,
   surfaceText,
   surfaceYMap,
   type Template,
-} from '@labre/affine-gfx-template';
+} from '@labre/affine-gfx-template/catalogue';
 import {
   ConnectorMode,
   FontFamily,
@@ -12,14 +16,15 @@ import {
   ShapeStyle,
   StrokeStyle,
   TextAlign,
-} from '@labre/affine-model';
+} from '@labre/affine-model/headless';
 import {
   type ChromeWording,
   translateKey,
-} from '@labre/affine-shared/services';
+} from '@labre/affine-shared/headless';
 import type { BlockStdScope } from '@labre/std';
 
-import { COLORS } from '../consts';
+import { WARDLEY_BACKGROUND } from '../background.js';
+import { COLORS } from '../consts.js';
 import {
   INERTIA_COLOR,
   LINK_GREY,
@@ -28,20 +33,14 @@ import {
   NODE_SIZE,
   NODE_STROKE,
   WARDLEY_RED,
-} from '../node/consts';
-import {
-  backgroundPlot,
-  backgroundZoneBoundaries,
-} from '@labre/affine-block-surface';
-
-import { WARDLEY_BACKGROUND } from '../background';
+} from '../node/consts.js';
 import {
   WARDLEY_LABEL_H,
   wardleyInertiaProps,
   wardleyLabelProps,
   wardleyNodeProps,
-} from '../presets';
-import { WARDLEY_ROLE } from '../roles';
+} from '../presets.js';
+import { WARDLEY_ROLE } from '../roles.js';
 
 /**
  * Authoring kit for canonical Wardley maps. Positions are given as

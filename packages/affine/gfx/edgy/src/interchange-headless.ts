@@ -25,3 +25,6 @@ export {
   edgyDynamicElements,
   type EdgyDynamicWording,
 } from './templates/dynamic-elements.js';
+
+// Composed templates, headless: ADR 0045, second amendment of 2026-12-11.
+export { edgyComposedTemplateCategory } from './templates/composed.js';

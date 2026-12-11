@@ -29,7 +29,7 @@ import {
   EDGY_TEMPLATE_NAME_ORGANISATION_CHART,
   EDGY_TEMPLATE_NAME_SERVICE_BLUEPRINT,
   EDGY_TEMPLATE_SEED,
-} from './templates/index.js';
+} from './templates/composed.js';
 import { EDGY_TOOLBAR_WORDINGS } from './toolbar/config.js';
 import { EDGY_PALETTE_WORDINGS } from './toolbar/node-config.js';
 

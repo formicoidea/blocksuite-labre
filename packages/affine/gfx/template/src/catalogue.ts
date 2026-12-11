@@ -18,7 +18,8 @@ import type { Template, TemplateCategory } from './toolbar/template-type.js';
  * applies in the editor ({@link slideNumberOf}). The other categories that
  * can be built with no editor ship from their package's own `./interchange`
  * entry: the mind map's (`mindmapTemplateCategory`) and the DDD aggregate's
- * (`aggregateTemplateCategory`).
+ * (`aggregateTemplateCategory`); the frameworks' composed templates, see
+ * ADR 0045 (second amendment of 2026-12-11).
  *
  * The panel's order of all categories is stated in ADR 0045 (amendment of
  * 2026-12-11) and held by `template-catalogue-panel.unit.spec.ts`.
@@ -43,6 +44,7 @@ export {
   makeTemplateSnapshot,
   type SurfaceElementsJSON,
   surfaceText,
+  surfaceYMap,
 } from './make-snapshot.js';
 export {
   builtInTemplateCategories,

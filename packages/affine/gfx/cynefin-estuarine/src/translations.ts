@@ -18,7 +18,7 @@ import {
   CYNEFIN_ESTUARINE_TEMPLATE_CATEGORY_WORDINGS,
   CYNEFIN_ESTUARINE_TEMPLATE_NAME_WORDINGS,
   CYNEFIN_ESTUARINE_TEMPLATE_SEEDS,
-} from './templates/index.js';
+} from './templates/composed.js';
 import { CYNEFIN_ESTUARINE_PALETTE_WORDINGS } from './toolbar/palette.js';
 
 /**
