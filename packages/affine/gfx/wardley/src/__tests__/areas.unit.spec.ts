@@ -37,7 +37,11 @@ import {
   wardleyMorphClears,
 } from '../presets';
 import { WARDLEY_ROLE } from '../roles';
-import { MAX_POLYGON_AREA_SIDE, wardleyAreaPolygonElement } from '../toolbox';
+import {
+  MAX_POLYGON_AREA_CORNERS,
+  MAX_POLYGON_AREA_SIDE,
+  wardleyAreaPolygonElement,
+} from '../toolbox';
 import { legendOf, roled, textsOf } from './legend-stub';
 import {
   board,
@@ -618,6 +622,15 @@ describe('the polygon area a host builds', () => {
   it.each([
     ['counter-clockwise', corners],
     ['clockwise', [...corners].reverse()],
+    // Encloses half a square unit, not on one line: drawn at any scale.
+    [
+      'thin',
+      [
+        { x: 0, y: 0 },
+        { x: 10, y: 0.45 },
+        { x: 20, y: 1 },
+      ],
+    ],
     // Self-crossing, net signed area zero: the tool still draws it.
     [
       'bowtie',
@@ -728,6 +741,27 @@ describe('the polygon area a host builds', () => {
     ['a 1e8 box', spanning(1e8)],
   ])('refuses corners with %s', (_, given) => {
     expect(() => wardleyAreaPolygonElement(given)).toThrow(RangeError);
+  });
+
+  // A zigzag 10 apart, so the click rules keep every corner.
+  const zigzag = (count: number) =>
+    Array.from({ length: count }, (_, i) => ({ x: i * 10, y: (i % 2) * 10 }));
+
+  it('refuses more corners than the cap, before reading them', () => {
+    expect(() =>
+      wardleyAreaPolygonElement(zigzag(MAX_POLYGON_AREA_CORNERS + 1))
+    ).toThrow(/at most 1000 corners/);
+    // 200 000 once overflowed a spread in the outline's bounds.
+    expect(() => wardleyAreaPolygonElement(zigzag(200_000))).toThrow(
+      /at most 1000 corners/
+    );
+  });
+
+  it('accepts the cap itself', () => {
+    const { vertices } = wardleyAreaPolygonElement(
+      zigzag(MAX_POLYGON_AREA_CORNERS)
+    );
+    expect(vertices).toHaveLength(MAX_POLYGON_AREA_CORNERS);
   });
 
   it('accepts a box at the ceiling: one 8K screen at minimum zoom', () => {

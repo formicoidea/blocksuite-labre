@@ -24,10 +24,11 @@ export const CLOSE_SNAP_DISTANCE = 10;
 const MIN_POLYGON_VERTICES = 3;
 
 /**
- * Below this many square model units, every corner lies on one line: the
- * outline has a box but encloses nothing.
+ * A fan area at or under this fraction of the box is corners on one line
+ * (exactly, or up to float noise). Relative, so a small outline drawn at a
+ * high zoom is judged as a large one: only collinearity is refused.
  */
-const MIN_FAN_AREA = 1;
+const COLLINEAR_EPSILON = 1e-9;
 
 const distance = ([ax, ay]: PolygonPoint, [bx, by]: PolygonPoint) =>
   Math.sqrt((ax - bx) ** 2 + (ay - by) ** 2);
@@ -98,14 +99,20 @@ export function storedPolygonOutline(
   vertices: readonly PolygonPoint[]
 ): StoredPolygonOutline | null {
   if (vertices.length < MIN_POLYGON_VERTICES) return null;
-  const xs = vertices.map(([x]) => x);
-  const ys = vertices.map(([, y]) => y);
-  const x = Math.min(...xs);
-  const y = Math.min(...ys);
-  const w = Math.max(...xs) - x;
-  const h = Math.max(...ys) - y;
+  // A loop, not `Math.min(...xs)`: a spread overflows the call stack on a
+  // host's hundreds of thousands of corners.
+  let [x, y] = vertices[0];
+  let [right, bottom] = vertices[0];
+  for (const [vx, vy] of vertices) {
+    x = Math.min(x, vx);
+    y = Math.min(y, vy);
+    right = Math.max(right, vx);
+    bottom = Math.max(bottom, vy);
+  }
+  const w = right - x;
+  const h = bottom - y;
   if (w < 1 || h < 1) return null;
-  if (fanArea(vertices) < MIN_FAN_AREA) return null;
+  if (fanArea(vertices) <= COLLINEAR_EPSILON * w * h) return null;
 
   const normalized = vertices.map(([vx, vy]): [number, number] => [
     (vx - x) / w,
@@ -121,8 +128,7 @@ export function storedPolygonOutline(
 
 /**
  * The sum of the triangles' absolute areas fanned from the first corner, in
- * square model units: zero exactly when every corner lies on one line through
- * it. Not the polygon's area (a bowtie's signed parts cancel there).
+ * square model units: zero exactly when every corner lies on one line. Not the polygon's area (a bowtie's signed parts cancel there).
  */
 function fanArea(vertices: readonly PolygonPoint[]): number {
   const [[x0, y0]] = vertices;

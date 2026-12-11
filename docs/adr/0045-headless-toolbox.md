@@ -400,7 +400,9 @@ no `commandId`, and a host builds the zone from its corners, not from the card.
    Fixed in the tool on the way, so both refuse the same outlines: corners
    all on one line (collinear on a diagonal had a box and passed) draw
    nothing. The test is collinearity (the triangles fanned from the first
-   corner enclose under one square unit), never the net signed area, which a
+   corner enclose at most `1e-9` of the box, so exact collinearity and float
+   noise; relative, so a small outline drawn at zoom 6 still draws), never
+   the net signed area, which a
    self-crossing bowtie nets to zero though the author drew it; the signed
    area only sets the winding. The tool neither starts
    a session nor writes on a readonly store. Its dead smooth-flag and
@@ -422,7 +424,10 @@ no `commandId`, and a host builds the zone from its corners, not from the card.
    and holds the builder's output equal to the tool's over the same corners,
    a closed ring, near-duplicate corners and a bowtie included.
 5. The builder is a trust boundary (its corners come from a connector or an
-   agent): a non-finite coordinate, or a box wider or taller than
+   agent): more than `MAX_POLYGON_AREA_CORNERS` (1 000, far past a hand-clicked
+   outline; 100 000 zigzag corners inside the ceiling synced megabytes of
+   `vertices` to every client) checked before any allocation, a non-finite
+   coordinate, or a box wider or taller than
    `MAX_POLYGON_AREA_SIDE`, throws a `RangeError`. The ceiling is the widest
    box an author frames on one screen, an 8K screen (7680 CSS pixels) at
    `ZOOM_MIN` (0.1): 76 800 units, a few hundred grid cells, where a 1e8

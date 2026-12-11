@@ -346,6 +346,13 @@ export function wardleyAreaElement(
   };
 }
 
+/**
+ * The most corners a host's polygon area may have: an outline clicked by
+ * hand never reaches it, and every corner is synced and painted by every
+ * client.
+ */
+export const MAX_POLYGON_AREA_CORNERS = 1000;
+
 /** The widest screen the editor is laid out for: 8K UHD, in CSS pixels. */
 const WIDEST_SCREEN_PX = 7680;
 
@@ -372,7 +379,9 @@ export const MAX_POLYGON_AREA_SIDE = WIDEST_SCREEN_PX / ZOOM_MIN;
  * placed at a point, a polygon is its corners.
  *
  * The corners come from outside the editor, so this is a trust boundary: a
- * `RangeError` on any non-finite coordinate, and on a box wider or taller than
+ * `RangeError` on more than {@link MAX_POLYGON_AREA_CORNERS} corners (checked
+ * before anything is allocated), on any non-finite coordinate, and on a box
+ * wider or taller than
  * {@link MAX_POLYGON_AREA_SIDE} (the grid indexes a box cell by cell, so a
  * huge one stalls every client that opens the board).
  *
@@ -384,6 +393,11 @@ export function wardleyAreaPolygonElement(
   name?: string,
   local = 'area'
 ): SerializedElementProps {
+  if (corners.length > MAX_POLYGON_AREA_CORNERS) {
+    throw new RangeError(
+      `A polygon area has at most ${MAX_POLYGON_AREA_CORNERS} corners`
+    );
+  }
   if (!corners.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))) {
     throw new RangeError('A polygon area corner must be a finite number');
   }

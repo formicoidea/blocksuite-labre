@@ -28,7 +28,7 @@ const at = (x: number, y: number) =>
  * touches, and nothing else. No overlay is created (the tool is never
  * `activate`d), so the preview machinery stays out of the way.
  */
-function fakeGfx(readonly = false) {
+function fakeGfx(readonly = false, zoom = 1) {
   const added: Added[] = [];
 
   const gfx = {
@@ -40,7 +40,7 @@ function fakeGfx(readonly = false) {
     },
     surfaceComponent: null,
     viewport: {
-      zoom: 1,
+      zoom,
       toModelCoord: (x: number, y: number) => [x, y],
     },
     getElementById: (id: string) => ({ id }),
@@ -152,9 +152,10 @@ describe('what the tool refuses to draw', () => {
   /** Click `corners` in order and close on the last, as `draw` does. */
   function clickAll(
     corners: [number, number][],
-    readonly = false
+    readonly = false,
+    zoom = 1
   ): { added: Added[]; onCreated: ReturnType<typeof vi.fn> } {
-    const { gfx, added } = fakeGfx(readonly);
+    const { gfx, added } = fakeGfx(readonly, zoom);
     const onCreated = vi.fn();
     const tool = new PolygonTool(gfx);
     tool.activatedOption = { onCreated };
@@ -209,6 +210,24 @@ describe('what the tool refuses to draw', () => {
         [0, 1],
       ],
     });
+  });
+
+  it('draws a small outline clicked at a high zoom', () => {
+    // At zoom 6 these corners clear every click threshold (5 / 6 apart); the
+    // outline encloses 0.72 square units, under the absolute "one square
+    // unit" rule that once refused it. Collinearity is relative to the box.
+    const { added } = clickAll(
+      [
+        [0, 0],
+        [1.2, 0],
+        [1.2, 1.2],
+      ],
+      false,
+      6
+    );
+
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({ xywh: '[0,0,1.2,1.2]' });
   });
 
   it('still draws the outline it drew before', () => {
