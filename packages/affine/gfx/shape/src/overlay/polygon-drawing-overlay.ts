@@ -2,6 +2,10 @@ import { type RoughCanvas, ToolOverlay } from '@labre/affine-block-surface';
 import type { StrokeStyle } from '@labre/affine-model';
 import type { GfxController } from '@labre/std/gfx';
 
+// The tool's own close-snap threshold, so the indicator shows exactly when a
+// click would close.
+import { CLOSE_SNAP_DISTANCE } from '../polygon-outline.js';
+
 /**
  * Radius of the vertex indicator circles drawn at each placed vertex.
  */
@@ -11,11 +15,6 @@ const VERTEX_INDICATOR_RADIUS = 4;
  * Radius of the snap indicator shown when cursor is near the first vertex.
  */
 const CLOSE_SNAP_INDICATOR_RADIUS = 8;
-
-/**
- * Distance threshold to show the snap-close indicator (model coords).
- */
-const CLOSE_SNAP_DISTANCE = 10;
 
 /**
  * Overlay that renders the in-progress polygon while the user is placing

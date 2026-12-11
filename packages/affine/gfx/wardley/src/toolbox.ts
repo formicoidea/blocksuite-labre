@@ -1,12 +1,17 @@
-import type {
-  FrameworkToolbox,
-  SerializedElementProps,
-  ToolboxItem,
-  ToolboxLink,
-  ToolboxPoint,
+import {
+  type FrameworkToolbox,
+  type SerializedElementProps,
+  type ToolboxItem,
+  type ToolboxLink,
+  type ToolboxPoint,
+  ZOOM_MIN,
 } from '@labre/affine-block-surface/interchange';
 import type { WardleyBgVariant } from '@labre/affine-model';
 import { ConnectorMode, FontWeight } from '@labre/affine-model/headless';
+import {
+  polygonVerticesFromClicks,
+  storedPolygonOutline,
+} from '@labre/affine-gfx-shape/headless';
 import { Bound } from '@labre/global/gfx';
 
 import { WARDLEY_BACKGROUND } from './background';
@@ -341,6 +346,89 @@ export function wardleyAreaElement(
   };
 }
 
+/**
+ * The most corners a host's polygon area may have: an outline clicked by
+ * hand never reaches it, and every corner is synced and painted by every
+ * client.
+ */
+export const MAX_POLYGON_AREA_CORNERS = 1000;
+
+/** The widest screen the editor is laid out for: 8K UHD, in CSS pixels. */
+const WIDEST_SCREEN_PX = 7680;
+
+/**
+ * The widest box an author frames on one screen: that screen at the canvas's
+ * minimum zoom (`ZOOM_MIN`), 76 800 units. The ceiling of a polygon area a
+ * host builds.
+ *
+ * ponytail: one screen, not one gesture; the tool can draw wider by panning
+ * between clicks. Raise it with the grid's cost per box (issue #862).
+ */
+export const MAX_POLYGON_AREA_SIDE = WIDEST_SCREEN_PX / ZOOM_MIN;
+
+/**
+ * A polygonal AREA through `corners` (canvas units, in drawing order): the
+ * element the polygon tool writes when the author clicks the same corners
+ * (`activateWardleyAreaPolygon`). The corners go through the tool's own rules
+ * (`@labre/affine-gfx-shape/headless`, at zoom 1): a ring that comes back to
+ * its first corner closes there, a corner within 5 units of the previous one
+ * is dropped, and the outline is stored as the tool stores it (the corners'
+ * bounds as the box, the vertices normalised to it and wound clockwise).
+ * Fewer than three corners kept, a flat box or corners all on one line is
+ * refused, as the tool draws none. Not a `WARDLEY_TOOLBOX` item: an item is
+ * placed at a point, a polygon is its corners.
+ *
+ * The corners come from outside the editor, so this is a trust boundary: a
+ * `RangeError` on more than {@link MAX_POLYGON_AREA_CORNERS} corners (checked
+ * before anything is allocated), on any non-finite coordinate, and on a box
+ * wider or taller than
+ * {@link MAX_POLYGON_AREA_SIDE} (the grid indexes a box cell by cell, so a
+ * huge one stalls every client that opens the board).
+ *
+ * Depth: `indexOverBackgrounds` (`@labre/affine-block-surface/interchange`),
+ * ADR 0045.
+ */
+export function wardleyAreaPolygonElement(
+  corners: readonly ToolboxPoint[],
+  name?: string,
+  local = 'area'
+): SerializedElementProps {
+  if (corners.length > MAX_POLYGON_AREA_CORNERS) {
+    throw new RangeError(
+      `A polygon area has at most ${MAX_POLYGON_AREA_CORNERS} corners`
+    );
+  }
+  if (!corners.every(({ x, y }) => Number.isFinite(x) && Number.isFinite(y))) {
+    throw new RangeError('A polygon area corner must be a finite number');
+  }
+  const outline = storedPolygonOutline(
+    polygonVerticesFromClicks(corners.map(({ x, y }) => [x, y] as const))
+  );
+  if (!outline) {
+    throw new RangeError(
+      'A polygon area needs three distinct corners and a non-flat outline'
+    );
+  }
+  const { x, y, w, h } = outline.bound;
+  if (w > MAX_POLYGON_AREA_SIDE || h > MAX_POLYGON_AREA_SIDE) {
+    throw new RangeError(
+      `A polygon area spans at most ${MAX_POLYGON_AREA_SIDE} units a side`
+    );
+  }
+  const trimmed = name?.trim();
+  return {
+    ...wardleyAreaProps('polygon', {
+      xywh: new Bound(x, y, w, h).serialize(),
+    }),
+    // What the tool writes beside the activation's props.
+    radius: 0,
+    vertices: outline.vertices,
+    smoothFlags: null,
+    ...(trimmed ? { text: trimmed } : {}),
+    id: local,
+  };
+}
+
 function edge(
   kind: keyof typeof WARDLEY_EDGE_STYLE,
   from: string,
@@ -434,7 +522,8 @@ const changeArrow: ToolboxLink = {
  * Every item of the Wardley toolbar, in the toolbar's order. The polygon
  * AREA is not here: it is a drawing tool, the author clicks its corners, and
  * a prefabricated outline is precisely what the toolbar refuses to place
- * (`activateWardleyAreaPolygon`).
+ * (`activateWardleyAreaPolygon`); a host that has the corners builds it with
+ * {@link wardleyAreaPolygonElement}.
  */
 export const WARDLEY_TOOLBOX: FrameworkToolbox = {
   framework: 'wardley',

@@ -372,3 +372,65 @@ The bundles are unchanged in shape: each framework's `./interchange` already
 ships (`@formicoidea/labre-framework-<name>/interchange`) and imports only core
 subpaths (`/gfx/template/catalogue`, `/model/headless`, `/shared/headless`,
 `/interchange`).
+
+## Amended 2026-12-11 (third) — the Wardley polygon area, with the tool's own rules
+
+Product owner decision: a host with no editor draws the polygonal Wardley
+area too. It is a tool (`wardley.addAreaPolygon`), not a toolbox item: an item
+is placed at a point, a polygon is its corners. So it is a builder beside the
+toolbox, `wardleyAreaPolygonElement(corners, name?)` on the Wardley
+`./interchange`, and the rules it needs move out of the editor rather than
+being restated (PO: a correction, never a workaround).
+
+This supersedes, in the second amendment of 2026-12-11 (point 3), the
+statement that the polygon zone has no headless counterpart and that a host
+places the rectangular zone instead: a host draws the polygonal zone with
+`wardleyAreaPolygonElement`, and sets its depth with `indexOverBackgrounds`
+(point 2 below) rather than by itself. The `Wardley/Area (polygon)` card stays
+out of the composed headless category: it is still the swatch of a tool, with
+no `commandId`, and a host builds the zone from its corners, not from the card.
+
+1. `@labre/affine-gfx-shape/headless` (`polygon-outline.ts`): the polygon
+   tool's corner rules (`closesPolygon`, `tooCloseToLastVertex`,
+   `polygonVerticesFromClicks`) and its stored outline (`storedPolygonOutline`:
+   bounds, normalised vertices, clockwise winding). `PolygonTool` and its
+   overlay call them; the builder calls them at zoom 1, so a ring repeating
+   its first corner closes there and a jittered corner is dropped, as under
+   the author's clicks. Core gains the subpath `./gfx/shape/headless`.
+   Fixed in the tool on the way, so both refuse the same outlines: corners
+   all on one line (collinear on a diagonal had a box and passed) draw
+   nothing. The test is collinearity (the triangles fanned from the first
+   corner enclose at most `1e-9` of the box, so exact collinearity and float
+   noise; relative, so a small outline drawn at zoom 6 still draws), never
+   the net signed area, which a
+   self-crossing bowtie nets to zero though the author drew it; the signed
+   area only sets the winding. The tool neither starts
+   a session nor writes on a readonly store. Its dead smooth-flag and
+   control-point reversal is gone; the stored form of a valid outline is
+   unchanged (`smoothFlags: null`, no `controlPoints`). So is its discarded
+   read of the last-used style: a plain polygon already takes `shape:polygon`
+   from the surface's `editProps` middleware, as every shape tool does, and a
+   framework activation (a `wardleyNode`) has no last-props key and keeps its
+   preset (`polygon-last-style.spec.ts`, integration).
+2. `indexOverBackgrounds` and `StackedElement` move to
+   `blocks/surface/src/framework-background/stacking-index.ts`, exported on
+   `@labre/affine-block-surface/interchange`; `stacking.ts` re-exports them
+   for the editor's callers (`lowerWardleyArea`, the frame manager). A host
+   gives the zone the depth the editor gives it by calling the same function.
+3. `interchange-headless.unit.spec.ts` bundles `shape ./headless`, and allows
+   `packages/affine/gfx/shape/` and the `fractional-indexing` package (pure
+   string keys, no DOM) in an editor-free graph.
+4. `areas.unit.spec.ts` (Wardley) arms the real tool with the real command
+   and holds the builder's output equal to the tool's over the same corners,
+   a closed ring, near-duplicate corners and a bowtie included.
+5. The builder is a trust boundary (its corners come from a connector or an
+   agent): more than `MAX_POLYGON_AREA_CORNERS` (1 000, far past a hand-clicked
+   outline; 100 000 zigzag corners inside the ceiling synced megabytes of
+   `vertices` to every client) checked before any allocation, a non-finite
+   coordinate, or a box wider or taller than
+   `MAX_POLYGON_AREA_SIDE`, throws a `RangeError`. The ceiling is the widest
+   box an author frames on one screen, an 8K screen (7680 CSS pixels) at
+   `ZOOM_MIN` (0.1): 76 800 units, a few hundred grid cells, where a 1e8
+   box made `GridManager` walk about 1.1e9 cells on every client. The grid
+   itself is issue #862. `ZOOM_MIN` is exported on the surface's
+   `./interchange` for that.

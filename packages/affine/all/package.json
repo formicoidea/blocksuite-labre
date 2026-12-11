@@ -245,6 +245,7 @@
     "./gfx/pointer": "./src/gfx/pointer/index.ts",
     "./gfx/pointer/view": "./src/gfx/pointer/view.ts",
     "./gfx/shape": "./src/gfx/shape/index.ts",
+    "./gfx/shape/headless": "./src/gfx/shape/headless.ts",
     "./gfx/shape/store": "./src/gfx/shape/store.ts",
     "./gfx/shape/view": "./src/gfx/shape/view.ts",
     "./gfx/link": "./src/gfx/link/index.ts",

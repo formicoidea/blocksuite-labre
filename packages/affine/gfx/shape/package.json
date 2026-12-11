@@ -39,6 +39,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./headless": "./src/headless.ts",
     "./store": "./src/store.ts",
     "./view": "./src/view.ts",
     "./translations": "./src/translations.ts"

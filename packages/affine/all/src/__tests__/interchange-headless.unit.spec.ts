@@ -47,6 +47,10 @@ const ALLOWED_WORKSPACE = [
   // template categories are built with its snapshot helpers. Its own entry is
   // held below.
   'packages/affine/gfx/template/',
+  // The polygon tool's rules, through its `./headless` entry only (ADR 0045,
+  // amendment of 2026-12-11 on the polygon area): the Wardley polygon area
+  // keeps and stores its corners as the tool does. Its own entry is held below.
+  'packages/affine/gfx/shape/',
 ];
 
 /**
@@ -54,7 +58,12 @@ const ALLOWED_WORKSPACE = [
  * SVG sanitizer is an allow-list on the read tree (`svg-sanitize.ts`), and a
  * DOM sanitizer would put the DOM back in a server's graph.
  */
-const ALLOWED_THIRD_PARTY = new Set(['zod']);
+const ALLOWED_THIRD_PARTY = new Set([
+  'zod',
+  // The fractional keys the editor's stacking mints (`indexOverBackgrounds`,
+  // same amendment): a pure string library, no DOM.
+  'fractional-indexing',
+]);
 
 /** DOM globals a reader must not touch: a server has none of them. */
 const DOM_GLOBALS =
@@ -114,6 +123,13 @@ const ENTRIES: Entry[] = [
     label: 'template ./catalogue',
     dir: 'packages/affine/gfx/template',
     subpath: './catalogue',
+  },
+  // The polygon tool's corner and outline rules (amendment of 2026-12-11 on
+  // the polygon area).
+  {
+    label: 'shape ./headless',
+    dir: 'packages/affine/gfx/shape',
+    subpath: './headless',
   },
   // The DDD aggregate is an auxiliary bundle, not a framework: its only
   // headless surface is its template category (same amendment).
@@ -222,6 +238,17 @@ describe('the headless interchange entries', () => {
         'utf8'
       )
     ).toContain("export * from '@labre/affine-gfx-template/catalogue';");
+    // The polygon tool's rules, which the Wardley bundle imports.
+    expect(
+      readFileSync(
+        join(
+          ROOT,
+          'packages/affine/all',
+          umbrella.exports['./gfx/shape/headless']!
+        ),
+        'utf8'
+      )
+    ).toContain("export * from '@labre/affine-gfx-shape/headless';");
   });
 
   test.each(ENTRIES)(

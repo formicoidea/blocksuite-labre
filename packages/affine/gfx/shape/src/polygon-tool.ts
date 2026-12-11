@@ -16,18 +16,11 @@ import type { PointerEventState } from '@labre/std';
 import { BaseTool, type GfxController } from '@labre/std/gfx';
 
 import { PolygonDrawingOverlay } from './overlay/polygon-drawing-overlay.js';
-
-/**
- * Minimum distance (in model coords) between vertices to prevent
- * accidental double-placement.
- */
-const MIN_VERTEX_DISTANCE = 5;
-
-/**
- * Distance threshold (in model coords) to snap to the first vertex
- * and close the polygon.
- */
-const CLOSE_SNAP_DISTANCE = 10;
+import {
+  closesPolygon,
+  storedPolygonOutline,
+  tooCloseToLastVertex,
+} from './polygon-outline.js';
 
 export type PolygonToolOption = {
   /**
@@ -119,6 +112,9 @@ export class PolygonTool extends BaseTool<PolygonToolOption> {
    * vertex and we have >= 3 vertices, the polygon is closed and finalised.
    */
   override click(e: PointerEventState): void {
+    // Nothing to draw on a readonly store: no session starts.
+    if (this.doc.readonly) return;
+
     const [mx, my] = this.gfx.viewport.toModelCoord(e.point.x, e.point.y);
 
     if (!this._isDrawing) {
@@ -130,29 +126,14 @@ export class PolygonTool extends BaseTool<PolygonToolOption> {
       return;
     }
 
-    // Scale thresholds by zoom so they feel consistent at all zoom levels
+    // Thresholds are screen distances: scaled by zoom inside the rules
+    // (`polygon-outline.ts`, shared with the editor-free builders).
     const zoom = this.gfx.viewport.zoom;
-    const closeSnapDist = CLOSE_SNAP_DISTANCE / zoom;
-    const minVertexDist = MIN_VERTEX_DISTANCE / zoom;
-
-    // Check if clicking near the first vertex to close the polygon
-    if (this._vertices.length >= 3) {
-      const [fx, fy] = this._vertices[0];
-      const dist = Math.sqrt((mx - fx) ** 2 + (my - fy) ** 2);
-      if (dist < closeSnapDist) {
-        this._finishDrawing();
-        return;
-      }
+    if (closesPolygon(this._vertices, [mx, my], zoom)) {
+      this._finishDrawing();
+      return;
     }
-
-    // Prevent placing vertices too close together
-    if (this._vertices.length > 0) {
-      const last = this._vertices[this._vertices.length - 1];
-      const dist = Math.sqrt((mx - last[0]) ** 2 + (my - last[1]) ** 2);
-      if (dist < minVertexDist) {
-        return;
-      }
-    }
+    if (tooCloseToLastVertex(this._vertices, [mx, my], zoom)) return;
 
     // Place a new vertex
     this._vertices.push([mx, my]);
@@ -169,13 +150,11 @@ export class PolygonTool extends BaseTool<PolygonToolOption> {
     const [mx, my] = this.gfx.viewport.toModelCoord(e.point.x, e.point.y);
 
     // Add the final vertex if it's not too close to the last one
-    if (this._vertices.length > 0) {
-      const last = this._vertices[this._vertices.length - 1];
-      const dist = Math.sqrt((mx - last[0]) ** 2 + (my - last[1]) ** 2);
-      const minVertexDist = MIN_VERTEX_DISTANCE / this.gfx.viewport.zoom;
-      if (dist >= minVertexDist) {
-        this._vertices.push([mx, my]);
-      }
+    if (
+      this._vertices.length > 0 &&
+      !tooCloseToLastVertex(this._vertices, [mx, my], this.gfx.viewport.zoom)
+    ) {
+      this._vertices.push([mx, my]);
     }
 
     this._finishDrawing();
@@ -232,76 +211,31 @@ export class PolygonTool extends BaseTool<PolygonToolOption> {
    * the shape element on the surface.
    */
   private _finishDrawing() {
-    if (this._vertices.length < 3) {
+    // Fewer than three corners, or a degenerate outline (flat box, collinear corners),
+    // draws nothing.
+    const outline = storedPolygonOutline(this._vertices);
+    if (!outline) {
+      this._cancelDrawing();
+      return;
+    }
+    // A readonly store takes no write; the outline the author clicked is
+    // dropped like a cancelled one.
+    if (this.doc.readonly) {
       this._cancelDrawing();
       return;
     }
 
-    const vertices = this._vertices;
-
-    // Compute bounding box of all vertices
-    let minX = Infinity,
-      minY = Infinity,
-      maxX = -Infinity,
-      maxY = -Infinity;
-    for (const [vx, vy] of vertices) {
-      if (vx < minX) minX = vx;
-      if (vy < minY) minY = vy;
-      if (vx > maxX) maxX = vx;
-      if (vy > maxY) maxY = vy;
-    }
-
-    const w = maxX - minX;
-    const h = maxY - minY;
-
-    // Guard against degenerate polygons
-    if (w < 1 || h < 1) {
-      this._cancelDrawing();
-      return;
-    }
-
-    // Normalize vertices to [0, 1] relative to bounding box
-    const normalizedVertices = vertices.map(([vx, vy]) => [
-      (vx - minX) / w,
-      (vy - minY) / h,
-    ]);
-
-    // Ensure clockwise winding order using the shoelace formula.
-    // Positive signed area = counter-clockwise, so reverse to make clockwise.
-    // This is done once at creation time so downstream tangent computation
-    // always produces outward-pointing normals.
-    let signedArea2 = 0;
-    for (let i = 0; i < normalizedVertices.length; i++) {
-      const [x1, y1] = normalizedVertices[i];
-      const [x2, y2] = normalizedVertices[(i + 1) % normalizedVertices.length];
-      signedArea2 += (x2 - x1) * (y2 + y1);
-    }
-    // In screen coordinates (Y-down), positive signedArea2 means
-    // counter-clockwise winding, so reverse to get clockwise.
-    // smoothFlags and controlPoints arrays are indexed parallel to vertices,
-    // so they must be reversed in sync to maintain correct per-vertex mapping.
-    let smoothFlagsForModel: boolean[] | null = null;
-    let controlPointsForModel: (number[] | null)[] | null = null;
-    if (signedArea2 > 0) {
-      normalizedVertices.reverse();
-      if (smoothFlagsForModel) {
-        smoothFlagsForModel = [...smoothFlagsForModel].reverse();
-      }
-      if (controlPointsForModel) {
-        controlPointsForModel = [...controlPointsForModel].reverse();
-      }
-    }
-
-    const bound = new Bound(minX, minY, w, h);
-
-    // Get last-used shape attributes for styling
-    const _shapeName = ShapeType.Polygon;
-    void (
-      this.std.get(EditPropsStore).lastProps$.value[`shape:${_shapeName}`] ??
-      this.std.get(EditPropsStore).lastProps$.value['shape:rect']
-    );
+    const { x, y, w, h } = outline.bound;
+    const bound = new Bound(x, y, w, h);
 
     this.doc.captureSync();
+
+    // The author's last-used polygon style is not read here: the surface's
+    // `editProps` middleware merges `shape:polygon` under these props on add,
+    // as for every shape tool (`ShapeTool` writes geometry alone), so the
+    // geometry still wins. A framework activation retypes the element
+    // (`wardleyNode`), which has no last-props key: its preset stays whole.
+    // Held by `polygon-last-style.spec.ts` (integration).
 
     const id = this.gfx.surface!.addElement({
       type: CanvasElementType.SHAPE,
@@ -315,12 +249,10 @@ export class PolygonTool extends BaseTool<PolygonToolOption> {
       // replaced by drawing.
       ...this.activatedOption.props,
       xywh: bound.serialize(),
-      vertices: normalizedVertices,
+      vertices: outline.vertices,
       isClosed: true,
-      smoothFlags: smoothFlagsForModel,
-      ...(controlPointsForModel
-        ? { controlPoints: controlPointsForModel }
-        : {}),
+      // A drawn outline has no smooth corner yet (the vertex editor adds them).
+      smoothFlags: null,
     });
 
     this.activatedOption.onCreated?.(this.gfx, id);

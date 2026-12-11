@@ -175,9 +175,8 @@ lanes: 'Sales\nOps' }`).
 Wardley ships `WARDLEY_TOOLBOX` on `@formicoidea/labre-framework-wardley/interchange`:
 one component added to an existing map is `component.build(at, { name })`, a
 node, its `wardley:label` name and their group; the market, the pipeline and
-Porter's forces come with their own wiring. The polygon area is a drawing tool
-and is not in it; a rectangular area comes out on top, and sending it under
-the components it covers is the caller's (the editor does it on placement).
+Porter's forces come with their own wiring. The polygon area is
+`wardleyAreaPolygonElement(corners, name?)` on the same entry (ADR 0045).
 
 UML ships `UML_TOOLBOX` on `@formicoidea/labre-framework-uml/interchange`, item
 ids being the node kinds (`class`, `use-case`, `lifeline`…) plus `diagram`,
