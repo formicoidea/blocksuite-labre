@@ -23,7 +23,8 @@ import {
 } from '../node/consts';
 import { WARDLEY_AREA_SIZE, wardleyAreaProps } from '../presets';
 import { WARDLEY_ROLE } from '../roles';
-import { wardleyMaps } from './maps';
+import { wardleyComposedTemplateCategory } from './composed.js';
+import { wardleyMaps } from './maps.js';
 
 /**
  * The Wardley palette — DERIVED from the toolbox, one template per command.
@@ -160,9 +161,9 @@ function areaTemplate(template: Template): Template {
 }
 
 export const wardleyTemplateCategory: TemplateCategory = {
-  name: 'Wardley',
-  // Reuses the senior button's own key — see `TemplateCategory.nameKey`.
-  nameKey: 'com.labre.framework.wardley',
+  // The headless tab's identity, so `templateId` agrees in both.
+  name: wardleyComposedTemplateCategory.name,
+  nameKey: wardleyComposedTemplateCategory.nameKey,
   templates: [
     ...wardleyMaps,
     templateFromCommand(

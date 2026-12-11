@@ -14,3 +14,9 @@ export {
   cynefinElement,
   estuarineMapElement,
 } from './toolbox.js';
+
+// Composed templates, headless: ADR 0045, second amendment of 2026-12-11.
+export {
+  cynefinComposedTemplateCategory,
+  estuarineComposedTemplateCategory,
+} from './templates/composed.js';

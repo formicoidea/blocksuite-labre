@@ -198,3 +198,6 @@ export {
 // The legend the app's Legend button draws on a map, as elements (ADR 0026):
 // the same rows, extras and placement, with no editor behind them.
 export { wardleyLegendElements } from './legend-elements.js';
+
+// Composed templates, headless: ADR 0045, second amendment of 2026-12-11.
+export { wardleyComposedTemplateCategory } from './templates/composed.js';

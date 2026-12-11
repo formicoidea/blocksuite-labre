@@ -303,14 +303,92 @@ Wardley's, Lit and std among them). Making them editor-free means building
 each one from its toolbox's builders, held to its command by
 `templates-parity`, one framework at a time.
 
-## Amended 2026-12-11 — the Wardley polygon area, with the tool's own rules
+## Amended 2026-12-11 (second) — the frameworks' composed templates, not their toolbar cards
+
+**Not a red zone for the stored format**: no schema, no stored field, no seam,
+no flag, no new displayed string, no publish script change. Every template
+inserts what it inserted before: the composed templates moved module, not
+content, and the panel lists the very same objects.
+
+The first amendment of today left the nine frameworks' categories out, and
+proposed rebuilding each derived card from its toolbox. The product owner
+decided otherwise: a card derived from a toolbar command
+(`templateFromCommand`, `commandId` set) duplicates the toolbar, and a host
+with no editor already places the toolbar through the framework's toolbox on
+`./interchange` (this ADR). It reads from the catalogue only what the toolbar
+does not draw: the hand-composed templates, worked scenes and example maps.
+
+Decided:
+
+1. Each framework whose panel tab holds a composed template exports, from its
+   `./interchange` entry, one headless category per such tab: the composed
+   templates only, the very objects the panel lists, under the tab's own
+   `name` and `nameKey` (so `templateId` is the panel's id). The view
+   extension keeps registering the full category, derived cards included; the
+   panel does not change. The composed builders moved to an editor-free module
+   the full category imports (`templates/composed.ts`; Wardley's were already
+   alone in `templates/maps.ts`), reading the headless subpaths only.
+2. What is exposed:
+   - Wardley: `wardleyComposedTemplateCategory` — `Wardley/Tea Shop`,
+     `Wardley/Kodak inertia`.
+   - EDGY: `edgyComposedTemplateCategory` — `EDGY/Facets overview`,
+     `EDGY/Customer journey`, `EDGY/Service blueprint`,
+     `EDGY/Organisation chart`.
+   - Cynefin/Estuarine: `cynefinComposedTemplateCategory` —
+     `Cynefin/Decision sorting`; `estuarineComposedTemplateCategory` —
+     `Estuarine/Constraint map`.
+   - BPMN: `bpmnComposedTemplateCategory` — `BPMN/Simple process`,
+     `BPMN/Message exchange`.
+   - C4, UML and the three DDD boards (Event Storming, Core Domain Chart,
+     Context Map): nothing. Every card of their tabs is derived from a
+     command.
+3. Left out on purpose, besides every derived card: the four hand-written
+   swatches of a command that arms a tool rather than drawing (`kind: 'tool'`,
+   so no snapshot can be recorded and they carry no `commandId`):
+   `Wardley/Link` (`wardley.linkTool`), `Wardley/Evolution arrow`
+   (`wardley.evolutionArrow`), `Wardley/Area (polygon)`
+   (`wardley.addAreaPolygon`) and `BPMN/Sequence flow`
+   (`bpmn.sequenceFlowTool`). They are toolbar items: a host draws the links
+   with the toolbox's builders (`wardleyDependencyElement`,
+   `wardleyChangeArrowElement`, `bpmnFlowElement`). The polygon zone has no
+   headless counterpart on purpose: `WARDLEY_TOOLBOX` places no prefabricated
+   outline (the author clicks the corners), and the card's `afterInsert`
+   lowers the zone under the map it lands on, which needs the editor; a host
+   places the rectangular zone (`wardleyAreaElement`) and sets its depth
+   itself.
+4. The rule is held by data, not by a list a host keeps:
+   `template-composed-headless.unit.spec.ts` (in `packages/affine/all`) mounts
+   the real view extensions and asserts that every card of every framework tab
+   is in that framework's headless category (by identity), or has a
+   `commandId`, or is one of the four swatches above, whose command must exist
+   and be a tool. A composed template added to a tab and forgotten in the
+   headless category fails the build; its map of headless categories is typed
+   by `FrameworkId`, so a new framework must say what it ships.
+   `interchange-headless.unit.spec.ts` holds each graph editor-free.
+5. `surfaceYMap` joins `@labre/affine-gfx-template/catalogue` beside
+   `surfaceText`: a composed scene groups a node with its name.
+
+The bundles are unchanged in shape: each framework's `./interchange` already
+ships (`@formicoidea/labre-framework-<name>/interchange`) and imports only core
+subpaths (`/gfx/template/catalogue`, `/model/headless`, `/shared/headless`,
+`/interchange`).
+
+## Amended 2026-12-11 (third) — the Wardley polygon area, with the tool's own rules
 
 Product owner decision: a host with no editor draws the polygonal Wardley
 area too. It is a tool (`wardley.addAreaPolygon`), not a toolbox item: an item
 is placed at a point, a polygon is its corners. So it is a builder beside the
 toolbox, `wardleyAreaPolygonElement(corners, name?)` on the Wardley
 `./interchange`, and the rules it needs move out of the editor rather than
-being restated (PO: a correction, never a workaround):
+being restated (PO: a correction, never a workaround).
+
+This supersedes, in the second amendment of 2026-12-11 (point 3), the
+statement that the polygon zone has no headless counterpart and that a host
+places the rectangular zone instead: a host draws the polygonal zone with
+`wardleyAreaPolygonElement`, and sets its depth with `indexOverBackgrounds`
+(point 2 below) rather than by itself. The `Wardley/Area (polygon)` card stays
+out of the composed headless category: it is still the swatch of a tool, with
+no `commandId`, and a host builds the zone from its corners, not from the card.
 
 1. `@labre/affine-gfx-shape/headless` (`polygon-outline.ts`): the polygon
    tool's corner rules (`closesPolygon`, `tooCloseToLastVertex`,

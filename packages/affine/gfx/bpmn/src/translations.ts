@@ -32,11 +32,11 @@ import { BPMN_SVG_IMPORT_REMARKS } from './svg-remarks.js';
 import { BPMN_PALETTE_WORDINGS } from './toolbar/palette.js';
 import {
   BPMN_TEMPLATE_NAME_MESSAGE_EXCHANGE,
-  BPMN_TEMPLATE_NAME_SEQUENCE_FLOW,
   BPMN_TEMPLATE_NAME_SIMPLE_PROCESS,
   MESSAGE_EXCHANGE_SEED,
   SIMPLE_PROCESS_SEED,
-} from './templates/index.js';
+} from './templates/composed.js';
+import { BPMN_TEMPLATE_NAME_SEQUENCE_FLOW } from './templates/index.js';
 
 /**
  * The captions a placed artefact is seeded with, and the fixed-wording remarks
