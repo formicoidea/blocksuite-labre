@@ -14,6 +14,12 @@ import { Bound } from '@labre/global/gfx';
 
 import { layout, type LayoutNode, type LayoutRoot } from './view/layout.js';
 
+// The Templates-panel category, the same object the view extension registers
+// (ADR 0045, amendment of 2026-12-11): its four starters are hand-composed
+// snapshots, so a host with no editor reads, localizes and places them through
+// `@labre/affine-gfx-template/catalogue`.
+export { mindmapTemplateCategory } from './templates/index.js';
+
 /**
  * `@labre/affine-gfx-mindmap/interchange` — a mind map with no editor behind it
  * (ADR 0045, amendment of 2026-11-10): what a host with no editor (the Labre

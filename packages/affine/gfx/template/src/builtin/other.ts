@@ -6,14 +6,16 @@ import {
   ShapeStyle,
   StrokeStyle,
   TextAlign,
-} from '@labre/affine-model';
-import { NOTATION_NEUTRALS } from '@labre/affine-shared/consts';
+} from '@labre/affine-model/headless';
+import type {
+  ChromeWording,
+  TranslationParams,
+} from '@labre/affine-shared/headless';
 import {
-  type ChromeWording,
   fillPlaceholders,
+  NOTATION_NEUTRALS,
   translateKey,
-  type TranslationParams,
-} from '@labre/affine-shared/services';
+} from '@labre/affine-shared/headless';
 import type { BlockStdScope } from '@labre/std';
 
 import {

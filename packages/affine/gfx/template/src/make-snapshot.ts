@@ -1,8 +1,8 @@
 import {
-  generateKeyBetween,
-  SURFACE_TEXT_UNIQ_IDENTIFIER,
-  SURFACE_YMAP_UNIQ_IDENTIFIER,
-} from '@labre/std/gfx';
+  SURFACE_TEXT_MARKER,
+  SURFACE_YMAP_MARKER,
+  templateIndexKey,
+} from './snapshot-keys.js';
 
 /** A surface-elements map as it appears inside a template's DocSnapshot. */
 export type SurfaceElementsJSON = Record<string, Record<string, unknown>>;
@@ -24,7 +24,7 @@ export type SurfaceChildBlockJSON = {
  */
 export function surfaceText(text: string) {
   return {
-    [SURFACE_TEXT_UNIQ_IDENTIFIER]: true,
+    [SURFACE_TEXT_MARKER]: true,
     delta: text ? [{ insert: text }] : [],
   };
 }
@@ -36,7 +36,7 @@ export function surfaceText(text: string) {
  */
 export function surfaceYMap(json: Record<string, unknown>) {
   return {
-    [SURFACE_YMAP_UNIQ_IDENTIFIER]: true,
+    [SURFACE_YMAP_MARKER]: true,
     json,
   };
 }
@@ -62,7 +62,7 @@ export function makeTemplateSnapshot(
   blocks: SurfaceChildBlockJSON[] = []
 ) {
   const indexed: SurfaceElementsJSON = {};
-  let last: string | null = null;
+  let minted = 0;
 
   for (const [id, element] of Object.entries(elements)) {
     const copy = { ...element };
@@ -79,8 +79,7 @@ export function makeTemplateSnapshot(
       copy['title'] = surfaceText('');
     }
     if (copy['index'] === undefined) {
-      last = generateKeyBetween(last, null);
-      copy['index'] = last;
+      copy['index'] = templateIndexKey(minted++);
     }
     indexed[id] = copy;
   }

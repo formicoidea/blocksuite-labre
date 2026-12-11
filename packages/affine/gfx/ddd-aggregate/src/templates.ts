@@ -4,9 +4,13 @@ import {
   surfaceText,
   type Template,
   type TemplateCategory,
-} from '@labre/affine-gfx-template';
-import { FontFamily, ShapeStyle, TextAlign } from '@labre/affine-model';
-import { translateKey } from '@labre/affine-shared/services';
+} from '@labre/affine-gfx-template/catalogue';
+import {
+  FontFamily,
+  ShapeStyle,
+  TextAlign,
+} from '@labre/affine-model/headless';
+import { translateKey } from '@labre/affine-shared/headless';
 import type { BlockStdScope } from '@labre/std';
 
 import {

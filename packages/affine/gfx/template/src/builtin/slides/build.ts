@@ -1,18 +1,16 @@
+import type { FrameBlockModel } from '@labre/affine-model';
+import type { Color } from '@labre/affine-model/headless';
 import {
-  type Color,
   ColorScheme,
   ConnectorMode,
   FontFamily,
-  type FrameBlockModel,
   PointStyle,
   resolveColor,
   ShapeStyle,
   StrokeStyle,
   TextAlign,
-} from '@labre/affine-model';
+} from '@labre/affine-model/headless';
 import type { BlockStdScope } from '@labre/std';
-import { GfxControllerIdentifier } from '@labre/std/gfx';
-import * as Y from 'yjs';
 
 import {
   makeTemplateSnapshot,
@@ -288,6 +286,13 @@ export function slideSnapshot(mask: SlideMask, std?: BlockStdScope) {
  * is the frame's true rank, but that rank is arbitrary until the template
  * job's `presentationIndex` middleware (a key after the last frame) lands,
  * after which the new slide is always last. Nothing here changes then.
+ *
+ * Written through the surface model, with the number as a string its
+ * `propsToY` turns into the `Y.Text`, rather than through the gfx
+ * controller: the Slides category is part of the editor-free template
+ * catalogue (ADR 0045, amendment of 2026-12-11), and this hook rides on it,
+ * so it may load neither std's identifiers nor yjs. The number is a surface
+ * element, which is the one case the controller hands to the surface anyway.
  */
 export function numberSlide(std: BlockStdScope, insertedIds: string[]) {
   if (std.store.readonly) return;
@@ -298,15 +303,30 @@ export function numberSlide(std: BlockStdScope, insertedIds: string[]) {
   ) as FrameBlockModel[];
   const own = frames.find(frame => frame.childIds.includes(numberId));
   if (!own) return;
-  std.get(GfxControllerIdentifier).updateElement(numberId, {
-    text: new Y.Text(String(slideNumberOf(own, frames))),
+  const [surface] = std.store.getModelsByFlavour(
+    'affine:surface'
+  ) as unknown as {
+    updateElement(id: string, props: Record<string, unknown>): void;
+  }[];
+  surface?.updateElement(numberId, {
+    text: String(slideNumberOf(own, frames)),
   });
 }
 
 /** The fields of a frame the slide number is ranked by. */
 type RankedFrame = { props: { presentationIndex?: string } };
 
-/** A frame's 1-based rank among `frames`; ties count as before it. */
+/**
+ * A frame's 1-based rank among `frames`; ties count as before it.
+ *
+ * What a headless placer writes after inserting a slide mask: the LAST
+ * element of a Slides snapshot is the number text (its digits are "1" in
+ * `content`), and the editor's `afterInsert` rewrites it with the new
+ * frame's rank by `presentationIndex` among the document's frames, legacy
+ * frames without one ranked after the keyed ones. A placer with no editor
+ * runs no `afterInsert`, so it calls this with the new frame and every frame
+ * of the document, and writes the result into that element's text itself.
+ */
 export function slideNumberOf<T extends RankedFrame>(own: T, frames: T[]) {
   const rank = (frame: T) => frame.props.presentationIndex || '\uffff';
   const ownRank = rank(own);

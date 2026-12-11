@@ -42,6 +42,11 @@ const ALLOWED_WORKSPACE = [
   // boards' toolboxes build their artefacts from them, and a board may import
   // `ddd-shared` but never another board. Its own entry is held below.
   'packages/affine/gfx/ddd-shared/',
+  // The template catalogue, through its `./catalogue` entry only (ADR 0045
+  // amendment of 2026-12-11): the mind map's and the DDD aggregate's
+  // template categories are built with its snapshot helpers. Its own entry is
+  // held below.
+  'packages/affine/gfx/template/',
 ];
 
 /**
@@ -102,6 +107,20 @@ const ENTRIES: Entry[] = [
     label: 'ddd-shared ./headless',
     dir: 'packages/affine/gfx/ddd-shared',
     subpath: './headless',
+  },
+  // The Templates panel's catalogue, editor-free (ADR 0045 amendment of
+  // 2026-12-11): the built-in categories, search, ids, localization.
+  {
+    label: 'template ./catalogue',
+    dir: 'packages/affine/gfx/template',
+    subpath: './catalogue',
+  },
+  // The DDD aggregate is an auxiliary bundle, not a framework: its only
+  // headless surface is its template category (same amendment).
+  {
+    label: 'ddd-aggregate ./interchange',
+    dir: 'packages/affine/gfx/ddd-aggregate',
+    subpath: './interchange',
   },
   // The mind map is no framework: its builder needs text measurement, which
   // the caller injects (ADR 0045 amendment of 2026-11-10).
@@ -190,6 +209,19 @@ describe('the headless interchange entries', () => {
         'utf8'
       )
     ).toContain("export * from '@labre/affine-gfx-mindmap/interchange';");
+    // The catalogue's core subpath: a framework bundle importing it (the DDD
+    // aggregate) is rewritten to `@formicoidea/labre-core/gfx/template/catalogue`
+    // through this shim.
+    expect(
+      readFileSync(
+        join(
+          ROOT,
+          'packages/affine/all',
+          umbrella.exports['./gfx/template/catalogue']!
+        ),
+        'utf8'
+      )
+    ).toContain("export * from '@labre/affine-gfx-template/catalogue';");
   });
 
   test.each(ENTRIES)(

@@ -2,7 +2,7 @@ import {
   BLOCK_TYPE_QUOTE,
   CATALOGUE_OTHER,
   type ChromeWording,
-} from '@labre/affine-shared/services';
+} from '@labre/affine-shared/headless';
 
 /**
  * This package's own wordings, joined into `PACKAGE_WORDINGS` in

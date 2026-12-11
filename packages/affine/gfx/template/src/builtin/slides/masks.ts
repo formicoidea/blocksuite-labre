@@ -1,7 +1,7 @@
 import type {
   ChromeWording,
   TranslationParams,
-} from '@labre/affine-shared/services';
+} from '@labre/affine-shared/headless';
 
 import {
   SLIDE_NAME_AGENDA,
