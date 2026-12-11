@@ -1,5 +1,24 @@
 # @labre/affine-block-surface
 
+## 5.1.0
+
+### Minor Changes
+
+- 5894256: - New: `wardleyAreaPolygonElement(corners, name?)` on the Wardley `./interchange` builds the polygonal area the tool draws through those corners (ADR 0045).
+  - New headless entries: `@labre/affine-gfx-shape/headless` (core `./gfx/shape/headless`), the polygon tool's corner and outline rules; `indexOverBackgrounds`, `StackedElement` and `ZOOM_MIN` on `@labre/affine-block-surface/interchange`.
+  - Fixed: the polygon tool draws nothing on a readonly document or through collinear corners.
+
+### Patch Changes
+
+- Updated dependencies [ed62500]
+  - @labre/affine-shared@5.1.0
+  - @labre/affine-model@5.1.0
+  - @labre/affine-components@5.1.0
+  - @labre/affine-ext-loader@5.1.0
+  - @labre/global@5.1.0
+  - @labre/std@5.1.0
+  - @labre/store@5.1.0
+
 ## 5.0.0
 
 ### Patch Changes

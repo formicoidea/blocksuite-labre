@@ -1,5 +1,31 @@
 # @labre/affine-gfx-bpmn
 
+## 5.1.0
+
+### Minor Changes
+
+- 4d97d4c: A host with no editor can now read the frameworks' hand-composed templates (the worked scenes and example maps of the Templates panel) from each framework's editor-free entry: `wardleyComposedTemplateCategory` (Tea Shop, Kodak inertia) on `@formicoidea/labre-framework-wardley/interchange`, `edgyComposedTemplateCategory` (Facets overview, Customer journey, Service blueprint, Organisation chart) on `@formicoidea/labre-framework-edgy/interchange`, `bpmnComposedTemplateCategory` (Simple process, Message exchange) on `@formicoidea/labre-framework-bpmn/interchange`, and `cynefinComposedTemplateCategory` (Decision sorting) and `estuarineComposedTemplateCategory` (Constraint map) on `@formicoidea/labre-framework-cynefin/interchange`. Each holds the very templates the panel lists, under the panel tab's own `name` and `nameKey`, so `templateId` and `localizeTemplate` from `@formicoidea/labre-core/gfx/template/catalogue` work on them unchanged. The panel's other framework cards are not there on purpose: each stands for a toolbar command, which a host places through the framework's toolbox on the same entry. C4, UML and the three DDD boards have no composed template. `surfaceYMap` joins the catalogue entry. The panel and every template are unchanged.
+
+### Patch Changes
+
+- Updated dependencies [4d97d4c]
+- Updated dependencies [ed62500]
+- Updated dependencies [5894256]
+  - @labre/affine-gfx-template@5.1.0
+  - @labre/affine-shared@5.1.0
+  - @labre/affine-model@5.1.0
+  - @labre/affine-gfx-shape@5.1.0
+  - @labre/affine-block-surface@5.1.0
+  - @labre/affine-components@5.1.0
+  - @labre/affine-gfx-connector@5.1.0
+  - @labre/affine-gfx-group@5.1.0
+  - @labre/affine-gfx-pointer@5.1.0
+  - @labre/affine-widget-edgeless-toolbar@5.1.0
+  - @labre/affine-ext-loader@5.1.0
+  - @labre/global@5.1.0
+  - @labre/std@5.1.0
+  - @labre/store@5.1.0
+
 ## 5.0.0
 
 ### Patch Changes

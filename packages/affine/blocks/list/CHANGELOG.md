@@ -1,5 +1,21 @@
 # @labre/affine-block-list
 
+## 5.1.0
+
+### Patch Changes
+
+- Updated dependencies [ed62500]
+  - @labre/affine-shared@5.1.0
+  - @labre/affine-model@5.1.0
+  - @labre/affine-components@5.1.0
+  - @labre/affine-inline-preset@5.1.0
+  - @labre/affine-rich-text@5.1.0
+  - @labre/affine-ext-loader@5.1.0
+  - @labre/affine-gfx-turbo-renderer@5.1.0
+  - @labre/global@5.1.0
+  - @labre/std@5.1.0
+  - @labre/store@5.1.0
+
 ## 5.0.0
 
 ### Patch Changes
