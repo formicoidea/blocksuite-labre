@@ -1,7 +1,7 @@
 import {
   type ChromeWording,
   MINDMAP_NAME,
-} from '@labre/affine-shared/services';
+} from '@labre/affine-shared/headless';
 
 /**
  * The mindmap's own seeds: the captions a freshly placed mindmap is written

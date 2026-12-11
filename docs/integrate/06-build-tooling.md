@@ -243,4 +243,42 @@ Like the framework entries, this one loads `zod` and nothing else from outside
 the library: the mind map styles' colours come from the library's theme, which
 carries its own copy of the palette (ADR 0045, amendment of 2026-11-12).
 
+## Reading the Templates catalogue on a server
+
+The Templates panel's catalogue has an editor-free entry too (ADR 0045,
+amendment of 2026-12-11): `@formicoidea/labre-core/gfx/template/catalogue`
+holds the built-in categories (`builtInTemplateCategories`: `Other`, then
+`Slides`), the panel's search predicate, a template's id and its snapshot in
+the host's language. The mind map's category is `mindmapTemplateCategory` on
+`@formicoidea/labre-core/gfx/mindmap/interchange`, the Aggregate Design
+Canvas's `aggregateTemplateCategory` on
+`@formicoidea/labre-framework-ddd-aggregate/interchange`. The nine frameworks'
+categories still need the editor: their templates are recorded from the
+editor's commands.
+
+```ts
+import {
+  builtInTemplateCategories,
+  loadTemplates,
+  localizeTemplate,
+  templateId,
+} from '@formicoidea/labre-core/gfx/template/catalogue';
+
+for (const category of builtInTemplateCategories) {
+  for (const template of await loadTemplates(category)) {
+    const id = templateId(category, template); // 'Other/SWOT'
+    // The object your editor passes to `TranslationExtension`, or nothing
+    // for the English build. Always a fresh copy, yours to mutate: placing
+    // a snapshot rewrites its ids in place.
+    const snapshot = localizeTemplate(template, translation);
+  }
+}
+```
+
+The panel's order of the categories is stated in ADR 0045 (amendment of
+2026-12-11). A slide mask's last element is
+its number: the editor writes the new frame's rank there after insertion, which
+a server computes with `slideNumberOf(frame, frames)` (by `presentationIndex`)
+and writes itself. No shipped template has `assets` or is a sticker.
+
 Next: [07-upgrade.md](07-upgrade.md).

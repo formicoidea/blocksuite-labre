@@ -262,6 +262,7 @@
     "./gfx/group/store": "./src/gfx/group/store.ts",
     "./gfx/group/view": "./src/gfx/group/view.ts",
     "./gfx/template": "./src/gfx/template/index.ts",
+    "./gfx/template/catalogue": "./src/gfx/template/catalogue.ts",
     "./gfx/template/view": "./src/gfx/template/view.ts",
     "./gfx/turbo-renderer": "./src/gfx/turbo-renderer.ts",
     "./components/block-selection": "./src/components/block-selection.ts",

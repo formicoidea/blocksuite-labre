@@ -11,7 +11,7 @@ import {
   builtInTemplates,
   loadTemplates,
   templateMatches,
-  templates as builtInCategories,
+  builtInTemplateCategories,
 } from './toolbar/builtin-templates.js';
 import { resolveTemplateName } from './toolbar/resolve-name.js';
 import { TEMPLATE_PANEL_CATEGORY_SAVED_FRAMES } from './translations.js';
@@ -142,7 +142,7 @@ export function templateManagerFor(std: BlockStdScope): TemplateManager {
       // host's own translation of it (`resolveTemplateName`, through the
       // tile's `nameKey` or the command's `labelKey`): a search box must not
       // go blind on a translated tile.
-      const pool = [...builtInCategories, ...contributed].filter(
+      const pool = [...builtInTemplateCategories, ...contributed].filter(
         c => !name || c.name === name
       );
       return (await Promise.all(pool.map(loadTemplates)))

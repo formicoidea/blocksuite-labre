@@ -234,3 +234,71 @@ Decided:
 Consequences: `@toeverything/theme` stays a dependency of the model (its
 parity spec) and of the editor packages that read its CSS variables; nothing
 changes for a host.
+
+## Amended 2026-12-11 — the Templates catalogue joins the headless surface
+
+**Not a red zone for the stored format**: no schema, no stored field, no seam,
+no flag, no publish script change. Every template inserts what it inserted
+before; `makeTemplateSnapshot` writes the same markers and the same index keys.
+
+The Labre workspace connector reads each framework's toolbox with no editor,
+but not the Templates panel: the categories lived behind the template
+package's index (the panel is Lit) and each framework's flag-gated view
+extension, and `localize`, the slide masks and `afterInsert` were typed
+against a `std`.
+
+Decided:
+
+1. `@labre/affine-gfx-template/catalogue` (core:
+   `@formicoidea/labre-core/gfx/template/catalogue`) is the panel's catalogue
+   with no editor: `builtInTemplateCategories` (`Other`, then `Slides`, the
+   array the panel reads), `loadTemplates`, `templateMatches` (the panel's one
+   search predicate), `templateId(category, template)`, which is
+   `<category name>/<template name>` in English (the stable identity),
+   `localizeTemplate(template, translation?)`, `slideNumberOf`, and the
+   snapshot helpers (`makeTemplateSnapshot`, `surfaceText`) a headless category
+   is built with.
+2. `localizeTemplate` runs the template's own `localize` against a host that
+   answers `TranslationProvider` and nothing else, so a seed goes through the
+   panel's one path, `translateKey`. Its argument is the `TranslationService` a
+   host passes to `TranslationExtension`; without it, every seed is its English
+   fallback. The result is always a fresh snapshot, the caller's to mutate
+   (placing one rewrites its ids in place), never the shared `content`.
+   `translateKey`, `TranslationProvider`, `HEADING_SCALE` and the three chrome
+   wordings the templates use join `@labre/affine-shared/headless`;
+   `DefaultTheme`, `Color`, `ColorScheme` and `resolveColor` join
+   `@labre/affine-model/headless`, where the mind map styles had already
+   brought their module.
+3. The categories that are hand-composed snapshots ship from their package's
+   editor-free entry, the very object the view extension registers: the mind
+   map's on `@labre/affine-gfx-mindmap/interchange`, the DDD aggregate's on a
+   new `@labre/affine-gfx-ddd-aggregate/interchange`, which the bundle script
+   already carries over (`@formicoidea/labre-framework-ddd-aggregate/interchange`).
+4. The panel's order is data, held against a mounted editor by
+   `template-catalogue-panel.unit.spec.ts`: the built-ins, the category no
+   flag gates (Mind Map), each framework's in `FRAMEWORK_DESCRIPTORS` order,
+   the auxiliary bundles' in `AUXILIARY_BUNDLES` order, then the host's saved
+   frames.
+5. Two copies, each held to its original: `makeTemplateSnapshot` writes std's
+   two snapshot markers and the `fractional-indexing` key sequence itself (as
+   the mind map's `mindmapChildIndex` does), and the slide palette writes the
+   note grey as `@toeverything/theme` values it. `numberSlide` writes through
+   the surface model with the number as a string (its `propsToY` builds the
+   `Y.Text`), so the Slides category loads neither std's identifiers nor yjs.
+6. `interchange-headless.unit.spec.ts` bundles `template ./catalogue` and
+   `ddd-aggregate ./interchange`, and allows `packages/affine/gfx/template/`
+   in an editor-free graph, as it allows `ddd-shared`.
+
+What stays in the editor: `afterInsert` (Slides' slide number, which a
+headless placer computes with `slideNumberOf` and writes into the last element
+of the snapshot), and the `Saved frames` category, the host's own
+`FrameTemplateProvider`. No shipped template carries `assets` or is a sticker.
+
+Not done: the nine frameworks' categories (BPMN, C4, Cynefin/estuarine, the
+three DDD boards, EDGY, UML, Wardley). Their templates are derived from the
+editor's commands (`templateFromCommand`, `snapshotFromAction`): the snapshot
+is recorded by running the command against the surface package's
+`recordAction`, which loads the whole editor (about 2 400 modules for
+Wardley's, Lit and std among them). Making them editor-free means building
+each one from its toolbox's builders, held to its command by
+`templates-parity`, one framework at a time.

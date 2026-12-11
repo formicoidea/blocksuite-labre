@@ -3,8 +3,8 @@ import {
   type SurfaceElementsJSON,
   type Template,
   type TemplateCategory,
-} from '@labre/affine-gfx-template';
-import { translateKey } from '@labre/affine-shared/services';
+} from '@labre/affine-gfx-template/catalogue';
+import { translateKey } from '@labre/affine-shared/headless';
 import type { BlockStdScope } from '@labre/std';
 
 import {

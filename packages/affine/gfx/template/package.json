@@ -38,6 +38,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./catalogue": "./src/catalogue.ts",
     "./view": "./src/view.ts",
     "./translations": "./src/translations.ts"
   },

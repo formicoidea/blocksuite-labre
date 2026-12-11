@@ -6,7 +6,12 @@ import type {
   TemplateManager,
 } from './template-type.js';
 
-export const templates: TemplateCategory[] = [
+/**
+ * The built-in categories, in the panel's tab order: `Other`, then `Slides`.
+ * Every editor has them, whatever is mounted, and the editor-free catalogue
+ * (`./catalogue`) publishes this very array.
+ */
+export const builtInTemplateCategories: readonly TemplateCategory[] = [
   otherTemplateCategory,
   slidesTemplateCategory,
 ];
@@ -48,20 +53,23 @@ export function templateMatches(
  */
 export const builtInTemplates = {
   list: async (category: string): Promise<Template[]> => {
-    const cate = templates.find(cate => cate.name === category);
+    const cate = builtInTemplateCategories.find(cate => cate.name === category);
     if (!cate) return [];
     return loadTemplates(cate);
   },
 
-  categories: async (): Promise<string[]> => templates.map(cate => cate.name),
+  categories: async (): Promise<string[]> =>
+    builtInTemplateCategories.map(cate => cate.name),
 
   categoryLabel: (name: string): string | undefined =>
-    templates.find(cate => cate.name === name)?.nameKey,
+    builtInTemplateCategories.find(cate => cate.name === name)?.nameKey,
 
   // No `std` here, so the English name only; `templateManagerFor` (what the
   // panel reads) also matches the translated name.
   search: async (keyword: string, cateName?: string): Promise<Template[]> => {
-    const pool = templates.filter(c => !cateName || c.name === cateName);
+    const pool = builtInTemplateCategories.filter(
+      c => !cateName || c.name === cateName
+    );
     return (await Promise.all(pool.map(loadTemplates)))
       .flat()
       .filter(t => templateMatches(t, keyword));

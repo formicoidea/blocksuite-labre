@@ -1,6 +1,6 @@
-import { type Color, DefaultTheme, FontWeight } from '@labre/affine-model';
-import { HEADING_SCALE } from '@labre/affine-shared/consts';
-import { darkThemeV2, lightThemeV2 } from '@toeverything/theme/v2';
+import type { Color } from '@labre/affine-model/headless';
+import { DefaultTheme, FontWeight } from '@labre/affine-model/headless';
+import { HEADING_SCALE } from '@labre/affine-shared/headless';
 
 /**
  * The slide masks' one system: geometry, typography and the one paper.
@@ -109,13 +109,13 @@ const MEDIUM_GREY = DefaultTheme.StrokeColorShortMap['Grey'] as Color;
 
 /**
  * The theme's one grey that has a dark side, the note palette's grey
- * (`#e6e6e6` / `#565656`). `DefaultTheme` maps no grey note, so the pair is
- * read from the same theme tables `getColorByKey` reads.
+ * (`edgeless/note/grey` of `@toeverything/theme/v2`). `DefaultTheme` maps no
+ * grey note, so the pair is written out here, like the model's
+ * `palette-values.ts`: the template catalogue loads no theme package (ADR
+ * 0045, amendment of 2026-12-11). `slide-templates.unit.spec.ts` holds it to
+ * the package's two tables.
  */
-const NOTE_GREY: Color = {
-  dark: darkThemeV2['edgeless/note/grey'],
-  light: lightThemeV2['edgeless/note/grey'],
-};
+export const NOTE_GREY: Color = { dark: '#565656', light: '#e6e6e6' };
 
 /**
  * One paper for every mask: white, turning dark grey on a dark canvas. The

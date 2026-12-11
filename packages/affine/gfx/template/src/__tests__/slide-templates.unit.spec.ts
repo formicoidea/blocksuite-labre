@@ -28,7 +28,6 @@ import {
 import { TranslationProvider } from '@labre/affine-shared/services';
 import { darkThemeV2, lightThemeV2 } from '@toeverything/theme/v2';
 import type { BlockStdScope } from '@labre/std';
-import { GfxControllerIdentifier } from '@labre/std/gfx';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -36,7 +35,11 @@ import {
   SLIDE_NUMBER_KEY,
   slideNumberOf,
 } from '../builtin/slides/build.js';
-import { SLIDE_HEIGHT, SLIDE_WIDTH } from '../builtin/slides/consts.js';
+import {
+  NOTE_GREY,
+  SLIDE_HEIGHT,
+  SLIDE_WIDTH,
+} from '../builtin/slides/consts.js';
 import { slidesTemplateCategory } from '../builtin/slides/index.js';
 import { SLIDE_MASKS } from '../builtin/slides/masks.js';
 import { builtInTemplates } from '../toolbar/builtin-templates.js';
@@ -275,18 +278,18 @@ describe('numberSlide', () => {
   };
   function stdWith(frames: FakeFrame[], readonly = false) {
     const writes: [string, string][] = [];
+    const surface = {
+      updateElement: (elementId: string, props: { text: unknown }) =>
+        writes.push([elementId, props.text as string]),
+    };
+    const models: Record<string, unknown[]> = {
+      'affine:frame': frames,
+      'affine:surface': [surface],
+    };
     const std = {
       store: {
         readonly,
-        getModelsByFlavour: (flavour: string) =>
-          flavour === 'affine:frame' ? frames : [],
-      },
-      get: (id: unknown) => {
-        if (id !== GfxControllerIdentifier) throw new Error('unexpected');
-        return {
-          updateElement: (elementId: string, props: { text: unknown }) =>
-            writes.push([elementId, String(props.text)]),
-        };
+        getModelsByFlavour: (flavour: string) => models[flavour] ?? [],
       },
     } as unknown as BlockStdScope;
     return { std, writes };
@@ -314,7 +317,8 @@ describe('numberSlide', () => {
       { childIds: ['t', 'n'], props: { presentationIndex: 'a1' } },
     ]);
     numberSlide(std, ['t', 'n']);
-    expect(writes.map(([id]) => id)).toEqual(['n']);
+    // A string: the surface's `propsToY` turns it into the `Y.Text`.
+    expect(writes).toEqual([['n', '2']]);
   });
 
   it('writes nothing into a read-only store', () => {
@@ -332,5 +336,18 @@ describe('numberSlide', () => {
     ]);
     numberSlide(std, ['n']);
     expect(writes).toEqual([]);
+  });
+});
+
+describe('the slide palette loads no theme package', () => {
+  it('writes the note grey as the theme package values it', () => {
+    // A copy, because the template catalogue is editor-free and loads no
+    // `@toeverything/theme` (ADR 0045, amendment of 2026-12-11). The grey is
+    // stored in every slide's placeholders: a theme bump that moves it fails
+    // here before it changes a stored colour.
+    expect(NOTE_GREY).toEqual({
+      dark: darkThemeV2['edgeless/note/grey'],
+      light: lightThemeV2['edgeless/note/grey'],
+    });
   });
 });

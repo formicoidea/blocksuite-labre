@@ -28,6 +28,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./view": "./src/view.ts",
+    "./interchange": "./src/interchange.ts",
     "./translations": "./src/translations.ts"
   },
   "files": [
