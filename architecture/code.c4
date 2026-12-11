@@ -1808,7 +1808,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/bpmn
         metadata {
           path 'packages/affine/gfx/bpmn'
-          files '37'
+          files '38'
         }
         node_ = folder 'node/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/bpmn/src/node
@@ -1828,7 +1828,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/bpmn/src/templates
           metadata {
             path 'packages/affine/gfx/bpmn/src/templates'
-            files '1'
+            files '2'
           }
         }
         toolbar = folder 'toolbar/' {
@@ -1976,7 +1976,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/cynefin-estuarine
         metadata {
           path 'packages/affine/gfx/cynefin-estuarine'
-          files '33'
+          files '34'
         }
         cynefin = folder 'cynefin/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/cynefin-estuarine/src/cynefin
@@ -2003,7 +2003,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/cynefin-estuarine/src/templates
           metadata {
             path 'packages/affine/gfx/cynefin-estuarine/src/templates'
-            files '1'
+            files '2'
           }
         }
         toolbar = folder 'toolbar/' {
@@ -2130,7 +2130,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/edgy
         metadata {
           path 'packages/affine/gfx/edgy'
-          files '38'
+          files '39'
         }
         node_ = folder 'node/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/edgy/src/node
@@ -2150,7 +2150,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/edgy/src/templates
           metadata {
             path 'packages/affine/gfx/edgy/src/templates'
-            files '3'
+            files '4'
           }
         }
         toolbar = folder 'toolbar/' {
@@ -2564,7 +2564,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/wardley
         metadata {
           path 'packages/affine/gfx/wardley'
-          files '54'
+          files '55'
         }
         node_ = folder 'node/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/wardley/src/node
@@ -2584,7 +2584,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/wardley/src/templates
           metadata {
             path 'packages/affine/gfx/wardley/src/templates'
-            files '2'
+            files '3'
           }
         }
         toolbar = folder 'toolbar/' {
@@ -3840,12 +3840,12 @@ model {
   features.gfx.bpmn -[uses]-> features.gfx.group_ '1 import'
   features.gfx.bpmn -[uses]-> features.gfx.pointer '2 imports'
   features.gfx.bpmn -[uses]-> features.gfx.shape_ '4 imports'
-  features.gfx.bpmn -[uses]-> features.gfx.template '2 imports'
-  features.gfx.bpmn -[uses]-> features.shared '17 imports, 2 type-only'
+  features.gfx.bpmn -[uses]-> features.gfx.template '3 imports'
+  features.gfx.bpmn -[uses]-> features.shared '18 imports, 3 type-only'
   features.gfx.bpmn -[uses]-> features.widgets.edgeless-toolbar '3 imports'
   features.gfx.bpmn -[uses]-> framework.global_ '8 imports, 3 type-only'
-  features.gfx.bpmn -[uses]-> framework.std '21 imports, 12 type-only'
-  features.gfx.bpmn -[uses]-> model_.model_ '21 imports, 10 type-only'
+  features.gfx.bpmn -[uses]-> framework.std '22 imports, 13 type-only'
+  features.gfx.bpmn -[uses]-> model_.model_ '23 imports, 11 type-only'
   features.gfx.brush -[uses]-> features.blocks.surface '12 imports, 1 type-only'
   features.gfx.brush -[uses]-> features.components '4 imports'
   features.gfx.brush -[uses]-> features.ext-loader '2 imports'
@@ -3884,11 +3884,11 @@ model {
   features.gfx.cynefin-estuarine -[uses]-> features.ext-loader '1 import'
   features.gfx.cynefin-estuarine -[uses]-> features.gfx.pointer '2 imports'
   features.gfx.cynefin-estuarine -[uses]-> features.gfx.shape_ '1 import'
-  features.gfx.cynefin-estuarine -[uses]-> features.gfx.template '2 imports'
+  features.gfx.cynefin-estuarine -[uses]-> features.gfx.template '3 imports'
   features.gfx.cynefin-estuarine -[uses]-> features.shared '16 imports, 5 type-only'
   features.gfx.cynefin-estuarine -[uses]-> features.widgets.edgeless-toolbar '3 imports'
   features.gfx.cynefin-estuarine -[uses]-> framework.global_ '3 imports'
-  features.gfx.cynefin-estuarine -[uses]-> framework.std '14 imports, 5 type-only'
+  features.gfx.cynefin-estuarine -[uses]-> framework.std '15 imports, 6 type-only'
   features.gfx.cynefin-estuarine -[uses]-> model_.model_ '11 imports, 6 type-only'
   features.gfx.ddd-aggregate -[uses]-> features.ext-loader '1 import'
   features.gfx.ddd-aggregate -[uses]-> features.gfx.template '2 imports'
@@ -3949,12 +3949,12 @@ model {
   features.gfx.edgy -[uses]-> features.gfx.group_ '1 import'
   features.gfx.edgy -[uses]-> features.gfx.pointer '2 imports'
   features.gfx.edgy -[uses]-> features.gfx.shape_ '3 imports'
-  features.gfx.edgy -[uses]-> features.gfx.template '4 imports'
+  features.gfx.edgy -[uses]-> features.gfx.template '5 imports'
   features.gfx.edgy -[uses]-> features.shared '11 imports, 1 type-only'
   features.gfx.edgy -[uses]-> features.widgets.edgeless-toolbar '3 imports'
   features.gfx.edgy -[uses]-> framework.global_ '4 imports'
-  features.gfx.edgy -[uses]-> framework.std '18 imports, 7 type-only'
-  features.gfx.edgy -[uses]-> model_.model_ '17 imports, 8 type-only'
+  features.gfx.edgy -[uses]-> framework.std '19 imports, 8 type-only'
+  features.gfx.edgy -[uses]-> model_.model_ '18 imports, 9 type-only'
   features.gfx.group_ -[uses]-> features.blocks.surface '6 imports'
   features.gfx.group_ -[uses]-> features.components '1 import'
   features.gfx.group_ -[uses]-> features.ext-loader '2 imports'
@@ -4059,7 +4059,7 @@ model {
   features.gfx.wardley -[uses]-> features.gfx.group_ '1 import'
   features.gfx.wardley -[uses]-> features.gfx.pointer '2 imports'
   features.gfx.wardley -[uses]-> features.gfx.shape_ '4 imports'
-  features.gfx.wardley -[uses]-> features.gfx.template '3 imports'
+  features.gfx.wardley -[uses]-> features.gfx.template '4 imports, 1 type-only'
   features.gfx.wardley -[uses]-> features.shared '21 imports, 5 type-only'
   features.gfx.wardley -[uses]-> features.widgets.edgeless-toolbar '3 imports'
   features.gfx.wardley -[uses]-> framework.global_ '7 imports'
@@ -6219,7 +6219,7 @@ model {
   features.gfx.bpmn.src -[imports]-> features.components.color-picker '1 import'
   features.gfx.bpmn.src -[imports]-> features.ext-loader.src '1 import'
   features.gfx.bpmn.src -[imports]-> features.gfx.bpmn.node_ '2 imports'
-  features.gfx.bpmn.src -[imports]-> features.gfx.bpmn.templates '2 imports'
+  features.gfx.bpmn.src -[imports]-> features.gfx.bpmn.templates '4 imports'
   features.gfx.bpmn.src -[imports]-> features.gfx.bpmn.toolbar '8 imports'
   features.gfx.bpmn.src -[imports]-> features.gfx.connector.src '1 import'
   features.gfx.bpmn.src -[imports]-> features.gfx.group_.src '1 import'
@@ -6231,11 +6231,12 @@ model {
   features.gfx.bpmn.src -[imports]-> framework.std.gfx '10 imports, 6 type-only'
   features.gfx.bpmn.src -[imports]-> framework.std.src '7 imports, 5 type-only'
   features.gfx.bpmn.src -[imports]-> model_.model_.src '16 imports, 10 type-only'
-  features.gfx.bpmn.templates -[imports]-> features.gfx.bpmn.src '4 imports'
-  features.gfx.bpmn.templates -[imports]-> features.gfx.template.src '1 import'
-  features.gfx.bpmn.templates -[imports]-> features.shared.services '1 import'
-  features.gfx.bpmn.templates -[imports]-> framework.std.src '1 import, 1 type-only'
-  features.gfx.bpmn.templates -[imports]-> model_.model_.src '1 import'
+  features.gfx.bpmn.templates -[imports]-> features.gfx.bpmn.src '5 imports'
+  features.gfx.bpmn.templates -[imports]-> features.gfx.template.src '2 imports'
+  features.gfx.bpmn.templates -[imports]-> features.shared.services '1 import, 1 type-only'
+  features.gfx.bpmn.templates -[imports]-> features.shared.src '1 import'
+  features.gfx.bpmn.templates -[imports]-> framework.std.src '2 imports, 2 type-only'
+  features.gfx.bpmn.templates -[imports]-> model_.model_.src '3 imports, 1 type-only'
   features.gfx.bpmn.toolbar -[imports]-> features.blocks.surface.src '2 imports'
   features.gfx.bpmn.toolbar -[imports]-> features.components.color-picker '1 import, 1 type-only'
   features.gfx.bpmn.toolbar -[imports]-> features.gfx.bpmn.src '4 imports'
@@ -6409,10 +6410,10 @@ model {
   features.gfx.cynefin-estuarine.src -[imports]-> model_.model_.src '1 import'
   features.gfx.cynefin-estuarine.templates -[imports]-> features.gfx.cynefin-estuarine.estuarine '1 import'
   features.gfx.cynefin-estuarine.templates -[imports]-> features.gfx.cynefin-estuarine.src '2 imports'
-  features.gfx.cynefin-estuarine.templates -[imports]-> features.gfx.template.src '1 import'
+  features.gfx.cynefin-estuarine.templates -[imports]-> features.gfx.template.src '2 imports'
   features.gfx.cynefin-estuarine.templates -[imports]-> features.shared.consts '1 import'
-  features.gfx.cynefin-estuarine.templates -[imports]-> features.shared.services '1 import'
-  features.gfx.cynefin-estuarine.templates -[imports]-> framework.std.src '1 import, 1 type-only'
+  features.gfx.cynefin-estuarine.templates -[imports]-> features.shared.src '1 import'
+  features.gfx.cynefin-estuarine.templates -[imports]-> framework.std.src '2 imports, 2 type-only'
   features.gfx.cynefin-estuarine.templates -[imports]-> model_.model_.src '1 import'
   features.gfx.cynefin-estuarine.toolbar -[imports]-> features.blocks.surface.src '1 import'
   features.gfx.cynefin-estuarine.toolbar -[imports]-> features.components.color-picker '1 import, 1 type-only'
@@ -6543,14 +6544,15 @@ model {
   features.gfx.edgy.src -[imports]-> framework.std.src '5 imports, 3 type-only'
   features.gfx.edgy.src -[imports]-> model_.model_.src '11 imports, 7 type-only'
   features.gfx.edgy.templates -[imports]-> features.blocks.surface.src '1 import, 1 type-only'
-  features.gfx.edgy.templates -[imports]-> features.gfx.edgy.node_ '2 imports'
-  features.gfx.edgy.templates -[imports]-> features.gfx.edgy.src '7 imports'
-  features.gfx.edgy.templates -[imports]-> features.gfx.template.src '2 imports'
+  features.gfx.edgy.templates -[imports]-> features.gfx.edgy.node_ '3 imports'
+  features.gfx.edgy.templates -[imports]-> features.gfx.edgy.src '8 imports'
+  features.gfx.edgy.templates -[imports]-> features.gfx.template.src '3 imports'
   features.gfx.edgy.templates -[imports]-> features.shared.consts '1 import'
-  features.gfx.edgy.templates -[imports]-> features.shared.services '2 imports'
+  features.gfx.edgy.templates -[imports]-> features.shared.services '1 import'
+  features.gfx.edgy.templates -[imports]-> features.shared.src '1 import'
   features.gfx.edgy.templates -[imports]-> framework.global_.gfx '1 import'
-  features.gfx.edgy.templates -[imports]-> framework.std.src '2 imports, 2 type-only'
-  features.gfx.edgy.templates -[imports]-> model_.model_.src '2 imports'
+  features.gfx.edgy.templates -[imports]-> framework.std.src '3 imports, 3 type-only'
+  features.gfx.edgy.templates -[imports]-> model_.model_.src '3 imports, 1 type-only'
   features.gfx.edgy.toolbar -[imports]-> features.blocks.surface.src '2 imports'
   features.gfx.edgy.toolbar -[imports]-> features.components.color-picker '1 import, 1 type-only'
   features.gfx.edgy.toolbar -[imports]-> features.gfx.pointer.src '2 imports'
@@ -6940,7 +6942,7 @@ model {
   features.gfx.wardley.src -[imports]-> features.gfx.shape_.src '1 import'
   features.gfx.wardley.src -[imports]-> features.gfx.template.src '1 import'
   features.gfx.wardley.src -[imports]-> features.gfx.wardley.node_ '17 imports'
-  features.gfx.wardley.src -[imports]-> features.gfx.wardley.templates '3 imports'
+  features.gfx.wardley.src -[imports]-> features.gfx.wardley.templates '4 imports'
   features.gfx.wardley.src -[imports]-> features.gfx.wardley.toolbar '7 imports'
   features.gfx.wardley.src -[imports]-> features.shared.services '8 imports, 3 type-only'
   features.gfx.wardley.src -[imports]-> features.shared.src '4 imports'
@@ -6950,10 +6952,11 @@ model {
   features.gfx.wardley.src -[imports]-> framework.std.src '8 imports, 6 type-only'
   features.gfx.wardley.src -[imports]-> model_.model_.src '18 imports, 8 type-only'
   features.gfx.wardley.templates -[imports]-> features.blocks.surface.src '1 import'
-  features.gfx.wardley.templates -[imports]-> features.gfx.template.src '2 imports'
+  features.gfx.wardley.templates -[imports]-> features.gfx.template.src '3 imports, 1 type-only'
   features.gfx.wardley.templates -[imports]-> features.gfx.wardley.node_ '2 imports'
   features.gfx.wardley.templates -[imports]-> features.gfx.wardley.src '9 imports'
-  features.gfx.wardley.templates -[imports]-> features.shared.services '2 imports, 1 type-only'
+  features.gfx.wardley.templates -[imports]-> features.shared.services '1 import, 1 type-only'
+  features.gfx.wardley.templates -[imports]-> features.shared.src '1 import'
   features.gfx.wardley.templates -[imports]-> framework.std.gfx '1 import'
   features.gfx.wardley.templates -[imports]-> framework.std.src '2 imports, 2 type-only'
   features.gfx.wardley.templates -[imports]-> model_.model_.src '2 imports'

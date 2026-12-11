@@ -490,7 +490,7 @@ const KEPT_HITS: readonly { file: string; text: string }[] = [
   // fallback-matching can see, because the two call sites of one key state two
   // different English strings on purpose.
   {
-    file: 'packages/affine/gfx/wardley/src/templates/index.ts',
+    file: 'packages/affine/gfx/wardley/src/templates/composed.ts',
     text: 'Wardley',
   },
   { file: 'packages/affine/gfx/c4/src/templates.ts', text: 'C4' },

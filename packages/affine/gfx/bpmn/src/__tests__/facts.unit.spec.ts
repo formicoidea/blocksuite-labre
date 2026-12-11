@@ -364,8 +364,9 @@ describe('BPMN typed-flow facts', () => {
       // else: a `<messageFlow>` in a file is the same sentence as one drawn
       // here, so an imported arrow carries the role a drawn one carries.
       'import.ts',
-      // …and the "Message exchange" card, which ships one already stamped.
-      'templates/index.ts',
+      // …and the "Message exchange" card, which ships one already stamped
+      // (in the editor-free module of the composed cards).
+      'templates/composed.ts',
     ]);
   });
 

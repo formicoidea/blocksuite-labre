@@ -252,9 +252,17 @@ holds the built-in categories (`builtInTemplateCategories`: `Other`, then
 the host's language. The mind map's category is `mindmapTemplateCategory` on
 `@formicoidea/labre-core/gfx/mindmap/interchange`, the Aggregate Design
 Canvas's `aggregateTemplateCategory` on
-`@formicoidea/labre-framework-ddd-aggregate/interchange`. The nine frameworks'
-categories still need the editor: their templates are recorded from the
-editor's commands.
+`@formicoidea/labre-framework-ddd-aggregate/interchange`. Of the nine
+frameworks' categories, a server reads only the hand-composed templates (the
+worked scenes and example maps), from the framework's own `./interchange`:
+`wardleyComposedTemplateCategory`, `edgyComposedTemplateCategory`,
+`bpmnComposedTemplateCategory`, `cynefinComposedTemplateCategory` and
+`estuarineComposedTemplateCategory`, each under its panel tab's `name`, so
+`templateId` and `localizeTemplate` work on them unchanged (ADR 0045, second
+amendment of 2026-12-11). Every other framework card stands for a toolbar
+command: place it with the framework's toolbox (`WARDLEY_TOOLBOX` and its
+builders, on the same entry). C4, UML and the three DDD boards have no
+composed template.
 
 ```ts
 import {
