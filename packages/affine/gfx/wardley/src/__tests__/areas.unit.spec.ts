@@ -37,6 +37,7 @@ import {
   wardleyMorphClears,
 } from '../presets';
 import { WARDLEY_ROLE } from '../roles';
+import { wardleyAreaPolygonElement } from '../toolbox';
 import { legendOf, roled, textsOf } from './legend-stub';
 import {
   board,
@@ -555,6 +556,149 @@ describe('arming the polygon tool', () => {
     const index = elements.get(id)!.index;
     expect(index > map.index).toBe(true);
     expect(index < component.index).toBe(true);
+  });
+});
+
+/* ── The same zone, with no editor ────────────────────────────────────── */
+
+/**
+ * `wardleyAreaPolygonElement` writes the zone a host with no editor asks for
+ * (ADR 0045), through the polygon tool's own corner and outline rules
+ * (`@labre/affine-gfx-shape/headless`). These cases drive the REAL tool, armed
+ * by the real command, over the same corners: the builder must write what the
+ * tool writes, props the activation adds and the tool's own keys included.
+ */
+describe('the polygon area a host builds', () => {
+  type Corner = { x: number; y: number };
+
+  /** Arm the zone tool as the command does, click `corners`, close. */
+  function drawnByTheTool(corners: readonly Corner[]) {
+    const armed = fakeGfx();
+    activateWardleyAreaPolygon(armed.gfx);
+    const [, option] = (armed.gfx as unknown as { tool: { setTool: Mock } })
+      .tool.setTool.mock.calls[0] as [unknown, never];
+
+    const added: Record<string, unknown>[] = [];
+    // The members `PolygonTool._finishDrawing` and its hook touch, 1:1 viewport.
+    const gfx = {
+      surface: {
+        addElement: (props: Record<string, unknown>) => {
+          added.push(props);
+          return 'el-0';
+        },
+        getElementById: () => null,
+      },
+      surfaceComponent: null,
+      viewport: { zoom: 1, toModelCoord: (x: number, y: number) => [x, y] },
+      getElementById: (id: string) => ({ id }),
+      selection: { set: vi.fn() },
+      tool: { setTool: vi.fn(), currentTool$: { peek: () => null } },
+      doc: { captureSync: vi.fn() },
+      std: {
+        get: () => ({ lastProps$: { value: {} } }),
+        getOptional: () => undefined,
+      },
+    };
+    const tool = new PolygonTool(gfx as never);
+    tool.activatedOption = option;
+    const at = ({ x, y }: Corner) => ({ point: { x, y }, x, y }) as never;
+    for (const corner of corners) tool.click(at(corner));
+    tool.doubleClick(at(corners[corners.length - 1]));
+    return added;
+  }
+
+  // Counter-clockwise in a Y-down plane, so the tool reverses it.
+  const corners: Corner[] = [
+    { x: 100, y: 300 },
+    { x: 420, y: 260 },
+    { x: 380, y: 80 },
+    { x: 150, y: 120 },
+  ];
+
+  it.each([
+    ['counter-clockwise', corners],
+    ['clockwise', [...corners].reverse()],
+  ])('writes what the tool writes for %s corners', (_, given) => {
+    const added = drawnByTheTool(given);
+    const { id, ...props } = wardleyAreaPolygonElement(given);
+
+    expect(added).toHaveLength(1);
+    expect(props).toEqual(added[0]);
+    expect(id).toBe('area');
+  });
+
+  // The tool's click rules, on either side of each threshold: a corner within
+  // 5 of the last kept one is dropped, one within 10 of the first (three kept)
+  // closes the outline. A host sending a closed ring or a jittered corner must
+  // get the tool's outline, not a zero-length edge.
+  const triangle = [
+    { x: 0, y: 0 },
+    { x: 200, y: 0 },
+    { x: 200, y: 100 },
+  ];
+  it.each([
+    [
+      'a ring repeating its first corner',
+      [...triangle, { x: 0, y: 100 }, { x: 0, y: 0 }],
+      4,
+    ],
+    [
+      'two corners 2 apart',
+      [
+        { x: 0, y: 0 },
+        { x: 200, y: 0 },
+        { x: 202, y: 0 },
+        { x: 200, y: 100 },
+      ],
+      3,
+    ],
+    ['a corner 4.9 from the last', [...triangle, { x: 200, y: 104.9 }], 3],
+    ['a corner 5.1 from the last', [...triangle, { x: 200, y: 105.1 }], 4],
+    ['a corner 9.9 from the first', [...triangle, { x: 0, y: 9.9 }], 3],
+    ['a corner 10.1 from the first', [...triangle, { x: 0, y: 10.1 }], 4],
+  ])('keeps what the tool keeps from %s', (_, given, count) => {
+    const added = drawnByTheTool(given);
+    const { id: _id, ...props } = wardleyAreaPolygonElement(given);
+
+    expect(added).toHaveLength(1);
+    expect(props).toEqual(added[0]);
+    expect(props.vertices).toHaveLength(count);
+  });
+
+  it('names the zone with its own inner text, as the rectangle does', () => {
+    expect(wardleyAreaPolygonElement(corners, '  Core  ').text).toBe('Core');
+    expect(wardleyAreaPolygonElement(corners, '  ')).not.toHaveProperty('text');
+  });
+
+  it.each([
+    ['fewer than three corners', corners.slice(0, 2)],
+    [
+      'three corners of which the tool keeps two',
+      [
+        { x: 0, y: 0 },
+        { x: 200, y: 100 },
+        { x: 202, y: 100 },
+      ],
+    ],
+    [
+      'a flat outline',
+      [
+        { x: 0, y: 0 },
+        { x: 100, y: 0 },
+        { x: 200, y: 0 },
+      ],
+    ],
+    [
+      'collinear corners on a diagonal (a box, no area)',
+      [
+        { x: 0, y: 0 },
+        { x: 100, y: 100 },
+        { x: 200, y: 200 },
+      ],
+    ],
+  ])('refuses %s, as the tool draws none', (_, given) => {
+    expect(() => wardleyAreaPolygonElement(given)).toThrow(RangeError);
+    expect(drawnByTheTool(given)).toEqual([]);
   });
 });
 

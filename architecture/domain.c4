@@ -8,7 +8,7 @@ model {
     metadata {
       domain ['document', 'canvas']
       domain_document '0.40'
-      domain_canvas '0.13'
+      domain_canvas '0.14'
     }
   }
   extend assembly.all.blocks {

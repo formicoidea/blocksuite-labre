@@ -1013,7 +1013,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/surface
         metadata {
           path 'packages/affine/blocks/surface'
-          files '151'
+          files '152'
         }
         adapters = folder 'adapters/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/surface/src/adapters
@@ -1047,7 +1047,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/surface/src/framework-background
           metadata {
             path 'packages/affine/blocks/surface/src/framework-background'
-            files '12'
+            files '13'
           }
         }
         renderer = folder 'renderer/' {
@@ -2368,7 +2368,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/shape
         metadata {
           path 'packages/affine/gfx/shape'
-          files '56'
+          files '58'
         }
         adapter = folder 'adapter/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/shape/src/adapter
@@ -2409,7 +2409,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/gfx/shape/src
           metadata {
             path 'packages/affine/gfx/shape/src'
-            files '11'
+            files '13'
           }
         }
         text = folder 'text/' {
@@ -3273,7 +3273,7 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/all
       metadata {
         path 'packages/affine/all'
-        files '235'
+        files '236'
       }
       blocks = folder 'blocks/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/all/src/blocks
@@ -3328,7 +3328,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/all/src/gfx
         metadata {
           path 'packages/affine/all/src/gfx'
-          files '29'
+          files '30'
         }
       }
       global_ = folder 'global/' {
@@ -3501,7 +3501,7 @@ model {
   assembly.all -[uses]-> features.gfx.mindmap '7 imports'
   assembly.all -[uses]-> features.gfx.note '4 imports'
   assembly.all -[uses]-> features.gfx.pointer '4 imports'
-  assembly.all -[uses]-> features.gfx.shape_ '7 imports'
+  assembly.all -[uses]-> features.gfx.shape_ '8 imports'
   assembly.all -[uses]-> features.gfx.template '6 imports'
   assembly.all -[uses]-> features.gfx.text '6 imports'
   assembly.all -[uses]-> features.gfx.turbo-renderer '1 import'
@@ -3722,7 +3722,7 @@ model {
   features.blocks.surface -[uses]-> features.components '5 imports, 1 type-only'
   features.blocks.surface -[uses]-> features.ext-loader '2 imports'
   features.blocks.surface -[uses]-> features.shared '67 imports, 14 type-only'
-  features.blocks.surface -[uses]-> framework.global_ '55 imports, 8 type-only'
+  features.blocks.surface -[uses]-> framework.global_ '56 imports, 8 type-only'
   features.blocks.surface -[uses]-> framework.std '101 imports, 39 type-only'
   features.blocks.surface -[uses]-> framework.store '26 imports, 20 type-only'
   features.blocks.surface -[uses]-> model_.model_ '31 imports, 10 type-only'
@@ -4058,7 +4058,7 @@ model {
   features.gfx.wardley -[uses]-> features.gfx.connector '1 import'
   features.gfx.wardley -[uses]-> features.gfx.group_ '1 import'
   features.gfx.wardley -[uses]-> features.gfx.pointer '2 imports'
-  features.gfx.wardley -[uses]-> features.gfx.shape_ '4 imports'
+  features.gfx.wardley -[uses]-> features.gfx.shape_ '5 imports'
   features.gfx.wardley -[uses]-> features.gfx.template '3 imports'
   features.gfx.wardley -[uses]-> features.shared '21 imports, 5 type-only'
   features.gfx.wardley -[uses]-> features.widgets.edgeless-toolbar '3 imports'
@@ -4439,7 +4439,7 @@ model {
   assembly.all.gfx -[imports]-> features.gfx.mindmap.src '4 imports'
   assembly.all.gfx -[imports]-> features.gfx.note.src '2 imports'
   assembly.all.gfx -[imports]-> features.gfx.pointer.src '2 imports'
-  assembly.all.gfx -[imports]-> features.gfx.shape_.src '3 imports'
+  assembly.all.gfx -[imports]-> features.gfx.shape_.src '4 imports'
   assembly.all.gfx -[imports]-> features.gfx.template.src '3 imports'
   assembly.all.gfx -[imports]-> features.gfx.text.src '3 imports'
   assembly.all.gfx -[imports]-> features.gfx.turbo-renderer.src '1 import'
@@ -5516,7 +5516,7 @@ model {
   features.blocks.surface.framework-background -[imports]-> features.shared.services '4 imports, 2 type-only'
   features.blocks.surface.framework-background -[imports]-> features.shared.src '1 import'
   features.blocks.surface.framework-background -[imports]-> framework.global_.disposable '1 import'
-  features.blocks.surface.framework-background -[imports]-> framework.global_.gfx '3 imports, 1 type-only'
+  features.blocks.surface.framework-background -[imports]-> framework.global_.gfx '4 imports, 1 type-only'
   features.blocks.surface.framework-background -[imports]-> framework.std.gfx '5 imports, 2 type-only'
   features.blocks.surface.framework-background -[imports]-> framework.std.src '1 import, 1 type-only'
   features.blocks.surface.framework-background -[imports]-> framework.store.src '1 import, 1 type-only'
@@ -6753,7 +6753,7 @@ model {
   features.gfx.shape_.element-renderer -[imports]-> framework.std.inline '2 imports'
   features.gfx.shape_.element-renderer -[imports]-> model_.model_.src '10 imports, 6 type-only'
   features.gfx.shape_.overlay -[imports]-> features.blocks.surface.src '12 imports, 9 type-only'
-  features.gfx.shape_.overlay -[imports]-> features.gfx.shape_.src '2 imports, 1 type-only'
+  features.gfx.shape_.overlay -[imports]-> features.gfx.shape_.src '3 imports, 1 type-only'
   features.gfx.shape_.overlay -[imports]-> features.shared.services '1 import'
   features.gfx.shape_.overlay -[imports]-> framework.global_.gfx '5 imports, 3 type-only'
   features.gfx.shape_.overlay -[imports]-> framework.global_.utils '1 import'
@@ -6937,7 +6937,7 @@ model {
   features.gfx.wardley.src -[imports]-> features.ext-loader.src '1 import'
   features.gfx.wardley.src -[imports]-> features.gfx.connector.src '1 import'
   features.gfx.wardley.src -[imports]-> features.gfx.group_.src '1 import'
-  features.gfx.wardley.src -[imports]-> features.gfx.shape_.src '1 import'
+  features.gfx.wardley.src -[imports]-> features.gfx.shape_.src '2 imports'
   features.gfx.wardley.src -[imports]-> features.gfx.template.src '1 import'
   features.gfx.wardley.src -[imports]-> features.gfx.wardley.node_ '17 imports'
   features.gfx.wardley.src -[imports]-> features.gfx.wardley.templates '3 imports'

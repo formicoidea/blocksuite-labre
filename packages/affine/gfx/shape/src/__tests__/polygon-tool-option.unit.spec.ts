@@ -28,7 +28,7 @@ const at = (x: number, y: number) =>
  * touches, and nothing else. No overlay is created (the tool is never
  * `activate`d), so the preview machinery stays out of the way.
  */
-function fakeGfx() {
+function fakeGfx(readonly = false) {
   const added: Added[] = [];
 
   const gfx = {
@@ -46,7 +46,7 @@ function fakeGfx() {
     getElementById: (id: string) => ({ id }),
     selection: { set: vi.fn() },
     tool: { setTool: vi.fn(), currentTool$: { peek: () => null } },
-    doc: { captureSync: vi.fn() },
+    doc: { captureSync: vi.fn(), readonly },
     std: {
       get: () => ({ lastProps$: { value: {} } }),
       getOptional: () => undefined,
@@ -138,5 +138,73 @@ describe('what the activation stamps on the drawn polygon', () => {
 
     expect(added).toEqual([]);
     expect(onCreated).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * What the tool refuses to write. A readonly store takes no mutation from any
+ * entry point (CLAUDE.md, hard invariants), and an outline with a box but no
+ * area (collinear corners on a diagonal) is no polygon: the shared rule
+ * (`polygon-outline.ts`) refuses it for the tool and for every editor-free
+ * builder alike.
+ */
+describe('what the tool refuses to draw', () => {
+  /** Click `corners` in order and close on the last, as `draw` does. */
+  function clickAll(
+    corners: [number, number][],
+    readonly = false
+  ): { added: Added[]; onCreated: ReturnType<typeof vi.fn> } {
+    const { gfx, added } = fakeGfx(readonly);
+    const onCreated = vi.fn();
+    const tool = new PolygonTool(gfx);
+    tool.activatedOption = { onCreated };
+    for (const [x, y] of corners) tool.click(at(x, y));
+    const [lx, ly] = corners[corners.length - 1];
+    tool.doubleClick(at(lx, ly));
+    return { added, onCreated };
+  }
+
+  const triangle: [number, number][] = [
+    [0, 0],
+    [200, 0],
+    [200, 120],
+  ];
+
+  it('writes nothing on a readonly store', () => {
+    const { added, onCreated } = clickAll(triangle, true);
+
+    expect(added).toEqual([]);
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it('refuses three collinear corners on a diagonal', () => {
+    // A 200 × 200 box, so the old "under one unit" guard let it through.
+    const { added, onCreated } = clickAll([
+      [0, 0],
+      [100, 100],
+      [200, 200],
+    ]);
+
+    expect(added).toEqual([]);
+    expect(onCreated).not.toHaveBeenCalled();
+  });
+
+  it('still draws the outline it drew before', () => {
+    // The stored form of a valid outline is unchanged by the extraction:
+    // the corners' box, normalised clockwise vertices, no smooth corner.
+    const { added } = clickAll(triangle);
+
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({
+      xywh: '[0,0,200,120]',
+      vertices: [
+        [0, 0],
+        [1, 0],
+        [1, 1],
+      ],
+      isClosed: true,
+      smoothFlags: null,
+    });
+    expect(added[0]).not.toHaveProperty('controlPoints');
   });
 });

@@ -7,6 +7,10 @@ import type {
 } from '@labre/affine-block-surface/interchange';
 import type { WardleyBgVariant } from '@labre/affine-model';
 import { ConnectorMode, FontWeight } from '@labre/affine-model/headless';
+import {
+  polygonVerticesFromClicks,
+  storedPolygonOutline,
+} from '@labre/affine-gfx-shape/headless';
 import { Bound } from '@labre/global/gfx';
 
 import { WARDLEY_BACKGROUND } from './background';
@@ -341,6 +345,54 @@ export function wardleyAreaElement(
   };
 }
 
+/**
+ * A polygonal AREA through `corners` (canvas units, in drawing order): the
+ * element the polygon tool writes when the author clicks the same corners
+ * (`activateWardleyAreaPolygon`). The corners go through the tool's own rules
+ * (`@labre/affine-gfx-shape/headless`, at zoom 1): a ring that comes back to
+ * its first corner closes there, a corner within 5 units of the previous one
+ * is dropped, and the outline is stored as the tool stores it (the corners'
+ * bounds as the box, the vertices normalised to it and wound clockwise).
+ * Fewer than three corners kept, or an outline that is flat or encloses no
+ * area, is refused, as the tool draws none. Not a `WARDLEY_TOOLBOX` item: an
+ * item is placed at a point, a polygon is its corners.
+ *
+ * Depth: the editor lowers the zone the moment it exists
+ * (`lowerWardleyArea`) to the index `indexOverBackgrounds` returns for its
+ * box over the top-level elements already on the board (just above the
+ * topmost framework background it overlaps, or `null` for the back of the
+ * surface). That function is on `@labre/affine-block-surface/interchange`: a
+ * host writing the zone with no editor calls it with the board's elements as
+ * plain `{ index, xywh, isBackground }` and writes the result as `index`.
+ */
+export function wardleyAreaPolygonElement(
+  corners: readonly ToolboxPoint[],
+  name?: string,
+  local = 'area'
+): SerializedElementProps {
+  const outline = storedPolygonOutline(
+    polygonVerticesFromClicks(corners.map(({ x, y }) => [x, y] as const))
+  );
+  if (!outline) {
+    throw new RangeError(
+      'A polygon area needs three distinct corners and a non-flat outline'
+    );
+  }
+  const { x, y, w, h } = outline.bound;
+  const trimmed = name?.trim();
+  return {
+    ...wardleyAreaProps('polygon', {
+      xywh: new Bound(x, y, w, h).serialize(),
+    }),
+    // What the tool writes beside the activation's props.
+    radius: 0,
+    vertices: outline.vertices,
+    smoothFlags: null,
+    ...(trimmed ? { text: trimmed } : {}),
+    id: local,
+  };
+}
+
 function edge(
   kind: keyof typeof WARDLEY_EDGE_STYLE,
   from: string,
@@ -434,7 +486,8 @@ const changeArrow: ToolboxLink = {
  * Every item of the Wardley toolbar, in the toolbar's order. The polygon
  * AREA is not here: it is a drawing tool, the author clicks its corners, and
  * a prefabricated outline is precisely what the toolbar refuses to place
- * (`activateWardleyAreaPolygon`).
+ * (`activateWardleyAreaPolygon`); a host that has the corners builds it with
+ * {@link wardleyAreaPolygonElement}.
  */
 export const WARDLEY_TOOLBOX: FrameworkToolbox = {
   framework: 'wardley',

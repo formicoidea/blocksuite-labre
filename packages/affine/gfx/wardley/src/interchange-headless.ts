@@ -182,6 +182,7 @@ export {
   WARDLEY_AXIS_SEED,
   WARDLEY_TOOLBOX,
   wardleyAreaElement,
+  wardleyAreaPolygonElement,
   wardleyChangeArrowElement,
   wardleyDependencyElement,
   wardleyInertiaElement,
