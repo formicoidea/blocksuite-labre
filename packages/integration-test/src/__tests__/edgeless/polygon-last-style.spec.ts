@@ -9,6 +9,7 @@ import {
 import { EditPropsStore } from '@labre/affine/shared/services';
 import { getRegisteredCommands, runCommand } from '@labre/affine/std';
 import { wardleyAreaPolygonElement } from '@labre/affine-gfx-wardley';
+import { Bound } from '@labre/global/gfx';
 import { beforeEach, describe, expect, test } from 'vitest';
 
 import { pointerdown, pointerup, wait } from '../utils/common.js';
@@ -103,8 +104,13 @@ describe('a drawn polygon and the last-used style', () => {
 
     expect(second.fillColor).toBe(DefaultTheme.FillColorShortMap.Orange);
     expect(second.strokeWidth).toBe(8);
-    // The geometry is the new gesture's, never the remembered shape's.
-    expect(second.vertices).toEqual(first.vertices);
+    // The geometry is the new gesture's, never the remembered shape's: the
+    // same outline, its box shifted by the 250 units the clicks were.
+    const [was, is] = [first, second].map(m => Bound.deserialize(m.xywh));
+    expect(is.x - was.x).toBeCloseTo(250, 0);
+    expect(is.y).toBeCloseTo(was.y, 0);
+    expect(is.w).toBeCloseTo(was.w, 0);
+    expect(is.h).toBeCloseTo(was.h, 0);
     expect(second.id).not.toBe(first.id);
   });
 

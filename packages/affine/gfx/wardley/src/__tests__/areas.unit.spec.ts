@@ -37,7 +37,7 @@ import {
   wardleyMorphClears,
 } from '../presets';
 import { WARDLEY_ROLE } from '../roles';
-import { wardleyAreaPolygonElement } from '../toolbox';
+import { MAX_POLYGON_AREA_SIDE, wardleyAreaPolygonElement } from '../toolbox';
 import { legendOf, roled, textsOf } from './legend-stub';
 import {
   board,
@@ -618,6 +618,16 @@ describe('the polygon area a host builds', () => {
   it.each([
     ['counter-clockwise', corners],
     ['clockwise', [...corners].reverse()],
+    // Self-crossing, net signed area zero: the tool still draws it.
+    [
+      'bowtie',
+      [
+        { x: 0, y: 0 },
+        { x: 200, y: 200 },
+        { x: 200, y: 0 },
+        { x: 0, y: 200 },
+      ],
+    ],
   ])('writes what the tool writes for %s corners', (_, given) => {
     const added = drawnByTheTool(given);
     const { id, ...props } = wardleyAreaPolygonElement(given);
@@ -688,17 +698,42 @@ describe('the polygon area a host builds', () => {
         { x: 200, y: 0 },
       ],
     ],
-    [
-      'collinear corners on a diagonal (a box, no area)',
-      [
-        { x: 0, y: 0 },
-        { x: 100, y: 100 },
-        { x: 200, y: 200 },
-      ],
-    ],
   ])('refuses %s, as the tool draws none', (_, given) => {
     expect(() => wardleyAreaPolygonElement(given)).toThrow(RangeError);
     expect(drawnByTheTool(given)).toEqual([]);
+  });
+
+  // The tool refusing it is polygon-tool-option.unit.spec.ts.
+  it('refuses collinear corners on a diagonal (a box, nothing enclosed)', () => {
+    const diagonal = [
+      { x: 0, y: 0 },
+      { x: 100, y: 100 },
+      { x: 200, y: 200 },
+    ];
+    expect(() => wardleyAreaPolygonElement(diagonal)).toThrow(RangeError);
+  });
+
+  // The corners are untrusted (a connector, an agent): a huge box stalls the
+  // grid on every client, a non-finite one stores a corrupt xywh.
+  const spanning = (side: number) => [
+    { x: 0, y: 0 },
+    { x: side, y: 0 },
+    { x: 0, y: side },
+  ];
+  it.each([
+    ['NaN', [{ x: Number.NaN, y: 0 }, ...triangle]],
+    ['Infinity', [...triangle, { x: 0, y: Infinity }]],
+    ['-Infinity', [{ x: -Infinity, y: 0 }, ...triangle]],
+    ['a box past the ceiling', spanning(MAX_POLYGON_AREA_SIDE + 1)],
+    ['a 1e8 box', spanning(1e8)],
+  ])('refuses corners with %s', (_, given) => {
+    expect(() => wardleyAreaPolygonElement(given)).toThrow(RangeError);
+  });
+
+  it('accepts a box at the ceiling: one 8K screen at minimum zoom', () => {
+    const { xywh } = wardleyAreaPolygonElement(spanning(MAX_POLYGON_AREA_SIDE));
+    expect(Bound.deserialize(xywh as string).w).toBe(MAX_POLYGON_AREA_SIDE);
+    expect(MAX_POLYGON_AREA_SIDE).toBe(76_800);
   });
 });
 

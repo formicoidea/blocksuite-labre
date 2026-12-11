@@ -211,7 +211,7 @@ export class PolygonTool extends BaseTool<PolygonToolOption> {
    * the shape element on the surface.
    */
   private _finishDrawing() {
-    // Fewer than three corners, or a degenerate outline (flat box, no area),
+    // Fewer than three corners, or a degenerate outline (flat box, collinear corners),
     // draws nothing.
     const outline = storedPolygonOutline(this._vertices);
     if (!outline) {

@@ -56,3 +56,5 @@ export * from './framework-background/labels.js';
 // The depth just above the backgrounds a box overlaps, which the editor gives
 // a Wardley zone or a frame it places: a host writing one sets it from this.
 export * from './framework-background/stacking-index.js';
+// The canvas's zoom floor: what the widest drawable box is derived from.
+export { ZOOM_MIN } from './consts.js';

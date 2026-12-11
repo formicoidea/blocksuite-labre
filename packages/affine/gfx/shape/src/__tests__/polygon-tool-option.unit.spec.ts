@@ -189,6 +189,28 @@ describe('what the tool refuses to draw', () => {
     expect(onCreated).not.toHaveBeenCalled();
   });
 
+  it('draws a symmetric bowtie, whose signed area nets zero', () => {
+    // Collinearity is the refusal, not the net area: the two lobes cancel in
+    // the shoelace sum, yet the author drew two triangles.
+    const { added } = clickAll([
+      [0, 0],
+      [200, 200],
+      [200, 0],
+      [0, 200],
+    ]);
+
+    expect(added).toHaveLength(1);
+    expect(added[0]).toMatchObject({
+      xywh: '[0,0,200,200]',
+      vertices: [
+        [0, 0],
+        [1, 1],
+        [1, 0],
+        [0, 1],
+      ],
+    });
+  });
+
   it('still draws the outline it drew before', () => {
     // The stored form of a valid outline is unchanged by the extraction:
     // the corners' box, normalised clockwise vertices, no smooth corner.

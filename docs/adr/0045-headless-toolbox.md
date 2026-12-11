@@ -392,15 +392,17 @@ no `commandId`, and a host builds the zone from its corners, not from the card.
 
 1. `@labre/affine-gfx-shape/headless` (`polygon-outline.ts`): the polygon
    tool's corner rules (`closesPolygon`, `tooCloseToLastVertex`,
-   `polygonVerticesFromClicks`, with `MIN_VERTEX_DISTANCE` and
-   `CLOSE_SNAP_DISTANCE`) and its stored outline (`storedPolygonOutline`:
+   `polygonVerticesFromClicks`) and its stored outline (`storedPolygonOutline`:
    bounds, normalised vertices, clockwise winding). `PolygonTool` and its
    overlay call them; the builder calls them at zoom 1, so a ring repeating
    its first corner closes there and a jittered corner is dropped, as under
    the author's clicks. Core gains the subpath `./gfx/shape/headless`.
-   Fixed in the tool on the way, so both refuse the same outlines: an
-   outline enclosing less than one square unit (collinear corners on a
-   diagonal had a box and passed) draws nothing, and the tool neither starts
+   Fixed in the tool on the way, so both refuse the same outlines: corners
+   all on one line (collinear on a diagonal had a box and passed) draw
+   nothing. The test is collinearity (the triangles fanned from the first
+   corner enclose under one square unit), never the net signed area, which a
+   self-crossing bowtie nets to zero though the author drew it; the signed
+   area only sets the winding. The tool neither starts
    a session nor writes on a readonly store. Its dead smooth-flag and
    control-point reversal is gone; the stored form of a valid outline is
    unchanged (`smoothFlags: null`, no `controlPoints`). So is its discarded
@@ -418,4 +420,12 @@ no `commandId`, and a host builds the zone from its corners, not from the card.
    string keys, no DOM) in an editor-free graph.
 4. `areas.unit.spec.ts` (Wardley) arms the real tool with the real command
    and holds the builder's output equal to the tool's over the same corners,
-   a closed ring and near-duplicate corners included.
+   a closed ring, near-duplicate corners and a bowtie included.
+5. The builder is a trust boundary (its corners come from a connector or an
+   agent): a non-finite coordinate, or a box wider or taller than
+   `MAX_POLYGON_AREA_SIDE`, throws a `RangeError`. The ceiling is the widest
+   box an author frames on one screen, an 8K screen (7680 CSS pixels) at
+   `ZOOM_MIN` (0.1): 76 800 units, a few hundred grid cells, where a 1e8
+   box made `GridManager` walk about 1.1e9 cells on every client. The grid
+   itself is issue #862. `ZOOM_MIN` is exported on the surface's
+   `./interchange` for that.
