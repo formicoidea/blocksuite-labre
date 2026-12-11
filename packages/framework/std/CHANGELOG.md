@@ -1,5 +1,12 @@
 # @labre/std
 
+## 5.1.0
+
+### Patch Changes
+
+- @labre/global@5.1.0
+- @labre/store@5.1.0
+
 ## 5.0.0
 
 ### Patch Changes

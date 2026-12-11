@@ -1,5 +1,22 @@
 # @labre/affine-gfx-ddd-shared
 
+## 5.1.0
+
+### Patch Changes
+
+- Updated dependencies [ed62500]
+- Updated dependencies [5894256]
+  - @labre/affine-shared@5.1.0
+  - @labre/affine-model@5.1.0
+  - @labre/affine-block-surface@5.1.0
+  - @labre/affine-gfx-group@5.1.0
+  - @labre/affine-gfx-pointer@5.1.0
+  - @labre/affine-widget-edgeless-toolbar@5.1.0
+  - @labre/affine-ext-loader@5.1.0
+  - @labre/global@5.1.0
+  - @labre/std@5.1.0
+  - @labre/store@5.1.0
+
 ## 5.0.0
 
 ### Patch Changes

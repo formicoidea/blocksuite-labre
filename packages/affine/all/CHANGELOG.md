@@ -1,5 +1,102 @@
 # @labre/affine
 
+## 5.1.0
+
+### Minor Changes
+
+- ed62500: A host with no editor (a server, the Labre workspace connector) can now read, search, localize and place the Templates panel's catalogue: `@formicoidea/labre-core/gfx/template/catalogue` exports the built-in categories in the panel's order (`builtInTemplateCategories`: Other, then Slides), the panel's own search predicate (`templateMatches`), `loadTemplates`, a template's stable id (`templateId(category, template)`, `<category name>/<template name>` in English), `localizeTemplate(template, translation?)`, which takes the object you pass to `TranslationExtension` and returns the snapshot the panel would insert in that language (the English build without one), always a fresh copy you may mutate, and `slideNumberOf`, the rank a slide mask's last element (its number) is given after insertion. The Mind Map category is `mindmapTemplateCategory` on `@formicoidea/labre-core/gfx/mindmap/interchange`, the Aggregate Design Canvas's `aggregateTemplateCategory` on the new `@formicoidea/labre-framework-ddd-aggregate/interchange`; these entries load no DOM, no Lit and no editor. The nine frameworks' full template categories still need the editor (their hand-composed templates do not: each framework's `...ComposedTemplateCategory` on its `/interchange`). `@formicoidea/labre-core/shared/headless` gains `translateKey`, `TranslationProvider`, `HEADING_SCALE` and three chrome wordings, `@formicoidea/labre-core/model/headless` `DefaultTheme`, `Color`, `ColorScheme` and `resolveColor`. Every template inserts exactly what it inserted before; nothing new is stored.
+- 5894256: - New: `wardleyAreaPolygonElement(corners, name?)` on the Wardley `./interchange` builds the polygonal area the tool draws through those corners (ADR 0045).
+  - New headless entries: `@labre/affine-gfx-shape/headless` (core `./gfx/shape/headless`), the polygon tool's corner and outline rules; `indexOverBackgrounds`, `StackedElement` and `ZOOM_MIN` on `@labre/affine-block-surface/interchange`.
+  - Fixed: the polygon tool draws nothing on a readonly document or through collinear corners.
+
+### Patch Changes
+
+- Updated dependencies [4d97d4c]
+- Updated dependencies [ed62500]
+- Updated dependencies [5894256]
+  - @labre/affine-gfx-wardley@5.1.0
+  - @labre/affine-gfx-edgy@5.1.0
+  - @labre/affine-gfx-bpmn@5.1.0
+  - @labre/affine-gfx-cynefin-estuarine@5.1.0
+  - @labre/affine-gfx-template@5.1.0
+  - @labre/affine-gfx-mindmap@5.1.0
+  - @labre/affine-gfx-ddd-aggregate@5.1.0
+  - @labre/affine-shared@5.1.0
+  - @labre/affine-model@5.1.0
+  - @labre/affine-gfx-shape@5.1.0
+  - @labre/affine-block-surface@5.1.0
+  - @labre/affine-gfx-c4@5.1.0
+  - @labre/affine-gfx-ddd-context-map@5.1.0
+  - @labre/affine-gfx-ddd-core-domain@5.1.0
+  - @labre/affine-gfx-ddd-event-storming@5.1.0
+  - @labre/affine-gfx-uml@5.1.0
+  - @labre/affine-block-root@5.1.0
+  - @labre/affine-widget-edgeless-selected-rect@5.1.0
+  - @labre/affine-block-attachment@5.1.0
+  - @labre/affine-block-bookmark@5.1.0
+  - @labre/affine-block-callout@5.1.0
+  - @labre/affine-block-code@5.1.0
+  - @labre/affine-block-divider@5.1.0
+  - @labre/affine-block-edgeless-text@5.1.0
+  - @labre/affine-block-embed@5.1.0
+  - @labre/affine-block-embed-doc@5.1.0
+  - @labre/affine-block-frame@5.1.0
+  - @labre/affine-block-image@5.1.0
+  - @labre/affine-block-latex@5.1.0
+  - @labre/affine-block-list@5.1.0
+  - @labre/affine-block-note@5.1.0
+  - @labre/affine-block-paragraph@5.1.0
+  - @labre/affine-block-surface-ref@5.1.0
+  - @labre/affine-block-table@5.1.0
+  - @labre/affine-components@5.1.0
+  - @labre/affine-database-block@5.1.0
+  - @labre/affine-database-editor@5.1.0
+  - @labre/affine-database-engine@5.1.0
+  - @labre/affine-database-view-block@5.1.0
+  - @labre/affine-foundation@5.1.0
+  - @labre/affine-fragment-adapter-panel@5.1.0
+  - @labre/affine-fragment-doc-title@5.1.0
+  - @labre/affine-fragment-frame-panel@5.1.0
+  - @labre/affine-fragment-outline@5.1.0
+  - @labre/affine-gfx-brush@5.1.0
+  - @labre/affine-gfx-connector@5.1.0
+  - @labre/affine-gfx-ddd-shared@5.1.0
+  - @labre/affine-gfx-group@5.1.0
+  - @labre/affine-gfx-link@5.1.0
+  - @labre/affine-gfx-note@5.1.0
+  - @labre/affine-gfx-pointer@5.1.0
+  - @labre/affine-gfx-text@5.1.0
+  - @labre/affine-inline-comment@5.1.0
+  - @labre/affine-inline-footnote@5.1.0
+  - @labre/affine-inline-latex@5.1.0
+  - @labre/affine-inline-link@5.1.0
+  - @labre/affine-inline-mention@5.1.0
+  - @labre/affine-inline-preset@5.1.0
+  - @labre/affine-inline-reference@5.1.0
+  - @labre/affine-rich-text@5.1.0
+  - @labre/affine-widget-drag-handle@5.1.0
+  - @labre/affine-widget-edgeless-auto-connect@5.1.0
+  - @labre/affine-widget-edgeless-dragging-area@5.1.0
+  - @labre/affine-widget-edgeless-toolbar@5.1.0
+  - @labre/affine-widget-edgeless-zoom-toolbar@5.1.0
+  - @labre/affine-widget-frame-title@5.1.0
+  - @labre/affine-widget-keyboard-toolbar@5.1.0
+  - @labre/affine-widget-linked-doc@5.1.0
+  - @labre/affine-widget-note-slicer@5.1.0
+  - @labre/affine-widget-page-dragging-area@5.1.0
+  - @labre/affine-widget-remote-selection@5.1.0
+  - @labre/affine-widget-scroll-anchoring@5.1.0
+  - @labre/affine-widget-slash-menu@5.1.0
+  - @labre/affine-widget-thread-marks@5.1.0
+  - @labre/affine-widget-toolbar@5.1.0
+  - @labre/affine-widget-viewport-overlay@5.1.0
+  - @labre/affine-ext-loader@5.1.0
+  - @labre/affine-gfx-turbo-renderer@5.1.0
+  - @labre/global@5.1.0
+  - @labre/std@5.1.0
+  - @labre/store@5.1.0
+  - @labre/sync@5.1.0
+
 ## 5.0.0
 
 ### Patch Changes
