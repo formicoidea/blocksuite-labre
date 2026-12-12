@@ -1,5 +1,23 @@
 # @labre/affine-gfx-uml
 
+## 5.2.0
+
+### Patch Changes
+
+- @labre/affine-block-surface@5.2.0
+- @labre/affine-ext-loader@5.2.0
+- @labre/affine-gfx-connector@5.2.0
+- @labre/affine-gfx-ddd-shared@5.2.0
+- @labre/affine-gfx-pointer@5.2.0
+- @labre/affine-gfx-shape@5.2.0
+- @labre/affine-gfx-template@5.2.0
+- @labre/affine-gfx-text@5.2.0
+- @labre/affine-model@5.2.0
+- @labre/affine-shared@5.2.0
+- @labre/affine-widget-edgeless-toolbar@5.2.0
+- @labre/global@5.2.0
+- @labre/std@5.2.0
+
 ## 5.1.0
 
 ### Patch Changes

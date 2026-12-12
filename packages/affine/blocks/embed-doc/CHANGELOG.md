@@ -1,5 +1,22 @@
 # @labre/affine-block-embed-doc
 
+## 5.2.0
+
+### Patch Changes
+
+- @labre/affine-block-embed@5.2.0
+- @labre/affine-block-surface@5.2.0
+- @labre/affine-components@5.2.0
+- @labre/affine-ext-loader@5.2.0
+- @labre/affine-inline-reference@5.2.0
+- @labre/affine-model@5.2.0
+- @labre/affine-rich-text@5.2.0
+- @labre/affine-shared@5.2.0
+- @labre/affine-widget-slash-menu@5.2.0
+- @labre/global@5.2.0
+- @labre/std@5.2.0
+- @labre/store@5.2.0
+
 ## 5.1.0
 
 ### Patch Changes
