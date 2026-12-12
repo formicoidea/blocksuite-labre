@@ -87,7 +87,7 @@ export interface RelationHost {
 }
 
 /** What a data source carries to offer the seam (`HostedDataSourceBase`). */
-export type HostedRelationSource = { relationHost?: RelationHost };
+type HostedRelationSource = { relationHost?: RelationHost };
 
 /**
  * The relation host of a data source, or `undefined`: read by duck typing

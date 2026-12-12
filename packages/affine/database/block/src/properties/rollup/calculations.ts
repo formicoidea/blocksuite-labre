@@ -84,9 +84,7 @@ export function rollupCalculationsFor(targetType: string): RollupCalculation[] {
   );
 }
 
-export function isRollupCalculation(
-  value: unknown
-): value is RollupCalculation {
+function isRollupCalculation(value: unknown): value is RollupCalculation {
   return (
     typeof value === 'string' &&
     (ROLLUP_CALCULATIONS as readonly string[]).includes(value)
@@ -120,13 +118,13 @@ export function rollupValueKind(
   return 'number';
 }
 
+/** The largest time a `Date` holds, either side of the epoch (ECMA-262). */
+const MAX_DATE_MS = 8.64e15;
+
 /**
  * A host's value as the library reads it: anything that is not a
  * {@link RollupValue} reads as an empty cell, never an error.
  */
-/** The largest time a `Date` holds, either side of the epoch (ECMA-262). */
-const MAX_DATE_MS = 8.64e15;
-
 export function readRollupValue(value: unknown): RollupValue | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const candidate = value as Record<string, unknown>;
