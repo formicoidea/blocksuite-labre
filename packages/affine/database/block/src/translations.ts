@@ -1,5 +1,17 @@
 import type { ChromeWording } from '@labre/affine-shared/services';
 
+import {
+  DATA_VIEW_STATS_AVERAGE,
+  DATA_VIEW_STATS_CALCULATE,
+  DATA_VIEW_STATS_CHECKED,
+  DATA_VIEW_STATS_MAX,
+  DATA_VIEW_STATS_MEDIAN,
+  DATA_VIEW_STATS_MIN,
+  DATA_VIEW_STATS_RANGE,
+  DATA_VIEW_STATS_SUM,
+  DATA_VIEW_STATS_UNCHECKED,
+} from '@labre/affine-database-engine/translations';
+
 import type { RollupCalculation } from './properties/rollup/calculations.js';
 
 /* ── A hosted source (ADR 0035 §7, issue B1) ───────────────────────────── */
@@ -242,7 +254,7 @@ export const DATABASE_RELATION_RELATED_TO: ChromeWording = [
 
 export const DATABASE_RELATION_NOT_SET: ChromeWording = [
   'com.labre.database.relation.not-set',
-  'Not set',
+  'Not configured',
 ];
 
 export const DATABASE_RELATION_LIMIT: ChromeWording = [
@@ -278,20 +290,16 @@ export const DATABASE_RELATION_MIRROR_OF: ChromeWording = [
   'Two-way relation with {{source}}',
 ];
 
-export const DATABASE_ROLLUP_RELATION: ChromeWording = [
-  'com.labre.database.rollup.relation',
-  'Relation',
-];
+/** The rollup's "Relation" entry: the type's own word, one key (L7). */
+export const DATABASE_ROLLUP_RELATION = DATABASE_TYPE_RELATION;
 
 export const DATABASE_ROLLUP_PROPERTY: ChromeWording = [
   'com.labre.database.rollup.property',
   'Property',
 ];
 
-export const DATABASE_ROLLUP_CALCULATE: ChromeWording = [
-  'com.labre.database.rollup.calculate',
-  'Calculate',
-];
+/** The statistics' word, one key (L7). */
+export const DATABASE_ROLLUP_CALCULATE = DATA_VIEW_STATS_CALCULATE;
 
 /** A rollup with no relation column in its source to read through. */
 export const DATABASE_ROLLUP_NO_RELATION: ChromeWording = [
@@ -305,7 +313,10 @@ export const DATABASE_ROLLUP_DAYS: ChromeWording = [
   '{{count}} days',
 ];
 
-/** One wording per stored calculation id (`ROLLUP_CALCULATIONS`). */
+/**
+ * One wording per stored calculation id (`ROLLUP_CALCULATIONS`); a word the
+ * statistics already say keeps their key (L7 dedupe).
+ */
 export const DATABASE_ROLLUP_CALCULATION_WORDINGS: Record<
   RollupCalculation,
   ChromeWording
@@ -343,12 +354,12 @@ export const DATABASE_ROLLUP_CALCULATION_WORDINGS: Record<
     'com.labre.database.rollup.calculation.percent-not-empty',
     'Percent not empty',
   ],
-  sum: ['com.labre.database.rollup.calculation.sum', 'Sum'],
-  average: ['com.labre.database.rollup.calculation.average', 'Average'],
-  median: ['com.labre.database.rollup.calculation.median', 'Median'],
-  min: ['com.labre.database.rollup.calculation.min', 'Min'],
-  max: ['com.labre.database.rollup.calculation.max', 'Max'],
-  range: ['com.labre.database.rollup.calculation.range', 'Range'],
+  sum: DATA_VIEW_STATS_SUM,
+  average: DATA_VIEW_STATS_AVERAGE,
+  median: DATA_VIEW_STATS_MEDIAN,
+  min: DATA_VIEW_STATS_MIN,
+  max: DATA_VIEW_STATS_MAX,
+  range: DATA_VIEW_STATS_RANGE,
   'earliest-date': [
     'com.labre.database.rollup.calculation.earliest-date',
     'Earliest date',
@@ -361,8 +372,8 @@ export const DATABASE_ROLLUP_CALCULATION_WORDINGS: Record<
     'com.labre.database.rollup.calculation.date-range',
     'Date range',
   ],
-  checked: ['com.labre.database.rollup.calculation.checked', 'Checked'],
-  unchecked: ['com.labre.database.rollup.calculation.unchecked', 'Unchecked'],
+  checked: DATA_VIEW_STATS_CHECKED,
+  unchecked: DATA_VIEW_STATS_UNCHECKED,
   'percent-checked': [
     'com.labre.database.rollup.calculation.percent-checked',
     'Percent checked',
@@ -418,10 +429,11 @@ export const DATABASE_WORDINGS: readonly ChromeWording[] = [
   DATABASE_RELATION_SHOW_ON,
   DATABASE_RELATION_SHOWN_ON,
   DATABASE_RELATION_MIRROR_OF,
-  DATABASE_ROLLUP_RELATION,
   DATABASE_ROLLUP_PROPERTY,
-  DATABASE_ROLLUP_CALCULATE,
   DATABASE_ROLLUP_NO_RELATION,
   DATABASE_ROLLUP_DAYS,
-  ...Object.values(DATABASE_ROLLUP_CALCULATION_WORDINGS),
+  // The statistics declare the words they share with the rollup.
+  ...Object.values(DATABASE_ROLLUP_CALCULATION_WORDINGS).filter(([key]) =>
+    key.startsWith('com.labre.database.')
+  ),
 ];

@@ -280,11 +280,9 @@ describe('the rollup calculations', () => {
     const keys = ROLLUP_CALCULATIONS.map(
       id => DATABASE_ROLLUP_CALCULATION_WORDINGS[id]
     );
-    expect(keys.map(([key]) => key)).toEqual(
-      ROLLUP_CALCULATIONS.map(
-        id => `com.labre.database.rollup.calculation.${id}`
-      )
-    );
+    // A word the statistics already say keeps their key (L7 dedupe).
+    expect(keys.every(([key]) => key.startsWith('com.labre.'))).toBe(true);
+    expect(new Set(keys.map(([key]) => key)).size).toBe(keys.length);
     expect(keys.every(([, fallback]) => fallback.length > 0)).toBe(true);
   });
 
