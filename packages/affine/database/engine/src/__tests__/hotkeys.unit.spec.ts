@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { multiSelectPropertyType } from '../property-presets/multi-select/define.js';
-import { selectPropertyType } from '../property-presets/select/define.js';
+import {
+  multiSelectPropertyModelConfig,
+  multiSelectPropertyType,
+} from '../property-presets/multi-select/define.js';
+import {
+  selectPropertyModelConfig,
+  selectPropertyType,
+} from '../property-presets/select/define.js';
 import { TypingDraft } from '../core/property/typing-draft.js';
 import { TableHotkeysController } from '../view-presets/table/pc/controller/hotkeys.js';
 import { TableHotkeysController as VirtualHotkeysController } from '../view-presets/table/pc-virtual/controller/hotkeys.js';
@@ -14,6 +20,14 @@ const TAG_COLUMN_TYPES = [
   selectPropertyType.type,
   multiSelectPropertyType.type,
 ] as const;
+
+/** The type's own config: what `handleCharStartEdit` reads (ADR 0062). */
+const tagMeta = (type: string) => ({
+  config:
+    type === selectPropertyType.type
+      ? selectPropertyModelConfig.config
+      : multiSelectPropertyModelConfig.config,
+});
 
 function createLogic() {
   const view = {
@@ -149,6 +163,7 @@ describe('TableHotkeysController', () => {
           valueSetFromString: vi.fn(),
           type$: { value: columnType },
           readonly$: { peek: () => false },
+          meta$: { value: tagMeta(columnType) },
         },
         isEditing$: { value: true },
         draft: new TypingDraft(),
@@ -255,6 +270,7 @@ describe('Virtual TableHotkeysController', () => {
             valueSetFromString: vi.fn(),
             type$: { value: columnType },
             readonly$: { peek: () => false },
+            meta$: { value: tagMeta(columnType) },
           },
         },
         isEditing$: { value: true },
@@ -311,4 +327,52 @@ describe('a key on a cell whose column is not there yet (#797)', () => {
     expect(selectionController.selection.isEditing).toBe(true);
     expect(() => cell.draft.flush()).not.toThrow();
   });
+});
+
+/**
+ * A type with no free text (`PropertyConfig.freeText: false`, ADR 0062),
+ * whatever its id: a relation once took the typed key as pasted titles,
+ * found none, and wrote its links away. Its draft is never written.
+ */
+describe('a key on a cell whose type holds no free text', () => {
+  it.each([true, false])(
+    'writes nothing, whether the cell enters its edit mode (%s) or not',
+    entersEditMode => {
+      const { logic, selectionController } = createLogic();
+      const ctrl = new VirtualHotkeysController(logic as any);
+      ctrl.hostConnected();
+      const column = {
+        valueSetFromString: vi.fn(),
+        type$: { value: 'relation' },
+        readonly$: { peek: () => false },
+        meta$: { value: { config: { freeText: false } } },
+      };
+      const cell = {
+        rowId: 'r1',
+        dataset: { rowId: 'r1', columnId: 'c1' },
+        column$: { value: column },
+        isEditing$: { value: entersEditMode },
+        draft: new TypingDraft(),
+      };
+      selectionController.getCellContainer.mockReturnValue(cell);
+      selectionController.selection = TableViewAreaSelection.create({
+        focus: { rowIndex: 0, columnIndex: 0 },
+        isEditing: false,
+      });
+      logic.keyDown({
+        get: () => ({
+          raw: {
+            key: 'x',
+            metaKey: false,
+            ctrlKey: false,
+            altKey: false,
+            preventDefault: vi.fn(),
+          },
+        }),
+      });
+      // The editor that never took the draft: the table writes it, or not.
+      cell.draft.flush();
+      expect(column.valueSetFromString).not.toHaveBeenCalled();
+    }
+  );
 });

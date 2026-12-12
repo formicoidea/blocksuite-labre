@@ -73,7 +73,10 @@ export interface Property<
 
   stringValueGet(rowId: string): string | undefined;
   valueSetFromString(rowId: string, value: string): void;
-  parseValueFromString(value: string):
+  parseValueFromString(
+    value: string,
+    oldValue?: RawValue
+  ):
     | {
         value: unknown;
         data?: Record<string, unknown>;
@@ -281,7 +284,10 @@ export abstract class PropertyBase<
     return this.cellGetOrCreate(rowId).valueSet(value);
   }
 
-  parseValueFromString(value: string):
+  parseValueFromString(
+    value: string,
+    oldValue?: RawValue
+  ):
     | {
         value: unknown;
         data?: Record<string, unknown>;
@@ -300,16 +306,27 @@ export abstract class PropertyBase<
       value,
       data: this.data$.value,
       dataSource: this.dataSource,
+      ...(oldValue === undefined ? {} : { oldValue }),
     });
   }
 
   valueSetFromString(rowId: string, value: string): void {
-    const data = this.parseValueFromString(value);
+    // A readonly column takes no text, nor the options a parse may add.
+    if (this.readonly$.peek()) {
+      return;
+    }
+    const oldValue = this.valueGet(rowId);
+    const data = this.parseValueFromString(value, oldValue);
     if (!data) {
       return;
     }
     if (data.data) {
       this.dataUpdate(() => data.data as Data);
+    }
+    // A type that could not read the text hands the old value back
+    // (`fromString`'s `oldValue`): nothing to write.
+    if (data.value === oldValue) {
+      return;
     }
     this.valueSet(rowId, data.value as RawValue);
   }

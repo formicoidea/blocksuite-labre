@@ -17,7 +17,11 @@ import { property } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { html } from 'lit/static-html.js';
 
-import { inputConfig, typeConfig } from '../common/property-menu.js';
+import {
+  inputConfig,
+  typeConfig,
+  typeSettingsConfig,
+} from '../common/property-menu.js';
 import type {
   CellRenderProps,
   DataViewCellLifeCycle,
@@ -140,7 +144,12 @@ export class RecordField extends SignalWatcher(
         },
         items: [
           menu.group({
-            items: [inputConfig(this.column), typeConfig(this.column)],
+            items: [
+              inputConfig(this.column),
+              typeConfig(this.column),
+              // The type's own settings (ADR 0062), as in the column menu.
+              typeSettingsConfig(this.column, wordingFrom(this)),
+            ],
           }),
           menu.group({
             items: [

@@ -92,6 +92,10 @@ function table(
   const column = {
     type$: signal(type),
     readonly$: signal(false),
+    // A tag type holds no free text: its config says so (ADR 0062).
+    meta$: signal({
+      config: type === selectPropertyType.type ? { freeText: false } : {},
+    }),
     valueSetFromString: (_rowId: string, value: string) => {
       writes.push(value);
     },

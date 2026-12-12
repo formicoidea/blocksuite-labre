@@ -13,6 +13,8 @@ export type SelectPropertyData = zod.infer<typeof SelectPropertySchema>;
 export const selectPropertyModelConfig = selectPropertyType.modelConfig({
   name: DATA_VIEW_TYPE_SELECT[1],
   nameWording: DATA_VIEW_TYPE_SELECT,
+  // A key on the cell searches its tags (`handleCharStartEdit`).
+  freeText: false,
   propertyData: {
     schema: SelectPropertySchema,
     default: () => ({

@@ -12,6 +12,8 @@ export const multiSelectPropertyModelConfig =
   multiSelectPropertyType.modelConfig({
     name: DATA_VIEW_TYPE_MULTI_SELECT[1],
     nameWording: DATA_VIEW_TYPE_MULTI_SELECT,
+    // A key on the cell searches its tags (`handleCharStartEdit`).
+    freeText: false,
     propertyData: {
       schema: SelectPropertySchema,
       default: () => ({

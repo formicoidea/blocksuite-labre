@@ -29,6 +29,7 @@ import {
   inputConfig,
   popNewPropertyMenu,
   typeConfig,
+  typeSettingsConfig,
   whenPropertyShown,
 } from '../../../../../../core/common/property-menu';
 import { filterTraitKey } from '../../../../../../core/filter/trait';
@@ -271,6 +272,7 @@ export class DatabaseHeaderColumn extends SignalWatcher(
           inputConfig(this.column),
           typeConfig(this.column),
           dateModeConfig(this.column, wordingFrom(this)),
+          typeSettingsConfig(this.column, wordingFrom(this)),
           // Number format begin
           ...(enableNumberFormatting
             ? [

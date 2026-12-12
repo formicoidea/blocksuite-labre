@@ -1,5 +1,27 @@
 import type { ChromeWording } from '@labre/affine-shared/services';
 
+import {
+  DATA_VIEW_STATS_AVERAGE,
+  DATA_VIEW_STATS_CHECKED,
+  DATA_VIEW_STATS_COUNT_ALL,
+  DATA_VIEW_STATS_COUNT_EMPTY,
+  DATA_VIEW_STATS_COUNT_NOT_EMPTY,
+  DATA_VIEW_STATS_COUNT_UNIQUE,
+  DATA_VIEW_STATS_COUNT_VALUES,
+  DATA_VIEW_STATS_MAX,
+  DATA_VIEW_STATS_MEDIAN,
+  DATA_VIEW_STATS_MIN,
+  DATA_VIEW_STATS_PERCENT_CHECKED,
+  DATA_VIEW_STATS_PERCENT_EMPTY,
+  DATA_VIEW_STATS_PERCENT_NOT_EMPTY,
+  DATA_VIEW_STATS_PERCENT_UNCHECKED,
+  DATA_VIEW_STATS_RANGE,
+  DATA_VIEW_STATS_SUM,
+  DATA_VIEW_STATS_UNCHECKED,
+} from '@labre/affine-database-engine/translations';
+
+import type { RollupCalculation } from './properties/rollup/calculations.js';
+
 /* ── A hosted source (ADR 0035 §7, issue B1) ───────────────────────────── */
 
 /** Drawn in place of a view whose `sourceId` the host cannot resolve. */
@@ -194,6 +216,152 @@ export const DATABASE_SLASH_TODO: ChromeWording = [
   'Todo',
 ];
 
+/* ── Relation and rollup columns of a hosted source (ADR 0062) ── */
+
+export const DATABASE_TYPE_RELATION: ChromeWording = [
+  'com.labre.database.property-type.relation',
+  'Relation',
+];
+
+export const DATABASE_TYPE_ROLLUP: ChromeWording = [
+  'com.labre.database.property-type.rollup',
+  'Rollup',
+];
+
+/** A linked page the reader cannot read, or whose title the host does not know. */
+export const DATABASE_RELATION_NO_ACCESS: ChromeWording = [
+  'com.labre.database.relation.no-access',
+  'No access',
+];
+
+export const DATABASE_RELATION_SEARCH: ChromeWording = [
+  'com.labre.database.relation.search',
+  'Search for a page…',
+];
+
+export const DATABASE_RELATION_LOADING: ChromeWording = [
+  'com.labre.database.relation.loading',
+  'Loading pages…',
+];
+
+export const DATABASE_RELATION_NO_ROWS: ChromeWording = [
+  'com.labre.database.relation.no-rows',
+  'No page in this source',
+];
+
+/** Settings of a relation or a rollup column whose host offers no relation seam. */
+export const DATABASE_RELATION_UNAVAILABLE: ChromeWording = [
+  'com.labre.database.relation.unavailable',
+  'Not available here',
+];
+
+export const DATABASE_RELATION_RELATED_TO: ChromeWording = [
+  'com.labre.database.relation.related-to',
+  'Related to',
+];
+
+export const DATABASE_RELATION_NOT_SET: ChromeWording = [
+  'com.labre.database.relation.not-set',
+  'Not configured',
+];
+
+export const DATABASE_RELATION_LIMIT: ChromeWording = [
+  'com.labre.database.relation.limit',
+  'Limit',
+];
+
+export const DATABASE_RELATION_LIMIT_NONE: ChromeWording = [
+  'com.labre.database.relation.limit.none',
+  'No limit',
+];
+
+export const DATABASE_RELATION_LIMIT_ONE: ChromeWording = [
+  'com.labre.database.relation.limit.one',
+  '1 page',
+];
+
+/** The two-way entry; `{{source}}` is the target source's title. */
+export const DATABASE_RELATION_SHOW_ON: ChromeWording = [
+  'com.labre.database.relation.show-on',
+  'Show on {{source}}',
+];
+
+/** A two-way relation already shown; `{{name}}` is the mirror's name. */
+export const DATABASE_RELATION_SHOWN_ON: ChromeWording = [
+  'com.labre.database.relation.shown-on',
+  'Shown on {{source}} as {{name}}',
+];
+
+/** The settings of a mirror column; `{{source}}` is the forward column's source. */
+export const DATABASE_RELATION_MIRROR_OF: ChromeWording = [
+  'com.labre.database.relation.mirror-of',
+  'Two-way relation with {{source}}',
+];
+
+export const DATABASE_ROLLUP_PROPERTY: ChromeWording = [
+  'com.labre.database.rollup.property',
+  'Property',
+];
+
+/** A rollup with no relation column in its source to read through. */
+export const DATABASE_ROLLUP_NO_RELATION: ChromeWording = [
+  'com.labre.database.rollup.no-relation',
+  'Add a relation first',
+];
+
+/** `date-range`: plural-neutral, the host pluralises on `count`. */
+export const DATABASE_ROLLUP_DAYS: ChromeWording = [
+  'com.labre.database.rollup.days',
+  'Days: {{count}}',
+];
+
+/**
+ * One wording per stored calculation id (`ROLLUP_CALCULATIONS`); a word the
+ * statistics already say keeps their key (L7 dedupe).
+ */
+export const DATABASE_ROLLUP_CALCULATION_WORDINGS: Record<
+  RollupCalculation,
+  ChromeWording
+> = {
+  'show-original': [
+    'com.labre.database.rollup.calculation.show-original',
+    'Show original',
+  ],
+  'show-unique': [
+    'com.labre.database.rollup.calculation.show-unique',
+    'Show unique values',
+  ],
+  'count-all': DATA_VIEW_STATS_COUNT_ALL,
+  'count-values': DATA_VIEW_STATS_COUNT_VALUES,
+  'count-unique': DATA_VIEW_STATS_COUNT_UNIQUE,
+  'count-empty': DATA_VIEW_STATS_COUNT_EMPTY,
+  'count-not-empty': DATA_VIEW_STATS_COUNT_NOT_EMPTY,
+  'percent-empty': DATA_VIEW_STATS_PERCENT_EMPTY,
+  'percent-not-empty': DATA_VIEW_STATS_PERCENT_NOT_EMPTY,
+  sum: DATA_VIEW_STATS_SUM,
+  average: DATA_VIEW_STATS_AVERAGE,
+  median: DATA_VIEW_STATS_MEDIAN,
+  min: DATA_VIEW_STATS_MIN,
+  max: DATA_VIEW_STATS_MAX,
+  range: DATA_VIEW_STATS_RANGE,
+  'earliest-date': [
+    'com.labre.database.rollup.calculation.earliest-date',
+    'Earliest date',
+  ],
+  'latest-date': [
+    'com.labre.database.rollup.calculation.latest-date',
+    'Latest date',
+  ],
+  'date-range': [
+    'com.labre.database.rollup.calculation.date-range',
+    'Date range',
+  ],
+  checked: DATA_VIEW_STATS_CHECKED,
+  unchecked: DATA_VIEW_STATS_UNCHECKED,
+  'percent-checked': DATA_VIEW_STATS_PERCENT_CHECKED,
+  'percent-unchecked': DATA_VIEW_STATS_PERCENT_UNCHECKED,
+};
+
 export const DATABASE_WORDINGS: readonly ChromeWording[] = [
   DATABASE_CREATION_TITLE,
   DATABASE_MOVE_INTO_SOURCE,
@@ -224,4 +392,26 @@ export const DATABASE_WORDINGS: readonly ChromeWording[] = [
   DATABASE_DRAG_PREVIEW,
   DATABASE_DETAIL_EMPTY_HINT,
   DATABASE_SLASH_TODO,
+  DATABASE_TYPE_RELATION,
+  DATABASE_TYPE_ROLLUP,
+  DATABASE_RELATION_NO_ACCESS,
+  DATABASE_RELATION_SEARCH,
+  DATABASE_RELATION_LOADING,
+  DATABASE_RELATION_NO_ROWS,
+  DATABASE_RELATION_UNAVAILABLE,
+  DATABASE_RELATION_RELATED_TO,
+  DATABASE_RELATION_NOT_SET,
+  DATABASE_RELATION_LIMIT,
+  DATABASE_RELATION_LIMIT_NONE,
+  DATABASE_RELATION_LIMIT_ONE,
+  DATABASE_RELATION_SHOW_ON,
+  DATABASE_RELATION_SHOWN_ON,
+  DATABASE_RELATION_MIRROR_OF,
+  DATABASE_ROLLUP_PROPERTY,
+  DATABASE_ROLLUP_NO_RELATION,
+  DATABASE_ROLLUP_DAYS,
+  // The statistics declare the words they share with the rollup.
+  ...Object.values(DATABASE_ROLLUP_CALCULATION_WORDINGS).filter(([key]) =>
+    key.startsWith('com.labre.database.')
+  ),
 ];

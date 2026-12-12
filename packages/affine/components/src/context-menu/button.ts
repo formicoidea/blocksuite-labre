@@ -25,7 +25,8 @@ export type MenuButtonData = {
   /**
    * Keep the menu open after the item is selected. Defaults to `true`, which
    * closes the menu — a toggle-like item passes `false` so the reader can flip
-   * several switches without reopening the menu each time.
+   * several switches without reopening the menu each time. `false` also
+   * skips `onComplete`, which would close the parent menus of a sub-menu.
    */
   closeOnSelect?: boolean;
   testId?: string;
@@ -113,12 +114,13 @@ export class MenuButton extends MenuFocusable {
   }
 
   onClick() {
-    if (this.data.select(this) !== false) {
-      this.menu.options.onComplete?.();
-      if (this.data.closeOnSelect !== false) {
-        this.menu.close();
-      }
-    }
+    // A kept-open pick does not complete the menu either: a sub-menu's
+    // `onComplete` closes its parents, so the column menu closed under a
+    // pick one level down whatever `closeOnSelect` said (ADR 0062 recette).
+    if (this.data.select(this) === false) return;
+    if (this.data.closeOnSelect === false) return;
+    this.menu.options.onComplete?.();
+    this.menu.close();
   }
 
   override onPressEnter() {
@@ -180,12 +182,10 @@ export class MobileMenuButton extends MenuFocusable {
 
   // eslint-disable-next-line sonarjs/no-identical-functions
   onClick() {
-    if (this.data.select(this) !== false) {
-      this.menu.options.onComplete?.();
-      if (this.data.closeOnSelect !== false) {
-        this.menu.close();
-      }
-    }
+    if (this.data.select(this) === false) return;
+    if (this.data.closeOnSelect === false) return;
+    this.menu.options.onComplete?.();
+    this.menu.close();
   }
 
   override onPressEnter() {

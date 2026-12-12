@@ -395,9 +395,12 @@ export class GroupTrait {
         v,
         this.view.cellGetOrCreate(rowId, groupInfo.property.id).jsonValue$.value
       );
+      // The group config works on the json value (a tag id, a list of
+      // ids): written as json, so a type whose raw value holds more (a
+      // relation's links, ADR 0062) merges instead of being replaced.
       this.view
         .cellGetOrCreate(rowId, groupInfo.property.id)
-        .valueSet(newValue);
+        .jsonValueSet(newValue);
     }
   }
 
@@ -532,7 +535,8 @@ export class GroupTrait {
       groupMap[key]?.value ?? null,
       this.view.cellGetOrCreate(rowId, propertyId).jsonValue$.value
     );
-    this.view.cellGetOrCreate(rowId, propertyId).valueSet(newValue);
+    // Json, as `addToGroup` writes it.
+    this.view.cellGetOrCreate(rowId, propertyId).jsonValueSet(newValue);
   }
 
   updateValue(rows: string[], value: unknown) {
