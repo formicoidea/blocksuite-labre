@@ -1,14 +1,14 @@
 import { menu, type MenuConfig } from '@labre/affine-components/context-menu';
 import type { Property, Wording } from '@labre/affine-database-engine';
+import { DATA_VIEW_STATS_CALCULATE } from '@labre/affine-database-engine/translations';
 
 import {
   DATABASE_RELATION_NOT_SET,
   DATABASE_RELATION_UNAVAILABLE,
-  DATABASE_ROLLUP_CALCULATE,
   DATABASE_ROLLUP_CALCULATION_WORDINGS,
   DATABASE_ROLLUP_NO_RELATION,
   DATABASE_ROLLUP_PROPERTY,
-  DATABASE_ROLLUP_RELATION,
+  DATABASE_TYPE_RELATION,
 } from '../../translations.js';
 import {
   type RelationHost,
@@ -82,11 +82,11 @@ export const rollupSettings = ({
   const notSet = wording(DATABASE_RELATION_NOT_SET);
 
   const relationMenu = menu.subMenu({
-    name: wording(DATABASE_ROLLUP_RELATION),
+    name: wording(DATABASE_TYPE_RELATION),
     testId: 'dv-rollup-relation',
     postfix: settingsPostfix(relation()?.name ?? notSet),
     options: {
-      title: { text: wording(DATABASE_ROLLUP_RELATION) },
+      title: { text: wording(DATABASE_TYPE_RELATION) },
       items: [
         menu.dynamic(() => {
           const columns = relationColumns(property);
@@ -147,12 +147,12 @@ export const rollupSettings = ({
   const nameOf = (id: RollupCalculation) =>
     wording(DATABASE_ROLLUP_CALCULATION_WORDINGS[id]);
   const calculationMenu = menu.subMenu({
-    name: wording(DATABASE_ROLLUP_CALCULATE),
+    name: wording(DATA_VIEW_STATS_CALCULATE),
     testId: 'dv-rollup-calculate',
     hide: () => !target(),
     postfix: settingsPostfix(nameOf(readRollupCalculation(data().calculation))),
     options: {
-      title: { text: wording(DATABASE_ROLLUP_CALCULATE) },
+      title: { text: wording(DATA_VIEW_STATS_CALCULATE) },
       items: [
         menu.dynamic(() => {
           const current = readRollupCalculation(data().calculation);

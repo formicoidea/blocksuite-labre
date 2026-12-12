@@ -319,6 +319,16 @@ const RAW_KEYDOWN_LISTENERS: readonly {
     why: 'inside a database view, cell or menu that has the focus; no bare letter',
   },
   {
+    file: 'packages/affine/database/block/src/properties/relation/cell-renderer.ts',
+    letters: [],
+    why: 'Enter or Space on a focused chip opens its row; no bare letter',
+  },
+  {
+    file: 'packages/affine/database/block/src/properties/rollup/cell-renderer.ts',
+    letters: [],
+    why: 'Enter or Space on a focused chip opens its row; no bare letter',
+  },
+  {
     file: 'packages/affine/database/block/src/properties/rich-text/cell-renderer.ts',
     letters: [],
     why: 'Mod+B/I/U/S/E/A in a cell being edited (modifier required)',

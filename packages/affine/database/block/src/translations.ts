@@ -2,7 +2,6 @@ import type { ChromeWording } from '@labre/affine-shared/services';
 
 import {
   DATA_VIEW_STATS_AVERAGE,
-  DATA_VIEW_STATS_CALCULATE,
   DATA_VIEW_STATS_CHECKED,
   DATA_VIEW_STATS_MAX,
   DATA_VIEW_STATS_MEDIAN,
@@ -290,16 +289,10 @@ export const DATABASE_RELATION_MIRROR_OF: ChromeWording = [
   'Two-way relation with {{source}}',
 ];
 
-/** The rollup's "Relation" entry: the type's own word, one key (L7). */
-export const DATABASE_ROLLUP_RELATION = DATABASE_TYPE_RELATION;
-
 export const DATABASE_ROLLUP_PROPERTY: ChromeWording = [
   'com.labre.database.rollup.property',
   'Property',
 ];
-
-/** The statistics' word, one key (L7). */
-export const DATABASE_ROLLUP_CALCULATE = DATA_VIEW_STATS_CALCULATE;
 
 /** A rollup with no relation column in its source to read through. */
 export const DATABASE_ROLLUP_NO_RELATION: ChromeWording = [
