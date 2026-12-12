@@ -1,5 +1,105 @@
 # @labre/affine
 
+## 5.2.0
+
+### Minor Changes
+
+- c066d03: - New: Relation and Rollup columns for a hosted source whose rows are documents (ADR 0062). `hostedRelationColumnConfig` (type `relation`: chips of linked pages that open their row, a searchable picker, "Related to", "Limit", "Show on <target>") and `hostedRollupColumnConfig` (type `rollup`: a read-only value the host computes, "Relation", "Property", "Calculate"), from `@labre/affine/blocks/database`. The inline database does not offer them.
+  - New seam: `HostedDataSourceBase.relationHost?: RelationHost` (sources, rows, titles, columns, open a row, create a two-way mirror). Absent: chips show their ids, no picker, the settings say "Not available here".
+  - New: `ROLLUP_CALCULATIONS`, `rollupCalculationsFor(type)`, `RollupValue` and their readers, in an editor-free module.
+  - New: `PropertyConfig.menu`, a type's own settings in every property menu, right after "Type".
+  - New: `PropertyConfig.freeText: false` marks a type whose cell holds no free text (select, multi-select, relation): a key typed on the selected table cell opens its picker searching for it, and is never written as text. `fromString` and `fromJson` receive the cell's `oldValue`; `Property.valueSetFromString` writes nothing when the parse hands it back unchanged.
+  - Fix: a readonly column (a rollup, a locked view) refuses every cell write, paste, fill, Delete and group moves included; the group-by writes a card's value as json, so a relation keeps its links' keys and its "1 page" limit.
+  - Fix: a group by a relation is titled by its page title (a tag group reads the tags its column's type offers, not only the stored options); the relation and rollup settings stay open on a choice; a rollup number aligns right like a Number cell.
+  - New: a mobile context menu that declares a search (the relation picker) shows a search field in its bottom sheet, filtering as on a desktop.
+  - Fix: a context-menu item with `closeOnSelect: false` no longer runs the menu's `onComplete`, so a pick inside a sub-menu keeps the whole menu open (the relation and rollup settings are one flow).
+
+### Patch Changes
+
+- Updated dependencies [c066d03]
+  - @labre/affine-database-block@5.2.0
+  - @labre/affine-database-engine@5.2.0
+  - @labre/affine-block-root@5.2.0
+  - @labre/affine-database-editor@5.2.0
+  - @labre/affine-database-view-block@5.2.0
+  - @labre/affine-widget-keyboard-toolbar@5.2.0
+  - @labre/affine-widget-toolbar@5.2.0
+  - @labre/affine-foundation@5.2.0
+  - @labre/affine-fragment-doc-title@5.2.0
+  - @labre/affine-block-note@5.2.0
+  - @labre/affine-fragment-outline@5.2.0
+  - @labre/affine-block-latex@5.2.0
+  - @labre/affine-widget-drag-handle@5.2.0
+  - @labre/affine-widget-note-slicer@5.2.0
+  - @labre/affine-block-attachment@5.2.0
+  - @labre/affine-block-bookmark@5.2.0
+  - @labre/affine-block-callout@5.2.0
+  - @labre/affine-block-code@5.2.0
+  - @labre/affine-block-divider@5.2.0
+  - @labre/affine-block-edgeless-text@5.2.0
+  - @labre/affine-block-embed@5.2.0
+  - @labre/affine-block-embed-doc@5.2.0
+  - @labre/affine-block-frame@5.2.0
+  - @labre/affine-block-image@5.2.0
+  - @labre/affine-block-list@5.2.0
+  - @labre/affine-block-paragraph@5.2.0
+  - @labre/affine-block-surface@5.2.0
+  - @labre/affine-block-surface-ref@5.2.0
+  - @labre/affine-block-table@5.2.0
+  - @labre/affine-components@5.2.0
+  - @labre/affine-ext-loader@5.2.0
+  - @labre/affine-fragment-adapter-panel@5.2.0
+  - @labre/affine-fragment-frame-panel@5.2.0
+  - @labre/affine-gfx-bpmn@5.2.0
+  - @labre/affine-gfx-brush@5.2.0
+  - @labre/affine-gfx-c4@5.2.0
+  - @labre/affine-gfx-connector@5.2.0
+  - @labre/affine-gfx-cynefin-estuarine@5.2.0
+  - @labre/affine-gfx-ddd-aggregate@5.2.0
+  - @labre/affine-gfx-ddd-context-map@5.2.0
+  - @labre/affine-gfx-ddd-core-domain@5.2.0
+  - @labre/affine-gfx-ddd-event-storming@5.2.0
+  - @labre/affine-gfx-ddd-shared@5.2.0
+  - @labre/affine-gfx-edgy@5.2.0
+  - @labre/affine-gfx-group@5.2.0
+  - @labre/affine-gfx-link@5.2.0
+  - @labre/affine-gfx-mindmap@5.2.0
+  - @labre/affine-gfx-note@5.2.0
+  - @labre/affine-gfx-pointer@5.2.0
+  - @labre/affine-gfx-shape@5.2.0
+  - @labre/affine-gfx-template@5.2.0
+  - @labre/affine-gfx-text@5.2.0
+  - @labre/affine-gfx-turbo-renderer@5.2.0
+  - @labre/affine-gfx-uml@5.2.0
+  - @labre/affine-gfx-wardley@5.2.0
+  - @labre/affine-inline-comment@5.2.0
+  - @labre/affine-inline-footnote@5.2.0
+  - @labre/affine-inline-latex@5.2.0
+  - @labre/affine-inline-link@5.2.0
+  - @labre/affine-inline-mention@5.2.0
+  - @labre/affine-inline-preset@5.2.0
+  - @labre/affine-inline-reference@5.2.0
+  - @labre/affine-model@5.2.0
+  - @labre/affine-rich-text@5.2.0
+  - @labre/affine-shared@5.2.0
+  - @labre/affine-widget-edgeless-auto-connect@5.2.0
+  - @labre/affine-widget-edgeless-dragging-area@5.2.0
+  - @labre/affine-widget-edgeless-selected-rect@5.2.0
+  - @labre/affine-widget-edgeless-toolbar@5.2.0
+  - @labre/affine-widget-edgeless-zoom-toolbar@5.2.0
+  - @labre/affine-widget-frame-title@5.2.0
+  - @labre/affine-widget-linked-doc@5.2.0
+  - @labre/affine-widget-page-dragging-area@5.2.0
+  - @labre/affine-widget-remote-selection@5.2.0
+  - @labre/affine-widget-scroll-anchoring@5.2.0
+  - @labre/affine-widget-slash-menu@5.2.0
+  - @labre/affine-widget-thread-marks@5.2.0
+  - @labre/affine-widget-viewport-overlay@5.2.0
+  - @labre/global@5.2.0
+  - @labre/std@5.2.0
+  - @labre/store@5.2.0
+  - @labre/sync@5.2.0
+
 ## 5.1.0
 
 ### Minor Changes
