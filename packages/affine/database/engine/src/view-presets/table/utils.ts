@@ -1,8 +1,6 @@
 import type { ReadonlySignal } from '@preact/signals-core';
 
 import type { TypingDraft } from '../../core/property/typing-draft.js';
-import { multiSelectPropertyType } from '../../property-presets/multi-select/define.js';
-import { selectPropertyType } from '../../property-presets/select/define.js';
 import type { TableViewSelectionWithType } from './selection';
 import { TableViewRowSelection } from './selection';
 
@@ -13,17 +11,14 @@ export interface TableCell {
   readonly draft: TypingDraft;
 }
 
-const TAG_COLUMN_TYPES = new Set<string>([
-  selectPropertyType.type,
-  multiSelectPropertyType.type,
-]);
-
 export type ColumnAccessor<T extends TableCell> = (cell: T) =>
   | {
       valueSetFromString(rowId: string, value: string): void;
       type$: ReadonlySignal<string>;
       /** The column's, which already includes the view's (`PropertyBase`). */
       readonly$: ReadonlySignal<boolean>;
+      /** The type's config: `freeText: false` drafts no text (ADR 0062). */
+      meta$?: ReadonlySignal<{ config: { freeText?: boolean } } | undefined>;
     }
   | undefined;
 
@@ -97,9 +92,11 @@ export function handleCharStartEdit<T extends TableCell>(
   if (column?.readonly$.peek()) {
     return false;
   }
-  // A tag cell has no free-text value to write into: the tag picker opens
-  // searching for the draft, and a draft it never took is dropped.
-  const isTag = !!column && TAG_COLUMN_TYPES.has(column.type$.value);
+  // A cell with no free-text value (a tag, a relation: the type says so,
+  // `PropertyConfig.freeText`): its picker opens searching for the draft,
+  // and a draft it never took is dropped, never written as text (a
+  // relation once parsed it as titles and wrote its links away).
+  const isTag = column?.meta$?.value?.config.freeText === false;
   // Nothing is written yet: the cell's editor opens with the whole draft,
   // or the draft is written once when no editor took it (#762).
   cell.draft.open(

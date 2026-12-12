@@ -16,7 +16,17 @@
  *   expect;
  * - a rollup cell writable through any view path (the host computes it);
  * - a calculation id without its wording;
- * - a host-less mount throwing, or opening a picker it cannot fill.
+ * - a host-less mount throwing, or opening a picker it cannot fill;
+ * - a key typed on a selected relation cell written as titles (none
+ *   matched, the links were erased) instead of searching the picker;
+ * - a paste or a group move erasing links: rows still loading, no host,
+ *   a no-access link pasted back by its id, a link's keys or "1 page"
+ *   lost by `fromJson`;
+ * - a link the rows do not list (no access, gone) that no gesture could
+ *   remove;
+ * - a mirror written with `reverseOf` alone, read as not configured;
+ * - a rollup date copied in UTC while the cell shows local time, a time
+ *   no `Date` holds throwing, a duration copied without its unit.
  */
 import { effects as contextMenuEffects } from '@labre/affine-components/context-menu';
 import {
@@ -43,7 +53,10 @@ import {
   type RelationHostProperty,
 } from '../properties/index.js';
 import { RelationCell } from '../properties/relation/cell-renderer.js';
-import { toggleRelationLink } from '../properties/relation/host.js';
+import {
+  setRelationLinks,
+  toggleRelationLink,
+} from '../properties/relation/host.js';
 import { RollupCell } from '../properties/rollup/cell-renderer.js';
 import { DATABASE_ROLLUP_CALCULATION_WORDINGS } from '../translations.js';
 
@@ -222,6 +235,102 @@ describe('the relation type', () => {
   });
 });
 
+describe('the relation type, writes that must not erase', () => {
+  const parse = (
+    value: string,
+    oldValue: unknown,
+    data: Record<string, unknown> = { sourceId: 'projects' },
+    // `null`: no host (an explicit `undefined` would take the default).
+    host: RelationHost | null = fakeHost().host
+  ) =>
+    relationConfig.rawValue.fromString({
+      value,
+      data,
+      dataSource: sourceWith(host ?? undefined),
+      oldValue,
+    } as never).value;
+  const OLD = { links: [{ docId: 'd1', elementId: 'e1' }], note: 'kept' };
+
+  it('holds no free text: a typed key searches, it is never parsed', () => {
+    expect(relationConfig.freeText).toBe(false);
+  });
+
+  it('hands the old value back when it cannot read the paste', () => {
+    expect(parse('Beta', OLD, { sourceId: 'projects' }, null)).toBe(OLD);
+    expect(parse('Beta', OLD, {})).toBe(OLD);
+    expect(parse('Nope, Nobody', OLD)).toBe(OLD);
+    const { host, rows$ } = fakeHost();
+    rows$.value = undefined;
+    expect(parse('Beta', OLD, { sourceId: 'projects' }, host)).toBe(OLD);
+  });
+
+  it('pastes doc ids, a no-access link included, keeping its keys', () => {
+    const noAccess = { links: [{ docId: 'd9', blockId: 'b9' }] };
+    expect(parse('d9, Beta', noAccess)).toEqual({
+      links: [{ docId: 'd9', blockId: 'b9' }, { docId: 'd2' }],
+    });
+    expect(parse('Alpha, d2', OLD)).toEqual({
+      links: [{ docId: 'd1', elementId: 'e1' }, { docId: 'd2' }],
+      note: 'kept',
+    });
+  });
+
+  it('clears on an empty text, keeping the value’s other keys', () => {
+    expect(parse('', OLD)).toEqual({ links: [], note: 'kept' });
+  });
+
+  it('reads a mirror’s target through reverseOf', () => {
+    const mirror = { reverseOf: { sourceId: 'projects', propertyId: 'p' } };
+    expect(parse('Beta', undefined, mirror)).toEqual({
+      links: [{ docId: 'd2' }],
+    });
+    const { host } = fakeHost();
+    const type = relationConfig.jsonValue.type({
+      data: mirror,
+      dataSource: sourceWith(host),
+    });
+    const element = (type as unknown as { element: { data?: unknown[] } })
+      .element;
+    expect(element.data).toHaveLength(ROWS.length);
+  });
+
+  it('merges the group-by’s json: add, move, ungroup', () => {
+    const fromJson = (value: string[], oldValue: unknown, limit?: 'one') =>
+      relationConfig.rawValue.fromJson?.({
+        value,
+        data: limit ? { limit } : {},
+        dataSource: sourceWith(),
+        oldValue,
+      } as never);
+    // Added to the group "Beta".
+    expect(fromJson(['d1', 'd2'], OLD)).toEqual({
+      links: [{ docId: 'd1', elementId: 'e1' }, { docId: 'd2' }],
+      note: 'kept',
+    });
+    // "1 page": the group added replaces the link.
+    expect(fromJson(['d1', 'd2'], OLD, 'one')).toEqual({
+      links: [{ docId: 'd2' }],
+      note: 'kept',
+    });
+    // Moved from "Alpha" to "Beta" (removed, then added).
+    expect(fromJson(['d2'], OLD)).toEqual({
+      links: [{ docId: 'd2' }],
+      note: 'kept',
+    });
+    // Ungrouped.
+    expect(fromJson([], OLD)).toEqual({ links: [], note: 'kept' });
+  });
+
+  it('keeps one link under "1 page", preferring the one not linked yet', () => {
+    expect(setRelationLinks(OLD, ['d1'], true).links).toEqual([
+      { docId: 'd1', elementId: 'e1' },
+    ]);
+    expect(setRelationLinks(undefined, ['d2', 'd3'], true).links).toEqual([
+      { docId: 'd2' },
+    ]);
+  });
+});
+
 describe('the rollup calculations', () => {
   it('keeps the stored ids in their order (append-only)', () => {
     expect(ROLLUP_CALCULATIONS).toEqual([
@@ -323,12 +432,21 @@ describe('the rollup calculations', () => {
     expect(toText({ kind: 'number', value: RATIO, format: 'percent' })).toBe(
       '25.6%'
     );
-    expect(toText({ kind: 'date', value: ONE_DAY_MS })).toBe('1970-01-02');
+    // The reader's day, as the cell shows it (no `Z`: local time).
+    const lateEvening = new Date('2026-01-31T23:30:00').getTime();
+    expect(toText({ kind: 'date', value: lateEvening })).toBe('2026-01-31');
+    expect(toText({ kind: 'number', value: THREE, format: 'days' })).toBe(
+      '3 d'
+    );
+    expect(toText({ kind: 'date', value: Number.MAX_SAFE_INTEGER })).toBe('');
     expect(toText({ kind: 'number', value: null })).toBe('');
     expect(readRollupValue({ kind: 'number', value: Number.NaN })).toBe(
       undefined
     );
     expect(readRollupValue('3')).toBe(undefined);
+    expect(
+      readRollupValue({ kind: 'date', value: Number.MAX_SAFE_INTEGER })
+    ).toBe(undefined);
     expect(toJson(undefined)).toBe(null);
   });
 
@@ -348,12 +466,14 @@ type MountOptions = {
   data?: Record<string, unknown>;
   host?: RelationHost;
   readonly?: boolean;
+  /** Keys typed on the selected table cell before its editor opened. */
+  draft?: string;
 };
 
 async function mount(
   tag: string,
   meta: PropertyMetaConfig,
-  { value, data = {}, host, readonly = false }: MountOptions
+  { value, data = {}, host, readonly = false, draft }: MountOptions
 ) {
   const value$ = signal<unknown>(value);
   const writes: unknown[] = [];
@@ -379,7 +499,20 @@ async function mount(
   el.cell = cell as never;
   el.isEditing$ = signal(false);
   el.selectCurrentCell = vi.fn();
-  document.body.append(el);
+  if (draft === undefined) {
+    document.body.append(el);
+  } else {
+    // A table cell container holds the draft (`consumeTypingDraft`). An
+    // element of that name outside the HTML namespace matches the selector
+    // without being upgraded to the real container, which needs a view.
+    const container = document.createElementNS(
+      'http://www.w3.org/2000/svg',
+      'affine-database-virtual-cell-container'
+    );
+    Object.assign(container, { draft: { consume: () => draft } });
+    container.append(el);
+    document.body.append(container);
+  }
   await el.updateComplete;
   return { el, writes };
 }
@@ -486,6 +619,64 @@ describe('the relation cell', () => {
     expect(writes).toEqual([{ links: [{ docId: 'd2' }] }]);
     expect(pickerRows()).toHaveLength(0);
     expect(el.selectCurrentCell).toHaveBeenCalledWith(false);
+  });
+
+  it('searches for the keys typed on the selected cell', async () => {
+    const { host } = fakeHost();
+    const { el, writes } = await mount(
+      RELATION_TAG,
+      hostedRelationColumnConfig,
+      {
+        value: { links: [{ docId: 'd1' }] },
+        data: { sourceId: 'projects' },
+        host,
+        draft: 'Be',
+      }
+    );
+    el.afterEnterEditingMode();
+    await settle();
+    const search = document.querySelector<HTMLInputElement>(
+      '.affine-menu-search-container input'
+    );
+    expect(search?.value).toBe('Be');
+    expect(pickerRows().map(row => row.textContent?.trim())).toEqual(['Beta']);
+    expect(writes).toEqual([]);
+  });
+
+  it('heads the picker with links the rows do not list, to unlink them', async () => {
+    const { host } = fakeHost();
+    const { el, writes } = await mount(
+      RELATION_TAG,
+      hostedRelationColumnConfig,
+      {
+        value: { links: [{ docId: 'd9', blockId: 'b9' }, { docId: 'd1' }] },
+        data: { sourceId: 'projects' },
+        host,
+      }
+    );
+    el.afterEnterEditingMode();
+    await settle();
+    const stale = document.querySelectorAll<HTMLElement>(
+      '[data-testid="relation-picker-stale"]'
+    );
+    expect([...stale].map(row => row.textContent?.trim())).toEqual([
+      'No access',
+    ]);
+    stale[0]?.click();
+    await settle();
+    expect(writes.at(-1)).toEqual({ links: [{ docId: 'd1' }] });
+  });
+
+  it('a mirror without sourceId edits its forward column’s source', async () => {
+    const { host } = fakeHost();
+    const { el } = await mount(RELATION_TAG, hostedRelationColumnConfig, {
+      data: { reverseOf: { sourceId: 'projects', propertyId: 'p' } },
+      host,
+    });
+    expect(el.beforeEnterEditMode()).toBe(true);
+    el.afterEnterEditingMode();
+    await settle();
+    expect(pickerRows()).toHaveLength(ROWS.length);
   });
 
   it('says the rows are loading while the host has none yet', async () => {

@@ -6,6 +6,7 @@ import {
 } from '@labre/affine-components/context-menu';
 import {
   BaseCellRenderer,
+  consumeTypingDraft,
   createFromBaseCellRenderer,
   createIcon,
   type PropertyMetaConfig,
@@ -32,6 +33,7 @@ import {
   type RelationHost,
   relationHostOfView,
   type RelationPropertyData,
+  relationTargetOf,
   type RelationValue,
   toggleRelationLink,
 } from './host.js';
@@ -45,10 +47,13 @@ const infoItem =
 /**
  * The cell of a `relation` column (ADR 0062): the linked pages as chips,
  * each opening its row through the host; in edit mode (Enter on the
- * selected cell, or a double click) a menu of the target source's rows,
- * searchable by typing, walked with the arrows, picked with Enter. A
- * "1 page" column replaces its link and closes the menu; otherwise each
- * pick toggles a link and the menu stays open.
+ * selected cell, a key typed on it, or a double click) a menu of the
+ * target source's rows, searchable by typing (the keys typed on the
+ * selected cell are its first search, `consumeTypingDraft`), walked with
+ * the arrows, picked with Enter. A "1 page" column replaces its link and
+ * closes the menu; otherwise each pick toggles a link and the menu stays
+ * open. A link the rows do not list (a page this reader cannot see, or
+ * gone) heads the menu, picked, so it can be unlinked.
  *
  * Without the host seam, or before a target is chosen, the cell shows its
  * `docId`s as neutral chips and never enters edit mode.
@@ -65,7 +70,7 @@ export class RelationCell extends BaseCellRenderer<
   }
 
   private get targetSourceId(): string | undefined {
-    return this.property.data$.value.sourceId;
+    return relationTargetOf(this.property.data$.value);
   }
 
   override beforeEnterEditMode(): boolean {
@@ -73,7 +78,10 @@ export class RelationCell extends BaseCellRenderer<
   }
 
   override afterEnterEditingMode() {
-    if (!this.closePicker) this.popPicker();
+    // Taken even when a picker is already open: a draft left behind would
+    // be dropped anyway (`freeText: false`), never written.
+    const draft = consumeTypingDraft(this);
+    if (!this.closePicker) this.popPicker(draft);
   }
 
   override beforeExitEditingMode() {
@@ -89,7 +97,7 @@ export class RelationCell extends BaseCellRenderer<
     this.valueSetImmediate(toggleRelationLink(this.value, docId, limitOne));
   };
 
-  private popPicker() {
+  private popPicker(search?: string) {
     const host = this.host;
     const sourceId = this.targetSourceId;
     if (!host || !sourceId) return;
@@ -111,14 +119,33 @@ export class RelationCell extends BaseCellRenderer<
             if (rows === undefined) {
               return [infoItem(say(DATABASE_RELATION_LOADING))];
             }
-            if (rows.length === 0) {
+            if (
+              rows.length === 0 &&
+              readRelationLinks(this.value).length === 0
+            ) {
               return [infoItem(say(DATABASE_RELATION_NO_ROWS))];
             }
             const limitOne = this.property.data$.value.limit === 'one';
             const linked = new Set(
               readRelationLinks(this.value).map(link => link.docId)
             );
-            return rows.map(row =>
+            const listed = new Set(rows.map(row => row.id));
+            const stale = [...linked]
+              .filter(docId => !listed.has(docId))
+              .map(docId =>
+                menu.action({
+                  name:
+                    host.title$(docId).value ||
+                    say(DATABASE_RELATION_NO_ACCESS),
+                  isSelected: true,
+                  closeOnSelect: false,
+                  testId: 'relation-picker-stale',
+                  select: () => {
+                    this.toggle(docId);
+                  },
+                })
+              );
+            const options = rows.map(row =>
               menu.action({
                 name: row.title || untitled,
                 isSelected: linked.has(row.id),
@@ -129,10 +156,12 @@ export class RelationCell extends BaseCellRenderer<
                 },
               })
             );
+            return [...stale, ...options];
           }),
         ],
       },
     });
+    if (search) handler.menu.searchName$.value = search;
     this.closePicker = handler.close;
   }
 

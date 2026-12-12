@@ -124,6 +124,9 @@ export function rollupValueKind(
  * A host's value as the library reads it: anything that is not a
  * {@link RollupValue} reads as an empty cell, never an error.
  */
+/** The largest time a `Date` holds, either side of the epoch (ECMA-262). */
+const MAX_DATE_MS = 8.64e15;
+
 export function readRollupValue(value: unknown): RollupValue | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const candidate = value as Record<string, unknown>;
@@ -138,7 +141,12 @@ export function readRollupValue(value: unknown): RollupValue | undefined {
       ...(format === 'percent' || format === 'days' ? { format } : {}),
     };
   }
-  if (candidate.kind === 'date' && numberOk) {
+  // A time a `Date` cannot hold (beyond ±8.64e15 ms) would throw a
+  // RangeError in every formatter: read as no value.
+  const dateOk =
+    number === null ||
+    (typeof number === 'number' && Math.abs(number) <= MAX_DATE_MS);
+  if (candidate.kind === 'date' && numberOk && dateOk) {
     return { kind: 'date', value: number as number | null };
   }
   if (candidate.kind === 'list' && Array.isArray(candidate.items)) {

@@ -114,17 +114,32 @@ const relatedToMenu = (
 };
 
 /**
- * The host's mirror creation; a refusal is logged once and changes
- * nothing (the entry stays, the gesture can be made again). Never rejects.
+ * The forward columns whose mirror the host is creating, per host: a
+ * second "Show on" before the first resolves would create a second
+ * mirror. Keyed by host so two editors never share the guard.
+ */
+const pendingMirrors = new WeakMap<RelationHost, Set<string>>();
+
+/**
+ * The host's mirror creation, at most one in flight per forward column. A
+ * refusal is logged (`console.error`, each time) and changes nothing: the
+ * entry stays and the gesture can be made again. Never rejects.
  */
 async function addMirror(
   host: RelationHost,
   args: Parameters<NonNullable<RelationHost['addReverseProperty']>>[0]
 ): Promise<void> {
+  const pending = pendingMirrors.get(host) ?? new Set<string>();
+  pendingMirrors.set(host, pending);
+  const key = `${args.reverseOf.sourceId}/${args.reverseOf.propertyId}`;
+  if (pending.has(key)) return;
+  pending.add(key);
   try {
     await host.addReverseProperty?.(args);
   } catch (error) {
     console.error(error);
+  } finally {
+    pending.delete(key);
   }
 }
 

@@ -12,7 +12,9 @@ import {
   readRelationLinks,
   type RelationPropertyData,
   relationHostOf,
+  relationTargetOf,
   type RelationValue,
+  setRelationLinks,
 } from './host.js';
 
 export const relationColumnType = propertyType('relation');
@@ -49,8 +51,9 @@ export function relationRowOptions(
   data: RelationPropertyData
 ): SelectTag[] {
   const host = relationHostOf(dataSource);
-  if (!host || !data.sourceId) return [];
-  const rows = host.rows$(data.sourceId).value ?? [];
+  const target = relationTargetOf(data);
+  if (!host || !target) return [];
+  const rows = host.rows$(target).value ?? [];
   return rows.map(row => ({
     id: row.id,
     value: row.title,
@@ -73,6 +76,8 @@ export const relationPropertyModelConfig = relationColumnType.modelConfig<
 >({
   name: DATABASE_TYPE_RELATION[1],
   nameWording: DATABASE_TYPE_RELATION,
+  // A key on the cell searches the picker; it never parses as titles.
+  freeText: false,
   propertyData: {
     schema: relationPropertyDataSchema,
     default: () => ({}),
@@ -90,28 +95,51 @@ export const relationPropertyModelConfig = relationColumnType.modelConfig<
       readRelationLinks(value)
         .map(link => linkTitle(dataSource, link.docId))
         .join(', '),
-    // A pasted list of titles links the target rows of those titles; a
-    // title the target does not have is dropped, never created.
-    fromString: ({ value, data, dataSource }) => {
-      const rows = relationRowOptions(dataSource, data);
-      const titles = value
+    // A pasted list of titles or doc ids links those target rows; a token
+    // the target does not have is dropped, never created. What cannot be
+    // read yet (no host, no target, rows loading) or reads as nothing
+    // hands the old value back: nothing is written. An empty text clears.
+    fromString: ({ value, data, dataSource, oldValue }) => {
+      const unchanged = { value: oldValue };
+      const host = relationHostOf(dataSource);
+      const target = relationTargetOf(data);
+      if (!host || !target) return unchanged;
+      const tokens = value
         .split(',')
-        .map(title => title.trim())
+        .map(token => token.trim())
         .filter(Boolean);
-      const ids = titles.flatMap(title => {
-        const row = rows.find(option => option.value === title);
+      if (tokens.length === 0) {
+        return { value: setRelationLinks(oldValue, [], false) };
+      }
+      const rows = host.rows$(target).value;
+      if (rows === undefined) return unchanged;
+      // A linked page the reader cannot see (no row, no title) is still
+      // pasted back by its id.
+      const known = new Set([
+        ...readRelationLinks(oldValue).map(link => link.docId),
+        ...rows.map(row => row.id),
+      ]);
+      const ids = tokens.flatMap(token => {
+        if (known.has(token)) return [token];
+        const row = rows.find(option => option.title === token);
         return row ? [row.id] : [];
       });
-      const unique = [...new Set(ids)];
-      const links = (data.limit === 'one' ? unique.slice(0, 1) : unique).map(
-        docId => ({ docId })
-      );
-      return { value: { links } };
+      if (ids.length === 0) return unchanged;
+      const limitOne = data.limit === 'one';
+      return {
+        value: setRelationLinks(
+          oldValue,
+          limitOne ? ids.slice(0, 1) : ids,
+          limitOne
+        ),
+      };
     },
     toJson: ({ value }) => readRelationLinks(value).map(link => link.docId),
-    fromJson: ({ value }) =>
+    // The group-by writes json (add, move, ungroup): merged into the old
+    // value, so a link keeps its keys and "1 page" keeps one link.
+    fromJson: ({ value, data, oldValue }) =>
       Array.isArray(value) && value.every(id => typeof id === 'string')
-        ? { links: value.map(docId => ({ docId })) }
+        ? setRelationLinks(oldValue, value, data.limit === 'one')
         : undefined,
   },
 });

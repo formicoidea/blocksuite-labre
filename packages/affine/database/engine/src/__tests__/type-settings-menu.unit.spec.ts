@@ -10,7 +10,8 @@
  * - the entries offered where the property's data or name cannot be
  *   written (a standalone cell, a source its host locked), the rule the
  *   date mode follows;
- * - the hook read once at open: a type change must swap the entries.
+ * - the hook read once at open: a type change must swap the entries;
+ * - the row-detail field menu (`RecordField`) without the type's entries.
  */
 import { signal } from '@preact/signals-core';
 import { describe, expect, it, vi } from 'vitest';
@@ -26,12 +27,16 @@ vi.mock('@labre/affine-components/context-menu', () => ({
     dynamic: (config: () => unknown[]) => ({ kind: 'dynamic', config }),
   },
   popMenu: vi.fn(),
+  popupTargetFromElement: vi.fn(),
 }));
 
 import {
   propertyMenuItems,
   typeSettingsConfig,
 } from '../core/common/property-menu.js';
+import { popMenu } from '@labre/affine-components/context-menu';
+
+import { RecordField } from '../core/detail/field.js';
 import type { Property } from '../core/view-manager/property.js';
 
 type Entry = { kind: string; config: unknown };
@@ -100,5 +105,29 @@ describe('PropertyConfig.menu in the property menu', () => {
     expect(entries(entry)).toEqual(['first']);
     meta$.value = { config: { menu: () => ['second'] } };
     expect(entries(entry)).toEqual(['second']);
+  });
+});
+
+describe('PropertyConfig.menu in the row-detail field menu', () => {
+  it('draws the type’s entries after "Type"', () => {
+    const tag = 'test-record-field-type-settings';
+    if (!customElements.get(tag)) customElements.define(tag, RecordField);
+    const field = document.createElement(tag) as RecordField;
+    const { property: p } = property(() => ['detail-setting']);
+    field.column = p;
+    field.view = {
+      readonly$: signal(false),
+      detailProperties$: signal([p]),
+    } as unknown as RecordField['view'];
+    field._clickLeft({
+      currentTarget: document.createElement('div'),
+    } as unknown as MouseEvent);
+    const options = vi.mocked(popMenu).mock.calls.at(-1)?.[1] as unknown as {
+      options: { items: Entry[] };
+    };
+    const first = options.options.items[0]?.config as { items: Entry[] };
+    const settings = first.items.at(-1) as Entry;
+    expect(settings.kind).toBe('dynamic');
+    expect(entries(settings)).toEqual(['detail-setting']);
   });
 });

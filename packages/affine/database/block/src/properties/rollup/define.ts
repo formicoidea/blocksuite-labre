@@ -52,11 +52,22 @@ const PERCENT = 100;
 /** A number as text keeps at most two decimals. */
 const HUNDREDTHS = 100;
 
-/** `YYYY-MM-DD`, the head of an ISO string. */
-const ISO_DAY_LENGTH = 10;
+/** Two digits for a month or a day. */
+const DAY_DIGITS = 2;
 
-const isoDay = (ms: number) =>
-  new Date(ms).toISOString().slice(0, ISO_DAY_LENGTH);
+const pad = (n: number) => String(n).padStart(DAY_DIGITS, '0');
+
+/**
+ * `YYYY-MM-DD` in the reader's time zone, the day the cell shows (it
+ * formats in local time): UTC would put a late-evening date a day off.
+ */
+const localDay = (ms: number) => {
+  const date = new Date(ms);
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+};
+
+/** A number as text, at most two decimals. */
+const round = (value: number) => Math.round(value * HUNDREDTHS) / HUNDREDTHS;
 
 /**
  * A rollup value as plain text (copy, export, the string filters): no
@@ -66,11 +77,12 @@ export function rollupValueText(value: RollupValue | undefined): string {
   if (!value) return '';
   if (value.kind === 'list') return value.items.map(i => i.text).join(', ');
   if (value.value === null) return '';
-  if (value.kind === 'date') return isoDay(value.value);
-  if (value.format === 'percent') {
-    return `${Math.round(value.value * PERCENT * HUNDREDTHS) / HUNDREDTHS}%`;
-  }
-  return String(Math.round(value.value * HUNDREDTHS) / HUNDREDTHS);
+  if (value.kind === 'date') return localDay(value.value);
+  if (value.format === 'percent') return `${round(value.value * PERCENT)}%`;
+  // A duration keeps its unit: `d`, the day's symbol, the same in every
+  // language this text is read in (no locale here).
+  if (value.format === 'days') return `${round(value.value)} d`;
+  return String(round(value.value));
 }
 
 /**

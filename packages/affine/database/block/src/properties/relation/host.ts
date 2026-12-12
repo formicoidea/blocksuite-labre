@@ -19,7 +19,12 @@ export type RelationValue = {
 
 /** `relation` column data; every key optional, none written on load. */
 export type RelationPropertyData = {
-  /** The target source, as the host names sources; unset: not configured. */
+  /**
+   * The target source, as the host names sources; unset: not configured.
+   * A mirror (`reverseOf`) targets the forward column's source: a host
+   * that does not write `sourceId` on it is read through
+   * `reverseOf.sourceId` ({@link relationTargetOf}).
+   */
   sourceId?: string;
   /** `'one'`: Notion's "Limit: 1 page"; absent: no limit. */
   limit?: 'one';
@@ -142,4 +147,41 @@ export function toggleRelationLink(
     return { ...base, links: links.filter(link => link.docId !== docId) };
   }
   return { ...base, links: limitOne ? [{ docId }] : [...links, { docId }] };
+}
+
+/**
+ * The source a relation column links to: its `sourceId`, or for a mirror
+ * written without one, the forward column's source (`reverseOf.sourceId`).
+ * Every reader of the target goes through here (the cell, the tag options,
+ * the rollup's property list).
+ */
+export function relationTargetOf(
+  data: RelationPropertyData | undefined
+): string | undefined {
+  return data?.sourceId ?? data?.reverseOf?.sourceId;
+}
+
+/**
+ * `value` linked to exactly `docIds`, in their order: a link already there
+ * keeps its object (`elementId`, `blockId`, a key a newer host adds), a
+ * new one is `{ docId }`, the value's other keys are copied. With
+ * `limitOne`, one link: the first id not linked yet (what a group move or
+ * a pick adds), else the first.
+ */
+export function setRelationLinks(
+  value: unknown,
+  docIds: readonly string[],
+  limitOne: boolean
+): RelationValue {
+  const base =
+    typeof value === 'object' && value !== null
+      ? (value as Record<string, unknown>)
+      : {};
+  const old = new Map(readRelationLinks(value).map(link => [link.docId, link]));
+  const unique = [...new Set(docIds)];
+  const kept = limitOne
+    ? unique.filter(id => !old.has(id)).slice(0, 1)
+    : unique;
+  const ids = limitOne && kept.length === 0 ? unique.slice(0, 1) : kept;
+  return { ...base, links: ids.map(docId => old.get(docId) ?? { docId }) };
 }

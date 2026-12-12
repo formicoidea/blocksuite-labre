@@ -14,6 +14,7 @@ import {
   type RelationHost,
   relationHostOfView,
   type RelationPropertyData,
+  relationTargetOf,
 } from '../relation/host.js';
 import { settingsInfo, settingsPostfix } from '../relation/menu.js';
 import {
@@ -33,7 +34,10 @@ const relationColumns = (property: Property): RelationColumn[] => {
     .map(id => ({
       id,
       name: source.propertyNameGet(id),
-      sourceId: (source.propertyDataGet(id) as RelationPropertyData).sourceId,
+      // A mirror targets its forward column's source.
+      sourceId: relationTargetOf(
+        source.propertyDataGet(id) as RelationPropertyData
+      ),
     }));
 };
 

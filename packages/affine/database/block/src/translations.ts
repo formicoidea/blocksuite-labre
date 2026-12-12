@@ -3,9 +3,18 @@ import type { ChromeWording } from '@labre/affine-shared/services';
 import {
   DATA_VIEW_STATS_AVERAGE,
   DATA_VIEW_STATS_CHECKED,
+  DATA_VIEW_STATS_COUNT_ALL,
+  DATA_VIEW_STATS_COUNT_EMPTY,
+  DATA_VIEW_STATS_COUNT_NOT_EMPTY,
+  DATA_VIEW_STATS_COUNT_UNIQUE,
+  DATA_VIEW_STATS_COUNT_VALUES,
   DATA_VIEW_STATS_MAX,
   DATA_VIEW_STATS_MEDIAN,
   DATA_VIEW_STATS_MIN,
+  DATA_VIEW_STATS_PERCENT_CHECKED,
+  DATA_VIEW_STATS_PERCENT_EMPTY,
+  DATA_VIEW_STATS_PERCENT_NOT_EMPTY,
+  DATA_VIEW_STATS_PERCENT_UNCHECKED,
   DATA_VIEW_STATS_RANGE,
   DATA_VIEW_STATS_SUM,
   DATA_VIEW_STATS_UNCHECKED,
@@ -300,10 +309,10 @@ export const DATABASE_ROLLUP_NO_RELATION: ChromeWording = [
   'Add a relation first',
 ];
 
-/** `date-range`: the host pluralises on `count`. */
+/** `date-range`: plural-neutral, the host pluralises on `count`. */
 export const DATABASE_ROLLUP_DAYS: ChromeWording = [
   'com.labre.database.rollup.days',
-  '{{count}} days',
+  'Days: {{count}}',
 ];
 
 /**
@@ -322,31 +331,13 @@ export const DATABASE_ROLLUP_CALCULATION_WORDINGS: Record<
     'com.labre.database.rollup.calculation.show-unique',
     'Show unique values',
   ],
-  'count-all': ['com.labre.database.rollup.calculation.count-all', 'Count all'],
-  'count-values': [
-    'com.labre.database.rollup.calculation.count-values',
-    'Count values',
-  ],
-  'count-unique': [
-    'com.labre.database.rollup.calculation.count-unique',
-    'Count unique values',
-  ],
-  'count-empty': [
-    'com.labre.database.rollup.calculation.count-empty',
-    'Count empty',
-  ],
-  'count-not-empty': [
-    'com.labre.database.rollup.calculation.count-not-empty',
-    'Count not empty',
-  ],
-  'percent-empty': [
-    'com.labre.database.rollup.calculation.percent-empty',
-    'Percent empty',
-  ],
-  'percent-not-empty': [
-    'com.labre.database.rollup.calculation.percent-not-empty',
-    'Percent not empty',
-  ],
+  'count-all': DATA_VIEW_STATS_COUNT_ALL,
+  'count-values': DATA_VIEW_STATS_COUNT_VALUES,
+  'count-unique': DATA_VIEW_STATS_COUNT_UNIQUE,
+  'count-empty': DATA_VIEW_STATS_COUNT_EMPTY,
+  'count-not-empty': DATA_VIEW_STATS_COUNT_NOT_EMPTY,
+  'percent-empty': DATA_VIEW_STATS_PERCENT_EMPTY,
+  'percent-not-empty': DATA_VIEW_STATS_PERCENT_NOT_EMPTY,
   sum: DATA_VIEW_STATS_SUM,
   average: DATA_VIEW_STATS_AVERAGE,
   median: DATA_VIEW_STATS_MEDIAN,
@@ -367,14 +358,8 @@ export const DATABASE_ROLLUP_CALCULATION_WORDINGS: Record<
   ],
   checked: DATA_VIEW_STATS_CHECKED,
   unchecked: DATA_VIEW_STATS_UNCHECKED,
-  'percent-checked': [
-    'com.labre.database.rollup.calculation.percent-checked',
-    'Percent checked',
-  ],
-  'percent-unchecked': [
-    'com.labre.database.rollup.calculation.percent-unchecked',
-    'Percent unchecked',
-  ],
+  'percent-checked': DATA_VIEW_STATS_PERCENT_CHECKED,
+  'percent-unchecked': DATA_VIEW_STATS_PERCENT_UNCHECKED,
 };
 
 export const DATABASE_WORDINGS: readonly ChromeWording[] = [

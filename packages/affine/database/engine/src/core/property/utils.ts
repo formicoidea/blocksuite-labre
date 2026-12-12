@@ -7,10 +7,12 @@ export const fromJson = <Data, RawValue, JsonValue>(
     value,
     data,
     dataSource,
+    oldValue,
   }: {
     value: unknown;
     data: Data;
     dataSource: DataSource;
+    oldValue?: RawValue;
   }
 ): RawValue | undefined => {
   const fromJson = config.rawValue.fromJson;
@@ -26,5 +28,6 @@ export const fromJson = <Data, RawValue, JsonValue>(
     value: jsonResult.data,
     data,
     dataSource,
+    ...(oldValue === undefined ? {} : { oldValue }),
   });
 };

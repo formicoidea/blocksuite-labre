@@ -53,8 +53,10 @@ targetPropertyId?: string; calculation?: string }`. `calculation` absent
 the host and handed to the library as the cell's raw value (`RollupValue`:
 a number with an optional `percent` or `days` format, a date in epoch ms,
 or a list of texts with optional `docId`s). `HostedDataSourceBase`
-answers `propertyReadonlyGet` with `true` for a rollup, so no write path of
-a view (edit, paste, fill, clear) reaches the host. A mirror column's
+answers `propertyReadonlyGet` with `true` for a rollup, and the cell
+write itself (`CellBase.valueSet` / `jsonValueSet`) refuses a readonly
+column, so no write path of a view (edit, paste, fill, clear, a group
+move) reaches the host (amendment below). A mirror column's
 values are derived by the host from the forward column; an edit of a
 mirror cell reaches `cellValueChange` like any relation edit, and the host
 turns it into writes of the forward cells. One reference side, one mirror.
@@ -102,3 +104,41 @@ rolls up a rollup).
 - Out of scope, deliberately: a rollup at the workspace property level,
   Notion's "show as bar/ring", a rollup of a rollup, a relation in the
   inline (non-hosted) database.
+
+## Amendment of 2026-12-12 — review before the first release
+
+An independent review of the first implementation found write paths the
+decision above did not hold. Each is fixed where the rule lives, not in the
+two types:
+
+- **Readonly is enforced at the write, not at the edit mode.** A rollup was
+  only refused its edit mode; paste, drag-to-fill, Delete and the group
+  moves wrote anyway. `CellBase.valueSet` / `jsonValueSet` and
+  `Property.valueSetFromString` now read `readonly$` first, for every
+  column type (a locked view included).
+- **"No free text" is a property of the type** (`PropertyConfig.freeText:
+false`), replacing the table's hard-coded select / multi-select list. A
+  key typed on a selected relation cell once parsed as titles and wrote the
+  links away; it now opens the picker searching for the key, and keys no
+  picker took are dropped.
+- **The group-by writes json, merged.** Adding a card to a group, moving
+  it, or ungrouping wrote the group config's json (`string[]` of
+  `docId`s) as the raw value. The group trait now writes through
+  `jsonValueSet`, and `fromJson` (like `fromString`) receives the cell's
+  `oldValue`: a relation keeps each existing link's object and its
+  `limit: 'one'`.
+- **A paste never overwrites what it cannot read.** With no host, no
+  target, rows still `undefined`, or no token resolved, the relation's
+  `fromString` hands `oldValue` back and `valueSetFromString` writes
+  nothing (an unchanged value is never written, for every type). A token
+  equal to a linked `docId` keeps that link, a no-access one included.
+- **A mirror's target.** A mirror column may be written with `reverseOf`
+  alone: every reader of the target (the cell, the tag options, the
+  rollup's property list) reads `sourceId ?? reverseOf.sourceId`
+  (`relationTargetOf`).
+- **A link the rows do not list** (no access, gone) heads the picker,
+  picked, so it can be unlinked from the keyboard.
+- **The row-detail field menu** draws `PropertyConfig.menu` too.
+- **Words.** The counts and percents reuse the statistics' keys
+  (`com.labre.data-view.stats.*`, one word one key); the `days` fallback
+  is plural-neutral (`Days: {{count}}`).
