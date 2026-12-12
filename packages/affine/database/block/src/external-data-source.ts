@@ -27,6 +27,7 @@ import {
   moveViewTo,
   updateView,
 } from './utils/block-utils.js';
+import type { RelationHost } from './properties/relation/host.js';
 import { viewDatabaseId } from './view-database.js';
 import { deleteViewThroughHost } from './view-deletion.js';
 import {
@@ -336,6 +337,24 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
       const answer = this._answer$.value;
       return isUnreadable(answer) ? answer.unavailable : null;
     });
+
+  /**
+   * The host seam of the `relation` and `rollup` columns (ADR 0062): the
+   * sources, rows, titles and columns they list, and opening a linked row.
+   * Optional; a source sets it as a field (or in its constructor). Absent,
+   * a relation cell shows its `docId`s as neutral chips with no picker and
+   * both settings menus say "not available".
+   */
+  declare relationHost?: RelationHost;
+
+  /**
+   * A rollup cell is computed by the host and never written (ADR 0062):
+   * every write path of a view (edit, paste, fill, clear) refuses it here.
+   * A subclass that overrides this calls `super`.
+   */
+  override propertyReadonlyGet(propertyId: string): boolean {
+    return this.propertyTypeGet(propertyId) === 'rollup';
+  }
 
   /** Each row is a document (ADR 0035 §9a, §9f). Read-only. */
   get rowsAreDocuments(): boolean {

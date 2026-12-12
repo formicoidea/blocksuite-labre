@@ -1,8 +1,11 @@
+import type { MenuConfig } from '@labre/affine-components/context-menu';
 import type { Disposable } from '@labre/global/disposable';
 import type { ZodType } from 'zod';
 
 import type { DataSource } from '../data-source/base.js';
 import type { TypeInstance } from '../logical/type.js';
+import type { Wording } from '../utils/wording.js';
+import type { Property } from '../view-manager/property.js';
 import { type ChromeWording } from '@labre/affine-shared/services';
 
 export type WithCommonPropertyConfig<T = {}> = T & {
@@ -41,10 +44,17 @@ export type PropertyConfig<Data, RawValue = unknown, JsonValue = unknown> = {
       data: Data;
       dataSource?: DataSource;
     }) => string;
+    /**
+     * `oldValue` (ADR 0062) is the cell's current value when the caller
+     * has one (`Property.valueSetFromString`): a type that cannot read the
+     * text yet (its options still loading) returns it as is, and an
+     * unchanged value is never written.
+     */
     fromString: (
       config: WithCommonPropertyConfig<{
         value: string;
         data: Data;
+        oldValue?: RawValue;
       }>
     ) => {
       value: unknown;
@@ -56,10 +66,16 @@ export type PropertyConfig<Data, RawValue = unknown, JsonValue = unknown> = {
         data: Data;
       }>
     ) => JsonValue;
+    /**
+     * `oldValue` (ADR 0062) is the cell's current value when the caller
+     * writes one cell (`Cell.jsonValueSet`): a type whose raw value holds
+     * more than its json (a relation's link keys) merges into it.
+     */
     fromJson?: (
       config: WithCommonPropertyConfig<{
         value: JsonValue;
         data: Data;
+        oldValue?: RawValue;
       }>
     ) => RawValue | undefined;
     setValue?: (
@@ -97,6 +113,22 @@ export type PropertyConfig<Data, RawValue = unknown, JsonValue = unknown> = {
     defaultShow?: boolean;
   };
   minWidth?: number;
+  /**
+   * `false`: the cell holds no free text (a tag, a relation, ADR 0062). A
+   * key typed on the selected table cell opens its editor, which takes the
+   * typed keys as its search (`consumeTypingDraft`); keys no editor took
+   * are dropped, never written as text (`handleCharStartEdit`).
+   */
+  freeText?: false;
+  /**
+   * The type's own settings in the property menu (ADR 0062): entries drawn
+   * right after "Type", wherever the menu opens (a column header, the
+   * properties list). Shown only while the property's data and name can be
+   * written (`dataCanSet`, `nameCanSet`), the rule the date mode follows;
+   * read again at each render, so an entry follows the signals it reads.
+   * One hook for every type: shared menu code holds no per-type branch.
+   */
+  menu?: (config: { property: Property; wording: Wording }) => MenuConfig[];
   addGroup?: (
     config: WithCommonPropertyConfig<{
       text: string;

@@ -7,7 +7,9 @@ import { BlockRenderer } from './detail-panel/block-renderer';
 import { NoteRenderer } from './detail-panel/note-renderer';
 import { CreatedTimeCell } from './properties/created-time/cell-renderer';
 import { LinkCell } from './properties/link/cell-renderer';
+import { RelationCell } from './properties/relation/cell-renderer';
 import { RichTextCell } from './properties/rich-text/cell-renderer';
+import { RollupCell } from './properties/rollup/cell-renderer';
 import { IconCell } from './properties/title/icon';
 import { HeaderAreaTextCell } from './properties/title/text';
 
@@ -16,6 +18,8 @@ export function effects() {
   customElements.define('affine-database-values-banner', DatabaseValuesBanner);
   customElements.define('data-view-header-area-icon', IconCell);
   customElements.define('affine-database-link-cell', LinkCell);
+  customElements.define('affine-database-relation-cell', RelationCell);
+  customElements.define('affine-database-rollup-cell', RollupCell);
   customElements.define('data-view-header-area-text', HeaderAreaTextCell);
   customElements.define('affine-database-rich-text-cell', RichTextCell);
   customElements.define('affine-database-created-time-cell', CreatedTimeCell);

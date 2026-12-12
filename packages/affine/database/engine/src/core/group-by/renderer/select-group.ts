@@ -11,6 +11,7 @@ import { TAG_UNTITLED } from '../../../translations.js';
 import { selectOptionColorGrid } from '../../component/tags/color-menu.js';
 import { tagLabel } from '../../component/tags/tag-label.js';
 import type { SelectTag } from '../../logical/index.js';
+import { t } from '../../logical/type-presets.js';
 import { wordingOf } from '../../utils/wording.js';
 import { BaseGroup } from './base.js';
 
@@ -49,7 +50,7 @@ export class SelectGroupView extends BaseGroup<
   `;
 
   private readonly _click = (e: MouseEvent) => {
-    if (this.readonly) {
+    if (this.readonly || !this.storedTag) {
       return;
     }
     e.stopPropagation();
@@ -76,8 +77,26 @@ export class SelectGroupView extends BaseGroup<
     });
   };
 
-  get tag() {
+  /**
+   * The tags the column's type offers: a select's stored options, or a
+   * relation's options computed from its target's rows (ADR 0062), which no
+   * `data.options` holds. Reading the stored options alone titled every
+   * relation group "Ungrouped".
+   */
+  private get typeTags(): SelectTag[] | undefined {
+    const type = this.type;
+    if (!type) return undefined;
+    const tag = t.array.is(type) ? type.element : type;
+    return t.tag.is(tag) ? tag.data : undefined;
+  }
+
+  /** A tag the column stores, so a rename or a colour can be written. */
+  private get storedTag() {
     return this.data.options?.find(v => v.id === this.value);
+  }
+
+  get tag() {
+    return this.typeTags?.find(v => v.id === this.value) ?? this.storedTag;
   }
 
   protected override render(): unknown {
@@ -94,7 +113,7 @@ export class SelectGroupView extends BaseGroup<
     });
     const classList = classMap({
       'data-view-group-title-select-view': true,
-      readonly: this.readonly,
+      readonly: this.readonly || !this.storedTag,
     });
     return html` <div @click="${this._click}" class="${classList}">
       <div class="tag" style="${style}">

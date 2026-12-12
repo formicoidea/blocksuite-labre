@@ -46,7 +46,11 @@ function cellOver(status: CellStatus) {
     cellValueGet: () => undefined,
     cellValueChange,
   };
-  const view = { manager: { dataSource } } as unknown as SingleView;
+  // A writable column: the write also checks readonly (ADR 0062).
+  const view = {
+    manager: { dataSource },
+    propertyGetOrCreate: () => ({ readonly$: { peek: () => false } }),
+  } as unknown as SingleView;
   return { cell: new CellBase(view, 'p1', 'r1'), cellValueChange };
 }
 

@@ -6,6 +6,30 @@ import { richTextColumnConfig } from './rich-text/cell-renderer.js';
 import { titleColumnConfig } from './title/cell-renderer.js';
 
 export * from './converts.js';
+export { hostedRelationColumnConfig } from './relation/cell-renderer.js';
+export {
+  readRelationLinks,
+  type RelationHost,
+  type RelationHostItem,
+  type RelationHostProperty,
+  relationHostOf,
+  relationHostOfView,
+  type RelationLink,
+  type RelationPropertyData,
+  type RelationValue,
+} from './relation/host.js';
+export {
+  readRollupCalculation,
+  readRollupValue,
+  ROLLUP_CALCULATIONS,
+  type RollupCalculation,
+  rollupCalculationsFor,
+  type RollupValue,
+  type RollupValueKind,
+  rollupValueKind,
+} from './rollup/calculations.js';
+export { hostedRollupColumnConfig } from './rollup/cell-renderer.js';
+export type { RollupPropertyData } from './rollup/define.js';
 export { storedShapeIsReadable } from './stored-shapes.js';
 export { hostedTextColumnConfig } from './text/hosted.js';
 export { hostedTitleColumnConfig } from './title/hosted.js';

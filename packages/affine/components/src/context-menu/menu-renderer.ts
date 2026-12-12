@@ -340,6 +340,22 @@ export class MobileMenuComponent
       color: ${unsafeCSSVarV2('text/primary')};
     }
 
+    /* A menu that declares a search (the relation picker) filters on a
+       phone as on a desktop: the field is always shown, a touch target. */
+    .mobile-menu-search {
+      height: 44px;
+      margin: 0 8px;
+      padding: 0 12px;
+      border-radius: 8px;
+      border: 1px solid ${unsafeCSSVarV2('layer/insideBorder/border')};
+      background-color: ${unsafeCSSVarV2('layer/background/primary')};
+      color: ${unsafeCSSVarV2('text/primary')};
+      font-size: 17px;
+      font-family: inherit;
+      outline: none;
+      user-select: text;
+    }
+
     .mobile-menu-body {
       display: flex;
       flex-direction: column;
@@ -374,9 +390,25 @@ export class MobileMenuComponent
   override render() {
     const result = this.menu.renderItems(this.menu.options.items);
     return html`
-      ${this.renderTitle()}
+      ${this.renderTitle()} ${this.renderSearch()}
       <div class="mobile-menu-body">${result}</div>
     `;
+  }
+
+  renderSearch() {
+    const placeholder = this.menu.options.search?.placeholder;
+    if (!placeholder) return nothing;
+    return html`<input
+      class="mobile-menu-search"
+      autocomplete="off"
+      data-1p-ignore
+      data-testid="mobile-menu-search"
+      type="text"
+      placeholder="${placeholder}"
+      .value="${this.menu.searchName$.value}"
+      @input="${(e: Event) =>
+        (this.menu.searchName$.value = (e.target as HTMLInputElement).value)}"
+    />`;
   }
 
   /**

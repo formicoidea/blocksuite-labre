@@ -112,8 +112,11 @@ export class CellBase<
 
   // A value the source has not delivered (or failed to) is never written
   // over: a paste, a fill or a kanban drop on such a cell does nothing.
+  // Nor is a readonly column's (a rollup, a locked view, ADR 0062): the
+  // paste, the fill, Delete and the group moves all funnel through here,
+  // so one check holds them all.
   private get _writable(): boolean {
-    return this.status$.peek() === 'ready';
+    return this.status$.peek() === 'ready' && !this.property.readonly$.peek();
   }
 
   valueSet(value: RawValue | undefined): void {
@@ -135,6 +138,7 @@ export class CellBase<
       value: value,
       data: this.property.data$.value,
       dataSource: this.view.manager.dataSource,
+      oldValue: this.value$.peek(),
     });
     this.dataSource.cellValueChange(this.rowId, this.propertyId, rawValue);
   }

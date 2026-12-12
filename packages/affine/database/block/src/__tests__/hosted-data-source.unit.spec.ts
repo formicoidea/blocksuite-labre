@@ -367,3 +367,33 @@ describe('a hosted text column', () => {
     ).not.toContain('text');
   });
 });
+
+/** ADR 0062: a rollup is the host's to compute, never a view's to write. */
+class RollupSource extends FakeHostedSource {
+  // A host sets the seam as a field: the base only declares it.
+  override relationHost = undefined;
+
+  protected override getPropertyType(propertyId: string): string | undefined {
+    return propertyId === 'r' ? 'rollup' : 'relation';
+  }
+}
+
+describe('relation and rollup columns of a hosted source', () => {
+  it('refuses every write of a rollup cell, never of a relation', () => {
+    const { model } = hostModel([]);
+    const source = new RollupSource(model);
+    expect(source.propertyReadonlyGet('r')).toBe(true);
+    expect(source.propertyReadonlyGet('p1')).toBe(false);
+  });
+
+  it('carries no relation host unless the source sets one', () => {
+    const { model } = hostModel([]);
+    expect(new FakeHostedSource(model).relationHost).toBeUndefined();
+  });
+
+  it('stays out of the inline database’s own types', () => {
+    const types = Object.values(databaseBlockProperties).map(c => c.type);
+    expect(types).not.toContain('relation');
+    expect(types).not.toContain('rollup');
+  });
+});
