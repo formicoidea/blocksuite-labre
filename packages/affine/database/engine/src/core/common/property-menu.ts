@@ -185,6 +185,22 @@ export const dateModeConfig = (
   });
 };
 
+/**
+ * The settings the property's type declares (`PropertyConfig.menu`, ADR
+ * 0062), under the date mode's rule: none while the data or the name cannot
+ * be written. Read at each render: a type change swaps them.
+ */
+export const typeSettingsConfig = (
+  property: Property,
+  wording: Wording = englishWording
+): MenuConfig =>
+  menu.dynamic(() => {
+    if (property.dataCanSet === false || property.nameCanSet === false) {
+      return [];
+    }
+    return property.meta$.value?.config.menu?.({ property, wording }) ?? [];
+  });
+
 /** What a property menu's opener adds around the shared entries. */
 export type PropertyMenuSlots = {
   /** Right after the type (the table's "Number Format"). */
@@ -224,6 +240,7 @@ export const propertyMenuItems = (
     inputConfig(property, wording),
     typeConfig(property, wording),
     dateModeConfig(property, wording),
+    typeSettingsConfig(property, wording),
     ...(slots.afterType ?? []),
     menu.group({
       items: [

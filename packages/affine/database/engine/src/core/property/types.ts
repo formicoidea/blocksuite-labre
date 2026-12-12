@@ -1,8 +1,11 @@
+import type { MenuConfig } from '@labre/affine-components/context-menu';
 import type { Disposable } from '@labre/global/disposable';
 import type { ZodType } from 'zod';
 
 import type { DataSource } from '../data-source/base.js';
 import type { TypeInstance } from '../logical/type.js';
+import type { Wording } from '../utils/wording.js';
+import type { Property } from '../view-manager/property.js';
 import { type ChromeWording } from '@labre/affine-shared/services';
 
 export type WithCommonPropertyConfig<T = {}> = T & {
@@ -97,6 +100,15 @@ export type PropertyConfig<Data, RawValue = unknown, JsonValue = unknown> = {
     defaultShow?: boolean;
   };
   minWidth?: number;
+  /**
+   * The type's own settings in the property menu (ADR 0062): entries drawn
+   * right after "Type", wherever the menu opens (a column header, the
+   * properties list). Shown only while the property's data and name can be
+   * written (`dataCanSet`, `nameCanSet`), the rule the date mode follows;
+   * read again at each render, so an entry follows the signals it reads.
+   * One hook for every type: shared menu code holds no per-type branch.
+   */
+  menu?: (config: { property: Property; wording: Wording }) => MenuConfig[];
   addGroup?: (
     config: WithCommonPropertyConfig<{
       text: string;
