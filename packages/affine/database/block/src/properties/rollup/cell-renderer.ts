@@ -13,6 +13,7 @@ import {
   relationCellStyle,
   relationChipMutedStyle,
   relationChipStyle,
+  rollupNumberStyle,
 } from '../relation/cell-renderer-css.js';
 import { relationHostOfView } from '../relation/host.js';
 import {
@@ -117,7 +118,11 @@ export class RollupCell extends BaseCellRenderer<
 
   override render() {
     const value = readRollupValue(this.value);
-    return html`<div class="${relationCellStyle}" data-testid="rollup-value">
+    const number = value?.kind === 'number' ? rollupNumberStyle : '';
+    return html`<div
+      class="${relationCellStyle} ${number}"
+      data-testid="rollup-value"
+    >
       ${value ? this.renderers[value.kind](value) : nothing}
     </div>`;
   }

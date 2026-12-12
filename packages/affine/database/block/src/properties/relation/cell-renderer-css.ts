@@ -12,6 +12,11 @@ export const relationCellStyle = css({
   lineHeight: 'var(--data-view-cell-text-line-height)',
 });
 
+/** A rollup number sits on the right, as a Number cell's does. */
+export const rollupNumberStyle = css({
+  justifyContent: 'flex-end',
+});
+
 export const relationChipStyle = css({
   display: 'inline-flex',
   alignItems: 'center',

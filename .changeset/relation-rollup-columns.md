@@ -10,3 +10,5 @@
 - New: `PropertyConfig.menu`, a type's own settings in every property menu, right after "Type".
 - New: `PropertyConfig.freeText: false` marks a type whose cell holds no free text (select, multi-select, relation): a key typed on the selected table cell opens its picker searching for it, and is never written as text. `fromString` and `fromJson` receive the cell's `oldValue`; `Property.valueSetFromString` writes nothing when the parse hands it back unchanged.
 - Fix: a readonly column (a rollup, a locked view) refuses every cell write, paste, fill, Delete and group moves included; the group-by writes a card's value as json, so a relation keeps its links' keys and its "1 page" limit.
+- Fix: a group by a relation is titled by its page title (a tag group reads the tags its column's type offers, not only the stored options); the relation and rollup settings stay open on a choice; a rollup number aligns right like a Number cell.
+- New: a mobile context menu that declares a search (the relation picker) shows a search field in its bottom sheet, filtering as on a desktop.

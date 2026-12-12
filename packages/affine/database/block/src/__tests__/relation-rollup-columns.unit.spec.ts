@@ -720,4 +720,39 @@ describe('the rollup cell', () => {
     expect(bare.el.querySelector('[role="link"]')).toBe(null);
     expect(bare.el.textContent).toContain('Alpha');
   });
+
+  it('draws every page of a list alike, a repeated one included', async () => {
+    const { host } = fakeHost();
+    const { el } = await mount(ROLLUP_TAG, hostedRollupColumnConfig, {
+      value: {
+        kind: 'list',
+        items: [
+          { text: 'Alpha', docId: 'd1' },
+          { text: 'Beta', docId: 'd2' },
+          { text: 'Alpha', docId: 'd1' },
+        ],
+      },
+      host,
+    });
+    const items = [
+      ...el.querySelectorAll<HTMLElement>('[data-testid="rollup-item"]'),
+    ];
+    expect(items.map(item => item.getAttribute('role'))).toEqual([
+      'link',
+      'link',
+      'link',
+    ]);
+    expect(new Set(items.map(item => item.className)).size).toBe(1);
+    expect(
+      new Set(items.map(item => getComputedStyle(item).textDecorationLine))
+    ).toEqual(new Set(['underline']));
+  });
+
+  it('aligns a number to the right, as a Number cell does', async () => {
+    const { el } = await mount(ROLLUP_TAG, hostedRollupColumnConfig, {
+      value: { kind: 'number', value: HALF },
+    });
+    const cell = el.querySelector<HTMLElement>('[data-testid="rollup-value"]');
+    expect(cell && getComputedStyle(cell).justifyContent).toBe('flex-end');
+  });
 });

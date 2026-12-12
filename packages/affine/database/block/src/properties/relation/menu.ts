@@ -65,6 +65,8 @@ const limitMenu = (
               name: wording(option.wording),
               isSelected: current() === option,
               testId: `dv-relation-limit-${option.limit ?? 'none'}`,
+              // Configuring is one flow: the menu stays open on a choice.
+              closeOnSelect: false,
               select: () => {
                 if (current() === option) return;
                 property.dataUpdate(() => ({ limit: option.limit }));
@@ -101,6 +103,7 @@ const relatedToMenu = (
               name: source.title,
               isSelected: source.id === data().sourceId,
               testId: 'dv-relation-source',
+              closeOnSelect: false,
               select: () => {
                 if (source.id === data().sourceId) return;
                 property.dataUpdate(() => ({ sourceId: source.id }));
@@ -181,6 +184,7 @@ const showOnEntry = (
       menu.action({
         name: wording(DATABASE_RELATION_SHOW_ON, { source }),
         testId: 'dv-relation-show-on',
+        closeOnSelect: false,
         select: () => {
           void addMirror(host, {
             targetSourceId: target,

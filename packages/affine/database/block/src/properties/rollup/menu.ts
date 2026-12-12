@@ -102,6 +102,8 @@ export const rollupSettings = ({
               name: column.name,
               isSelected: column.id === data().relationPropertyId,
               testId: 'dv-rollup-relation-option',
+              // Configuring is one flow: the menu stays open on a choice.
+              closeOnSelect: false,
               select: () => {
                 if (column.id === data().relationPropertyId) return;
                 property.dataUpdate(() => ({
@@ -131,6 +133,7 @@ export const rollupSettings = ({
               name: column.name,
               isSelected: column.id === data().targetPropertyId,
               testId: 'dv-rollup-property-option',
+              closeOnSelect: false,
               select: () => {
                 if (column.id === data().targetPropertyId) return;
                 const kept = rollupCalculationsFor(column.type).includes(
@@ -165,6 +168,7 @@ export const rollupSettings = ({
               name: nameOf(id),
               isSelected: id === current,
               testId: `dv-rollup-calculation-${id}`,
+              closeOnSelect: false,
               select: () => {
                 if (id === current) return;
                 // `show-original` is the absence of the key.

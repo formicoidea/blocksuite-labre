@@ -16,7 +16,9 @@
  *   host lists the mirror, or creating two mirrors on a double pick;
  * - a mirror column offering "Related to" or "Show on";
  * - "No limit" writing anything but the absence of `limit`;
- * - a mirror written with `reverseOf` alone read as having no target.
+ * - a mirror written with `reverseOf` alone read as having no target;
+ * - a choice closing the whole column menu, so Relation, Property and
+ *   Calculate took three openings instead of one flow.
  */
 import { signal } from '@preact/signals-core';
 import { describe, expect, it, vi } from 'vitest';
@@ -326,5 +328,44 @@ describe('the rollup settings', () => {
       'Notes',
     ]);
     expect(properties$).toHaveBeenCalledWith('q');
+  });
+});
+
+describe('a settings choice', () => {
+  /** Every action reachable from the settings, submenus opened. */
+  const actions = (items: unknown[]): Entry[] =>
+    flatten(items).flatMap(item => {
+      const entry = item as Entry;
+      if (entry?.kind === 'subMenu') {
+        return actions((entry.config.options as { items: unknown[] }).items);
+      }
+      return entry?.kind === 'action' ? [entry] : [];
+    });
+
+  it('keeps the column menu open', () => {
+    const relation = fakeProperty(
+      { sourceId: 'projects' },
+      fakeHost({ addReverseProperty: vi.fn(async () => 'm') })
+    );
+    const rollup = fakeProperty(
+      { relationPropertyId: 'r1', targetPropertyId: 'n' },
+      fakeHost({}, [{ id: 'n', name: 'Budget', type: 'number' }]),
+      [
+        {
+          id: 'r1',
+          type: 'relation',
+          name: 'Projects',
+          data: { sourceId: 'p' },
+        },
+      ]
+    );
+    const all = [
+      ...actions(relationMenu(relation.property)),
+      ...actions(rollupMenu(rollup.property)),
+    ];
+    expect(all.length).toBeGreaterThan(0);
+    expect(all.filter(entry => entry.config.closeOnSelect !== false)).toEqual(
+      []
+    );
   });
 });
