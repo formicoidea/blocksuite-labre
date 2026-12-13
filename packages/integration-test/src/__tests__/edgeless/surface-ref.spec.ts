@@ -266,7 +266,7 @@ describe('basic', () => {
 import type { FrameBlockComponent } from '@labre/affine/blocks/frame';
 import type { SurfaceRefBlockComponent } from '@labre/affine/blocks/surface-ref';
 
-import snapshot from '../snapshots/edgeless/surface-ref.spec.ts/surface-ref.json' assert { type: 'json' };
+import snapshot from '../snapshots/edgeless/surface-ref.spec.ts/surface-ref.json';
 
 describe('clipboard', () => {
   // Returned, so vitest removes the editor after the test: left mounted, its

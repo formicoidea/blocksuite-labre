@@ -334,11 +334,12 @@
   "version": "5.2.0",
   "devDependencies": {
     "@preact/signals-core": "^1.8.0",
-    "@vanilla-extract/vite-plugin": "5.1.4",
-    "esbuild": "^0.25.0",
+    "@vanilla-extract/vite-plugin": "5.2.6",
+    "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
     "lit": "^3.2.0",
     "msw": "^2.8.4",
+    "vite": "~8.4.2",
     "vitest": "4.1.12"
   }
 }

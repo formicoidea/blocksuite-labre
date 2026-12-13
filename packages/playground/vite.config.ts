@@ -1,14 +1,16 @@
-import { cpus } from 'node:os';
 import path, { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin';
 import type { Plugin } from 'vite';
 import { defineConfig, loadEnv } from 'vite';
-import istanbul from 'vite-plugin-istanbul';
 import wasm from 'vite-plugin-wasm';
 
-import { hmrPlugin } from './scripts/hmr-plugin';
+import {
+  decorators,
+  vanillaExtractOptions,
+} from '../../scripts/vite-decorators.mjs';
+import { hmrPlugin } from './scripts/hmr-plugin/index.ts';
 
 const enableIstanbul = !!process.env.COVERAGE;
 
@@ -44,16 +46,17 @@ const clearSiteDataPlugin = () =>
   }) as Plugin;
 
 // https://vitejs.dev/config/
-export default defineConfig(({ mode }) => {
-  process.env = { ...process.env, ...loadEnv(mode, __dirname, '') };
+export default defineConfig(async ({ mode }) => {
+  process.env = { ...process.env, ...loadEnv(mode, import.meta.dirname, '') };
 
   return {
-    envDir: __dirname,
+    envDir: import.meta.dirname,
     plugins: [
+      decorators,
       hmrPlugin,
       sourcemapExclude(),
       enableIstanbul &&
-        istanbul({
+        (await import('vite-plugin-istanbul')).default({
           cwd: fileURLToPath(new URL('../..', import.meta.url)),
           include: ['packages/**/src/*'],
           exclude: [
@@ -64,10 +67,10 @@ export default defineConfig(({ mode }) => {
           forceBuildInstrument: true,
         }),
       wasm(),
-      vanillaExtractPlugin(),
+      vanillaExtractPlugin(vanillaExtractOptions),
       clearSiteDataPlugin(),
     ],
-    esbuild: {
+    oxc: {
       target: 'es2018',
     },
     resolve: {
@@ -76,9 +79,7 @@ export default defineConfig(({ mode }) => {
     build: {
       target: 'es2022',
       sourcemap: true,
-      rollupOptions: {
-        cache: false,
-        maxParallelFileOps: Math.max(1, cpus().length - 1),
+      rolldownOptions: {
         onwarn(warning, defaultHandler) {
           if (
             warning.code &&
@@ -90,14 +91,17 @@ export default defineConfig(({ mode }) => {
           defaultHandler(warning);
         },
         input: {
-          main: resolve(__dirname, 'index.html'),
-          'examples/inline': resolve(__dirname, 'examples/inline/index.html'),
+          main: resolve(import.meta.dirname, 'index.html'),
+          'examples/inline': resolve(
+            import.meta.dirname,
+            'examples/inline/index.html'
+          ),
           'examples/canvas-viewer': resolve(
-            __dirname,
+            import.meta.dirname,
             'examples/canvas-viewer/index.html'
           ),
           'examples/canvas-viewer/strict': resolve(
-            __dirname,
+            import.meta.dirname,
             'examples/canvas-viewer/strict.html'
           ),
         },

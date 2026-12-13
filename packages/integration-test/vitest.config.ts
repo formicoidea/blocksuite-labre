@@ -3,6 +3,11 @@ import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 import type { BrowserCommand } from 'vitest/node';
 
+import {
+  decorators,
+  vanillaExtractOptions,
+} from '../../scripts/vite-decorators.mjs';
+
 /**
  * Real pointer input, a step at a time. `userEvent.dragAndDrop` presses, moves
  * and releases in one call, so nothing can be observed mid-gesture — the ghost
@@ -76,16 +81,14 @@ const heapUsage: BrowserCommand<[]> = async ctx => {
 
 export default defineConfig(_configEnv =>
   defineConfig({
-    esbuild: { target: 'es2018' },
+    oxc: { target: 'es2018' },
     optimizeDeps: {
-      force: true,
-      esbuildOptions: {
-        // Vitest hardcodes the esbuild target to es2020,
-        // override it to es2022 for top level await.
-        target: 'es2022',
+      rolldownOptions: {
+        // Browser dependencies use top-level await.
+        transform: { target: 'es2022' },
       },
     },
-    plugins: [vanillaExtractPlugin()],
+    plugins: [decorators, vanillaExtractPlugin(vanillaExtractOptions)],
     test: {
       include: ['src/__tests__/**/*.spec.ts'],
       retry: process.env.CI === 'true' ? 3 : 0,

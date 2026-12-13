@@ -1,8 +1,11 @@
 import { playwright } from '@vitest/browser-playwright';
 import { defineConfig } from 'vitest/config';
 
+import { decorators } from '../../../../scripts/vite-decorators.mjs';
+
 export default defineConfig({
-  esbuild: {
+  plugins: [decorators],
+  oxc: {
     target: 'es2018',
   },
   test: {
