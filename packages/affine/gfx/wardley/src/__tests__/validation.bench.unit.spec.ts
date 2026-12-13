@@ -933,9 +933,7 @@ describe('the budget horizon, recorded for the next slice', () => {
       // the other lets a runner that gets busy in between decide it.
       const [small, big] = pairedMedianMs(
         () => evaluateRules(WARDLEY_RULES, smallMap, WARDLEY_PROFILES),
-        () => evaluateRules(WARDLEY_RULES, bigMap, WARDLEY_PROFILES),
-        7,
-        2
+        () => evaluateRules(WARDLEY_RULES, bigMap, WARDLEY_PROFILES)
       );
       const ratio = big / small;
       // Where this puts the 16 ms wall, extrapolated from the measured curve.
