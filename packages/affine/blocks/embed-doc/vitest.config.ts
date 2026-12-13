@@ -9,7 +9,8 @@ export default defineConfig({
     target: 'es2018',
   },
   test: {
-    isolate: false,
+    // The slash command mocks rich-text while card-line-style loads it for real.
+    isolate: true,
     browser: {
       enabled: true,
       headless: true,

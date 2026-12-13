@@ -15,6 +15,7 @@ node_modules
 test-results/
 playwright-report/
 playwright/.cache/
+.vitest/attachments/
 
 # code coverage
 .nyc_output
@@ -44,4 +45,3 @@ __screenshots__/
 !.yarn/sdks
 !.yarn/versions
 .impeccable/hook.cache.json
-.vitest-attachments/
