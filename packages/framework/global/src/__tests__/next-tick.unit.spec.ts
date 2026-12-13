@@ -1,7 +1,15 @@
-import { expectTypeOf, test } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 
 import { nextTick } from '../utils/function.js';
 
-test('callers can still await nextTick as a void promise', () => {
-  expectTypeOf(nextTick).returns.toExtend<Promise<void>>();
-});
+afterEach(() => vi.unstubAllGlobals());
+
+test.each([undefined, { yield: undefined }])(
+  'nextTick falls back when scheduler is %j',
+  async scheduler => {
+    vi.stubGlobal('window', { scheduler });
+    vi.stubGlobal('requestIdleCallback', undefined);
+    const pending: Promise<void> = nextTick();
+    await expect(pending).resolves.toBeUndefined();
+  }
+);
