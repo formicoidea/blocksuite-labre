@@ -86,9 +86,10 @@ function isEmptyValue(value: unknown) {
   return false;
 }
 
-class StandaloneCell<RawValue, Data extends Record<string, unknown>>
-  implements Cell<RawValue, RawValue, Data>
-{
+class StandaloneCell<
+  RawValue,
+  Data extends Record<string, unknown>,
+> implements Cell<RawValue, RawValue, Data> {
   readonly view: SingleView;
 
   readonly property: Property<RawValue, RawValue, Data>;

@@ -8,7 +8,7 @@ export default defineConfig({
     target: 'es2018',
   },
   test: {
-    root: './packages/affine/fragments/frame-panel',
+    root: import.meta.dirname,
     include: ['src/__tests__/**/*.unit.spec.ts'],
     testTimeout: 10000,
     environment: 'happy-dom',

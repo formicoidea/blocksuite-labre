@@ -2,8 +2,8 @@ import type { BlockModel, Store } from '@labre/store';
 import { expect } from 'vitest';
 
 declare module 'vitest' {
-  interface Assertion<T = any> {
-    toEqualDoc(expected: Store, options?: { compareId?: boolean }): T;
+  interface Assertion<R, T> {
+    toEqualDoc(expected: Store, options?: { compareId?: boolean }): R;
   }
 }
 

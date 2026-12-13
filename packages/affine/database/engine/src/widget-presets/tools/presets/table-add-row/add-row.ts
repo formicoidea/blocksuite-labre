@@ -152,11 +152,13 @@ export class DataViewHeaderToolsAddRow extends WidgetBase {
       aria-label="${hint}"
       title="${hint}"
     >
-      ${PlusIcon()}${IS_MOBILE
-        ? nothing
-        : html`<span style="font-weight: 500"
+      ${PlusIcon()}${
+        IS_MOBILE
+          ? nothing
+          : html`<span style="font-weight: 500"
             >${wording(DATA_VIEW_NEW_RECORD)}</span
-          >`}
+          >`
+      }
     </button>`;
   }
 

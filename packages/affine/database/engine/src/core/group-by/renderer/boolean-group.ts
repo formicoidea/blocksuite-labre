@@ -17,9 +17,13 @@ export class BooleanGroupView extends BaseGroup<boolean, NonNullable<unknown>> {
 
   protected override render(): unknown {
     return html` <div class="data-view-group-title-boolean-view">
-      ${this.value
-        ? CheckBoxCheckSolidIcon({ style: `color:var(--affine-primary-color)` })
-        : CheckBoxUnIcon()}
+      ${
+        this.value
+          ? CheckBoxCheckSolidIcon({
+              style: `color:var(--affine-primary-color)`,
+            })
+          : CheckBoxUnIcon()
+      }
     </div>`;
   }
 }

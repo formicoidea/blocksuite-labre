@@ -36,7 +36,8 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "vitest": "4.1.12"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vitest": "5.1.2"
   },
   "exports": {
     ".": "./src/index.ts",

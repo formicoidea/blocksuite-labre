@@ -249,9 +249,10 @@ export class DataViewHiddenGroups extends SignalWatcher(
               ${renderUniLit(group.view, props)}
             </div>
             <span class="dv-hidden-group-count">${groupCount(group)}</span>
-            ${readonly
-              ? nothing
-              : html`<button
+            ${
+              readonly
+                ? nothing
+                : html`<button
                   class="dv-hidden-group-show"
                   data-testid="dv-group-show"
                   aria-label="${show}"
@@ -259,7 +260,8 @@ export class DataViewHiddenGroups extends SignalWatcher(
                   @click="${() => trait.groupHideSet(group.key, false)}"
                 >
                   ${ViewIcon()}
-                </button>`}
+                </button>`
+            }
           </div>`;
         }
       )}

@@ -27,7 +27,7 @@ const send = message =>
 let buffer = '';
 server.stdout.on('data', chunk => {
   buffer += chunk;
-  for (let end; (end = buffer.indexOf('\n')) >= 0; ) {
+  for (let end; (end = buffer.indexOf('\n')) >= 0;) {
     const message = JSON.parse(buffer.slice(0, end));
     buffer = buffer.slice(end + 1);
     if (message.id === 1) {

@@ -44,3 +44,4 @@ __screenshots__/
 !.yarn/sdks
 !.yarn/versions
 .impeccable/hook.cache.json
+.vitest-attachments/

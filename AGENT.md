@@ -12,9 +12,9 @@ Editor library for **Labre**, a markdown + whiteboard editor for enterprise tran
 One line per concern: `concern — the product or service chosen (+ the ADR, if there is one)`. One choice per concern, no alternative kept in reserve.
 
 - Rendering + state — Lit web components in light DOM for blocks, `@preact/signals-core`, Yjs as the only model (docs/principles.md, part 1)
-- Build — `tsc -b` on the whole workspace; esbuild only inside `scripts/*.mjs`
-- Tests — Vitest 4 (happy-dom, browser mode with Playwright chromium through `@vitest/browser-playwright` where the canvas is needed); no Playwright e2e project of its own
-- Formatting — Prettier only; no ESLint, no stylelint
+- Build — native TypeScript 7 via `yarn build` for project references, Vite+ with Vite 8.4 and Rolldown for the playground (ADR 0063)
+- Tests — Vitest 5 (happy-dom, browser mode with Playwright chromium through `@vitest/browser-playwright` where the canvas is needed); no Playwright e2e project of its own
+- Formatting — Oxfmt through Vite+. Oxlint reports correctness warnings. No ESLint or stylelint.
 - Versioning + publication — changesets (`@labre/*` as one fixed group), manual `ci:version` / `ci:publish` by a maintainer with npm rights on `@formicoidea`; no release workflow in CI (docs/contribute/05-release.md)
 - Analytics, notifications, search, i18n, image proxy — none here: seams the host fills (ADR 0003, docs/integrate/04-host-seams.md)
 - CI — GitHub Actions: PR checks, nightly cron, `workflow_dispatch`; deliberately no run per push to main
@@ -49,13 +49,13 @@ One line per location: `path in this repo — what lives there (counterpart in t
 
 ## Gates — owned by the tooling, not by this file
 
-- The enforced rules live in their config files — read them, never a paraphrase: `tsconfig.json` (strict, `noImplicitOverride`, `noUnusedLocals`, `verbatimModuleSyntax`, composite references), `.prettierrc`, `.prettierignore`, `.commitlintrc.json`, `.husky/*` (commit-msg → commitlint, pre-commit → lint-staged Prettier), `.github/workflows/*`, `.changeset/config.json`, `vitest.config.ts`, `package.json` scripts.
-- Prettier is the only formatter. Never hand-format, never add a formatting lint rule.
+- The enforced rules live in their config files — read them, never a paraphrase: `tsconfig.json` (strict, `noImplicitOverride`, `noUnusedLocals`, `verbatimModuleSyntax`, composite references), `vite.config.mts`, `.commitlintrc.json`, `.husky/*` (commit-msg → commitlint, pre-commit → lint-staged Oxfmt), `.github/workflows/*`, `.changeset/config.json`, `vitest.config.ts`, `package.json` scripts.
+- Oxfmt is the only formatter. Never hand-format, never add a formatting lint rule.
 - Conventional commits with a closed scope list: `page`, `edgeless`, `database`, `blocks`, `store`, `sync`, `std`, `presets`, `playground`, `inline`, `lit`, `examples`. No `wardley`, `bpmn` or `ddd` scope: canvas frameworks use `edgeless`, `blocks` when unsure. Subject sentence-case or fully lowercase; identifiers with a capital go in the body. The hook checks the message, `pr-title-lint.yml` checks the PR title.
 - `yarn build` is `tsc -b` on the whole workspace, **tests included**. A partial `tsc -b <package>` may reuse a stale `.tsbuildinfo` and skip a file you just added: `--force` after adding a test.
 - `literals.unit.spec.ts` is a ratchet: `literals.baseline.json` can only shrink. A new displayed literal with no key fails the build (ADR 0023).
 - The dedupe check in CI is advisory (`continue-on-error`); never let it mask the typecheck.
-- A red gate with a clean local diff is usually the environment: a CRLF worktree (`prettier --check` flags every file; check with `--end-of-line auto`), a stale `<package>/node_modules/.vite`, a missing `yarn install --immutable` in a fresh worktree.
+- A red gate with a clean local diff is usually the environment: a CRLF worktree (`yarn vp fmt --check` flags every file; use a worktree with `core.autocrlf=false`), a stale `<package>/node_modules/.vite`, a missing `yarn install --immutable` in a fresh worktree.
 - What no tool checks, and is still the house style: named exports only, `.js` suffix on relative imports in `src/` (test files under `__tests__` import siblings without it), no `customElements.define` at import time (each package's `effects.ts`, called from a provider's `effect()`), no default exports, `Object.create(null)` for role tables, early returns, composition over inheritance, DI over singletons, boring over clever.
 
 ## Hard invariants
@@ -297,11 +297,11 @@ We do not track upstream, but `../AFFiNE-upstream` (shallow clone of toeverythin
 
 ## Commands and local setup
 
-- The commands are the root `package.json` scripts; this file does not copy them. The ones you will run: `yarn dev`, `yarn build`, `yarn test:unit`, `yarn test:integration`, `yarn lint:format`, `yarn format`, `yarn changeset`, `yarn build:bundles`, `yarn architecture`.
-- Node `>=18.19 <27` (`.nvmrc` says 22; Corepack is no longer bundled from Node 25, install it with `npm i -g corepack` there), Yarn 4.7.0 pinned by `packageManager` (Corepack). `yarn install --immutable`; `postinstall` installs the git hooks.
+- The commands are the root `package.json` scripts; this file does not copy them. The ones you will run: `yarn dev`, `yarn build`, `yarn test:unit`, `yarn test:integration`, `yarn lint:format`, `yarn lint`, `yarn format`, `yarn changeset`, `yarn build:bundles`, `yarn architecture`.
+- Node `^22.18.0 || ^24.11.0 || ^26.0.0` (`.nvmrc` says 22; Corepack is no longer bundled from Node 25, install it with `npm i -g corepack` there), Yarn 4.7.0 pinned by `packageManager` (Corepack). `yarn install --immutable`; `postinstall` installs the git hooks.
 - Playground: `yarn dev` opens Vite on `http://localhost:5173`. Entries: `/starter/?init` (page), `/starter/?init&mode=edgeless` (whiteboard), `/starter/?init&room=x` plus a second tab on `/starter/?room=x` for collaboration through a broadcast channel. Packages are imported from source, edits reload live. `applyFlags` in the playground console exercises the flag contract.
-- One package's tests run from where its config expects. A `vitest.config.ts` that sets `test.root: './packages/…'` (every `gfx/*/vitest.config.ts`, `model`, `components`, `fragments/outline`, `blocks/{callout,code,frame,latex,note,root,surface-ref}`, `widgets/*`, `inlines/{latex,link}`) runs from the repo root: `npx vitest run --config <pkg>/vitest.config.ts [filter]`; from its own directory it finds no file. One without `test.root` (`affine/all`, `shared`, `blocks/surface`, `framework/*`, every browser-mode config) runs from its package directory: `npx vitest run [filter]`; from the root, `--config` finds no file. `yarn vitest` works only where the package declares `vitest`; `--project` filters hang. Run `yarn test:unit` alone: a concurrent `tsc -b` starves the browser-mode projects. First integration run: `npx playwright install`.
-- Known gotchas: worktrees check out with CRLF (Prettier flags every file; `.gitattributes` only forces LF on `*.snap`) and have no `node_modules`; a CRLF checkout can also break the declaration emit — a burst of TS1005 in a `dist/*.d.ts` is a `/** */` on a property inside a `z.object({...})` literal re-emitted elsewhere, not a transient state: use `//` there (docs/lessons.md 32, guard `zod-schema-jsdoc.unit.spec.ts`); the git stash is shared between worktrees, so never a bare `git stash` (use `git stash push -u -m <tag>` and `apply`, or a WIP commit); `npm publish` masks an expired token as a 404 (`npm whoami` first); no `python` on some machines, script edits with Node.
+- Run a package’s tests with `npx vitest run [filter]` in its directory or `yarn test:unit [filter]` at the repository root. Run `yarn test:unit` alone: a concurrent `tsc -b` starves the browser-mode projects. First integration run: `npx playwright install`.
+- Known gotchas: worktrees check out with CRLF (use `core.autocrlf=false` to keep Oxfmt checks consistent) and have no `node_modules`; a CRLF checkout can also break the declaration emit — a burst of TS1005 in a `dist/*.d.ts` is a `/** */` on a property inside a `z.object({...})` literal re-emitted elsewhere, not a transient state: use `//` there (docs/lessons.md 32, guard `zod-schema-jsdoc.unit.spec.ts`); the git stash is shared between worktrees, so never a bare `git stash` (use `git stash push -u -m <tag>` and `apply`, or a WIP commit); `npm publish` masks an expired token as a 404 (`npm whoami` first); no `python` on some machines, script edits with Node.
 
 ## Resources
 

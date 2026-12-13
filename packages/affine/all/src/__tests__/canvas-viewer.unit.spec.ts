@@ -169,9 +169,8 @@ describe('the canvas viewer', () => {
     // script-src without 'wasm-unsafe-eval': no <style> element, no inline
     // style the viewer writes, and code highlighted by the JS regex engine.
     const { container, editorHost } = await mount();
-    const { CodeBlockConfigExtension } = await import(
-      '@labre/affine-block-code'
-    );
+    const { CodeBlockConfigExtension } =
+      await import('@labre/affine-block-code');
     expect(container.querySelector('style')).toBeNull();
     expect(
       (
@@ -244,9 +243,8 @@ describe('the canvas viewer', () => {
     // A seam provider that registers for the page view only (the ext-loader
     // README's own pattern) once made the viewer throw before it mounted.
     const { ViewExtensionProvider } = await import('@labre/affine-ext-loader');
-    const { TranslationExtension } = await import(
-      '@labre/affine-shared/services'
-    );
+    const { TranslationExtension } =
+      await import('@labre/affine-shared/services');
     type Context = Parameters<
       InstanceType<typeof ViewExtensionProvider>['setup']
     >[0];
@@ -282,9 +280,8 @@ describe('the canvas viewer', () => {
 
   test("a host's link preview and image proxy reach the blocks through viewExtensions", async () => {
     const { ViewExtensionProvider } = await import('@labre/affine-ext-loader');
-    const { LinkPreviewServiceIdentifier } = await import(
-      '@labre/affine-shared/services'
-    );
+    const { LinkPreviewServiceIdentifier } =
+      await import('@labre/affine-shared/services');
     const { ImageProxyService } = await import('@labre/affine-shared/adapters');
     const { LifeCycleWatcher } = await import('@labre/std');
     const query = vi.fn((_url: string, _signal?: AbortSignal) =>
@@ -413,9 +410,8 @@ describe('the canvas viewer', () => {
   test('names the canvas text faces from its own entry', async () => {
     // A public page serves the faces itself and reads the list here.
     const entry = await import('../canvas-viewer');
-    const { CommunityCanvasTextFonts } = await import(
-      '@labre/affine-shared/services'
-    );
+    const { CommunityCanvasTextFonts } =
+      await import('@labre/affine-shared/services');
     expect(entry.CommunityCanvasTextFonts).toBe(CommunityCanvasTextFonts);
     expect(entry.CommunityCanvasTextFonts.length).toBeGreaterThan(0);
   });
@@ -452,9 +448,8 @@ describe('the canvas viewer', () => {
     });
     try {
       const { viewer, editorHost } = await mount();
-      const { getSurfaceComponent } = await import(
-        '@labre/affine-block-surface'
-      );
+      const { getSurfaceComponent } =
+        await import('@labre/affine-block-surface');
       const surface = getSurfaceComponent(
         editorHost.std as unknown as Parameters<typeof getSurfaceComponent>[0]
       );

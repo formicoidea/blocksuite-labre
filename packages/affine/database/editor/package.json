@@ -42,7 +42,7 @@
     "@labre/affine-model": "workspace:*",
     "@vanilla-extract/vite-plugin": "5.2.6",
     "rxjs": "^7.8.1",
-    "vite": "~8.4.2",
-    "vitest": "4.1.12"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vitest": "5.1.2"
   }
 }

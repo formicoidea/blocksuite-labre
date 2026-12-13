@@ -17,7 +17,7 @@
    a descriptor in `frameworks.ts`: one flag, one descriptor, one drawing
    (R35). The flag gates tooling only.
 4. **Telemetry** through command descriptors (`telemetry: { framework,
-element, board }`); the board-placing command declares `board: true`.
+   element, board }`); the board-placing command declares `board: true`.
 5. **Unit tests**, plus an integration spec since it renders on the canvas.
 6. **One changeset.**
 

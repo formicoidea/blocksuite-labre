@@ -28,10 +28,10 @@ import { numberFormats } from '../property-presets/number/utils/formats.js';
 
 const french: Wording = ([key, fallback]) =>
   (
-    ({
+    {
       'com.labre.data-view.filter.fn.contains-one-of': 'Contient l’un de',
       'com.labre.data-view.stats.count-all': 'Tout compter',
-    }) as Record<string, string>
+    } as Record<string, string>
   )[key] ?? fallback;
 
 const expectKeyed = (

@@ -8,7 +8,7 @@ export default defineConfig({
     target: 'es2018',
   },
   test: {
-    root: './packages/affine/fragments/outline',
+    root: import.meta.dirname,
     // Scoped on purpose: this package has no historical unit suite, so only
     // the specs added since (the i18n fix, the settings switch, the inline
     // LaTeX preview) run here.

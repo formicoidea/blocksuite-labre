@@ -127,44 +127,42 @@ const SPECS: Spec[] = [
     icon: boardSwatch,
     run: std => createEventStormingBoard(std.get(GfxControllerIdentifier)),
   },
-  ...ES_STICKIES.map(
-    (preset): Spec => ({
-      id: `add${preset.kind[0].toUpperCase()}${preset.kind.slice(1)}`,
-      key: STICKY_KEYS[preset.kind],
-      label: preset.label,
-      iconKey: `ddd-event-storming.sticky.${preset.kind}`,
-      element: `sticky:${preset.kind}`,
-      icon: squareSwatch(preset.fill),
-      run: std =>
-        placeDddElement(std, (surface, cx, cy) =>
-          addSticky(
-            surface,
-            std,
-            cx,
-            cy,
-            // Colours, size (the aggregate is bigger) and role come from the
-            // toolbox (`docs/adr/0045`), the one assembly a host with no
-            // editor also calls. A sticky placed before WS5 carries no role
-            // and is never evaluated (promesse #71).
-            eventStormingStickyOpts(
-              preset.kind,
-              // Translated HERE and once: the caption is document content the
-              // moment it lands (ADR 0023), so the host's catalogue is asked
-              // at placement and never again.
-              translateKey(std, esStickySeedKey(preset.kind), preset.label)
-            )
+  ...ES_STICKIES.map((preset): Spec => ({
+    id: `add${preset.kind[0].toUpperCase()}${preset.kind.slice(1)}`,
+    key: STICKY_KEYS[preset.kind],
+    label: preset.label,
+    iconKey: `ddd-event-storming.sticky.${preset.kind}`,
+    element: `sticky:${preset.kind}`,
+    icon: squareSwatch(preset.fill),
+    run: std =>
+      placeDddElement(std, (surface, cx, cy) =>
+        addSticky(
+          surface,
+          std,
+          cx,
+          cy,
+          // Colours, size (the aggregate is bigger) and role come from the
+          // toolbox (`docs/adr/0045`), the one assembly a host with no
+          // editor also calls. A sticky placed before WS5 carries no role
+          // and is never evaluated (promesse #71).
+          eventStormingStickyOpts(
+            preset.kind,
+            // Translated HERE and once: the caption is document content the
+            // moment it lands (ADR 0023), so the host's catalogue is asked
+            // at placement and never again.
+            translateKey(std, esStickySeedKey(preset.kind), preset.label)
           )
-        ),
-      // Row and command out of the SAME preset, so the colour ladder the legend
-      // shows is by construction the colour ladder on the wall — and a tenth
-      // sticky kind gets its row with no edit.
-      legend: {
-        role: ES_STICKY_ROLE[preset.kind],
-        section: ES_SEED_LEGEND_STICKIES,
-        row: { swatch: 'square', color: preset.fill },
-      },
-    })
-  ),
+        )
+      ),
+    // Row and command out of the SAME preset, so the colour ladder the legend
+    // shows is by construction the colour ladder on the wall — and a tenth
+    // sticky kind gets its row with no edit.
+    legend: {
+      role: ES_STICKY_ROLE[preset.kind],
+      section: ES_SEED_LEGEND_STICKIES,
+      row: { swatch: 'square', color: preset.fill },
+    },
+  })),
   {
     id: 'addHotspot',
     key: 'h',

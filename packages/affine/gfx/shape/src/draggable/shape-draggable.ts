@@ -303,7 +303,8 @@ export class EdgelessToolbarShapeDraggable extends EdgelessToolbarToolMixin(
             opacity: isBeingDragged ? 0 : 1,
           });
           const nextStyle = styleMap(baseStyle);
-          return html`${isBeingDragged
+          return html`${
+            isBeingDragged
               ? html`<div
                   style=${nextStyle}
                   class=${classMap({
@@ -314,7 +315,8 @@ export class EdgelessToolbarShapeDraggable extends EdgelessToolbarToolMixin(
                 >
                   ${shape.svg}
                 </div>`
-              : nothing}
+              : nothing
+          }
             <div
               style=${currStyle}
               class=${classMap({

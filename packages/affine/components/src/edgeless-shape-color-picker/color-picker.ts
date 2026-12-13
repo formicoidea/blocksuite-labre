@@ -258,12 +258,12 @@ export class EdgelessShapeColorPicker extends WithDisposable(
         @click=${stopPropagation}
         .button=${html`
           <editor-icon-button
-            aria-label="${this.std
-              ? translateKey(this.std, ...COLOR_LABEL)
-              : COLOR_LABEL[1]}"
-            .tooltip="${this.std
-              ? translateKey(this.std, ...COLOR_LABEL)
-              : COLOR_LABEL[1]}"
+            aria-label="${
+              this.std ? translateKey(this.std, ...COLOR_LABEL) : COLOR_LABEL[1]
+            }"
+            .tooltip="${
+              this.std ? translateKey(this.std, ...COLOR_LABEL) : COLOR_LABEL[1]
+            }"
           >
             <edgeless-color-button
               .color=${fillColorWithoutAlpha}
@@ -296,9 +296,10 @@ export class EdgelessShapeColorPicker extends WithDisposable(
                     std: this.std,
                     theme,
                   })}
-                  ${this.paletteListOpen
-                    ? nothing
-                    : html`${repeat(
+                  ${
+                    this.paletteListOpen
+                      ? nothing
+                      : html`${repeat(
                           [
                             {
                               label: this.std
@@ -370,19 +371,22 @@ export class EdgelessShapeColorPicker extends WithDisposable(
                           `
                         )}
                         <div class="picker-label">
-                          ${this.std
-                            ? translateKey(
-                                this.std,
-                                ...BOARD_BORDER_STYLE_LABEL
-                              )
-                            : BOARD_BORDER_STYLE_LABEL[1]}
+                          ${
+                            this.std
+                              ? translateKey(
+                                  this.std,
+                                  ...BOARD_BORDER_STYLE_LABEL
+                                )
+                              : BOARD_BORDER_STYLE_LABEL[1]
+                          }
                         </div>
                         <edgeless-line-styles-panel
                           class="picker"
                           .lineSize=${strokeWidth}
                           .lineStyle=${strokeStyle}
                           @select=${this.#pickStrokeStyle}
-                        ></edgeless-line-styles-panel>`}
+                        ></edgeless-line-styles-panel>`
+                  }
                 `;
               },
             ],

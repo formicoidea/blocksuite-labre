@@ -184,8 +184,9 @@ export class ListBlockComponent extends CaptionedBlockComponent<ListBlockModel> 
             [TOGGLE_BUTTON_PARENT_CLASS]: true,
           })}
         >
-          ${this.model.children.length > 0
-            ? html`
+          ${
+            this.model.children.length > 0
+              ? html`
                 <blocksuite-toggle-button
                   .collapsed=${collapsed}
                   .controls=${childrenId}
@@ -201,7 +202,8 @@ export class ListBlockComponent extends CaptionedBlockComponent<ListBlockModel> 
                   }}
                 ></blocksuite-toggle-button>
               `
-            : nothing}
+              : nothing
+          }
           ${listIcon}
           <rich-text
             .yText=${this.model.props.text.yText}

@@ -100,18 +100,20 @@ export class DataViewColorCarousel extends LitElement {
         std: this.std,
         theme: ColorScheme.Light,
       })}
-      ${listOpen
-        ? nothing
-        : paletteCarouselPage(
-            { groups, index, direction },
-            html`<edgeless-color-panel
+      ${
+        listOpen
+          ? nothing
+          : paletteCarouselPage(
+              { groups, index, direction },
+              html`<edgeless-color-panel
               data-testid="dv-color-grid"
               .palettes=${page.palettes}
               .value=${this.current}
               .theme=${ColorScheme.Light}
               .columns=${5}
             ></edgeless-color-panel>`
-          )}
+            )
+      }
     </div>`;
   }
 

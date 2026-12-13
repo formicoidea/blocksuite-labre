@@ -276,12 +276,10 @@ export class SyncPeer {
               abortInner.signal
             );
             // don't apply empty data or Uint8Array([0, 0])
-            if (
-              !(
-                data.byteLength === 0 ||
-                (data.byteLength === 2 && data[0] === 0 && data[1] === 0)
-              )
-            ) {
+            if (!(
+              data.byteLength === 0 ||
+              (data.byteLength === 2 && data[0] === 0 && data[1] === 0)
+            )) {
               const subdoc = this.state.connectedDocs.get(id);
               if (subdoc) {
                 applyUpdate(subdoc, data, this.name);
@@ -302,12 +300,10 @@ export class SyncPeer {
             const merged = mergeUpdates(data);
 
             // don't push empty data or Uint8Array([0, 0])
-            if (
-              !(
-                merged.byteLength === 0 ||
-                (merged.byteLength === 2 && merged[0] === 0 && merged[1] === 0)
-              )
-            ) {
+            if (!(
+              merged.byteLength === 0 ||
+              (merged.byteLength === 2 && merged[0] === 0 && merged[1] === 0)
+            )) {
               await this.source.push(id, merged);
             }
 

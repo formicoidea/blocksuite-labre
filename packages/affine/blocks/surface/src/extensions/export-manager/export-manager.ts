@@ -561,7 +561,14 @@ export class ExportManager {
     page.drawImage(image, { x: 0, y: 0, width, height });
     const bytes = await pdfDoc.save();
     return {
-      blob: new Blob([bytes], { type: 'application/pdf' }),
+      blob: new Blob(
+        [
+          bytes.buffer instanceof ArrayBuffer
+            ? new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength)
+            : bytes.slice(),
+        ],
+        { type: 'application/pdf' }
+      ),
       filename: `${this._fileStem()}.pdf`,
     };
   }

@@ -3,7 +3,7 @@
   "private": true,
   "type": "commonjs",
   "engines": {
-    "node": ">=18.19.0 <27.0.0"
+    "node": "^22.18.0 || ^24.11.0 || ^26.0.0"
   },
   "packageManager": "yarn@4.7.0",
   "workspaces": [
@@ -12,14 +12,15 @@
   "scripts": {
     "preview": "yarn workspace @labre/playground preview",
     "dev": "yarn workspace @labre/playground dev",
-    "test:unit": "vitest run --coverage.enabled=false",
+    "test:unit": "vp test run --coverage.enabled=false",
     "test:integration": "node scripts/test-integration.mjs",
     "ci:local": "yarn lint:format && yarn build && NODE_OPTIONS=--max-old-space-size=6144 yarn test:unit",
     "ci:local:fast": "yarn lint:format && yarn build",
     "i18n:manifest": "node scripts/dump-translation-manifest.mjs",
-    "lint:format": "prettier . --check",
-    "format": "prettier . --write",
-    "build": "tsc -b tsconfig.json --verbose",
+    "lint": "vp lint packages scripts",
+    "lint:format": "vp fmt --check",
+    "format": "vp fmt --write",
+    "build": "node node_modules/@typescript/native/bin/tsc -b tsconfig.json --verbose",
     "build:packages": "yarn workspace @labre/affine build",
     "build:bundles": "node scripts/build-bundles.mjs && node scripts/compile-bundles.mjs",
     "build:playground": "yarn workspace @labre/playground build",
@@ -33,7 +34,7 @@
   },
   "lint-staged": {
     "**/*": [
-      "yarn exec prettier --write -u --cache"
+      "vp fmt --write --no-error-on-unmatched-pattern"
     ]
   },
   "keywords": [],
@@ -43,10 +44,11 @@
     "@changesets/cli": "^2.31.1",
     "@commitlint/cli": "^19.4.0",
     "@commitlint/config-conventional": "^19.2.2",
-    "@playwright/test": "^1.64.0",
+    "@playwright/test": "1.64.0",
     "@size-limit/preset-small-lib": "^11.1.4",
     "@types/node": "^22.13.10",
-    "@vitest/browser-playwright": "4.1.12",
+    "@typescript/native": "npm:typescript@7.0.2",
+    "@vitest/browser-playwright": "5.1.2",
     "dependency-cruiser": "18.5.0",
     "es-module-lexer": "^1.5.4",
     "esbuild": "^0.28.2",
@@ -54,13 +56,14 @@
     "likec4": "1.60.0",
     "lint-staged": "^15.2.9",
     "micromatch": "^4.0.7",
-    "prettier": "^3.3.3",
+    "playwright": "1.64.0",
     "size-limit": "^11.1.4",
     "tsx": "^4.19.0",
     "typescript": "5.8.2",
-    "vite": "~8.4.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
     "vite-plugin-web-components-hmr": "^0.1.3",
-    "vitest": "4.1.12"
+    "vite-plus": "1.10.0",
+    "vitest": "5.1.2"
   },
   "stackblitz": {
     "startCommand": "yarn run dev"
@@ -86,7 +89,8 @@
     "set-function-length": "npm:@nolyfill/set-function-length@^1",
     "side-channel": "npm:@nolyfill/side-channel@^1",
     "tar": "^8.0.2",
-    "tinypool": "^2.1.2"
+    "tinypool": "^2.1.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"
   },
   "dependencies": {
     "@size-limit/esbuild-why": "^11.1.5"

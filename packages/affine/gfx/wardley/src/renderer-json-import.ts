@@ -744,8 +744,8 @@ function mapFieldsOf(
   };
   const x = axisText('axisEvolution');
   const y = axisText('axisValueChain');
-  if (x !== undefined) (out.xAxisTitle = x), (used += 1);
-  if (y !== undefined) (out.yAxisTitle = y), (used += 1);
+  if (x !== undefined) ((out.xAxisTitle = x), (used += 1));
+  if (y !== undefined) ((out.yAxisTitle = y), (used += 1));
   const phases = facet('phases')?.labels;
   if (Array.isArray(phases)) {
     phases.slice(0, 4).forEach((label, index) => {

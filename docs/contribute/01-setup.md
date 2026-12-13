@@ -11,7 +11,7 @@ git checkout blocksuite-labre-main
 yarn install --immutable
 ```
 
-Node `>=18.19 <23`. Yarn 4 is pinned by `packageManager` in `package.json`;
+Node `^22.18.0 || ^24.11.0 || ^26.0.0`. Yarn 4 is pinned by `packageManager` in `package.json`;
 Corepack picks it up. The install takes about three minutes; `postinstall`
 installs the git hooks.
 
@@ -46,23 +46,12 @@ when in doubt.
 yarn test:unit                  # every unit suite (root vitest projects)
 yarn test:integration           # browser suite, chromium, serial
 npx vitest run --config packages/affine/gfx/wardley/vitest.config.ts roles   # one package, one filter
-cd packages/affine/all && npx vitest run registry                              # same, other kind of config
+cd packages/affine/all && npx vitest run registry                              # from a package directory
 ```
 
-Where to run one package depends on its `vitest.config.ts`:
-
-- **It sets `test.root: './packages/…'`** (every `gfx/*/vitest.config.ts`,
-  `model`, `components`, `fragments/outline`,
-  `blocks/{callout,code,frame,latex,note,root,surface-ref}`, `widgets/*`,
-  `inlines/{latex,link}`): run it **from the repo root** with
-  `--config <pkg>/vitest.config.ts`. From its own directory the root resolves
-  to a path that does not exist and vitest finds no files.
-- **It does not** (`affine/all`, `shared`, `blocks/surface`, `framework/*`,
-  and every browser-mode config, `vitest.browser.config.ts` included): run it
-  **from its package directory**. From the root, `--config` finds no files.
-
-`yarn vitest` only works in a package that declares `vitest`; `npx vitest`
-works everywhere. `--project` filters hang.
+Each Vitest 5 project uses the package as its root. To select a file from the
+repository root, pass a filter to `yarn test:unit`. To run one package,
+change to its directory and run `npx vitest run`.
 
 Run `yarn test:unit` alone: a concurrent `tsc -b` starves the browser-mode
 projects and the vanilla-extract transforms time out.
@@ -72,19 +61,20 @@ The first integration run downloads chromium: `npx playwright install`.
 ## Format
 
 ```bash
-yarn lint:format    # prettier --check
-yarn format         # prettier --write
+yarn lint:format    # yarn vp fmt --check
+yarn format         # yarn vp fmt --write
 ```
 
-Prettier is the only formatter. There is no ESLint. The pre-commit hook runs
-Prettier on staged files.
+Oxfmt formats staged files on commit. Run `yarn lint` for advisory Oxlint diagnostics.
+Both tools use the root `vite.config.mts` through the local Vite+ CLI.
+Run `yarn build` for the native TypeScript 7 workspace build. The compiler API
+and bundle publication still use TypeScript 5.8 (ADR 0063).
 
 ## Things that bite on a fresh checkout
 
 - **Worktrees and CRLF.** Git worktrees created by tools often check out with
-  `core.autocrlf=true`; `prettier --check` then flags every file. Check only
-  your files with `prettier --check --end-of-line auto <files>`, or check the
-  committed blobs. Git normalizes to LF on commit. CRLF can also break the
+  `core.autocrlf=true`. Use `core.autocrlf=false`
+  to preserve LF for Oxfmt. CRLF can also break the
   declaration emit: thousands of TS1005 in one `dist/*.d.ts` come from a
   `/** */` on a property inside a `z.object({...})` literal, not from a
   transient state; write that comment with `//`

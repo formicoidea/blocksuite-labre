@@ -472,14 +472,12 @@ describe(`validation stays inside one frame (${MAP_SIZE}+ elements)`, () => {
       // tell from noise. A whole second rule set reads ×2, and that one can.
       const both = [
         ...WARDLEY_RULES,
-        ...WARDLEY_RULES.map(
-          (rule): ValidationRule => ({
-            ...rule,
-            id: `bench.on-demand.${rule.id}`,
-            moment: 'on-demand',
-            severity: 'audit',
-          })
-        ),
+        ...WARDLEY_RULES.map((rule): ValidationRule => ({
+          ...rule,
+          id: `bench.on-demand.${rule.id}`,
+          moment: 'on-demand',
+          severity: 'audit',
+        })),
       ];
 
       expect(evaluateRules(both, map)).toEqual(

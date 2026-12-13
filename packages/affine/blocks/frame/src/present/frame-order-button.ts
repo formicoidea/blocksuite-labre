@@ -50,9 +50,11 @@ export class EdgelessFrameOrderButton extends WithDisposable(LitElement) {
       <edgeless-tool-icon-button
         class="edgeless-frame-order-button"
         .iconSize=${'24px'}
-        .tooltip=${this.popperShow
-          ? ''
-          : translateKey(this.edgeless.std, ...FRAME_PRESENT_FRAME_ORDER)}
+        .tooltip=${
+          this.popperShow
+            ? ''
+            : translateKey(this.edgeless.std, ...FRAME_PRESENT_FRAME_ORDER)
+        }
         @click=${() => {
           if (readonly) return;
           this._edgelessFrameOrderPopper?.toggle();

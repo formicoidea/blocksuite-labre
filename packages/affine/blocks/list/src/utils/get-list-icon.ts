@@ -59,11 +59,13 @@ export function getListIcon(
         class=${`affine-list-block__prefix affine-list-block__todo-prefix ${model.store.readonly ? 'readonly' : ''}`}
         @click=${onClick}
       >
-        ${model.props.checked
-          ? CheckBoxCheckSolidIcon({
-              style: 'color: var(--affine-primary-color)',
-            })
-          : CheckBoxUnIcon()}
+        ${
+          model.props.checked
+            ? CheckBoxCheckSolidIcon({
+                style: 'color: var(--affine-primary-color)',
+              })
+            : CheckBoxUnIcon()
+        }
       </div>`;
     case 'toggle':
       return html`<div

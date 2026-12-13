@@ -197,8 +197,9 @@ export class DatePicker extends WithDisposable(LitElement) {
             </div>`
         )}
       </div>
-      ${this.onClear
-        ? html`<div class="date-picker-footer">
+      ${
+        this.onClear
+          ? html`<div class="date-picker-footer">
             <button
               tabindex="0"
               aria-label=${this.say(DATE_PICKER_CLEAR)}
@@ -208,7 +209,8 @@ export class DatePicker extends WithDisposable(LitElement) {
               ${this.say(DATE_PICKER_CLEAR)}
             </button>
           </div>`
-        : nothing}`;
+          : nothing
+      }`;
   }
 
   /** Week header */

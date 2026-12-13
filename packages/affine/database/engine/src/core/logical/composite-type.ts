@@ -21,8 +21,7 @@ type FnValueType<
 export class FnTypeInstance<
   Args extends readonly TypeInstance[] = readonly TypeInstance[],
   Return extends TypeInstance = TypeInstance,
-> implements TypeInstance
-{
+> implements TypeInstance {
   _validate = fnSchema;
 
   readonly _valueType = undefined as never as FnValueType<Args, Return>;
@@ -79,9 +78,9 @@ export class FnTypeInstance<
 
 const fnSchema = Zod.function();
 
-export class ArrayTypeInstance<Element extends TypeInstance = TypeInstance>
-  implements TypeInstance
-{
+export class ArrayTypeInstance<
+  Element extends TypeInstance = TypeInstance,
+> implements TypeInstance {
   readonly _validate;
 
   readonly _valueType = undefined as never as ValueTypeOf<Element>[];

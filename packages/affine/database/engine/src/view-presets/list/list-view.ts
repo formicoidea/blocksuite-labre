@@ -188,8 +188,9 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
       <div class="dv-list-row-title">
         ${title ? this.renderCell(title, rowId, true) : nothing}
       </div>
-      ${chips.length
-        ? html`<div class="dv-list-row-properties">
+      ${
+        chips.length
+          ? html`<div class="dv-list-row-properties">
             ${repeat(
               chips,
               property => property.id,
@@ -199,7 +200,8 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
                 </div>`
             )}
           </div>`
-        : nothing}
+          : nothing
+      }
       ${this.renderRowOps(rowId, groupKey)}
     </div>`;
   }

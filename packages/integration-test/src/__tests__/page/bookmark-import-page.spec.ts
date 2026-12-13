@@ -205,12 +205,10 @@ describe('the import button of a link card', () => {
   });
 
   test('a refusal keeps the card and answers another press', async () => {
-    const importer = vi.fn(
-      async (): Promise<HtmlPageImport> => ({
-        status: 'refused',
-        message: 'unreadable',
-      })
-    );
+    const importer = vi.fn(async (): Promise<HtmlPageImport> => ({
+      status: 'refused',
+      message: 'unreadable',
+    }));
     cleanup = await setupEditor('page', [
       HtmlFileConfigExtension({ frameUrl: PAGE, importPage: importer }),
     ]);

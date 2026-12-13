@@ -740,9 +740,9 @@ export class ViolationDetailWidget extends WidgetComponent<RootBlockModel> {
       data-testid="violation-provenance"
       data-provenance=${source}
     >
-      <span class="violation-provenance-source">${label}</span>${reference
-        ? html` — ${reference}`
-        : nothing}
+      <span class="violation-provenance-source">${label}</span>${
+        reference ? html` — ${reference}` : nothing
+      }
     </div>`;
   }
 
@@ -854,15 +854,17 @@ export class ViolationDetailWidget extends WidgetComponent<RootBlockModel> {
       <div class="violation-severity" data-severity=${entry.severity}>
         ${this._severityLabel(entry.severity)}
       </div>
-      ${exemption
-        ? html`<span class="violation-state" data-testid="violation-state"
+      ${
+        exemption
+          ? html`<span class="violation-state" data-testid="violation-state"
             >${translateKey(
               this.std,
               `com.labre.validation.state.exempted.${exemption}`,
               EXEMPTION_FALLBACK[exemption]
             )}</span
           >`
-        : nothing}
+          : nothing
+      }
       <div class="violation-message">
         ${
           // The FRAMEWORK's own wording when the host ships no catalogue, and
@@ -871,32 +873,35 @@ export class ViolationDetailWidget extends WidgetComponent<RootBlockModel> {
           translateKey(this.std, entry.messageKey, entry.messageFallback)
         }
       </div>
-      ${entry.suggestion
-        ? html`<div class="violation-suggestion">
+      ${
+        entry.suggestion
+          ? html`<div class="violation-suggestion">
             ${translateKey(
               this.std,
               entry.suggestion,
               entry.suggestionFallback
             )}
           </div>`
-        : nothing}
+          : nothing
+      }
       ${this._renderProvenance(entry.ruleId)}
       <div class="violation-actions">
-        ${exemption
-          ? action(
-              'com.labre.validation.action.revoke',
-              'Revoke',
-              'violation-revoke',
-              exemption,
-              false
-            )
-          : html`${action(
-              'com.labre.validation.action.ignore',
-              'Ignore this validation rule',
-              'violation-ignore',
-              'element',
-              true
-            )}
+        ${
+          exemption
+            ? action(
+                'com.labre.validation.action.revoke',
+                'Revoke',
+                'violation-revoke',
+                exemption,
+                false
+              )
+            : html`${action(
+                'com.labre.validation.action.ignore',
+                'Ignore this validation rule',
+                'violation-ignore',
+                'element',
+                true
+              )}
             ${
               // A family that measures against no background records no
               // `backgroundId`, so there is no map to write the wider
@@ -912,7 +917,8 @@ export class ViolationDetailWidget extends WidgetComponent<RootBlockModel> {
                     true
                   )
                 : nothing
-            }`}
+            }`
+        }
       </div>
     </div>`;
   }
@@ -1126,12 +1132,16 @@ export class ViolationDetailWidget extends WidgetComponent<RootBlockModel> {
         : false;
       const [badgeX, badgeY] = this._badgeAt(anchor);
 
-      return html`${fresh
-        ? this._renderBracketHit(anchor, label)
-        : this._renderBadge(anchor, label)}
-      ${this._openAnchorId === anchor.id
-        ? this._renderBubble(anchor.violations, badgeX, badgeY)
-        : nothing}`;
+      return html`${
+        fresh
+          ? this._renderBracketHit(anchor, label)
+          : this._renderBadge(anchor, label)
+      }
+      ${
+        this._openAnchorId === anchor.id
+          ? this._renderBubble(anchor.violations, badgeX, badgeY)
+          : nothing
+      }`;
     })}`;
   }
 }

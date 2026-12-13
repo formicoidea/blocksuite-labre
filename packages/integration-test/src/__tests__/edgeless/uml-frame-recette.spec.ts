@@ -188,8 +188,8 @@ describe('the UML diagram frame, as the recette drove it', () => {
     await wait();
     return {
       frame,
-      above: [first, second, subject].map(
-        id => surfaceModel.getElementById(id)!
+      above: [first, second, subject].map(id =>
+        surfaceModel.getElementById(id)!
       ),
     };
   };

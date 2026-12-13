@@ -14,7 +14,7 @@ export default defineConfig({
   // vanilla-extract (`.css.ts`), which needs its plugin to load in a test.
   plugins: [decorators, vanillaExtractPlugin(vanillaExtractOptions)],
   test: {
-    root: './packages/affine/database/editor',
+    root: import.meta.dirname,
     include: ['src/__tests__/**/*.unit.spec.ts'],
     testTimeout: 2000,
     environment: 'happy-dom',

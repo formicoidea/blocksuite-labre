@@ -9,12 +9,12 @@ export default defineConfig({
     target: 'es2018',
   },
   test: {
+    isolate: false,
     browser: {
       enabled: true,
       headless: true,
       instances: [{ browser: 'chromium' }],
       provider: playwright(),
-      isolate: false,
     },
     include: ['src/__tests__/**/*.unit.spec.ts'],
     testTimeout: 1000,

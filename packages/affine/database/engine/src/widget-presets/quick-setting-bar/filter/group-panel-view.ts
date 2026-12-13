@@ -394,8 +394,9 @@ export class FilterGroupView extends SignalWatcher(ShadowlessElement) {
             <div
               style="flex:1;display:flex;align-items:start;justify-content: space-between;gap: 8px;"
             >
-              ${filter.type === 'filter'
-                ? html`
+              ${
+                filter.type === 'filter'
+                  ? html`
                     <filter-condition-view
                       .vars="${this.vars}"
                       .index="${i}"
@@ -403,7 +404,7 @@ export class FilterGroupView extends SignalWatcher(ShadowlessElement) {
                       .onChange="${this.setConditions}"
                     ></filter-condition-view>
                   `
-                : html`
+                  : html`
                     <filter-group-view
                       class="${groupClassList}"
                       style="width: 100%;"
@@ -412,7 +413,8 @@ export class FilterGroupView extends SignalWatcher(ShadowlessElement) {
                       .vars="${this.vars}"
                       .filterGroup="${computed(() => filter)}"
                     ></filter-group-view>
-                  `}
+                  `
+              }
               <div class="filter-group-item-ops" @click="${clickOps}">
                 ${MoreHorizontalIcon()}
               </div>

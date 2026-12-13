@@ -17,9 +17,8 @@ export function snapshotPageState() {
   const children = new Set(Array.from(document.body.children));
 
   const restore = (storage: Storage, saved: Map<string, string>) => {
-    for (const key of Array.from(
-      { length: storage.length },
-      (_, i) => storage.key(i)!
+    for (const key of Array.from({ length: storage.length }, (_, i) =>
+      storage.key(i)!
     )) {
       if (!saved.has(key)) storage.removeItem(key);
     }

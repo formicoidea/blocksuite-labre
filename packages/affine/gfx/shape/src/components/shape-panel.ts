@@ -47,9 +47,9 @@ export class EdgelessShapePanel extends LitElement {
       }) =>
         html`<edgeless-tool-icon-button
           .disabled=${disabled}
-          .tooltip=${this.std
-            ? translateKey(this.std, ...tooltipWording)
-            : tooltip}
+          .tooltip=${
+            this.std ? translateKey(this.std, ...tooltipWording) : tooltip
+          }
           .active=${this.selectedShape === name}
           .activeMode=${'background'}
           .iconSize=${'20px'}
@@ -58,9 +58,9 @@ export class EdgelessShapePanel extends LitElement {
             this._onSelect(name);
           }}
         >
-          ${this.shapeStyle === ShapeStyle.General
-            ? generalIcon
-            : scribbledIcon}
+          ${
+            this.shapeStyle === ShapeStyle.General ? generalIcon : scribbledIcon
+          }
         </edgeless-tool-icon-button>`
     );
   }

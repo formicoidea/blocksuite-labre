@@ -140,12 +140,13 @@ export class LinkCell extends BaseCellRenderer<string, string> {
     return html`
       <div>
         <div class="${linkContainerStyle}">
-          ${isDoc
-            ? html`<span class="${linkedDocStyle}" @click="${this.openDoc}"
+          ${
+            isDoc
+              ? html`<span class="${linkedDocStyle}" @click="${this.openDoc}"
                 >${docName}</span
               >`
-            : isValidUrl(linkText) && isSafeLinkUrl(linkText)
-              ? html`<a
+              : isValidUrl(linkText) && isSafeLinkUrl(linkText)
+                ? html`<a
                   data-testid="property-link-a"
                   class="${inlineLinkNodeStyle}"
                   href="${linkText}"
@@ -153,10 +154,12 @@ export class LinkCell extends BaseCellRenderer<string, string> {
                   target="_blank"
                   >${linkText}</a
                 >`
-              : html`<span class="${normalTextStyle}">${linkText}</span>`}
+                : html`<span class="${normalTextStyle}">${linkText}</span>`
+          }
         </div>
-        ${hasLink
-          ? html` <div class="${linkIconContainerStyle} ${showLinkIconStyle}">
+        ${
+          hasLink
+            ? html` <div class="${linkIconContainerStyle} ${showLinkIconStyle}">
               <div
                 class="${linkIconStyle}"
                 data-testid="edit-link-button"
@@ -165,7 +168,8 @@ export class LinkCell extends BaseCellRenderer<string, string> {
                 ${EditIcon()}
               </div>
             </div>`
-          : nothing}
+            : nothing
+        }
       </div>
     `;
   }

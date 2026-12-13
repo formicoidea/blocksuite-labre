@@ -84,11 +84,13 @@ export class TableRowHeader extends SignalWatcher(
     return html`
       <div @click=${this.selectRow} class="${styles.checkboxWrapper}">
         <div class="${classString}">
-          ${this.rowSelected$.value
-            ? CheckBoxCheckSolidIcon({
-                style: `color:var(--affine-primary-color)`,
-              })
-            : CheckBoxUnIcon()}
+          ${
+            this.rowSelected$.value
+              ? CheckBoxCheckSolidIcon({
+                  style: `color:var(--affine-primary-color)`,
+                })
+              : CheckBoxUnIcon()
+          }
         </div>
       </div>
     `;

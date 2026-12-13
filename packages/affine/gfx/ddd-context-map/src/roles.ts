@@ -135,17 +135,15 @@ const DEFS: readonly RoleDef[] = [
     labelKey: 'com.labre.ddd-context-map.role.relationship',
     labelFallback: 'Relationship',
   },
-  ...CM_RELATIONSHIPS.map(
-    (preset): RoleDef => ({
-      id: CM_PATTERN_ROLE[preset.kind],
-      parent: CONTEXT_MAP_ROLE.relationship,
-      kind: 'edge',
-      labelKey: `com.labre.ddd-context-map.role.${kebab(preset.kind)}`,
-      labelFallback: preset.label,
-      // See the header: only the upstream/downstream patterns have a subject.
-      ...(preset.upDown ? { direction: UPSTREAM_DIRECTION } : {}),
-    })
-  ),
+  ...CM_RELATIONSHIPS.map((preset): RoleDef => ({
+    id: CM_PATTERN_ROLE[preset.kind],
+    parent: CONTEXT_MAP_ROLE.relationship,
+    kind: 'edge',
+    labelKey: `com.labre.ddd-context-map.role.${kebab(preset.kind)}`,
+    labelFallback: preset.label,
+    // See the header: only the upstream/downstream patterns have a subject.
+    ...(preset.upDown ? { direction: UPSTREAM_DIRECTION } : {}),
+  })),
 ];
 
 // Null prototype: this is a lookup table keyed by ids that may one day come

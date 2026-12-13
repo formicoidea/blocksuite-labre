@@ -477,8 +477,9 @@ export function renderPaletteCarousel(
         <span class="palette-carousel-chevron">${ArrowDownSmallIcon()}</span>
       </button>
     </div>
-    ${open
-      ? html`
+    ${
+      open
+        ? html`
           <div class="palette-carousel-list" @keydown=${keydown}>
             ${groups.map((item, i) => {
               const current = i === index;
@@ -501,6 +502,7 @@ export function renderPaletteCarousel(
             })}
           </div>
         `
-      : nothing}
+        : nothing
+    }
   `;
 }

@@ -91,15 +91,17 @@ export class EdgelessNoteToolButton extends QuickToolMixin(LitElement) {
     return html`
       <edgeless-tool-icon-button
         class="edgeless-note-button"
-        .tooltip=${this._noteMenu
-          ? ''
-          : html`<affine-tooltip-content-with-shortcut
+        .tooltip=${
+          this._noteMenu
+            ? ''
+            : html`<affine-tooltip-content-with-shortcut
               data-tip="${translateKey(
                 this.edgeless.std,
                 ...GFX_NOTE_TOOL_LABEL
               )}"
               data-shortcut="${'N'}"
-            ></affine-tooltip-content-with-shortcut>`}
+            ></affine-tooltip-content-with-shortcut>`
+        }
         .tooltipOffset=${17}
         .active=${active}
         .iconContainerPadding=${6}

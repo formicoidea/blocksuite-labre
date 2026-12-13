@@ -12,12 +12,12 @@ export default defineConfig({
   },
   test: {
     name: '@labre/affine-gfx-wardley-browser',
+    isolate: false,
     browser: {
       enabled: true,
       headless: true,
       instances: [{ browser: 'chromium' }],
       provider: playwright(),
-      isolate: false,
     },
     include: ['src/__tests__/**/*.browser.spec.ts'],
     testTimeout: 1000,

@@ -38,7 +38,7 @@ const SCANNED = ['packages/affine/shared/src', 'packages/affine/model/src'];
 function zodObjectLiterals(source: string): { start: number; text: string }[] {
   const literals: { start: number; text: string }[] = [];
   const opening = /\bz\s*\.\s*object\s*\(\s*\{/g;
-  for (let match; (match = opening.exec(source)); ) {
+  for (let match; (match = opening.exec(source));) {
     let i = match.index + match[0].length;
     for (let depth = 1; i < source.length && depth > 0; i++) {
       if (source[i] === '{') depth++;

@@ -119,9 +119,11 @@ export class DatabaseColumnHeader extends SignalWatcher(
     return html`
       ${this.renderGroupHeader?.()}
       <div class="affine-database-column-header database-row">
-        ${this.readonly
-          ? nothing
-          : html`<div class="${tableStyle.leftToolBarStyle}"></div>`}
+        ${
+          this.readonly
+            ? nothing
+            : html`<div class="${tableStyle.leftToolBarStyle}"></div>`
+        }
         ${repeat(
           this.tableViewManager.properties$.value,
           column => column.id,
@@ -143,16 +145,18 @@ export class DatabaseColumnHeader extends SignalWatcher(
             `;
           }
         )}
-        ${this.tableViewManager.propertiesLocked$.value
-          ? // The column keeps its place, so the header stays aligned.
-            html`<div class="header-add-column-button"></div>`
-          : html`<div
+        ${
+          this.tableViewManager.propertiesLocked$.value
+            ? // The column keeps its place, so the header stays aligned.
+              html`<div class="header-add-column-button"></div>`
+            : html`<div
               @click="${this._onAddColumn}"
               class="header-add-column-button dv-hover"
               data-testid="dv-table-add-column"
             >
               ${PlusIcon()}
-            </div>`}
+            </div>`
+        }
         <div class="scale-div" style="width: 1px;height: 1px;"></div>
       </div>
     `;

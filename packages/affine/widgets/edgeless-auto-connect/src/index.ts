@@ -565,9 +565,9 @@ export class EdgelessAutoConnectWidget extends WidgetComponent<RootBlockModel> {
     _disposables.add(
       gfx.selection.slots.updated.subscribe(() => {
         const { selectedElements } = gfx.selection;
-        if (
-          !(selectedElements.length === 1 && isNoteBlock(selectedElements[0]))
-        ) {
+        if (!(
+          selectedElements.length === 1 && isNoteBlock(selectedElements[0])
+        )) {
           this._index = -1;
         }
       })
@@ -610,9 +610,11 @@ export class EdgelessAutoConnectWidget extends WidgetComponent<RootBlockModel> {
 
     return html`${this._PageVisibleIndexLabels(elements, counts)}
     ${this._EdgelessOnlyLabels()}
-    ${this._index >= 0 && this._index < elements.length
-      ? this._NavigatorComponent(elements)
-      : nothing} `;
+    ${
+      this._index >= 0 && this._index < elements.length
+        ? this._NavigatorComponent(elements)
+        : nothing
+    } `;
   }
 
   @state()

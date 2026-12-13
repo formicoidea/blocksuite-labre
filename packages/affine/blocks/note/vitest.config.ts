@@ -12,7 +12,7 @@ export default defineConfig({
   },
   plugins: [decorators, vanillaExtractPlugin(vanillaExtractOptions)],
   test: {
-    root: './packages/affine/blocks/note',
+    root: import.meta.dirname,
     include: ['src/__tests__/**/*.unit.spec.ts'],
     testTimeout: 2000,
     environment: 'happy-dom',

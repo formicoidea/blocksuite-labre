@@ -160,8 +160,9 @@ export class EmbedYoutubeBlockComponent extends EmbedBlockComponent<
           @dblclick=${this._handleDoubleClick}
         >
           <div class="affine-embed-youtube-video">
-            ${videoId
-              ? html`
+            ${
+              videoId
+                ? html`
                   <div class="affine-embed-youtube-video-iframe-container">
                     <iframe
                       id="ytplayer"
@@ -194,7 +195,8 @@ export class EmbedYoutubeBlockComponent extends EmbedBlockComponent<
                     />
                   </div>
                 `
-              : bannerImage}
+                : bannerImage
+            }
           </div>
           <div class="affine-embed-youtube-content">
             <div class="affine-embed-youtube-content-header">
@@ -215,15 +217,17 @@ export class EmbedYoutubeBlockComponent extends EmbedBlockComponent<
               </div>
             </div>
 
-            ${loading
-              ? html`<div
+            ${
+              loading
+                ? html`<div
                   class="affine-embed-youtube-content-description"
                 ></div>`
-              : descriptionText
-                ? html`<div class="affine-embed-youtube-content-description">
+                : descriptionText
+                  ? html`<div class="affine-embed-youtube-content-description">
                     ${descriptionText}
                   </div>`
-                : nothing}
+                  : nothing
+            }
 
             <div class="affine-embed-youtube-content-url" @click=${this.open}>
               <span>www.youtube.com</span>

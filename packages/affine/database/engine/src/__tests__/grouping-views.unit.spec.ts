@@ -309,11 +309,9 @@ describe.each(['gallery', 'list'] as const)('a grouped %s', mode => {
       groupProperties: doneHidden,
     });
     const ui = await mount(context);
-    ui
-      .querySelector<HTMLElement>(
-        '[data-group-key="done"] [data-testid="dv-group-show"]'
-      )
-      ?.click();
+    ui.querySelector<HTMLElement>(
+      '[data-group-key="done"] [data-testid="dv-group-show"]'
+    )?.click();
     await settle(ui);
     expect(context.viewData.value.groupProperties).toEqual([
       { key: 'done', hide: false, manuallyCardSort: [] },

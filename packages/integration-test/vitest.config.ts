@@ -92,6 +92,7 @@ export default defineConfig(_configEnv =>
     test: {
       include: ['src/__tests__/**/*.spec.ts'],
       retry: process.env.CI === 'true' ? 3 : 0,
+      isolate: false,
       browser: {
         enabled: true,
         headless: process.env.CI === 'true',
@@ -105,7 +106,6 @@ export default defineConfig(_configEnv =>
           collectGarbage,
           heapUsage,
         },
-        isolate: false,
         viewport: {
           width: 1024,
           height: 768,
@@ -115,12 +115,6 @@ export default defineConfig(_configEnv =>
         provider: 'istanbul', // or 'c8'
         reporter: ['lcov'],
         reportsDirectory: '../../.coverage/integration-test',
-      },
-      deps: {
-        interopDefault: true,
-      },
-      testTransformMode: {
-        web: ['src/__tests__/**/*.spec.ts'],
       },
     },
   })

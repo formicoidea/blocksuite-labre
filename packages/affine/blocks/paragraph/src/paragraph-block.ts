@@ -370,16 +370,19 @@ export class ParagraphBlockComponent extends CaptionedBlockComponent<ParagraphBl
             [TOGGLE_BUTTON_PARENT_CLASS]: true,
           })}
         >
-          ${this.model.props.type$.value.startsWith('h')
-            ? html`
+          ${
+            this.model.props.type$.value.startsWith('h')
+              ? html`
                 <affine-paragraph-heading-icon
                   .model=${this.model}
                 ></affine-paragraph-heading-icon>
               `
-            : nothing}
-          ${this.model.props.type$.value.startsWith('h') &&
-          collapsedSiblings.length > 0
-            ? html`
+              : nothing
+          }
+          ${
+            this.model.props.type$.value.startsWith('h') &&
+            collapsedSiblings.length > 0
+              ? html`
                 <blocksuite-toggle-button
                   .collapsed=${collapsed}
                   .controls=${childrenId}
@@ -402,7 +405,8 @@ export class ParagraphBlockComponent extends CaptionedBlockComponent<ParagraphBl
                   }}
                 ></blocksuite-toggle-button>
               `
-            : nothing}
+              : nothing
+          }
           <rich-text
             .yText=${this.model.props.text.yText}
             .inlineEventSource=${this.topContenteditableElement ?? nothing}
@@ -418,9 +422,10 @@ export class ParagraphBlockComponent extends CaptionedBlockComponent<ParagraphBl
             .verticalScrollContainerGetter=${() =>
               getViewportElement(this.host)}
           ></rich-text>
-          ${this.inEdgelessText
-            ? nothing
-            : html`
+          ${
+            this.inEdgelessText
+              ? nothing
+              : html`
                 <div
                   contenteditable="false"
                   class=${classMap({
@@ -430,7 +435,8 @@ export class ParagraphBlockComponent extends CaptionedBlockComponent<ParagraphBl
                 >
                   ${this._placeholder}
                 </div>
-              `}
+              `
+          }
         </div>
 
         ${children}

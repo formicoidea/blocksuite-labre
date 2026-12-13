@@ -50,9 +50,11 @@ export class DocTitle extends LitElement {
 
     return html`
       <editor-icon-button
-        aria-label="${this.std
-          ? translateKey(this.std, ...DOC_TITLE_ARIA)
-          : DOC_TITLE_ARIA[1]}"
+        aria-label="${
+          this.std
+            ? translateKey(this.std, ...DOC_TITLE_ARIA)
+            : DOC_TITLE_ARIA[1]
+        }"
         .hover=${false}
         .labelHeight="${'20px'}"
         .tooltip=${title}

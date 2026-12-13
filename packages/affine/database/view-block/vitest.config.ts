@@ -12,7 +12,7 @@ export default defineConfig({
   },
   plugins: [decorators, vanillaExtractPlugin(vanillaExtractOptions)],
   test: {
-    root: './packages/affine/database/view-block',
+    root: import.meta.dirname,
     include: ['src/__tests__/**/*.unit.spec.ts'],
     // The data source pulls the database block and the data-view views: on a
     // cold transform cache the first import costs seconds, not milliseconds.

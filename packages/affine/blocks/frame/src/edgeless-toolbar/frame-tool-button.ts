@@ -27,12 +27,14 @@ export class EdgelessFrameToolButton extends QuickToolMixin(LitElement) {
       <edgeless-tool-icon-button
         class="edgeless-frame-button"
         .label=${translateKey(this.edgeless.std, ...TOOLBAR_FRAME)}
-        .tooltip=${this.popper
-          ? ''
-          : html`<affine-tooltip-content-with-shortcut
+        .tooltip=${
+          this.popper
+            ? ''
+            : html`<affine-tooltip-content-with-shortcut
               data-tip="${translateKey(this.edgeless.std, ...TOOLBAR_FRAME)}"
               data-shortcut="${'F'}"
-            ></affine-tooltip-content-with-shortcut>`}
+            ></affine-tooltip-content-with-shortcut>`
+        }
         .tooltipOffset=${17}
         .iconSize=${'24px'}
         .active=${type === 'frame'}

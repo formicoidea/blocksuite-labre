@@ -536,15 +536,15 @@ export class EdgelessShapeTextEditor extends WithDisposable(ShadowlessElement) {
 
     return html` <style>
         edgeless-shape-text-editor v-text [data-v-text] {
-          overflow-wrap: ${autoWidth && !constrainedAutoWidth
-            ? 'normal'
-            : 'anywhere'};
-          word-break: ${autoWidth && !constrainedAutoWidth
-            ? 'normal'
-            : 'break-word'} !important;
-          white-space: ${autoWidth && !constrainedAutoWidth
-            ? 'pre'
-            : 'pre-wrap'} !important;
+          overflow-wrap: ${
+            autoWidth && !constrainedAutoWidth ? 'normal' : 'anywhere'
+          };
+          word-break: ${
+            autoWidth && !constrainedAutoWidth ? 'normal' : 'break-word'
+          } !important;
+          white-space: ${
+            autoWidth && !constrainedAutoWidth ? 'pre' : 'pre-wrap'
+          } !important;
         }
 
         edgeless-shape-text-editor .inline-editor {

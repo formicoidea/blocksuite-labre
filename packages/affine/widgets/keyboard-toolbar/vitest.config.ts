@@ -15,7 +15,7 @@ export default defineConfig({
   // config.ts reaches the note block, whose styles are vanilla-extract `.css.ts`.
   plugins: [decorators, vanillaExtractPlugin(vanillaExtractOptions)],
   test: {
-    root: './packages/affine/widgets/keyboard-toolbar',
+    root: import.meta.dirname,
     include: ['src/__tests__/**/*.unit.spec.ts'],
     testTimeout: TEST_TIMEOUT_MS,
     environment: 'happy-dom',

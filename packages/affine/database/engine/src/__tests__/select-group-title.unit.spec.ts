@@ -55,9 +55,9 @@ describe('a tag group title', () => {
     );
     expect(el.textContent?.trim()).toBe('Beta');
     // A computed tag has nothing to rename: no menu, no write.
-    el
-      .querySelector<HTMLElement>('.data-view-group-title-select-view')
-      ?.click();
+    el.querySelector<HTMLElement>(
+      '.data-view-group-title-select-view'
+    )?.click();
     expect(updateData).not.toHaveBeenCalled();
   });
 
