@@ -15,6 +15,7 @@ export default defineConfig({
       '**/dist/**',
       '**/.next/**',
       'yarn.lock',
+      '.yarn/**',
       '**/CHANGELOG.md',
       // Preserve the decisions recorded before the switch to Oxfmt (ADR 0063).
       'docs/adr/00[0-5][0-9]-*.md',

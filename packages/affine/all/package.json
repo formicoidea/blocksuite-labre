@@ -334,12 +334,13 @@
   "version": "5.2.0",
   "devDependencies": {
     "@preact/signals-core": "^1.8.0",
+    "@typescript/native": "catalog:",
     "@vanilla-extract/vite-plugin": "5.2.6",
     "esbuild": "^0.28.2",
     "happy-dom": "^21.0.4",
     "lit": "^3.2.0",
     "msw": "^2.8.4",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
-    "vitest": "5.1.2"
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

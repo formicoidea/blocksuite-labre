@@ -32,7 +32,8 @@
     "lit": "^3.2.0"
   },
   "devDependencies": {
-    "@labre/affine-gfx-text": "workspace:*"
+    "@labre/affine-gfx-text": "workspace:*",
+    "@typescript/native": "catalog:"
   },
   "exports": {
     ".": "./src/index.ts",

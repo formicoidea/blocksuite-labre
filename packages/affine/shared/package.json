@@ -77,8 +77,9 @@
     "!dist/__tests__"
   ],
   "devDependencies": {
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
-    "vitest": "5.1.2"
+    "@typescript/native": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "version": "5.2.0"
 }

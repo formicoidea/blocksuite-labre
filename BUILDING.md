@@ -53,7 +53,8 @@ yarn format           # yarn vp fmt --write
 
 Oxfmt formats staged files on commit. Run `yarn lint` for advisory Oxlint warnings.
 The local Vite+ CLI needs no global install. `yarn build` uses native TypeScript 7
-for the workspace. Publication keeps its existing compiler (ADR 0063).
+for the workspace and bundles. Only compiler API consumers use the JavaScript
+compatibility package (ADR 0063).
 
 ## Commit and release
 

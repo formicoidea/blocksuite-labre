@@ -2,7 +2,7 @@
 # Manual changes might be lost - proceed with caution!
 
 __metadata:
-  version: 8
+  version: 10
   cacheKey: 10
 
 "@atlaskit/pragmatic-drag-and-drop-auto-scroll@npm:^3.0.0":
@@ -1581,6 +1581,7 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     file-type: "npm:^21.0.0"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
@@ -1608,10 +1609,11 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     yjs: "npm:^13.6.23"
     zod: "npm:^4.6.6"
   languageName: unknown
@@ -1637,6 +1639,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
     zod: "npm:^4.6.6"
@@ -1667,6 +1670,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
     shiki: "npm:^3.0.0"
@@ -1691,6 +1695,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
     zod: "npm:^4.6.6"
@@ -1718,10 +1723,11 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     zod: "npm:^4.6.6"
   languageName: unknown
   linkType: soft
@@ -1748,11 +1754,12 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
   languageName: unknown
@@ -1778,11 +1785,12 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
   languageName: unknown
@@ -1809,6 +1817,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
     yjs: "npm:^13.6.21"
@@ -1836,6 +1845,7 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     file-type: "npm:^21.0.0"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
@@ -1864,6 +1874,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     katex: "npm:^0.18.10"
     lit: "npm:^3.2.0"
     remark-math: "npm:^6.0.0"
@@ -1893,10 +1904,11 @@ __metadata:
     "@toeverything/theme": "npm:^1.1.15"
     "@types/hast": "npm:^3.0.4"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     zod: "npm:^4.6.6"
   languageName: unknown
   linkType: soft
@@ -1925,12 +1937,13 @@ __metadata:
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     "@vanilla-extract/css": "npm:^1.17.0"
     "@vanilla-extract/vite-plugin": "npm:5.2.6"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
+    vite: "catalog:"
     zod: "npm:^4.6.6"
   languageName: unknown
   linkType: soft
@@ -1954,6 +1967,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
     zod: "npm:^4.6.6"
@@ -2001,6 +2015,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     dompurify: "npm:^3.5.1"
     html2canvas: "npm:^1.4.1"
     lit: "npm:^3.2.0"
@@ -2032,6 +2047,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     fractional-indexing: "npm:^3.2.0"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
@@ -2057,6 +2073,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     fractional-indexing: "npm:^3.2.0"
     html2canvas: "npm:^1.4.1"
     lit: "npm:^3.2.0"
@@ -2065,8 +2082,8 @@ __metadata:
     pdf-lib: "npm:^1.17.1"
     rxjs: "npm:^7.8.1"
     svgcanvas: "npm:2.6.0"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
   languageName: unknown
@@ -2091,6 +2108,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@types/hast": "npm:^3.0.4"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
     yjs: "npm:^13.6.21"
@@ -2118,6 +2136,7 @@ __metadata:
     "@types/hast": "npm:^3.0.4"
     "@types/lodash-es": "npm:^4.17.12"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     date-fns: "npm:^4.0.0"
     emoji-mart: "npm:^5.6.0"
     lit: "npm:^3.2.0"
@@ -2154,6 +2173,7 @@ __metadata:
     "@toeverything/theme": "npm:^1.1.15"
     "@types/hast": "npm:^3.0.4"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     date-fns: "npm:^4.0.0"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
@@ -2178,11 +2198,12 @@ __metadata:
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
     "@preact/signals-core": "npm:^1.8.0"
+    "@typescript/native": "catalog:"
     "@vanilla-extract/vite-plugin": "npm:5.2.6"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
   languageName: unknown
   linkType: soft
 
@@ -2203,13 +2224,14 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     clsx: "npm:^2.1.1"
     date-fns: "npm:^4.0.0"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
   languageName: unknown
@@ -2235,10 +2257,11 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     "@vanilla-extract/vite-plugin": "npm:5.2.6"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
+    vite: "catalog:"
     zod: "npm:^4.6.6"
   languageName: unknown
   linkType: soft
@@ -2249,8 +2272,9 @@ __metadata:
   dependencies:
     "@labre/global": "workspace:*"
     "@labre/store": "workspace:*"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    "@typescript/native": "catalog:"
+    vite: "catalog:"
+    vitest: "catalog:"
     zod: "npm:^4.6.6"
   languageName: unknown
   linkType: soft
@@ -2273,6 +2297,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2297,6 +2322,7 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
   languageName: unknown
@@ -2322,10 +2348,11 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     "@vanilla-extract/vite-plugin": "npm:5.2.6"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
+    vite: "catalog:"
     zod: "npm:^4.6.6"
   languageName: unknown
   linkType: soft
@@ -2350,6 +2377,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2377,6 +2405,7 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     "@vanilla-extract/css": "npm:^1.17.0"
     katex: "npm:^0.18.10"
     lit: "npm:^3.2.0"
@@ -2405,6 +2434,7 @@ __metadata:
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
     "@preact/signals-core": "npm:^1.8.0"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
   languageName: unknown
   linkType: soft
@@ -2427,6 +2457,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2453,6 +2484,7 @@ __metadata:
     "@labre/affine-widget-edgeless-toolbar": "workspace:*"
     "@labre/global": "workspace:*"
     "@labre/std": "workspace:*"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
   languageName: unknown
   linkType: soft
@@ -2477,6 +2509,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     happy-dom: "npm:^21.0.4"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
@@ -2503,6 +2536,7 @@ __metadata:
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
     "@preact/signals-core": "npm:^1.8.0"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
   languageName: unknown
   linkType: soft
@@ -2520,6 +2554,7 @@ __metadata:
     "@labre/global": "workspace:*"
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
   languageName: unknown
   linkType: soft
@@ -2543,6 +2578,7 @@ __metadata:
     "@labre/global": "workspace:*"
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
   languageName: unknown
   linkType: soft
@@ -2566,6 +2602,7 @@ __metadata:
     "@labre/global": "workspace:*"
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     yjs: "npm:^13.6.21"
   languageName: unknown
@@ -2590,6 +2627,7 @@ __metadata:
     "@labre/global": "workspace:*"
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
   languageName: unknown
   linkType: soft
@@ -2608,6 +2646,7 @@ __metadata:
     "@labre/global": "workspace:*"
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     yjs: "npm:^13.6.21"
   languageName: unknown
@@ -2632,6 +2671,7 @@ __metadata:
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
     "@preact/signals-core": "npm:^1.8.0"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     yjs: "npm:^13.6.21"
   languageName: unknown
@@ -2657,6 +2697,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2685,6 +2726,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2719,6 +2761,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2750,6 +2793,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2776,6 +2820,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2805,6 +2850,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2833,6 +2879,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2860,6 +2907,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -2875,6 +2923,7 @@ __metadata:
     "@labre/global": "workspace:*"
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
+    "@typescript/native": "catalog:"
     rxjs: "npm:^7.8.1"
   languageName: unknown
   linkType: soft
@@ -2896,6 +2945,7 @@ __metadata:
     "@labre/affine-widget-edgeless-toolbar": "workspace:*"
     "@labre/global": "workspace:*"
     "@labre/std": "workspace:*"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
   languageName: unknown
   linkType: soft
@@ -2918,6 +2968,7 @@ __metadata:
     "@labre/global": "workspace:*"
     "@labre/std": "workspace:*"
     "@labre/store": "workspace:*"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     yjs: "npm:^13.6.21"
   languageName: unknown
@@ -2938,12 +2989,13 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lit-html: "npm:^3.2.1"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
   languageName: unknown
@@ -2967,13 +3019,14 @@ __metadata:
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     date-fns: "npm:^4.0.0"
     lit: "npm:^3.2.0"
     lit-html: "npm:^3.2.1"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
   languageName: unknown
@@ -2999,6 +3052,7 @@ __metadata:
     "@types/hast": "npm:^3.0.4"
     "@types/lodash-es": "npm:^4.17.12"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     date-fns: "npm:^4.0.0"
     katex: "npm:^0.18.10"
     lit: "npm:^3.2.0"
@@ -3032,6 +3086,7 @@ __metadata:
     "@types/hast": "npm:^3.0.4"
     "@types/lodash-es": "npm:^4.17.12"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     date-fns: "npm:^4.0.0"
     lit: "npm:^3.2.0"
     lit-html: "npm:^3.2.1"
@@ -3059,6 +3114,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     date-fns: "npm:^4.0.0"
     lit: "npm:^3.2.0"
     lit-html: "npm:^3.2.1"
@@ -3095,6 +3151,7 @@ __metadata:
     "@types/hast": "npm:^3.0.4"
     "@types/lodash-es": "npm:^4.17.12"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     collapse-white-space: "npm:^2.1.0"
     date-fns: "npm:^4.0.0"
     lit: "npm:^3.2.0"
@@ -3126,6 +3183,7 @@ __metadata:
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     date-fns: "npm:^4.0.0"
     lit: "npm:^3.2.0"
     lit-html: "npm:^3.2.1"
@@ -3145,6 +3203,7 @@ __metadata:
     "@labre/store": "workspace:*"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     fractional-indexing: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -3169,6 +3228,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     date-fns: "npm:^4.0.0"
     lit: "npm:^3.2.0"
     lit-html: "npm:^3.2.1"
@@ -3197,6 +3257,7 @@ __metadata:
     "@types/hast": "npm:^3.0.4"
     "@types/lodash-es": "npm:^4.17.12"
     "@types/mdast": "npm:^4.0.4"
+    "@typescript/native": "catalog:"
     bytes: "npm:^3.1.2"
     dompurify: "npm:^3.5.1"
     fractional-indexing: "npm:^3.2.0"
@@ -3223,8 +3284,8 @@ __metadata:
     ts-pattern: "npm:^5.1.0"
     unified: "npm:^11.0.5"
     unist-util-visit: "npm:^5.0.0"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
   languageName: unknown
@@ -3253,6 +3314,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -3274,6 +3336,7 @@ __metadata:
     "@labre/std": "workspace:*"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
   languageName: unknown
@@ -3294,6 +3357,7 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
     yjs: "npm:^13.6.21"
@@ -3321,6 +3385,7 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
     yjs: "npm:^13.6.21"
@@ -3345,6 +3410,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -3367,6 +3433,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -3388,6 +3455,7 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
   languageName: unknown
@@ -3427,6 +3495,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -3451,6 +3520,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     fflate: "npm:^0.8.3"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
@@ -3476,6 +3546,7 @@ __metadata:
     "@lit/context": "npm:^1.1.2"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
     yjs: "npm:^13.6.21"
@@ -3497,6 +3568,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -3519,6 +3591,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -3536,6 +3609,7 @@ __metadata:
     "@labre/std": "workspace:*"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
   languageName: unknown
@@ -3558,6 +3632,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -3578,6 +3653,7 @@ __metadata:
     "@labre/store": "workspace:*"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     yjs: "npm:^13.6.21"
   languageName: unknown
@@ -3601,6 +3677,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -3621,6 +3698,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     lit: "npm:^3.2.0"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
@@ -3715,14 +3793,15 @@ __metadata:
     "@labre/sync": "workspace:*"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     "@vanilla-extract/vite-plugin": "npm:5.2.6"
     esbuild: "npm:^0.28.2"
     happy-dom: "npm:^21.0.4"
     lit: "npm:^3.2.0"
     msw: "npm:^2.8.4"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
   languageName: unknown
@@ -3733,11 +3812,12 @@ __metadata:
   resolution: "@labre/global@workspace:packages/framework/global"
   dependencies:
     "@preact/signals-core": "npm:^1.8.0"
+    "@typescript/native": "catalog:"
     lib0: "npm:^0.2.97"
     lit: "npm:^3.2.0"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
   languageName: unknown
   linkType: soft
 
@@ -3773,17 +3853,18 @@ __metadata:
     "@lottiefiles/dotlottie-wc": "npm:^0.5.0"
     "@preact/signals-core": "npm:^1.8.0"
     "@toeverything/theme": "npm:^1.1.15"
+    "@typescript/native": "catalog:"
     "@vanilla-extract/css": "npm:^1.17.0"
     "@vanilla-extract/vite-plugin": "npm:5.2.6"
-    "@vitest/browser-playwright": "npm:5.1.2"
+    "@vitest/browser-playwright": "catalog:"
     lit: "npm:^3.2.0"
-    playwright: "npm:1.64.0"
+    playwright: "catalog:"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
+    vite: "catalog:"
     vite-plugin-istanbul: "npm:^9.0.1"
     vite-plugin-wasm: "npm:^3.5.0"
-    vite-plus: "npm:1.10.0"
-    vitest: "npm:5.1.2"
+    vite-plus: "catalog:"
+    vitest: "catalog:"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
   languageName: unknown
@@ -3816,11 +3897,11 @@ __metadata:
     micromatch: "npm:^4.0.7"
     rxjs: "npm:^7.8.1"
     tweakpane: "npm:^4.0.4"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
+    vite: "catalog:"
     vite-plugin-istanbul: "npm:^9.0.1"
     vite-plugin-wasm: "npm:^3.5.0"
     vite-plugin-web-components-hmr: "npm:^0.1.3"
-    vite-plus: "npm:1.10.0"
+    vite-plus: "catalog:"
     y-protocols: "npm:^1.0.6"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
@@ -3840,6 +3921,7 @@ __metadata:
     "@preact/signals-core": "npm:^1.8.0"
     "@types/hast": "npm:^3.0.4"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     dompurify: "npm:^3.5.1"
     fractional-indexing: "npm:^3.2.0"
     lib0: "npm:^0.2.97"
@@ -3849,8 +3931,8 @@ __metadata:
     rehype-parse: "npm:^9.0.0"
     rxjs: "npm:^7.8.1"
     unified: "npm:^11.0.5"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     w3c-keyname: "npm:^2.2.8"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
@@ -3867,6 +3949,7 @@ __metadata:
     "@types/lodash.clonedeep": "npm:^4.5.9"
     "@types/lodash.ismatch": "npm:^4.4.9"
     "@types/lodash.merge": "npm:^4.6.9"
+    "@typescript/native": "catalog:"
     file-type: "npm:^21.0.0"
     lib0: "npm:^0.2.97"
     lodash.clonedeep: "npm:^4.5.0"
@@ -3874,8 +3957,8 @@ __metadata:
     lodash.merge: "npm:^4.6.2"
     nanoid: "npm:^5.1.16"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     y-protocols: "npm:^1.0.6"
     yjs: "npm:^13.6.21"
     zod: "npm:^4.6.6"
@@ -3888,12 +3971,13 @@ __metadata:
   dependencies:
     "@labre/global": "workspace:*"
     "@types/lodash-es": "npm:^4.17.12"
+    "@typescript/native": "catalog:"
     idb: "npm:^8.0.0"
     idb-keyval: "npm:^6.2.1"
     lodash-es: "npm:^4.17.21"
     rxjs: "npm:^7.8.1"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
-    vitest: "npm:5.1.2"
+    vite: "catalog:"
+    vitest: "catalog:"
     y-protocols: "npm:^1.0.6"
   peerDependencies:
     yjs: "*"
@@ -5011,6 +5095,16 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@typescript/old@npm:typescript@^6":
+  version: 6.0.3
+  resolution: "typescript@npm:6.0.3"
+  bin:
+    tsc: bin/tsc
+    tsserver: bin/tsserver
+  checksum: 10/0ef2357a4cffd916b52b683a021cdab0f81eea4e9aa35f2d254581c9a5106da02224e3392e1b0ed42b7a48f80c966e5f52b8e1a27941fa0523c1705a9c2e0330
+  languageName: node
+  linkType: hard
+
 "@typescript/typescript-aix-ppc64@npm:7.0.2":
   version: 7.0.2
   resolution: "@typescript/typescript-aix-ppc64@npm:7.0.2"
@@ -5742,12 +5836,12 @@ __metadata:
     "@changesets/cli": "npm:^2.31.1"
     "@commitlint/cli": "npm:^19.4.0"
     "@commitlint/config-conventional": "npm:^19.2.2"
-    "@playwright/test": "npm:1.64.0"
+    "@playwright/test": "catalog:"
     "@size-limit/esbuild-why": "npm:^11.1.5"
     "@size-limit/preset-small-lib": "npm:^11.1.4"
     "@types/node": "npm:^22.13.10"
-    "@typescript/native": "npm:typescript@7.0.2"
-    "@vitest/browser-playwright": "npm:5.1.2"
+    "@typescript/native": "catalog:"
+    "@vitest/browser-playwright": "catalog:"
     dependency-cruiser: "npm:18.5.0"
     es-module-lexer: "npm:^1.5.4"
     esbuild: "npm:^0.28.2"
@@ -5755,14 +5849,14 @@ __metadata:
     likec4: "npm:1.60.0"
     lint-staged: "npm:^15.2.9"
     micromatch: "npm:^4.0.7"
-    playwright: "npm:1.64.0"
+    playwright: "catalog:"
     size-limit: "npm:^11.1.4"
     tsx: "npm:^4.19.0"
-    typescript: "npm:5.8.2"
-    vite: "npm:@voidzero-dev/vite-plus-core@8.4.2000"
+    typescript: "npm:@typescript/typescript6@6.0.2"
+    vite: "catalog:"
     vite-plugin-web-components-hmr: "npm:^0.1.3"
-    vite-plus: "npm:1.10.0"
-    vitest: "npm:5.1.2"
+    vite-plus: "catalog:"
+    vitest: "catalog:"
   languageName: unknown
   linkType: soft
 
@@ -9913,20 +10007,20 @@ __metadata:
 
 "resolve@patch:resolve@npm%3A^1.19.0#optional!builtin<compat/resolve>":
   version: 1.22.10
-  resolution: "resolve@patch:resolve@npm%3A1.22.10#optional!builtin<compat/resolve>::version=1.22.10&hash=c3c19d"
+  resolution: "resolve@patch:resolve@npm%3A1.22.10#optional!builtin<compat/resolve>::version=1.22.10&hash=9bd1a5"
   dependencies:
     is-core-module: "npm:^2.16.0"
     path-parse: "npm:^1.0.7"
     supports-preserve-symlinks-flag: "npm:^1.0.0"
   bin:
     resolve: bin/resolve
-  checksum: 10/d4d878bfe3702d215ea23e75e0e9caf99468e3db76f5ca100d27ebdc527366fee3877e54bce7d47cc72ca8952fc2782a070d238bfa79a550eeb0082384c3b81a
+  checksum: 10/c202d86f0b7090886c41427c7161c781169fafe20c9389c5feb0bc021a83e29db8f691c02fcd7d9730db2e7de6ef608a45d0e509733e7e54060d64f0e38521a5
   languageName: node
   linkType: hard
 
 "resolve@patch:resolve@npm%3A^1.20.0#optional!builtin<compat/resolve>":
   version: 1.22.13
-  resolution: "resolve@patch:resolve@npm%3A1.22.13#optional!builtin<compat/resolve>::version=1.22.13&hash=c3c19d"
+  resolution: "resolve@patch:resolve@npm%3A1.22.13#optional!builtin<compat/resolve>::version=1.22.13&hash=9bd1a5"
   dependencies:
     es-errors: "npm:^1.3.0"
     is-core-module: "npm:^2.17.0"
@@ -9934,7 +10028,7 @@ __metadata:
     supports-preserve-symlinks-flag: "npm:^1.0.0"
   bin:
     resolve: bin/resolve
-  checksum: 10/f0b8e2c897327b5edc4b277c90d19c7bd06975817183ef51f5c79367b8b8e6d637f6ca20ba6eb3ef964944157cc2eb6970fef1c2202edbe65e6e7be4f268fc7f
+  checksum: 10/2f7ba1265e797061c7db7f93fa4bebb6ec8e83d5ef0e3b16554b6fc0723c96b9c467d664ec8b1e3c523d6241448bdb8379bfe9076525aa2fdcd7182e1496e4c4
   languageName: node
   linkType: hard
 
@@ -10635,23 +10729,25 @@ __metadata:
   languageName: node
   linkType: hard
 
-"typescript@npm:5.8.2":
-  version: 5.8.2
-  resolution: "typescript@npm:5.8.2"
+"typescript@npm:@typescript/typescript6@6.0.2":
+  version: 6.0.2
+  resolution: "@typescript/typescript6@npm:6.0.2"
+  dependencies:
+    "@typescript/old": "npm:typescript@^6"
   bin:
-    tsc: bin/tsc
-    tsserver: bin/tsserver
-  checksum: 10/dbc2168a55d56771f4d581997be52bab5cbc09734fec976cfbaabd787e61fb4c6cf9125fd48c6f98054ce549c77ecedefc7f64252a830dd8e9c3381f61fbeb78
+    tsc6: bin/tsc6
+  checksum: 10/e214aa9b2783ac924498ebbb42a4419e1d8681acc10d26daa145e938d6da0ecde46ad36690fc4e9083a4b47cf73cdc83f2c2054f32e07f10920768956c2b00a1
   languageName: node
   linkType: hard
 
-"typescript@patch:typescript@npm%3A5.8.2#optional!builtin<compat/typescript>":
-  version: 5.8.2
-  resolution: "typescript@patch:typescript@npm%3A5.8.2#optional!builtin<compat/typescript>::version=5.8.2&hash=5786d5"
+"typescript@patch:typescript@npm%3A@typescript/typescript6@6.0.2#optional!builtin<compat/typescript>":
+  version: 6.0.2
+  resolution: "typescript@patch:@typescript/typescript6@npm%3A6.0.2#optional!builtin<compat/typescript>::version=6.0.2&hash=5786d5"
+  dependencies:
+    "@typescript/old": "npm:typescript@^6"
   bin:
-    tsc: bin/tsc
-    tsserver: bin/tsserver
-  checksum: 10/97920a082ffc57583b1cb6bc4faa502acc156358e03f54c7fc7fdf0b61c439a717f4c9070c449ee9ee683d4cfc3bb203127c2b9794b2950f66d9d307a4ff262c
+    tsc6: bin/tsc6
+  checksum: 10/b190ec6b713b0fa95c059ff8019b740c17591ea83a3b60e6fe592d51d56d73c360b86abce48f616d25c39697cc5f4bb9efe8e2a231096f493758457cb175e11c
   languageName: node
   linkType: hard
 

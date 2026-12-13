@@ -24,7 +24,14 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const OUT_DIR = path.join(ROOT, 'dist-bundles');
-const TSC = path.join(ROOT, 'node_modules', 'typescript', 'bin', 'tsc');
+const TSC = path.join(
+  ROOT,
+  'node_modules',
+  '@typescript',
+  'native',
+  'bin',
+  'tsc'
+);
 
 if (!fs.existsSync(OUT_DIR)) {
   throw new Error('dist-bundles/ not found — run build-bundles.mjs first');
@@ -261,7 +268,7 @@ function compile({ dir, pkg }, paths) {
       rootDir: './src',
       noUnusedLocals: false,
       noUnusedParameters: false,
-      ...(paths ? { baseUrl: '.', paths } : {}),
+      ...(paths ? { paths } : {}),
     },
     include: ['src/**/*.ts'],
     exclude: ['node_modules', 'dist'],

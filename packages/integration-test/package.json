@@ -65,14 +65,15 @@
     "!dist/__tests__"
   ],
   "devDependencies": {
+    "@typescript/native": "catalog:",
     "@vanilla-extract/vite-plugin": "5.2.6",
-    "@vitest/browser-playwright": "5.1.2",
-    "playwright": "1.64.0",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "catalog:",
+    "vite": "catalog:",
     "vite-plugin-istanbul": "^9.0.1",
     "vite-plugin-wasm": "^3.5.0",
-    "vite-plus": "1.10.0",
-    "vitest": "5.1.2"
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
   },
   "version": "0.22.4"
 }

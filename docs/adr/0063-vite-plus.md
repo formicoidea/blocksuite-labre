@@ -21,11 +21,13 @@ and generated changelog files out of the formatter. Run Oxlint on demand
 with `yarn lint`. Start with unassigned variables, unsafe optional chaining and
 constant binary expressions. Review warnings before promoting rules to errors.
 
-Use the native TypeScript 7 compiler for `yarn build`. Install it under
-`@typescript/native` and invoke its entry point explicitly. Keep TypeScript
-5.8 for the compiler API used by architecture and shortcut checks, and for
-the existing bundle compiler. Revisit this split once the API and bundle
-emit have been validated independently.
+Use native TypeScript 7 for project references, individual packages and
+release bundles. Yarn 4.19 resolves the shared versions in `.yarnrc.yml`.
+The Microsoft compatibility package provides the TypeScript 6 JavaScript API
+under `typescript` for dependency-cruiser, architecture and shortcut tests.
+The `@typescript/native` alias supplies the only `tsc` executable. Check its
+version with `yarn tsc --version`. Remove the API shim once those consumers
+support the native compiler API.
 
 ## Consequences
 

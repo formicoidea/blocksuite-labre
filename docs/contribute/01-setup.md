@@ -67,8 +67,9 @@ yarn format         # yarn vp fmt --write
 
 Oxfmt formats staged files on commit. Run `yarn lint` for advisory Oxlint diagnostics.
 Both tools use the root `vite.config.mts` through the local Vite+ CLI.
-Run `yarn build` for the native TypeScript 7 workspace build. The compiler API
-and bundle publication still use TypeScript 5.8 (ADR 0063).
+Run `yarn build` for the native TypeScript 7 workspace build. The same compiler
+builds individual packages and release bundles. The architecture and shortcut
+checks use the JavaScript API from TypeScript 6 (ADR 0063).
 
 ## Things that bite on a fresh checkout
 

@@ -12,7 +12,7 @@ Editor library for **Labre**, a markdown + whiteboard editor for enterprise tran
 One line per concern: `concern — the product or service chosen (+ the ADR, if there is one)`. One choice per concern, no alternative kept in reserve.
 
 - Rendering + state — Lit web components in light DOM for blocks, `@preact/signals-core`, Yjs as the only model (docs/principles.md, part 1)
-- Build — native TypeScript 7 via `yarn build` for project references, Vite+ with Vite 8.4 and Rolldown for the playground (ADR 0063)
+- Build — native TypeScript 7 via `yarn build` for project references and bundles, Vite+ with Vite 8.4 and Rolldown for the playground (ADR 0063)
 - Tests — Vitest 5 (happy-dom, browser mode with Playwright chromium through `@vitest/browser-playwright` where the canvas is needed); no Playwright e2e project of its own
 - Formatting — Oxfmt through Vite+. Oxlint reports correctness warnings. No ESLint or stylelint.
 - Versioning + publication — changesets (`@labre/*` as one fixed group), manual `ci:version` / `ci:publish` by a maintainer with npm rights on `@formicoidea`; no release workflow in CI (docs/contribute/05-release.md)
@@ -298,7 +298,7 @@ We do not track upstream, but `../AFFiNE-upstream` (shallow clone of toeverythin
 ## Commands and local setup
 
 - The commands are the root `package.json` scripts; this file does not copy them. The ones you will run: `yarn dev`, `yarn build`, `yarn test:unit`, `yarn test:integration`, `yarn lint:format`, `yarn lint`, `yarn format`, `yarn changeset`, `yarn build:bundles`, `yarn architecture`.
-- Node `^22.18.0 || ^24.11.0 || ^26.0.0` (`.nvmrc` says 22; Corepack is no longer bundled from Node 25, install it with `npm i -g corepack` there), Yarn 4.7.0 pinned by `packageManager` (Corepack). `yarn install --immutable`; `postinstall` installs the git hooks.
+- Node `^22.18.0 || ^24.11.0 || ^26.0.0` (`.nvmrc` says 22; Corepack is no longer bundled from Node 25, install it with `npm i -g corepack` there), Yarn 4.19.0 pinned by `packageManager` (Corepack). `yarn install --immutable`; `postinstall` installs the git hooks.
 - Playground: `yarn dev` opens Vite on `http://localhost:5173`. Entries: `/starter/?init` (page), `/starter/?init&mode=edgeless` (whiteboard), `/starter/?init&room=x` plus a second tab on `/starter/?room=x` for collaboration through a broadcast channel. Packages are imported from source, edits reload live. `applyFlags` in the playground console exercises the flag contract.
 - Run a package’s tests with `npx vitest run [filter]` in its directory or `yarn test:unit [filter]` at the repository root. Run `yarn test:unit` alone: a concurrent `tsc -b` starves the browser-mode projects. First integration run: `npx playwright install`.
 - Known gotchas: worktrees check out with CRLF (use `core.autocrlf=false` to keep Oxfmt checks consistent) and have no `node_modules`; a CRLF checkout can also break the declaration emit — a burst of TS1005 in a `dist/*.d.ts` is a `/** */` on a property inside a `z.object({...})` literal re-emitted elsewhere, not a transient state: use `//` there (docs/lessons.md 32, guard `zod-schema-jsdoc.unit.spec.ts`); the git stash is shared between worktrees, so never a bare `git stash` (use `git stash push -u -m <tag>` and `apply`, or a WIP commit); `npm publish` masks an expired token as a 404 (`npm whoami` first); no `python` on some machines, script edits with Node.

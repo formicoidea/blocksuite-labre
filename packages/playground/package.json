@@ -38,11 +38,11 @@
     "es-module-lexer": "^1.5.4",
     "magic-string": "^0.30.11",
     "micromatch": "^4.0.7",
-    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vite": "catalog:",
     "vite-plugin-istanbul": "^9.0.1",
     "vite-plugin-wasm": "^3.5.0",
     "vite-plugin-web-components-hmr": "^0.1.3",
-    "vite-plus": "1.10.0"
+    "vite-plus": "catalog:"
   },
   "version": "0.22.4"
 }

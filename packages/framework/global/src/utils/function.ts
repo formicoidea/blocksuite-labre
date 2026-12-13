@@ -23,12 +23,10 @@ export function noop(_?: unknown) {
   return;
 }
 
-export async function nextTick() {
-  const { scheduler } = window as Window & {
-    scheduler?: { yield?(): Promise<void> };
-  };
-  if (scheduler?.yield) {
-    return scheduler.yield();
+// Keep the historical public return type across DOM library versions.
+export async function nextTick(): Promise<any> {
+  if ('scheduler' in window && 'yield' in window.scheduler) {
+    return window.scheduler.yield();
   } else if (typeof requestIdleCallback !== 'undefined') {
     return new Promise(resolve => requestIdleCallback(resolve));
   } else {
