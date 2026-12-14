@@ -1,5 +1,14 @@
 # @labre/affine-shared
 
+## 5.3.1
+
+### Patch Changes
+
+- @labre/affine-model@5.3.1
+- @labre/global@5.3.1
+- @labre/std@5.3.1
+- @labre/store@5.3.1
+
 ## 5.3.0
 
 ### Patch Changes
