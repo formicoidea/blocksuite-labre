@@ -1,5 +1,25 @@
 # @labre/affine-gfx-bpmn
 
+## 5.3.0
+
+### Patch Changes
+
+- Updated dependencies [dcde63d]
+  - @labre/affine-components@5.3.0
+  - @labre/affine-block-surface@5.3.0
+  - @labre/affine-gfx-connector@5.3.0
+  - @labre/affine-gfx-group@5.3.0
+  - @labre/affine-gfx-pointer@5.3.0
+  - @labre/affine-gfx-shape@5.3.0
+  - @labre/affine-gfx-template@5.3.0
+  - @labre/affine-widget-edgeless-toolbar@5.3.0
+  - @labre/affine-ext-loader@5.3.0
+  - @labre/affine-model@5.3.0
+  - @labre/affine-shared@5.3.0
+  - @labre/global@5.3.0
+  - @labre/std@5.3.0
+  - @labre/store@5.3.0
+
 ## 5.2.0
 
 ### Patch Changes
@@ -3345,8 +3365,8 @@
 
   ```ts
   const exts = wardleyFramework.extensions
-    .filter(e => !e.flag || flags[e.flag] !== false)
-    .map(e => e.viewExtension);
+    .filter((e) => !e.flag || flags[e.flag] !== false)
+    .map((e) => e.viewExtension);
   ```
 
   `@formicoidea/labre-framework-ddd-core-domain` already shipped this list shape;

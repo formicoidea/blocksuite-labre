@@ -1,5 +1,17 @@
 # @labre/affine-widget-thread-marks
 
+## 5.3.0
+
+### Patch Changes
+
+- @labre/affine-block-surface@5.3.0
+- @labre/affine-widget-edgeless-toolbar@5.3.0
+- @labre/affine-ext-loader@5.3.0
+- @labre/affine-shared@5.3.0
+- @labre/global@5.3.0
+- @labre/std@5.3.0
+- @labre/store@5.3.0
+
 ## 5.2.0
 
 ### Patch Changes

@@ -1,5 +1,18 @@
 # @labre/affine-inline-mention
 
+## 5.3.0
+
+### Patch Changes
+
+- Updated dependencies [dcde63d]
+  - @labre/affine-components@5.3.0
+  - @labre/affine-ext-loader@5.3.0
+  - @labre/affine-model@5.3.0
+  - @labre/affine-shared@5.3.0
+  - @labre/global@5.3.0
+  - @labre/std@5.3.0
+  - @labre/store@5.3.0
+
 ## 5.2.0
 
 ### Patch Changes

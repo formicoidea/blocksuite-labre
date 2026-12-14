@@ -1,5 +1,27 @@
 # @labre/affine-fragment-doc-title
 
+## 5.3.0
+
+### Minor Changes
+
+- dcde63d: Let hosts render a reactive document icon beside the editable page or database title.
+
+### Patch Changes
+
+- Updated dependencies [dcde63d]
+- Updated dependencies [dcde63d]
+  - @labre/affine-database-engine@5.3.0
+  - @labre/affine-components@5.3.0
+  - @labre/affine-block-surface@5.3.0
+  - @labre/affine-inline-reference@5.3.0
+  - @labre/affine-rich-text@5.3.0
+  - @labre/affine-ext-loader@5.3.0
+  - @labre/affine-model@5.3.0
+  - @labre/affine-shared@5.3.0
+  - @labre/global@5.3.0
+  - @labre/std@5.3.0
+  - @labre/store@5.3.0
+
 ## 5.2.0
 
 ### Patch Changes

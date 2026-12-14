@@ -1,5 +1,95 @@
 # @labre/affine
 
+## 5.3.0
+
+### Patch Changes
+
+- Updated dependencies [dcde63d]
+- Updated dependencies [dcde63d]
+- Updated dependencies [dcde63d]
+  - @labre/affine-database-engine@5.3.0
+  - @labre/affine-database-block@5.3.0
+  - @labre/affine-components@5.3.0
+  - @labre/affine-fragment-doc-title@5.3.0
+  - @labre/affine-block-root@5.3.0
+  - @labre/affine-database-editor@5.3.0
+  - @labre/affine-database-view-block@5.3.0
+  - @labre/affine-foundation@5.3.0
+  - @labre/affine-widget-keyboard-toolbar@5.3.0
+  - @labre/affine-widget-toolbar@5.3.0
+  - @labre/affine-block-attachment@5.3.0
+  - @labre/affine-block-bookmark@5.3.0
+  - @labre/affine-block-callout@5.3.0
+  - @labre/affine-block-code@5.3.0
+  - @labre/affine-block-divider@5.3.0
+  - @labre/affine-block-edgeless-text@5.3.0
+  - @labre/affine-block-embed@5.3.0
+  - @labre/affine-block-embed-doc@5.3.0
+  - @labre/affine-block-frame@5.3.0
+  - @labre/affine-block-image@5.3.0
+  - @labre/affine-block-latex@5.3.0
+  - @labre/affine-block-list@5.3.0
+  - @labre/affine-block-note@5.3.0
+  - @labre/affine-block-paragraph@5.3.0
+  - @labre/affine-block-surface@5.3.0
+  - @labre/affine-block-surface-ref@5.3.0
+  - @labre/affine-block-table@5.3.0
+  - @labre/affine-fragment-adapter-panel@5.3.0
+  - @labre/affine-fragment-frame-panel@5.3.0
+  - @labre/affine-fragment-outline@5.3.0
+  - @labre/affine-gfx-bpmn@5.3.0
+  - @labre/affine-gfx-brush@5.3.0
+  - @labre/affine-gfx-c4@5.3.0
+  - @labre/affine-gfx-connector@5.3.0
+  - @labre/affine-gfx-cynefin-estuarine@5.3.0
+  - @labre/affine-gfx-ddd-context-map@5.3.0
+  - @labre/affine-gfx-ddd-core-domain@5.3.0
+  - @labre/affine-gfx-ddd-event-storming@5.3.0
+  - @labre/affine-gfx-edgy@5.3.0
+  - @labre/affine-gfx-group@5.3.0
+  - @labre/affine-gfx-link@5.3.0
+  - @labre/affine-gfx-mindmap@5.3.0
+  - @labre/affine-gfx-note@5.3.0
+  - @labre/affine-gfx-pointer@5.3.0
+  - @labre/affine-gfx-shape@5.3.0
+  - @labre/affine-gfx-template@5.3.0
+  - @labre/affine-gfx-text@5.3.0
+  - @labre/affine-gfx-wardley@5.3.0
+  - @labre/affine-inline-footnote@5.3.0
+  - @labre/affine-inline-latex@5.3.0
+  - @labre/affine-inline-link@5.3.0
+  - @labre/affine-inline-mention@5.3.0
+  - @labre/affine-inline-preset@5.3.0
+  - @labre/affine-inline-reference@5.3.0
+  - @labre/affine-rich-text@5.3.0
+  - @labre/affine-widget-drag-handle@5.3.0
+  - @labre/affine-widget-edgeless-auto-connect@5.3.0
+  - @labre/affine-widget-edgeless-dragging-area@5.3.0
+  - @labre/affine-widget-edgeless-selected-rect@5.3.0
+  - @labre/affine-widget-edgeless-toolbar@5.3.0
+  - @labre/affine-widget-edgeless-zoom-toolbar@5.3.0
+  - @labre/affine-widget-frame-title@5.3.0
+  - @labre/affine-widget-linked-doc@5.3.0
+  - @labre/affine-widget-note-slicer@5.3.0
+  - @labre/affine-widget-remote-selection@5.3.0
+  - @labre/affine-widget-slash-menu@5.3.0
+  - @labre/affine-gfx-ddd-aggregate@5.3.0
+  - @labre/affine-gfx-ddd-shared@5.3.0
+  - @labre/affine-gfx-uml@5.3.0
+  - @labre/affine-widget-thread-marks@5.3.0
+  - @labre/affine-inline-comment@5.3.0
+  - @labre/affine-ext-loader@5.3.0
+  - @labre/affine-gfx-turbo-renderer@5.3.0
+  - @labre/affine-model@5.3.0
+  - @labre/affine-shared@5.3.0
+  - @labre/affine-widget-page-dragging-area@5.3.0
+  - @labre/affine-widget-scroll-anchoring@5.3.0
+  - @labre/affine-widget-viewport-overlay@5.3.0
+  - @labre/global@5.3.0
+  - @labre/std@5.3.0
+  - @labre/store@5.3.0
+  - @labre/sync@5.3.0
+
 ## 5.2.0
 
 ### Minor Changes
@@ -10562,8 +10652,8 @@ pivotDocId?)` walks the surface and returns the occurrences; there is no index,
 
   ```ts
   const exts = wardleyFramework.extensions
-    .filter(e => !e.flag || flags[e.flag] !== false)
-    .map(e => e.viewExtension);
+    .filter((e) => !e.flag || flags[e.flag] !== false)
+    .map((e) => e.viewExtension);
   ```
 
   `@formicoidea/labre-framework-ddd-core-domain` already shipped this list shape;
