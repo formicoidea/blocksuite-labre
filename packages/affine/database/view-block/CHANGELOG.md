@@ -1,5 +1,21 @@
 # @labre/affine-block-data-view
 
+## 5.3.1
+
+### Patch Changes
+
+- Updated dependencies [1c7afba]
+  - @labre/affine-database-engine@5.3.1
+  - @labre/affine-database-block@5.3.1
+  - @labre/affine-components@5.3.1
+  - @labre/affine-ext-loader@5.3.1
+  - @labre/affine-model@5.3.1
+  - @labre/affine-shared@5.3.1
+  - @labre/affine-widget-slash-menu@5.3.1
+  - @labre/global@5.3.1
+  - @labre/std@5.3.1
+  - @labre/store@5.3.1
+
 ## 5.3.0
 
 ### Patch Changes

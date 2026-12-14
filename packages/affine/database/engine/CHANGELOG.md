@@ -1,5 +1,17 @@
 # @labre/data-view
 
+## 5.3.1
+
+### Patch Changes
+
+- 1c7afba: On a phone, a tap on a base row's title cell left in editing without the focus (after "+", Escape, a tap elsewhere or the keyboard dismissed) gives its editor the focus back, so what is typed next is no longer lost; while the title is edited, its editor also takes the room of the hidden "Open" chip (labre#1321).
+  - @labre/affine-components@5.3.1
+  - @labre/affine-model@5.3.1
+  - @labre/affine-shared@5.3.1
+  - @labre/global@5.3.1
+  - @labre/std@5.3.1
+  - @labre/store@5.3.1
+
 ## 5.3.0
 
 ### Minor Changes
