@@ -1,5 +1,20 @@
 # @labre/affine-components
 
+## 5.3.0
+
+### Minor Changes
+
+- dcde63d: Offer the Labre fish in its original colours and in the selected tint. Hide the previous brand in the picker while preserving icons in saved documents.
+
+### Patch Changes
+
+- @labre/affine-model@5.3.0
+- @labre/affine-shared@5.3.0
+- @labre/global@5.3.0
+- @labre/std@5.3.0
+- @labre/store@5.3.0
+- @labre/sync@5.3.0
+
 ## 5.2.0
 
 ### Patch Changes
