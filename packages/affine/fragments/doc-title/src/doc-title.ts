@@ -9,7 +9,7 @@ import {
 import { focusTextModel, type RichText } from '@labre/affine-rich-text';
 import { TitleBandProvider, translateKey } from '@labre/affine-shared/services';
 import { matchModels } from '@labre/affine-shared/utils';
-import { WithDisposable } from '@labre/global/lit';
+import { SignalWatcher, WithDisposable } from '@labre/global/lit';
 import {
   type BlockComponent,
   type BlockStdScope,
@@ -17,14 +17,14 @@ import {
 } from '@labre/std';
 import type { Store } from '@labre/store';
 import { effect } from '@preact/signals-core';
-import { css, html, nothing } from 'lit';
+import { css, html, nothing, type TemplateResult } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 
 import { DOC_TITLE_PLACEHOLDER } from './translations';
 
 const DOC_BLOCK_CHILD_PADDING = 24;
 
-export class DocTitle extends WithDisposable(ShadowlessElement) {
+export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
   static override styles = css`
     /*
      * The page title's family is a host's to choose (labre ADR-0049 §5: the
@@ -100,6 +100,48 @@ export class DocTitle extends WithDisposable(ShadowlessElement) {
       pointer-events: none;
     }
 
+    .doc-title-container-with-icon {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.25em;
+    }
+
+    .doc-title-container-with-icon > rich-text {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .doc-title-container-with-icon::before {
+      margin-inline-start: 1.5em;
+    }
+
+    .doc-title-icon {
+      display: grid;
+      place-items: center;
+      flex: none;
+      width: 1.25em;
+      height: 1.25em;
+      color: var(--affine-text-secondary-color);
+    }
+
+    .doc-title-icon > button {
+      display: grid;
+      place-items: center;
+      width: 100%;
+      height: 100%;
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      border-radius: 8px;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .doc-title-icon > button:hover {
+      background: var(--affine-hover-color);
+    }
+
     .doc-title-container:disabled {
       background-color: transparent;
     }
@@ -135,6 +177,7 @@ export class DocTitle extends WithDisposable(ShadowlessElement) {
   }
 
   private readonly _onTitleKeyDown = (event: KeyboardEvent) => {
+    if ((event.target as Element).closest('.doc-title-icon')) return;
     if (event.isComposing || this.doc.readonly) return;
     if (!this._std) return;
 
@@ -307,10 +350,16 @@ export class DocTitle extends WithDisposable(ShadowlessElement) {
       <div
         class="doc-title-container ${isEmpty
           ? 'doc-title-container-empty'
-          : ''} ${bandStd ? 'doc-title-container-with-band' : ''}"
+          : ''} ${bandStd ? 'doc-title-container-with-band' : ''}
+        ${this.titleIcon ? 'doc-title-container-with-icon' : ''}"
         data-block-is-title="true"
         data-placeholder=${this._placeholder}
       >
+        ${this.titleIcon
+          ? html`<span class="doc-title-icon" contenteditable="false"
+              >${this.titleIcon(this.doc.id, this.doc.readonly)}</span
+            >`
+          : nothing}
         <rich-text
           .yText=${this._rootModel?.props.title.yText}
           .undoManager=${this.doc.history.undoManager}
@@ -343,6 +392,13 @@ export class DocTitle extends WithDisposable(ShadowlessElement) {
 
   @property({ attribute: false })
   accessor doc!: Store;
+
+  /** Optional host metadata, outside the editable title and its undo history.
+   * A host can read a signal here without remounting the rich text on change. */
+  @property({ attribute: false })
+  accessor titleIcon:
+    | ((docId: string, readonly: boolean) => TemplateResult)
+    | undefined = undefined;
 
   @property({ attribute: false })
   accessor wrapText = true;

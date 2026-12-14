@@ -30,7 +30,11 @@ import {
   renderAffineIcon,
 } from '../icon-picker/icon-data.js';
 import { effects } from '../icon-picker/index.js';
-import { pushRecent, readRecent } from '../icon-picker/recent-store.js';
+import {
+  pushRecent,
+  readRecent,
+  RECENT_ICONS_KEY,
+} from '../icon-picker/recent-store.js';
 import { IconType, type IconPickerSelectDetail } from '../icon-picker/types.js';
 
 beforeAll(() => {
@@ -58,7 +62,19 @@ const cells = (root: HTMLElement) => [
 ];
 
 describe('icon data', () => {
-  test('offers every icon of the set, without its Icon suffix', () => {
+  test('offers the two Labre marks without offering the former brand', () => {
+    const icons = getIcons();
+    for (const word of ['labre', 'poisson']) {
+      expect(filterIcons(icons, word).map(icon => icon.name)).toEqual([
+        'Labre',
+        'LabreColor',
+      ]);
+    }
+    expect(icons.some(icon => icon.name === 'AfFiNe')).toBe(false);
+    expect(renderAffineIcon('AfFiNe')).not.toBe(nothing);
+  });
+
+  test('offers icons without their Icon suffix', () => {
     const icons = getIcons();
 
     expect(icons.length).toBeGreaterThan(100);
@@ -284,6 +300,32 @@ describe('affine-icon-picker-panel', () => {
         rememberRecent: false,
       })
     );
+
+  test('keeps old logos out of recent picks and uses independent fish gradients', async () => {
+    localStorage.setItem(RECENT_ICONS_KEY, 'AfFiNe,Labre,Search');
+    const panel = await mount(
+      document.createElement('affine-icon-picker-panel')
+    );
+    await panel.updateComplete;
+    try {
+      const buttons = cells(panel);
+      expect(buttons.some(b => b.dataset.iconName === 'AfFiNe')).toBe(false);
+      expect(buttons.slice(0, 2).map(b => b.dataset.iconName)).toEqual([
+        'Labre',
+        'Search',
+      ]);
+      const fish = buttons.filter(b => b.dataset.iconName?.startsWith('Labre'));
+      expect(fish).toHaveLength(3);
+      const gradients = fish.map(b => b.querySelector('linearGradient'));
+      expect(new Set(gradients.map(g => g?.id)).size).toBe(3);
+      expect(
+        gradients.map(g => g?.querySelector('stop')?.getAttribute('stop-color'))
+      ).toEqual(['#2f7de1', '#2f7de1', 'currentColor']);
+    } finally {
+      panel.remove();
+      localStorage.removeItem(RECENT_ICONS_KEY);
+    }
+  });
 
   test('filtering narrows the rendered grid and picking emits name + colour', async () => {
     const panel = await openPanel();

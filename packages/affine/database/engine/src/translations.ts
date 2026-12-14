@@ -11,6 +11,11 @@ import type { ChromeWording } from '@labre/affine-shared/services';
 
 /* ── A view whose mode has no preset here (ADR 0035 §6) ───────────────── */
 
+export const DATA_VIEW_CHANGE_ROW_ICON: ChromeWording = [
+  'com.labre.data-view.row.change-icon',
+  'Change page icon',
+];
+
 /** Beside the view's name in its tab: the stored mode is drawn as a table. */
 export const VIEW_SHOWN_AS_TABLE: ChromeWording = [
   'com.labre.data-view.view.shown-as-table',
@@ -1038,6 +1043,7 @@ export const DATA_VIEW_SORT_DESC: ChromeWording = [
 ];
 
 export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
+  DATA_VIEW_CHANGE_ROW_ICON,
   VIEW_SHOWN_AS_TABLE,
   VIEW_DUPLICATE_AS_TABLE,
   DATA_VIEW_NEW_PAGE,

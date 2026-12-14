@@ -1,6 +1,24 @@
 import { css } from '@labre/affine-shared/styles';
 import { baseTheme } from '@toeverything/theme';
 
+export const rowIconStyle = css({
+  display: 'inline-flex',
+  flex: '0 0 22px',
+  alignItems: 'center',
+  justifyContent: 'center',
+  height: '22px',
+  marginRight: '4px',
+  padding: 0,
+  border: 'none',
+  borderRadius: '4px',
+  background: 'transparent',
+  color: 'var(--affine-text-secondary-color)',
+  fontSize: '18px',
+  '&:enabled': { cursor: 'pointer' },
+  '&:enabled:hover': { background: 'var(--affine-hover-color)' },
+  '&:focus-visible': { outline: '2px solid var(--affine-primary-color)' },
+});
+
 export const textStyle = css({
   display: 'flex',
   alignItems: 'center',

@@ -145,6 +145,9 @@ export class AffineIconPickerPanel extends LitElement {
 
   override render() {
     const icons = this.icons;
+    const recent = this._keyword
+      ? []
+      : this._recent.filter(name => icons.some(icon => icon.name === name));
 
     return html`
       <div class="picker-panel">
@@ -207,8 +210,8 @@ export class AffineIconPickerPanel extends LitElement {
           : nothing}
 
         <div class="picker-scroll">
-          ${this._recent.length && !this._keyword
-            ? this._renderGroup(this._recentGroupLabel(), this._recent)
+          ${recent.length
+            ? this._renderGroup(this._recentGroupLabel(), recent)
             : nothing}
           ${icons.length
             ? this._renderGroup(

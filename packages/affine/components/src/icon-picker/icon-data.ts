@@ -1,6 +1,8 @@
 import * as allIcons from '@blocksuite/icons/lit';
 import { nothing, type TemplateResult } from 'lit';
 
+import { labreIcon } from './labre-icon.js';
+
 export type IconFactory = (options?: {
   width?: string;
   height?: string;
@@ -22,7 +24,7 @@ const isIconFactory = (value: unknown): value is IconFactory =>
  * Upstream ships a curated `Emoji Panel` list inside a newer
  * `@blocksuite/icons` release, keyed by hand-written keywords. We keep the
  * version we already depend on and derive both the list and its keywords from
- * the module's own exports: every `…Icon` export is offered, and its name is
+ * the module's exports, excluding the previous brand. Each name is
  * split on camel-case boundaries so that `AddTag` answers to `add` and `tag`.
  */
 const toKeywords = (name: string) => {
@@ -32,6 +34,13 @@ const toKeywords = (name: string) => {
     if (token) tokens.add(token);
   }
   return [...tokens];
+};
+
+// Keep existing documents readable without offering the former brand again.
+const legacyIcon: PickerIcon = {
+  name: 'AfFiNe',
+  keywords: [],
+  render: allIcons.AfFiNeIcon,
 };
 
 let cachedIcons: PickerIcon[] | null = null;
@@ -44,17 +53,31 @@ export const getIcons = (): PickerIcon[] => {
     if (!exportName.endsWith('Icon') || !isIconFactory(value)) continue;
 
     const name = exportName.slice(0, -'Icon'.length);
-    if (!name) continue;
+    if (!name || name === legacyIcon.name) continue;
 
     icons.push({ name, keywords: toKeywords(name), render: value });
   }
 
-  cachedIcons = icons.sort((a, b) => a.name.localeCompare(b.name));
+  cachedIcons = [
+    {
+      name: 'Labre',
+      keywords: ['labre', 'fish', 'poisson', 'logo'],
+      render: labreIcon(false),
+    },
+    {
+      name: 'LabreColor',
+      keywords: ['labrecolor', 'color', 'couleur', 'fish', 'poisson', 'logo'],
+      render: labreIcon(true),
+    },
+    ...icons.sort((a, b) => a.name.localeCompare(b.name)),
+  ];
   return cachedIcons;
 };
 
 export const findIcon = (name: string): PickerIcon | undefined =>
-  getIcons().find(icon => icon.name === name);
+  name === legacyIcon.name
+    ? legacyIcon
+    : getIcons().find(icon => icon.name === name);
 
 /**
  * Renders a picked icon by name. Unknown names render nothing rather than

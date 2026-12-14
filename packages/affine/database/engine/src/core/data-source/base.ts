@@ -21,7 +21,17 @@ import {
   type ValuesState,
 } from './hydration.js';
 
+export type RowIcon =
+  | { type: 'emoji'; unicode: string }
+  | { type: 'affine-icon'; name: string; color: string };
+
 export interface DataSource extends DataSourceHydration {
+  /** Read signals here. Null draws a page, absence leaves titles unchanged. */
+  rowIconOf?(rowId: string): RowIcon | null;
+  /** The host owns the picker, permission checks and persistence. */
+  changeRowIcon?(rowId: string, anchor: HTMLElement): void;
+  canChangeRowIcon?(rowId: string): boolean;
+
   readonly$: ReadonlySignal<boolean>;
   /**
    * The current view's source refuses new, renamed, deleted, duplicated or

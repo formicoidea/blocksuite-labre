@@ -13,6 +13,7 @@ import {
   DataSourceBase,
   type DataViewDataType,
   type PropertyMetaConfig,
+  type RowIcon,
   type TypeInstance,
   type ViewManager,
   ViewManagerBase,
@@ -346,6 +347,12 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
    * both settings menus say "not available".
    */
   declare relationHost?: RelationHost;
+
+  /** Read signals here. Null draws a page, absence leaves titles unchanged. */
+  rowIconOf?(rowId: string): RowIcon | null;
+  /** The host owns the picker, permission checks and persistence. */
+  changeRowIcon?(rowId: string, anchor: HTMLElement): void;
+  canChangeRowIcon?(rowId: string): boolean;
 
   /**
    * A rollup cell is computed by the host and never written (ADR 0062):

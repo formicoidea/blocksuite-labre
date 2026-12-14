@@ -1,12 +1,17 @@
-import { html } from 'lit';
+import { PageIcon } from '@blocksuite/icons/lit';
+import { renderAffineIcon } from '@labre/affine-components/icon-picker';
+import { styleMap } from '@labre/global/lit';
+import { html, nothing } from 'lit';
 import { query } from 'lit/decorators.js';
 
 import { BaseCellRenderer } from '../../core/property/index.js';
 import { createFromBaseCellRenderer } from '../../core/property/renderer.js';
 import { consumeTypingDraft } from '../../core/property/typing-draft.js';
 import { createIcon } from '../../core/utils/uni-icon.js';
+import { DATA_VIEW_CHANGE_ROW_ICON } from '../../translations.js';
 import { TypingCommit } from '../typing-commit.js';
 import {
+  rowIconStyle,
   textInputStyle,
   textStyle,
   textValueStyle,
@@ -98,6 +103,61 @@ export class TextCell extends BaseCellRenderer<string, string> {
     super.disconnectedCallback();
   }
 
+  private _rowIcon() {
+    if (this.type !== 'title') return nothing;
+    const source = this.view.manager?.dataSource;
+    if (!source?.rowIconOf) return nothing;
+    const { rowId } = this.cell;
+    const icon = source.rowIconOf(rowId);
+    const glyph =
+      icon?.type === 'emoji'
+        ? icon.unicode
+        : icon
+          ? renderAffineIcon(icon.name)
+          : nothing;
+    const content = glyph && glyph !== nothing ? glyph : PageIcon({});
+    const tint = styleMap({
+      color:
+        icon?.type === 'affine-icon' &&
+        glyph !== nothing &&
+        CSS.supports('color', icon.color)
+          ? icon.color
+          : undefined,
+    });
+    const editable = () =>
+      source.changeRowIcon &&
+      !this.readonly &&
+      (source.canChangeRowIcon?.(rowId) ?? true);
+    if (!editable()) {
+      return html`<span
+        aria-hidden="true"
+        class="${rowIconStyle}"
+        style="${tint}"
+        >${content}</span
+      >`;
+    }
+    const stop = (event: Event) => event.stopPropagation();
+    const change = (event: MouseEvent) => {
+      stop(event);
+      if (editable())
+        source.changeRowIcon?.(rowId, event.currentTarget as HTMLElement);
+    };
+    return html`<button
+      type="button"
+      class="${rowIconStyle}"
+      style="${tint}"
+      aria-label="${this.wording(DATA_VIEW_CHANGE_ROW_ICON)}"
+      @pointerdown=${stop}
+      @mousedown=${stop}
+      @dblclick=${stop}
+      @keydown=${stop}
+      @keyup=${stop}
+      @click=${change}
+    >
+      ${content}
+    </button>`;
+  }
+
   override render() {
     if (this.isEditing$.value) {
       this._opened ??= `${this.value ?? ''}`;
@@ -112,6 +172,7 @@ export class TextCell extends BaseCellRenderer<string, string> {
     this._opened = undefined;
     this._sent = undefined;
     return html`<div class="${textStyle}">
+      ${this._rowIcon()}
       <span class="${textValueStyle}">${this.value ?? ''}</span>
     </div>`;
   }
