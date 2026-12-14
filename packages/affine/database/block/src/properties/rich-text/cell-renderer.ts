@@ -378,6 +378,10 @@ export class RichTextCell extends BaseCellRenderer<Text, string> {
       editor.insertText({ index: 0, length: editor.yTextLength }, draft);
     }
     editor?.focusEnd();
+    // `focusEnd` moves the DOM selection, and the focus, only when the
+    // range changes: an editor that lost the focus with its caret already
+    // at the end, tapped again on a phone, stayed unfocused (labre#1321).
+    editor?.syncInlineRange();
   }
 
   override render() {

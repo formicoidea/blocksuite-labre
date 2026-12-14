@@ -38,6 +38,9 @@ import {
  *   from P7 to 1.1);
  * - a tap on a kanban card, a gallery card or a list row editing the value
  *   under the finger instead of opening the row.
+ * - a title left in editing without the focus (Escape, a tap elsewhere)
+ *   that a tap on the cell did not give the focus back to, so what was
+ *   typed next was lost (labre#1321).
  */
 vi.mock('@labre/global/env', async importOriginal => ({
   ...(await importOriginal<typeof import('@labre/global/env')>()),
@@ -545,6 +548,33 @@ describe('adding a row on a phone', () => {
     button.click();
     expect(rowAdd).toHaveBeenCalledWith('start');
     await expectTitleEditing(mounted);
+  });
+});
+
+describe('a phone title left in editing without the focus', () => {
+  // labre#1321: the plain-text title (the Labre app's hosted base) stayed
+  // `data-editing="true"` with its input blurred; a tap on it did nothing.
+  it('takes the focus back on a tap', async () => {
+    const mounted = await mountTable();
+    mounted.ui
+      .querySelector<HTMLElement>('.data-view-table-group-add-row')!
+      .click();
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    await settle();
+    const title = mounted.cell('r4', 'title');
+    const input = title.querySelector('input')!;
+    expect(title.dataset.editing).toBe('true');
+    // The stubbed frame runs before the input is drawn: focus it as the
+    // browser's entry into editing does.
+    input.focus();
+    expect(document.activeElement).toBe(input);
+
+    input.blur();
+    expect(title.contains(document.activeElement)).toBe(false);
+    expect(title.dataset.editing).toBe('true');
+
+    title.click();
+    expect(document.activeElement).toBe(input);
   });
 });
 
