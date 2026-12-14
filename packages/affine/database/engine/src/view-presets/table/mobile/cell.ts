@@ -151,6 +151,15 @@ export class MobileTableCell extends SignalWatcher(
     this.disposables.addFromEvent(this, 'click', () => {
       if (!this.isEditing$.value) {
         this.selectCurrentCell(!this.column.readonly$.value);
+        return;
+      }
+      // A cell left editing without the focus (Escape, a tap elsewhere, the
+      // keyboard dismissed) takes it back on a tap, wherever the finger
+      // lands in it: up to 5.3 the tap did nothing and what was typed next
+      // was lost (labre#1321). A tap already in the editor keeps its caret.
+      // Entering again is safe: every picker cell opens its picker once.
+      if (!this.contains(document.activeElement)) {
+        this._cell.value?.afterEnterEditingMode();
       }
     });
   }

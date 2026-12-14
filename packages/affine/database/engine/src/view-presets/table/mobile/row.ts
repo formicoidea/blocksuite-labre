@@ -145,6 +145,13 @@ export class MobileTableRow extends SignalWatcher(
         .mobile-row-ops {
         display: none;
       }
+
+      /* The ops hide while the title is edited: their room goes back to
+         the editor, which kept about 60px of a phone title (labre#1321).
+         The room is an inline style, hence the priority. */
+      .mobile-row-title mobile-table-cell[data-editing='true'] {
+        padding-right: 0 !important;
+      }
     `,
   ];
 
