@@ -15,5 +15,4 @@ export * from './multiple-editor.js';
 export * from './pending-structs.js';
 export * from './preset.js';
 export * from './synced.js';
-export type { InitFn } from './utils.js';
 export * from './version-mismatch.js';

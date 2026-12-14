@@ -8,7 +8,6 @@ import {
   titleMiddleware,
 } from '@labre/affine-shared/adapters';
 
-import { AttachmentViewerPanel } from '../../_common/components/attachment-viewer-panel';
 import { CustomAdapterPanel } from '../../_common/components/custom-adapter-panel';
 import { CustomFramePanel } from '../../_common/components/custom-frame-panel';
 import { CustomHostSlidesPanel } from '../../_common/components/custom-host-slides-panel';
@@ -39,7 +38,6 @@ export async function createTestApp(doc: Store, collection: Workspace) {
   const outlineViewer = new CustomOutlineViewer();
   const leftSidePanel = new LeftSidePanel();
   const commentPanel = new CommentPanel();
-  const attachmentViewerPanel = new AttachmentViewerPanel();
 
   docsPanel.editor = editor;
   framePanel.editor = editor;
@@ -75,7 +73,6 @@ export async function createTestApp(doc: Store, collection: Workspace) {
 
   commentPanel.editor = editor;
 
-  document.body.append(attachmentViewerPanel);
   document.body.append(outlinePanel);
   document.body.append(outlineViewer);
   document.body.append(framePanel);
