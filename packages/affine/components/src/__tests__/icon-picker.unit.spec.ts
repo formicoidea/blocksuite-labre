@@ -320,7 +320,11 @@ describe('affine-icon-picker-panel', () => {
       expect(new Set(gradients.map(g => g?.id)).size).toBe(3);
       expect(
         gradients.map(g => g?.querySelector('stop')?.getAttribute('stop-color'))
-      ).toEqual(['#2f7de1', '#2f7de1', 'currentColor']);
+      ).toEqual([
+        'var(--labre-fish-blue, #2f7de1)',
+        'var(--labre-fish-blue, #2f7de1)',
+        'currentColor',
+      ]);
     } finally {
       panel.remove();
       localStorage.removeItem(RECENT_ICONS_KEY);

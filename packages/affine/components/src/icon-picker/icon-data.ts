@@ -36,9 +36,16 @@ const toKeywords = (name: string) => {
   return [...tokens];
 };
 
+// Stable identifiers stored in documents, independent of the UI language.
+const iconIds = {
+  legacy: 'AfFiNe',
+  brand: 'Labre',
+  tinted: 'LabreColor',
+} as const;
+
 // Keep existing documents readable without offering the former brand again.
 const legacyIcon: PickerIcon = {
-  name: 'AfFiNe',
+  name: iconIds.legacy,
   keywords: [],
   render: allIcons.AfFiNeIcon,
 };
@@ -60,12 +67,12 @@ export const getIcons = (): PickerIcon[] => {
 
   cachedIcons = [
     {
-      name: 'Labre',
+      name: iconIds.brand,
       keywords: ['labre', 'fish', 'poisson', 'logo'],
       render: labreIcon(false),
     },
     {
-      name: 'LabreColor',
+      name: iconIds.tinted,
       keywords: ['labrecolor', 'color', 'couleur', 'fish', 'poisson', 'logo'],
       render: labreIcon(true),
     },

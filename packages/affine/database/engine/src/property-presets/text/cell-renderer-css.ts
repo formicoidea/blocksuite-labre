@@ -16,7 +16,10 @@ export const rowIconStyle = css({
   fontSize: '18px',
   '&:enabled': { cursor: 'pointer' },
   '&:enabled:hover': { background: 'var(--affine-hover-color)' },
-  '&:focus-visible': { outline: '2px solid var(--affine-primary-color)' },
+  '&:focus-visible': {
+    outline:
+      '2px solid var(--affine-focus-ring-color, var(--affine-primary-color))',
+  },
 });
 
 export const textStyle = css({
