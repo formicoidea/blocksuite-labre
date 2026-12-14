@@ -2,7 +2,7 @@
   "recommendations": [
     "runem.lit-plugin",
     "ms-playwright.playwright",
-    "dbaeumer.vscode-eslint",
+    "oxc.oxc-vscode",
     "vitest.explorer"
   ]
 }

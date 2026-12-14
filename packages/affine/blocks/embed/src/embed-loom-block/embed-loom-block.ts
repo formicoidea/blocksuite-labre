@@ -132,8 +132,9 @@ export class EmbedLoomBlockComponent extends EmbedBlockComponent<
           @dblclick=${this._handleDoubleClick}
         >
           <div class="affine-embed-loom-video">
-            ${videoId
-              ? html`
+            ${
+              videoId
+                ? html`
                   <div class="affine-embed-loom-video-iframe-container">
                     <iframe
                       src=${`https://www.loom.com/embed/${videoId}?hide_title=true`}
@@ -153,7 +154,8 @@ export class EmbedLoomBlockComponent extends EmbedBlockComponent<
                     ></div>
                   </div>
                 `
-              : bannerImage}
+                : bannerImage
+            }
           </div>
           <div class="affine-embed-loom-content">
             <div class="affine-embed-loom-content-header">

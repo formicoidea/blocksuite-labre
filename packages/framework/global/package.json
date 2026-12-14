@@ -65,7 +65,9 @@
     "rxjs": "^7.8.1"
   },
   "devDependencies": {
-    "vitest": "4.1.12"
+    "@typescript/native": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "version": "5.2.0"
 }

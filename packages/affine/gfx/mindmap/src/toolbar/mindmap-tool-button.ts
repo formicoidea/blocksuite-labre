@@ -317,11 +317,13 @@ export class EdgelessMindmapToolButton extends EdgelessToolbarToolMixin(
     return html`<edgeless-toolbar-button
       class="edgeless-mindmap-button"
       ?withHover=${true}
-      .tooltip=${popper
-        ? ''
-        : this.variant === 'mindmap'
-          ? translateKey(this.edgeless.std, ...MINDMAP_TOOLTIP)
-          : 'Others'}
+      .tooltip=${
+        popper
+          ? ''
+          : this.variant === 'mindmap'
+            ? translateKey(this.edgeless.std, ...MINDMAP_TOOLTIP)
+            : 'Others'
+      }
       .tooltipOffset=${4}
       .active=${!!active}
       @click=${this._toggleMenu}
@@ -345,7 +347,8 @@ export class EdgelessMindmapToolButton extends EdgelessToolbarToolMixin(
                 pointerEvents: draggingElement ? 'none' : 'auto',
               });
 
-              return html`${isBeingDragged
+              return html`${
+                isBeingDragged
                   ? html`<div
                       class=${classMap({
                         'basket-tool-item': true,
@@ -356,7 +359,8 @@ export class EdgelessMindmapToolButton extends EdgelessToolbarToolMixin(
                     >
                       ${tool.icon}
                     </div>`
-                  : nothing}
+                  : nothing
+              }
 
                 <div
                   style=${currentStyle}

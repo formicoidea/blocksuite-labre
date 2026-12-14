@@ -153,83 +153,76 @@ const SPECS: Spec[] = [
         createCoreDomainChart(surface, cx, cy)
       ),
   },
-  ...CD_SUBDOMAINS.map(
-    (preset): Spec => ({
-      id: `add${preset.kind[0].toUpperCase()}${preset.kind.slice(1)}`,
-      key: SUBDOMAIN_KEYS[preset.kind],
-      label: preset.label,
-      iconKey: `ddd-core-domain.subdomain.${preset.kind}`,
-      element: `subdomain:${preset.kind}`,
-      icon: dotSwatch(preset.fill),
-      run: std =>
-        placeDddElement(std, (surface, cx, cy) =>
-          addDot(
-            surface,
+  ...CD_SUBDOMAINS.map((preset): Spec => ({
+    id: `add${preset.kind[0].toUpperCase()}${preset.kind.slice(1)}`,
+    key: SUBDOMAIN_KEYS[preset.kind],
+    label: preset.label,
+    iconKey: `ddd-core-domain.subdomain.${preset.kind}`,
+    element: `subdomain:${preset.kind}`,
+    icon: dotSwatch(preset.fill),
+    run: std =>
+      placeDddElement(std, (surface, cx, cy) =>
+        addDot(
+          surface,
+          std,
+          cx,
+          cy,
+          preset.fill,
+          // Translated HERE and once: the caption is document content the
+          // moment it lands (ADR 0023), so the host's catalogue is asked at
+          // placement and never again.
+          translateKey(std, cdSubdomainSeedKey(preset.kind), preset.label),
+          // The dot IS the sub-domain: the role rides on the ellipse, so a
+          // rule about where a sub-domain sits measures the artefact and not
+          // the group that also holds its name.
+          subdomainRole(preset.kind)
+        )
+      ),
+    // Row and command out of the SAME preset, which also keeps this list and
+    // `core-domain.off-legend-colour` naming the same five colours by
+    // construction.
+    legend: {
+      role: subdomainRole(preset.kind),
+      section: CORE_DOMAIN_SEED_LEGEND_SUBDOMAINS,
+      labelWording: subdomainWording(subdomainRole(preset.kind), preset.label),
+      row: { swatch: 'dot', color: preset.fill },
+    },
+  })),
+  ...TEAM_TOPOLOGIES.map((preset): Spec => ({
+    id: `add${preset.kind[0].toUpperCase()}${preset.kind.slice(1)}`,
+    label: preset.label,
+    iconKey: `ddd-core-domain.team-topology.${preset.kind}`,
+    element: `team-topology:${preset.kind}`,
+    icon: markerSwatch(preset.fill, preset.letter),
+    run: std =>
+      placeDddElement(std, (surface, cx, cy) =>
+        addMarker(surface, std, cx, cy, {
+          fill: preset.fill,
+          letter: preset.letter,
+          // Translated HERE and once: the caption is document content the
+          // moment it lands (ADR 0023), so the host's catalogue is asked at
+          // placement and never again.
+          label: translateKey(
             std,
-            cx,
-            cy,
-            preset.fill,
-            // Translated HERE and once: the caption is document content the
-            // moment it lands (ADR 0023), so the host's catalogue is asked at
-            // placement and never again.
-            translateKey(std, cdSubdomainSeedKey(preset.kind), preset.label),
-            // The dot IS the sub-domain: the role rides on the ellipse, so a
-            // rule about where a sub-domain sits measures the artefact and not
-            // the group that also holds its name.
-            subdomainRole(preset.kind)
-          )
-        ),
-      // Row and command out of the SAME preset, which also keeps this list and
-      // `core-domain.off-legend-colour` naming the same five colours by
-      // construction.
-      legend: {
-        role: subdomainRole(preset.kind),
-        section: CORE_DOMAIN_SEED_LEGEND_SUBDOMAINS,
-        labelWording: subdomainWording(
-          subdomainRole(preset.kind),
-          preset.label
-        ),
-        row: { swatch: 'dot', color: preset.fill },
-      },
-    })
-  ),
-  ...TEAM_TOPOLOGIES.map(
-    (preset): Spec => ({
-      id: `add${preset.kind[0].toUpperCase()}${preset.kind.slice(1)}`,
-      label: preset.label,
-      iconKey: `ddd-core-domain.team-topology.${preset.kind}`,
-      element: `team-topology:${preset.kind}`,
-      icon: markerSwatch(preset.fill, preset.letter),
-      run: std =>
-        placeDddElement(std, (surface, cx, cy) =>
-          addMarker(surface, std, cx, cy, {
-            fill: preset.fill,
-            letter: preset.letter,
-            // Translated HERE and once: the caption is document content the
-            // moment it lands (ADR 0023), so the host's catalogue is asked at
-            // placement and never again.
-            label: translateKey(
-              std,
-              teamTopologySeedKey(preset.kind),
-              preset.label
-            ),
-            // The square IS the marker, so the role rides on it and not on the
-            // group that also holds its caption — the same call as the dot.
-            // Without this the automatic legend, which detects by role and only
-            // by role, could not see the markers at all.
-            role: markerRole(preset.kind),
-          })
-        ),
-      // The LETTER is what identifies a marker on the chart — the squares are
-      // three colours a reader has no key to — so the row shows the same square
-      // with the same letter in it, from the same preset the palette draws with.
-      legend: {
-        role: markerRole(preset.kind),
-        section: CORE_DOMAIN_SEED_LEGEND_TEAM_MODES,
-        row: { swatch: 'square', color: preset.fill, letter: preset.letter },
-      },
-    })
-  ),
+            teamTopologySeedKey(preset.kind),
+            preset.label
+          ),
+          // The square IS the marker, so the role rides on it and not on the
+          // group that also holds its caption — the same call as the dot.
+          // Without this the automatic legend, which detects by role and only
+          // by role, could not see the markers at all.
+          role: markerRole(preset.kind),
+        })
+      ),
+    // The LETTER is what identifies a marker on the chart — the squares are
+    // three colours a reader has no key to — so the row shows the same square
+    // with the same letter in it, from the same preset the palette draws with.
+    legend: {
+      role: markerRole(preset.kind),
+      section: CORE_DOMAIN_SEED_LEGEND_TEAM_MODES,
+      row: { swatch: 'square', color: preset.fill, letter: preset.letter },
+    },
+  })),
   {
     id: 'addMovement',
     label: 'Movement over time',

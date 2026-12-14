@@ -565,8 +565,9 @@ export class TitleBand extends SignalWatcher(
           this._onNameContextMenu(sources, prop, event)}
         >${prop.name}</span
       >
-      ${cell
-        ? html`<dv-standalone-cell
+      ${
+        cell
+          ? html`<dv-standalone-cell
             class="labre-title-band-chip-value"
             data-testid="title-band-cell"
             role=${editable ? 'button' : nothing}
@@ -575,7 +576,8 @@ export class TitleBand extends SignalWatcher(
             .readonly=${!editable}
             .placeholder=${this._t(TITLE_BAND_EMPTY)}
           ></dv-standalone-cell>`
-        : this._renderFallback(prop)}
+          : this._renderFallback(prop)
+      }
     </div>`;
   }
 
@@ -591,8 +593,9 @@ export class TitleBand extends SignalWatcher(
     withAdd = true
   ) {
     const canAdd = withAdd && !!sources.service.add && !this._readonly;
-    return html`${canAdd
-      ? html`<button
+    return html`${
+      canAdd
+        ? html`<button
           class="labre-title-band-icon-button"
           data-testid="title-band-add"
           aria-label=${this._t(TITLE_BAND_ADD)}
@@ -604,9 +607,11 @@ export class TitleBand extends SignalWatcher(
         >
           ${PlusIcon()}
         </button>`
-      : nothing}
-    ${hasPanel
-      ? html`<button
+        : nothing
+    }
+    ${
+      hasPanel
+        ? html`<button
           class="labre-title-band-icon-button"
           data-testid="title-band-open-panel"
           aria-label=${this._t(TITLE_BAND_OPEN_PANEL)}
@@ -618,7 +623,8 @@ export class TitleBand extends SignalWatcher(
         >
           ${SidebarIcon()}
         </button>`
-      : nothing}`;
+        : nothing
+    }`;
   }
 
   private _renderSheet(sources: BandSources): TemplateResult | typeof nothing {
@@ -672,8 +678,9 @@ export class TitleBand extends SignalWatcher(
       role="group"
       aria-label=${this._t(TITLE_BAND_LABEL)}
     >
-      ${properties.length > 0
-        ? html`<button
+      ${
+        properties.length > 0
+          ? html`<button
             class="labre-title-band-icon-button"
             data-testid="title-band-collapse"
             aria-expanded="true"
@@ -686,7 +693,8 @@ export class TitleBand extends SignalWatcher(
           >
             ${ToggleDownIcon()}
           </button>`
-        : nothing}
+          : nothing
+      }
       ${repeat(
         properties,
         prop => prop.id,
@@ -741,8 +749,9 @@ export class TitleBand extends SignalWatcher(
               ${LinkedPageIcon()}
               <span class="labre-title-band-chip-value">${title}</span>
             </button>
-            ${showHere
-              ? html`<button
+            ${
+              showHere
+                ? html`<button
                   data-testid="title-band-show-here"
                   data-doc-id=${page.docId}
                   @click=${(event: MouseEvent) => {
@@ -752,7 +761,8 @@ export class TitleBand extends SignalWatcher(
                 >
                   ${showHere}
                 </button>`
-              : nothing}
+                : nothing
+            }
           </span>`;
         }
       )}

@@ -40,8 +40,10 @@
   "version": "5.2.0",
   "devDependencies": {
     "@labre/affine-model": "workspace:*",
-    "@vanilla-extract/vite-plugin": "5.1.4",
+    "@typescript/native": "catalog:",
+    "@vanilla-extract/vite-plugin": "5.2.6",
     "rxjs": "^7.8.1",
-    "vitest": "4.1.12"
+    "vite": "catalog:",
+    "vitest": "catalog:"
   }
 }

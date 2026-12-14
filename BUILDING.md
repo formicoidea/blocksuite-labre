@@ -5,7 +5,7 @@ Short version. The full contributor guide is in
 
 ## Requirements
 
-Node `>=18.19 <23` and Yarn 4 (pinned by `packageManager`; Corepack picks
+Node `^22.18.0 || ^24.11.0 || ^26.0.0` and Yarn 4 (pinned by `packageManager`; Corepack picks
 it up).
 
 ## Install and run
@@ -39,21 +39,22 @@ yarn test:integration                           # browser suite (chromium, seria
 npx vitest run --config packages/affine/gfx/wardley/vitest.config.ts roles   # one package, one filter
 ```
 
-A package whose `vitest.config.ts` sets `test.root: './packages/…'` runs from
-the repo root with `--config`, as above; one without `test.root` runs from its
-own directory (`cd packages/affine/all && npx vitest run registry`). The wrong
-place finds no files; the list is in `docs/contribute/01-setup.md`. Run `yarn test:unit` on its
+Run individual projects from their package directory or use the root test script
+with a file filter. Run `yarn test:unit` on its
 own: a concurrent `tsc -b` starves the browser-mode projects. The first
 integration run needs `npx playwright install`.
 
 ## Format
 
 ```bash
-yarn lint:format      # prettier --check
-yarn format           # prettier --write
+yarn lint:format      # yarn vp fmt --check
+yarn format           # yarn vp fmt --write
 ```
 
-Prettier is the only formatter. The pre-commit hook runs it on staged files.
+Oxfmt formats staged files on commit. Run `yarn lint` for advisory Oxlint warnings.
+The local Vite+ CLI needs no global install. `yarn build` uses native TypeScript 7
+for the workspace and bundles. Only compiler API consumers use the JavaScript
+compatibility package (ADR 0063).
 
 ## Commit and release
 

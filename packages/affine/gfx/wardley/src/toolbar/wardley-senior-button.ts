@@ -102,13 +102,15 @@ export class EdgelessWardleySeniorButton extends EdgelessToolbarToolMixin(
   override render() {
     return html`<edgeless-toolbar-button
       class="wardley-button"
-      .tooltip=${this.popper
-        ? ''
-        : translateKey(
-            this.edgeless.std,
-            'com.labre.framework.wardley',
-            'Wardley map'
-          )}
+      .tooltip=${
+        this.popper
+          ? ''
+          : translateKey(
+              this.edgeless.std,
+              'com.labre.framework.wardley',
+              'Wardley map'
+            )
+      }
       .tooltipOffset=${4}
       .active=${!!this.popper || this._armed}
       @click=${this._toggleMenu}

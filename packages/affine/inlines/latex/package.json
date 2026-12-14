@@ -53,5 +53,8 @@
     "!src/__tests__",
     "!dist/__tests__"
   ],
-  "version": "5.2.0"
+  "version": "5.2.0",
+  "devDependencies": {
+    "@typescript/native": "catalog:"
+  }
 }

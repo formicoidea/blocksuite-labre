@@ -953,13 +953,15 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
         <div class="${databaseTitleRowStyles}">
           ${this.renderTitle(dataViewLogic)}
         </div>
-        ${hosted
-          ? html`<div
+        ${
+          hosted
+            ? html`<div
               class="${databaseToolbarRowStyles} ${databaseHeaderBarStyles}"
             >
               ${this.renderViewBar({ dataViewLogic })}
             </div>`
-          : nothing}
+            : nothing
+        }
       </div>
       ${unreadableNoticeFrame({
         testId: 'database-source-required',
@@ -1038,8 +1040,9 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       <div class="${databaseSourceMissingHintStyles}">
         ${translateKey(this.std, ...DATABASE_SOURCE_REQUIRED_READ_ONLY)}
       </div>
-      ${canMove
-        ? html`<data-view-component-button
+      ${
+        canMove
+          ? html`<data-view-component-button
             data-testid="database-source-required-move"
             role="button"
             tabindex="0"
@@ -1050,7 +1053,8 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
             .onClick="${this.moveIntoSource}"
             .text="${translateKey(this.std, ...DATABASE_MOVE_INTO_SOURCE)}"
           ></data-view-component-button>`
-        : nothing}
+          : nothing
+      }
     </div>`;
   }
 

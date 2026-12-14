@@ -74,10 +74,11 @@ export class TableGroupFooter extends WithDisposable(ShadowlessElement) {
 
   override render() {
     return html`
-      ${this.tableViewManager.readonly$.value ||
-      this.tableViewManager.rowsLocked$.value
-        ? null
-        : html`
+      ${
+        this.tableViewManager.readonly$.value ||
+        this.tableViewManager.rowsLocked$.value
+          ? null
+          : html`
             <div
               class="${styles.addRowWrapper} dv-hover"
               @click="${this.clickAddRow}"
@@ -92,7 +93,8 @@ export class TableGroupFooter extends WithDisposable(ShadowlessElement) {
                 >
               </div>
             </div>
-          `}
+          `
+      }
       <affine-database-virtual-column-stats
         .view="${this.tableViewManager}"
         .group="${this.group$.value}"

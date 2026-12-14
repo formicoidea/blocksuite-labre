@@ -355,38 +355,44 @@ export class CustomHostSlidesPanel extends LitElement {
           ${PresentationIcon({ width: '16px', height: '16px' })}Present
         </button>
       </div>
-      ${this._readonly
-        ? html`<div class="readonly">
-            read-only: writes are refused by the command
-          </div>`
-        : nothing}
-      ${frames.length === 0
-        ? html`<div class="empty">No frame on the canvas.</div>`
-        : html`<div class="list">
-            ${frames.map(
-              (frame, index) =>
-                html`<div
-                  class="row ${this._moving === frame.id ? 'moving' : ''}"
-                  data-frame-id=${frame.id}
-                  @pointerdown=${(e: PointerEvent) => this._press(e, frame.id)}
-                  @click=${() => {
-                    if (this._drag?.consumeSwallowedClick()) return;
-                    this._focus(frame.id);
-                  }}
-                >
-                  <span class="rank">${index + 1}</span>
-                  ${this._renderName(frame)}
-                  <div class="preview">${frame.preview}</div>
-                </div>`
-            )}
-            ${this._lineY === null
-              ? nothing
-              : html`<div
-                  class="drop-line"
-                  data-testid="host-slides-drop-line"
-                  style="top: ${this._lineY - 1}px"
-                ></div>`}
-          </div>`}
+      ${
+        this._readonly
+          ? html`<div class="readonly">
+              read-only: writes are refused by the command
+            </div>`
+          : nothing
+      }
+      ${
+        frames.length === 0
+          ? html`<div class="empty">No frame on the canvas.</div>`
+          : html`<div class="list">
+              ${frames.map(
+                (frame, index) =>
+                  html`<div
+                    class="row ${this._moving === frame.id ? 'moving' : ''}"
+                    data-frame-id=${frame.id}
+                    @pointerdown=${(e: PointerEvent) => this._press(e, frame.id)}
+                    @click=${() => {
+                      if (this._drag?.consumeSwallowedClick()) return;
+                      this._focus(frame.id);
+                    }}
+                  >
+                    <span class="rank">${index + 1}</span>
+                    ${this._renderName(frame)}
+                    <div class="preview">${frame.preview}</div>
+                  </div>`
+              )}
+              ${
+                this._lineY === null
+                  ? nothing
+                  : html`<div
+                      class="drop-line"
+                      data-testid="host-slides-drop-line"
+                      style="top: ${this._lineY - 1}px"
+                    ></div>`
+              }
+            </div>`
+      }
     </div>`;
   }
 

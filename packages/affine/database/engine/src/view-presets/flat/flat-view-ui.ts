@@ -232,10 +232,12 @@ export abstract class FlatViewUI<
     return html`<dv-standalone-cell
       data-property-id="${property.id}"
       .cell="${cell}"
-      .readonly="${(readonly && !titleEditing) ||
-      IS_MOBILE ||
-      view.readonly$.value ||
-      property.readonly$.value}"
+      .readonly="${
+        (readonly && !titleEditing) ||
+        IS_MOBILE ||
+        view.readonly$.value ||
+        property.readonly$.value
+      }"
       .onEditingChange="${(editing: boolean) => {
         view.lockRows(editing);
         if (!editing && logic.editingTitle$.peek() === rowId) {
@@ -269,9 +271,10 @@ export abstract class FlatViewUI<
         >
           ${CenterPeekIcon()}
         </button>
-        ${this.view.readonly$.value
-          ? nothing
-          : html`<button
+        ${
+          this.view.readonly$.value
+            ? nothing
+            : html`<button
               class="dv-flat-op"
               data-testid="dv-flat-row-menu"
               aria-label="${moreLabel}"
@@ -290,7 +293,8 @@ export abstract class FlatViewUI<
               }}"
             >
               ${MoreHorizontalIcon()}
-            </button>`}
+            </button>`
+        }
       </div>
       <div class="dv-flat-thread">
         ${renderRowThreadMark(this.logic.root, this.view, rowId, pair =>
@@ -315,10 +319,10 @@ export abstract class FlatViewUI<
     const groups = trait.visibleGroups$.value;
     if (!groups) return renderBody(this.view.rows$.value);
     return html`${repeat(
-        groups,
-        group => group.key,
-        group => this.renderGroup(group, renderBody)
-      )} <dv-hidden-groups .groupTrait="${trait}"></dv-hidden-groups>`;
+      groups,
+      group => group.key,
+      group => this.renderGroup(group, renderBody)
+    )} <dv-hidden-groups .groupTrait="${trait}"></dv-hidden-groups>`;
   }
 
   private renderGroup(

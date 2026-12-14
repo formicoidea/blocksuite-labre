@@ -261,9 +261,10 @@ export class TableRowView extends SignalWatcher(
     const view = this.view;
     paintRowColor(this, viewRowColor(view, this.rowId));
     return html`
-      ${view.readonly$.value
-        ? nothing
-        : html`<div class="data-view-table-left-bar" style="height: 34px">
+      ${
+        view.readonly$.value
+          ? nothing
+          : html`<div class="data-view-table-left-bar" style="height: 34px">
             <div style="display: flex;">
               <div
                 class="data-view-table-view-drag-handler show-on-hover-row row-selected-bg"
@@ -282,7 +283,8 @@ export class TableRowView extends SignalWatcher(
                 .groupKey="${this.groupKey}"
               ></row-select-checkbox>
             </div>
-          </div>`}
+          </div>`
+      }
       ${repeat(
         view.properties$.value,
         v => v.id,
@@ -352,10 +354,11 @@ export class TableRowView extends SignalWatcher(
               </dv-table-view-cell-container>
               <div class="${cellDivider}"></div>
             </div>
-            ${(!column.readonly$.value ||
-              opensRowsWhenReadonly(view.manager.dataSource)) &&
-            isTitle
-              ? html`<div class="row-ops show-on-hover-row">
+            ${
+              (!column.readonly$.value ||
+                opensRowsWhenReadonly(view.manager.dataSource)) &&
+              isTitle
+                ? html`<div class="row-ops show-on-hover-row">
                   <div
                     class="row-op"
                     data-testid="dv-row-open"
@@ -363,15 +366,19 @@ export class TableRowView extends SignalWatcher(
                   >
                     ${CenterPeekIcon()}
                   </div>
-                  ${!view.readonly$.value
-                    ? html`<div class="row-op" @click="${openMenu}">
+                  ${
+                    !view.readonly$.value
+                      ? html`<div class="row-op" @click="${openMenu}">
                         ${MoreHorizontalIcon()}
                       </div>`
-                    : nothing}
+                      : nothing
+                  }
                 </div>`
-              : nothing}
-            ${isTitle
-              ? html`<div class="row-thread-anchor">
+                : nothing
+            }
+            ${
+              isTitle
+                ? html`<div class="row-thread-anchor">
                   ${renderRowThreadMark(
                     this.tableViewLogic.root,
                     view,
@@ -379,7 +386,8 @@ export class TableRowView extends SignalWatcher(
                     wordingFrom(this)
                   )}
                 </div>`
-              : nothing}
+                : nothing
+            }
           `;
         }
       )}

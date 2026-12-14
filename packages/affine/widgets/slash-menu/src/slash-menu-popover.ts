@@ -332,12 +332,14 @@ export class SlashMenu extends WithDisposable(LitElement) {
           visibility: 'hidden',
         };
 
-    return html`${this._queryState !== 'no_result'
+    return html`${
+      this._queryState !== 'no_result'
         ? html` <div
             class="overlay-mask"
             @click="${() => this.abortController.abort()}"
           ></div>`
-        : nothing}
+        : nothing
+    }
       <inner-slash-menu
         .context=${this._innerSlashMenuContext}
         .menu=${this._queryState === 'off' ? this.items : this._filteredItems}
@@ -442,8 +444,9 @@ export class InnerSlashMenu extends WithDisposable(LitElement) {
       @click=${() => this.context.onClickItem(item)}
     >
       ${icon && html`<div class="slash-menu-item-icon">${icon}</div>`}
-      ${tooltip &&
-      html`<affine-tooltip
+      ${
+        tooltip &&
+        html`<affine-tooltip
         tip-position="right"
         .offset=${22}
         .tooltipStyle=${slashItemToolTipStyle}
@@ -454,7 +457,8 @@ export class InnerSlashMenu extends WithDisposable(LitElement) {
       >
         <div class="tooltip-figure">${tooltip.figure}</div>
         <div class="tooltip-caption">${caption}</div>
-      </affine-tooltip>`}
+      </affine-tooltip>`
+      }
     </icon-button>`;
   };
 

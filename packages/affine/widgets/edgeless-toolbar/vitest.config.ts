@@ -1,11 +1,14 @@
 import { defineConfig } from 'vitest/config';
 
+import { decorators } from '../../../../scripts/vite-decorators.mjs';
+
 export default defineConfig({
-  esbuild: {
+  plugins: [decorators],
+  oxc: {
     target: 'es2018',
   },
   test: {
-    root: './packages/affine/widgets/edgeless-toolbar',
+    root: import.meta.dirname,
     include: ['src/__tests__/**/*.unit.spec.ts'],
     testTimeout: 10000,
     environment: 'happy-dom',

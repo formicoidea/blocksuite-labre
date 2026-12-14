@@ -56,9 +56,11 @@ export class MindMapPlaceholder extends ShadowlessElement {
       <div class="description">
         ${LoadingIcon()}
         <span
-          >${this.std
-            ? translateKey(this.std, ...MINDMAP_IMPORTING_PLACEHOLDER)
-            : MINDMAP_IMPORTING_PLACEHOLDER[1]}</span
+          >${
+            this.std
+              ? translateKey(this.std, ...MINDMAP_IMPORTING_PLACEHOLDER)
+              : MINDMAP_IMPORTING_PLACEHOLDER[1]
+          }</span
         >
       </div>
     </div>`;

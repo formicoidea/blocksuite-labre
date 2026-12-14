@@ -86,16 +86,18 @@ export class VirtualTableHeader extends SignalWatcher(
             `;
           }
         )}
-        ${this.tableViewManager.propertiesLocked$.value
-          ? // The column keeps its place, so the header stays aligned.
-            html`<div class="${styles.headerAddColumnButton}"></div>`
-          : html`<div
+        ${
+          this.tableViewManager.propertiesLocked$.value
+            ? // The column keeps its place, so the header stays aligned.
+              html`<div class="${styles.headerAddColumnButton}"></div>`
+            : html`<div
               @click="${this._onAddColumn}"
               class="${styles.headerAddColumnButton}"
               data-testid="dv-table-add-column"
             >
               ${PlusIcon()}
-            </div>`}
+            </div>`
+        }
         <div class="scale-div" style="width: 1px;height: 1px;"></div>
       </div>
     `;

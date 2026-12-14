@@ -167,8 +167,9 @@ export class ImageEdgelessBlockComponent extends GfxBlockComponent<ImageBlockMod
           blobUrl,
           () => html`
             <div class="resizable-img">
-              ${crop
-                ? html`<div class="labre-image-crop-window">
+              ${
+                crop
+                  ? html`<div class="labre-image-crop-window">
                     <img
                       class="drag-target"
                       draggable="false"
@@ -179,14 +180,15 @@ export class ImageEdgelessBlockComponent extends GfxBlockComponent<ImageBlockMod
                       @error=${this._handleError}
                     />
                   </div>`
-                : html`<img
+                  : html`<img
                     class="drag-target"
                     draggable="false"
                     loading="lazy"
                     src=${blobUrl}
                     alt=${caption}
                     @error=${this._handleError}
-                  />`}
+                  />`
+              }
               ${this.cropController.renderOverlay(blobUrl, rotate)}
             </div>
             ${when(loading, () => html`<div class="loading">${icon}</div>`)}

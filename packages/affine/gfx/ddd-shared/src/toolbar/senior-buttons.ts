@@ -97,9 +97,11 @@ export abstract class DddSeniorButtonBase extends EdgelessToolbarToolMixin(
   override render() {
     return html`<edgeless-toolbar-button
       class="ddd-button"
-      .tooltip=${this.popper
-        ? ''
-        : translateKey(this.edgeless.std, this.labelKey, this.label)}
+      .tooltip=${
+        this.popper
+          ? ''
+          : translateKey(this.edgeless.std, this.labelKey, this.label)
+      }
       .tooltipOffset=${4}
       .active=${!!this.popper || this._armed}
       @click=${this._toggleMenu}

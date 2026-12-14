@@ -179,13 +179,14 @@ export class FramePanelHeader extends WithDisposable(LitElement) {
           >${translateKey(std, ...FRAME_PANEL_ALL_FRAMES_LABEL)}</span
         >
         <edgeless-tool-icon-button
-          class="all-frames-setting-button affine-panel-header-button ${this
-            ._settingPopperShow
-            ? 'active'
-            : ''}"
-          .tooltip=${this._settingPopperShow
-            ? ''
-            : translateKey(std, ...FRAME_PANEL_ALL_FRAMES_SETTINGS_TOOLTIP)}
+          class="all-frames-setting-button affine-panel-header-button ${
+            this._settingPopperShow ? 'active' : ''
+          }"
+          .tooltip=${
+            this._settingPopperShow
+              ? ''
+              : translateKey(std, ...FRAME_PANEL_ALL_FRAMES_SETTINGS_TOOLTIP)
+          }
           .tipPosition=${'top'}
           .active=${this._settingPopperShow}
           .activeMode=${'background'}

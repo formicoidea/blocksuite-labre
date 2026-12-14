@@ -1130,13 +1130,15 @@ export class EdgelessSelectionPaneWidget extends WidgetComponent<RootBlockModel>
       <span class="selection-pane-label"
         >${selectionPaneRowLabel(this.std, model)}</span
       >
-      ${count > 1
-        ? html`<span
+      ${
+        count > 1
+          ? html`<span
             class="selection-pane-drag-count"
             data-testid="selection-pane-drag-count"
             >${count}</span
           >`
-        : nothing}
+          : nothing
+      }
     </div>`;
   }
 
@@ -1220,9 +1222,9 @@ export class EdgelessSelectionPaneWidget extends WidgetComponent<RootBlockModel>
         data-kind="layer"
         aria-level=${depth + 1}
         aria-expanded=${collapsed ? 'false' : 'true'}
-        title=${active
-          ? translateKey(std, ...SELECTION_PANE_ACTIVE_LAYER)
-          : nothing}
+        title=${
+          active ? translateKey(std, ...SELECTION_PANE_ACTIVE_LAYER) : nothing
+        }
         ?data-active=${active}
         ?data-hidden-local=${node.hiddenLocal}
         ?data-hidden-everyone=${node.hiddenForEveryone}
@@ -1253,9 +1255,10 @@ export class EdgelessSelectionPaneWidget extends WidgetComponent<RootBlockModel>
         </button>
         <span class="selection-pane-icon">${LayerIcon()}</span>
         ${this._renderName(node.id, name)} ${this._renderEye(node)}
-        ${std.store.readonly
-          ? nothing
-          : html`<button
+        ${
+          std.store.readonly
+            ? nothing
+            : html`<button
               class="selection-pane-more"
               type="button"
               data-testid="selection-pane-more"
@@ -1267,10 +1270,12 @@ export class EdgelessSelectionPaneWidget extends WidgetComponent<RootBlockModel>
               }}
             >
               ${MoreHorizontalIcon()}
-            </button>`}
+            </button>`
+        }
       </div>
-      ${row.hiddenByFilter && !collapsed
-        ? html`<div
+      ${
+        row.hiddenByFilter && !collapsed
+          ? html`<div
             class="selection-pane-layer-note"
             data-testid="selection-pane-layer-filtered"
             data-id=${node.id}
@@ -1282,7 +1287,8 @@ export class EdgelessSelectionPaneWidget extends WidgetComponent<RootBlockModel>
               count: row.hiddenByFilter,
             })}
           </div>`
-        : nothing}`;
+          : nothing
+      }`;
   }
 
   /** A row's name, or the field that renames it in place. */
@@ -1398,9 +1404,10 @@ export class EdgelessSelectionPaneWidget extends WidgetComponent<RootBlockModel>
       >
         ${node.locked ? LockIcon() : UnlockIcon()}
       </button>
-      ${readonly
-        ? nothing
-        : html`<button
+      ${
+        readonly
+          ? nothing
+          : html`<button
             class="selection-pane-more"
             type="button"
             data-testid="selection-pane-more"
@@ -1412,7 +1419,8 @@ export class EdgelessSelectionPaneWidget extends WidgetComponent<RootBlockModel>
             }}
           >
             ${MoreHorizontalIcon()}
-          </button>`}
+          </button>`
+      }
     </div>`;
   }
 
@@ -1527,14 +1535,16 @@ export class EdgelessSelectionPaneWidget extends WidgetComponent<RootBlockModel>
           >${title}</span
         >
         <div class="selection-pane-actions">
-          ${this.std.store.readonly
-            ? nothing
-            : this._renderHeadButton(
-                'selection-pane-new-layer',
-                translateKey(this.std, ...SELECTION_PANE_NEW_LAYER),
-                PlusIcon,
-                this._createLayer
-              )}
+          ${
+            this.std.store.readonly
+              ? nothing
+              : this._renderHeadButton(
+                  'selection-pane-new-layer',
+                  translateKey(this.std, ...SELECTION_PANE_NEW_LAYER),
+                  PlusIcon,
+                  this._createLayer
+                )
+          }
           ${this._renderHeadButton(
             'selection-pane-filter',
             translateKey(this.std, ...SELECTION_PANE_FILTER),
@@ -1550,14 +1560,16 @@ export class EdgelessSelectionPaneWidget extends WidgetComponent<RootBlockModel>
           )}
         </div>
       </div>
-      ${filterLabel !== null
-        ? html`<div
+      ${
+        filterLabel !== null
+          ? html`<div
             class="selection-pane-filter-label"
             data-testid="selection-pane-filter-label"
           >
             ${filterLabel}
           </div>`
-        : nothing}
+          : nothing
+      }
       <div
         class="selection-pane-body"
         role="tree"
@@ -1565,15 +1577,17 @@ export class EdgelessSelectionPaneWidget extends WidgetComponent<RootBlockModel>
         data-testid="selection-pane-body"
         @pointerleave=${() => this._clearHighlight()}
       >
-        ${rows.length
-          ? repeat(
-              rows,
-              row => row.node.id,
-              row => this._renderRow(row)
-            )
-          : html`<div class="selection-pane-empty">
+        ${
+          rows.length
+            ? repeat(
+                rows,
+                row => row.node.id,
+                row => this._renderRow(row)
+              )
+            : html`<div class="selection-pane-empty">
               ${translateKey(this.std, ...SELECTION_PANE_EMPTY)}
-            </div>`}
+            </div>`
+        }
         ${this._renderDropIndicator()}
       </div>
       ${this._renderGhost()}

@@ -206,13 +206,17 @@ export class MenuComponent
     return html`
       ${this.renderTitle()} ${this.renderSearch()}
       <div class="affine-menu-body">
-        ${result.length === 0 && this.menu.enableSearch
-          ? html` <div class="no-results">
-              ${this.std
-                ? translateKey(this.std, ...CONTEXT_MENU_NO_RESULTS)
-                : CONTEXT_MENU_NO_RESULTS[1]}
+        ${
+          result.length === 0 && this.menu.enableSearch
+            ? html` <div class="no-results">
+              ${
+                this.std
+                  ? translateKey(this.std, ...CONTEXT_MENU_NO_RESULTS)
+                  : CONTEXT_MENU_NO_RESULTS[1]
+              }
             </div>`
-          : ''}
+            : ''
+        }
         ${result}
       </div>
     `;
@@ -259,8 +263,9 @@ export class MenuComponent
         style="display:flex;align-items:center;gap: 4px;padding:3px 4px 3px 2px"
         @mouseenter="${() => this.menu.closeSubMenu()}"
       >
-        ${title.onBack
-          ? html` <div
+        ${
+          title.onBack
+            ? html` <div
               @click="${() => {
                 title.onBack?.(this.menu);
                 this.menu.close();
@@ -270,22 +275,25 @@ export class MenuComponent
             >
               ${ArrowLeftBigIcon()}
             </div>`
-          : nothing}
+            : nothing
+        }
         <div
           style="flex:1;font-weight:500;font-size: 14px;line-height: 22px;color: var(--affine-text-primary-color)"
         >
           ${title.text}
         </div>
         ${title.postfix?.()}
-        ${title.onClose
-          ? html` <div
+        ${
+          title.onClose
+            ? html` <div
               @click="${title.onClose}"
               class="dv-icon-20 dv-hover dv-pd-2 dv-round-4"
               style="display:flex;"
             >
               ${CloseIcon()}
             </div>`
-          : nothing}
+            : nothing
+        }
       </div>
     `;
   }
@@ -426,8 +434,9 @@ export class MobileMenuComponent
         @mouseenter="${() => this.menu.closeSubMenu()}"
       >
         <div style="flex: 1 1 0;min-width: 50px;margin-left: 10px;">
-          ${title?.onBack
-            ? html` <div
+          ${
+            title?.onBack
+              ? html` <div
                 @click="${() => {
                   title.onBack?.(this.menu);
                   this.menu.close();
@@ -440,7 +449,8 @@ export class MobileMenuComponent
               >
                 ${ArrowLeftSmallIcon()}
               </div>`
-            : nothing}
+              : nothing
+          }
         </div>
         <div
           style="
@@ -476,9 +486,11 @@ export class MobileMenuComponent
           margin-right: 10px;
          "
         >
-          ${this.std
-            ? translateKey(this.std, ...CONTEXT_MENU_DONE)
-            : CONTEXT_MENU_DONE[1]}
+          ${
+            this.std
+              ? translateKey(this.std, ...CONTEXT_MENU_DONE)
+              : CONTEXT_MENU_DONE[1]
+          }
         </div>
       </div>
     `;

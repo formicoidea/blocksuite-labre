@@ -1,11 +1,14 @@
 import { defineConfig } from 'vitest/config';
 
+import { decorators } from '../../../scripts/vite-decorators.mjs';
+
 export default defineConfig({
-  esbuild: {
+  plugins: [decorators],
+  oxc: {
     target: 'es2018',
   },
   test: {
-    root: './packages/affine/components',
+    root: import.meta.dirname,
     // Scoped on purpose: this package has no historical unit suite, so only
     // the specs added alongside a harness-aware component run here.
     include: [

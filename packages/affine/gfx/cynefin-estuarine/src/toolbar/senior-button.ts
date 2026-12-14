@@ -78,13 +78,15 @@ export class EdgelessCynefinEstuarineSeniorButton extends EdgelessToolbarToolMix
   override render() {
     return html`<edgeless-toolbar-button
       class="ce-button"
-      .tooltip=${this.popper
-        ? ''
-        : translateKey(
-            this.edgeless.std,
-            'com.labre.framework.cynefin-estuarine',
-            'Cynefin / Estuarine'
-          )}
+      .tooltip=${
+        this.popper
+          ? ''
+          : translateKey(
+              this.edgeless.std,
+              'com.labre.framework.cynefin-estuarine',
+              'Cynefin / Estuarine'
+            )
+      }
       .tooltipOffset=${4}
       .active=${!!this.popper || this._armed}
       @click=${this._toggleMenu}

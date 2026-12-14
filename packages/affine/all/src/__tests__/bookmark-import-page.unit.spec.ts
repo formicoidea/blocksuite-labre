@@ -135,12 +135,10 @@ describe('importing', () => {
   test('the card makes way for the file, at its place, with its caption', async () => {
     const { store, noteId } = board();
     const { model } = card(store, noteId);
-    const importer = vi.fn(
-      async (): Promise<HtmlPageImport> => ({
-        status: 'imported',
-        asset: ASSET,
-      })
-    );
+    const importer = vi.fn(async (): Promise<HtmlPageImport> => ({
+      status: 'imported',
+      asset: ASSET,
+    }));
     const std = stdWith(store, { frameUrl: '/f', importPage: importer });
 
     const id = await importPage(std, model);

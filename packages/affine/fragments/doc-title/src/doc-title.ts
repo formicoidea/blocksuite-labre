@@ -348,18 +348,21 @@ export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
 
     return html`
       <div
-        class="doc-title-container ${isEmpty
-          ? 'doc-title-container-empty'
-          : ''} ${bandStd ? 'doc-title-container-with-band' : ''}
-        ${this.titleIcon ? 'doc-title-container-with-icon' : ''}"
+        class="doc-title-container ${
+          isEmpty ? 'doc-title-container-empty' : ''
+        } ${bandStd ? 'doc-title-container-with-band' : ''} ${
+          this.titleIcon ? 'doc-title-container-with-icon' : ''
+        }"
         data-block-is-title="true"
         data-placeholder=${this._placeholder}
       >
-        ${this.titleIcon
-          ? html`<span class="doc-title-icon" contenteditable="false"
+        ${
+          this.titleIcon
+            ? html`<span class="doc-title-icon" contenteditable="false"
               >${this.titleIcon(this.doc.id, this.doc.readonly)}</span
             >`
-          : nothing}
+            : nothing
+        }
         <rich-text
           .yText=${this._rootModel?.props.title.yText}
           .undoManager=${this.doc.history.undoManager}
@@ -369,15 +372,17 @@ export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
           .wrapText=${this.wrapText}
         ></rich-text>
       </div>
-      ${bandStd
-        ? html`<div class="doc-title-band">
+      ${
+        bandStd
+          ? html`<div class="doc-title-band">
             <labre-title-band
               .std=${bandStd}
               .docId=${this.doc.id}
               .surface=${'page'}
             ></labre-title-band>
           </div>`
-        : nothing}
+          : nothing
+      }
     `;
   }
 

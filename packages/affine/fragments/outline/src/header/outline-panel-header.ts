@@ -53,9 +53,11 @@ export class OutlinePanelHeader extends SignalWatcher(
           <edgeless-tool-icon-button
             data-testid="toggle-toc-setting-button"
             class="${showSettingPopper ? 'active' : ''}"
-            .tooltip=${showSettingPopper
-              ? ''
-              : translateKey(std, ...OUTLINE_PREVIEW_SETTINGS_TOOLTIP)}
+            .tooltip=${
+              showSettingPopper
+                ? ''
+                : translateKey(std, ...OUTLINE_PREVIEW_SETTINGS_TOOLTIP)
+            }
             .tipPosition=${'bottom'}
             .active=${showSettingPopper}
             .activeMode=${'background'}

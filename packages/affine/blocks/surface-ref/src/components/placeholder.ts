@@ -111,26 +111,32 @@ export class SurfaceRefPlaceHolder extends SignalWatcher(
           'not-found': modelNotFound,
         })}
       >
-        ${modelNotFound
-          ? html`<div class="surface-ref-not-found-background">
+        ${
+          modelNotFound
+            ? html`<div class="surface-ref-not-found-background">
               ${notFoundBackground}
             </div>`
-          : nothing}
+            : nothing
+        }
         <div class="surface-ref-placeholder-heading">
           ${modelNotFound ? DeleteIcon() : matchedType.icon}
           <span class="surface-ref-title">
-            ${modelNotFound
-              ? translateKey(std, ...SURFACE_REF_PLACEHOLDER_NOT_AVAILABLE, {
-                  type: matchedTypeName,
-                })
-              : `${title}`}
+            ${
+              modelNotFound
+                ? translateKey(std, ...SURFACE_REF_PLACEHOLDER_NOT_AVAILABLE, {
+                    type: matchedTypeName,
+                  })
+                : `${title}`
+            }
           </span>
         </div>
         <div class="surface-ref-placeholder-body">
           <span class="surface-ref-text">
-            ${modelNotFound
-              ? translateKey(std, ...sentences.deleted)
-              : translateKey(std, ...sentences.cannotDisplay)}
+            ${
+              modelNotFound
+                ? translateKey(std, ...sentences.deleted)
+                : translateKey(std, ...sentences.cannotDisplay)
+            }
           </span>
         </div>
       </div>

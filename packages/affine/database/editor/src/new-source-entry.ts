@@ -270,9 +270,11 @@ export function typedSourceEntry(
         })}
       >
         <span style="color: var(--affine-error-color)"
-          >${std
-            ? translateKey(std, ...VERDICT_WORDING[verdict])
-            : VERDICT_WORDING[verdict][1]}</span
+          >${
+            std
+              ? translateKey(std, ...VERDICT_WORDING[verdict])
+              : VERDICT_WORDING[verdict][1]
+          }</span
         >
       </div>`;
     }

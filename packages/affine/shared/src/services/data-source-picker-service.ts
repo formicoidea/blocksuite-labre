@@ -286,8 +286,7 @@ export type DataSourcePickerUnreadableReason =
   | 'unshared';
 
 /** A view of one of your databases whose source cannot be drawn now. */
-export interface DataSourcePickerUnreadableView
-  extends DataSourcePickerViewRef {
+export interface DataSourcePickerUnreadableView extends DataSourcePickerViewRef {
   reason: DataSourcePickerUnreadableReason;
 }
 

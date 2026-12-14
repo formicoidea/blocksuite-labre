@@ -88,9 +88,11 @@ export class EdgelessBpmnSeniorButton extends EdgelessToolbarToolMixin(
   override render() {
     return html`<edgeless-toolbar-button
       class="bpmn-button"
-      .tooltip=${this.popper
-        ? ''
-        : translateKey(this.edgeless.std, 'com.labre.framework.bpmn', 'BPMN')}
+      .tooltip=${
+        this.popper
+          ? ''
+          : translateKey(this.edgeless.std, 'com.labre.framework.bpmn', 'BPMN')
+      }
       .tooltipOffset=${4}
       .active=${!!this.popper || this._armed}
       @click=${this._toggleMenu}

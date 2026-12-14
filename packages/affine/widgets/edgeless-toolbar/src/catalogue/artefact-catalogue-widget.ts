@@ -487,9 +487,11 @@ export class EdgelessArtefactCatalogueWidget extends WidgetComponent<RootBlockMo
     >
       <span class="artefact-catalogue-icon">${icon ?? nothing}</span>
       <span class="artefact-catalogue-label">${label}</span>
-      ${chord
-        ? html`<span class="artefact-catalogue-chord">${chord}</span>`
-        : nothing}
+      ${
+        chord
+          ? html`<span class="artefact-catalogue-chord">${chord}</span>`
+          : nothing
+      }
     </button>`;
   }
 
@@ -580,8 +582,9 @@ export class EdgelessArtefactCatalogueWidget extends WidgetComponent<RootBlockMo
         class="artefact-catalogue-body"
         data-testid="artefact-catalogue-body"
       >
-        ${ranked.length
-          ? html`<div
+        ${
+          ranked.length
+            ? html`<div
               class="artefact-catalogue-group"
               data-testid="artefact-catalogue-ranked"
               role="group"
@@ -590,7 +593,8 @@ export class EdgelessArtefactCatalogueWidget extends WidgetComponent<RootBlockMo
               <div class="artefact-catalogue-group-label">${rankedLabel}</div>
               ${ranked.map(command => this._renderEntry(command))}
             </div>`
-          : nothing}
+            : nothing
+        }
         ${groups.map(
           group =>
             html`<div

@@ -171,8 +171,9 @@ export class DatabasePropertiesPanel extends SignalWatcher(
       <div class="affine-panel-header-title">
         ${this._t(PROPERTIES_PANEL_TITLE)}
       </div>
-      ${panel
-        ? html`<button
+      ${
+        panel
+          ? html`<button
             type="button"
             class="affine-panel-header-button affine-database-properties-panel-button"
             data-testid="database-properties-panel-close"
@@ -182,7 +183,8 @@ export class DatabasePropertiesPanel extends SignalWatcher(
           >
             ${CloseIcon({ width: '20px', height: '20px' })}
           </button>`
-        : nothing}
+          : nothing
+      }
     </div>`;
   }
 
@@ -195,7 +197,8 @@ export class DatabasePropertiesPanel extends SignalWatcher(
         if (p.hideCanSet) p.hideSet(allShown);
       }
     };
-    return html`${readonly
+    return html`${
+      readonly
         ? nothing
         : html`<div class="affine-database-properties-panel-bar">
             <button
@@ -208,7 +211,8 @@ export class DatabasePropertiesPanel extends SignalWatcher(
                 allShown ? PROPERTIES_PANEL_HIDE_ALL : PROPERTIES_PANEL_SHOW_ALL
               )}
             </button>
-          </div>`}
+          </div>`
+    }
       <div class="affine-database-properties-panel-list" ?inert=${readonly}>
         <data-view-properties-setting
           .view=${view}
@@ -221,14 +225,16 @@ export class DatabasePropertiesPanel extends SignalWatcher(
     void this._mounts$.value;
     const view = propertiesPanelView(this.std, this.request);
     return html`${this._renderHeader()}
-    ${view
-      ? this._renderBody(view)
-      : html`<div
+    ${
+      view
+        ? this._renderBody(view)
+        : html`<div
           class="affine-database-properties-panel-empty"
           data-testid="database-properties-panel-unavailable"
         >
           ${this._t(PROPERTIES_PANEL_UNAVAILABLE)}
-        </div>`}`;
+        </div>`
+    }`;
   }
 
   @property({ attribute: false })

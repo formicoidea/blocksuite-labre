@@ -103,15 +103,13 @@ const DEFS: readonly RoleDef[] = [
     labelKey: 'com.labre.event-storming.role.sticky',
     labelFallback: 'Sticky',
   },
-  ...Object.keys(STICKY_LABEL).map(
-    (kind): RoleDef => ({
-      id: ES_STICKY_ROLE[kind as EventStormingStickyKind],
-      parent: ES_ROLE.sticky,
-      kind: 'node',
-      labelKey: `com.labre.event-storming.role.${slug(kind)}`,
-      labelFallback: STICKY_LABEL[kind],
-    })
-  ),
+  ...Object.keys(STICKY_LABEL).map((kind): RoleDef => ({
+    id: ES_STICKY_ROLE[kind as EventStormingStickyKind],
+    parent: ES_ROLE.sticky,
+    kind: 'node',
+    labelKey: `com.labre.event-storming.role.${slug(kind)}`,
+    labelFallback: STICKY_LABEL[kind],
+  })),
   /**
    * The flow. Tier 1 of `docs/adr/0010`: the source is the subject of the verb,
    * so the source is what happens FIRST. Everything downstream of that sentence

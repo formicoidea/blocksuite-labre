@@ -144,14 +144,16 @@ export class DatabaseValuesBanner extends SignalWatcher(
       <span class="affine-database-values-banner-text"
         >${translateKey(this.std, ...DATABASE_VALUES_ERROR)}</span
       >
-      ${canRetry
-        ? html`<data-view-component-button
+      ${
+        canRetry
+          ? html`<data-view-component-button
             data-testid="database-values-retry"
             hoverType="border"
             .onClick="${this._retry}"
             .text="${translateKey(this.std, ...RESOURCE_STATUS_RETRY)}"
           ></data-view-component-button>`
-        : nothing}
+          : nothing
+      }
     </div>`;
   }
 }

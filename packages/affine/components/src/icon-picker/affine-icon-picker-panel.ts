@@ -179,8 +179,9 @@ export class AffineIconPickerPanel extends LitElement {
           </button>
         </header>
 
-        ${this._colorMenuOpen
-          ? html`
+        ${
+          this._colorMenuOpen
+            ? html`
               <div class="picker-search">
                 <div class="picker-popup" data-testid="icon-color-menu">
                   ${repeat(
@@ -207,18 +208,23 @@ export class AffineIconPickerPanel extends LitElement {
                 </div>
               </div>
             `
-          : nothing}
+            : nothing
+        }
 
         <div class="picker-scroll">
-          ${recent.length
-            ? this._renderGroup(this._recentGroupLabel(), recent)
-            : nothing}
-          ${icons.length
-            ? this._renderGroup(
-                this._iconsGroupLabel(),
-                icons.map(icon => icon.name)
-              )
-            : html`<div class="picker-empty">${this._emptyLabel()}</div>`}
+          ${
+            recent.length
+              ? this._renderGroup(this._recentGroupLabel(), recent)
+              : nothing
+          }
+          ${
+            icons.length
+              ? this._renderGroup(
+                  this._iconsGroupLabel(),
+                  icons.map(icon => icon.name)
+                )
+              : html`<div class="picker-empty">${this._emptyLabel()}</div>`
+          }
         </div>
       </div>
     `;

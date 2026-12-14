@@ -221,11 +221,10 @@ export class AffineMention extends SignalWatcher(
           data-past=${past}
           title=${title || nothing}
           class="affine-mention"
-          >@${userInfo$.value.name ??
-          translateKey(
-            this.std,
-            ...MENTION_UNKNOWN_NAME_FALLBACK
-          )}${suffix}<v-text .str=${ZERO_WIDTH_FOR_EMBED_NODE}></v-text
+          >@${
+            userInfo$.value.name ??
+            translateKey(this.std, ...MENTION_UNKNOWN_NAME_FALLBACK)
+          }${suffix}<v-text .str=${ZERO_WIDTH_FOR_EMBED_NODE}></v-text
         ></span>`;
       }
     }

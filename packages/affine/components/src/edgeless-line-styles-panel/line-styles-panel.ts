@@ -100,9 +100,11 @@ export class EdgelessLineStylesPanel extends WithDisposable(LitElement) {
           return html`
             <editor-icon-button
               class=${classMap(classInfo)}
-              .tooltip="${this.std
-                ? translateKey(this.std, ...LINE_STYLE_WORDINGS[key])
-                : LINE_STYLE_WORDINGS[key][1]}"
+              .tooltip="${
+                this.std
+                  ? translateKey(this.std, ...LINE_STYLE_WORDINGS[key])
+                  : LINE_STYLE_WORDINGS[key][1]
+              }"
               .withHover=${active}
               @click=${() => this.select({ type: 'style', value })}
             >

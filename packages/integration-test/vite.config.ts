@@ -1,14 +1,17 @@
-import { cpus } from 'node:os';
-
 import { vanillaExtractPlugin } from '@vanilla-extract/vite-plugin';
 import { defineConfig } from 'vite';
 import wasm from 'vite-plugin-wasm';
 
+import {
+  decorators,
+  vanillaExtractOptions,
+} from '../../scripts/vite-decorators.mjs';
+
 // https://vitejs.dev/config/
 export default defineConfig(() => {
   return {
-    plugins: [wasm(), vanillaExtractPlugin()],
-    esbuild: {
+    plugins: [decorators, wasm(), vanillaExtractPlugin(vanillaExtractOptions)],
+    oxc: {
       target: 'es2022',
     },
     resolve: {
@@ -21,9 +24,7 @@ export default defineConfig(() => {
     build: {
       target: 'es2022',
       sourcemap: true,
-      rollupOptions: {
-        cache: false,
-        maxParallelFileOps: Math.max(1, cpus().length - 1),
+      rolldownOptions: {
         onwarn(warning, defaultHandler) {
           if (
             warning.code &&

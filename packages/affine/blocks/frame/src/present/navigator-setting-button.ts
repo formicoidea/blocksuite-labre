@@ -121,9 +121,9 @@ export class EdgelessNavigatorSettingButton extends WithDisposable(LitElement) {
     return html`
       <edgeless-tool-icon-button
         class="navigator-setting-button"
-        .tooltip=${this.popperShow
-          ? ''
-          : translateKey(std, ...TOOLBAR_SETTINGS)}
+        .tooltip=${
+          this.popperShow ? '' : translateKey(std, ...TOOLBAR_SETTINGS)
+        }
         .iconSize=${'24px'}
         @click=${() => {
           this._navigatorSettingPopper?.toggle();
@@ -169,8 +169,9 @@ export class EdgelessNavigatorSettingButton extends WithDisposable(LitElement) {
           </toggle-switch>
         </div>
 
-        ${this.includeFrameOrder
-          ? html` <div class="divider"></div>
+        ${
+          this.includeFrameOrder
+            ? html` <div class="divider"></div>
               <div class="item-container header">
                 <div class="text title">
                   ${translateKey(std, ...FRAME_PRESENT_FRAME_ORDER)}
@@ -181,7 +182,8 @@ export class EdgelessNavigatorSettingButton extends WithDisposable(LitElement) {
                 .edgeless=${this.edgeless}
                 .embed=${true}
               ></edgeless-frame-order-menu>`
-          : nothing}
+            : nothing
+        }
       </div>
     `;
   }

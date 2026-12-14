@@ -213,8 +213,9 @@ export class AffineDragHandleWidget extends WidgetComponent<RootBlockModel> {
       <div class="affine-drag-handle-widget">
         <div class="affine-drag-handle-container">
           <div class=${classMap(classes)}>
-            ${isGfx
-              ? html`
+            ${
+              isGfx
+                ? html`
                   <div class="dot"></div>
                   <div class="dot"></div>
                   <div class="dot"></div>
@@ -222,7 +223,8 @@ export class AffineDragHandleWidget extends WidgetComponent<RootBlockModel> {
                   <div class="dot"></div>
                   <div class="dot"></div>
                 `
-              : nothing}
+                : nothing
+            }
           </div>
         </div>
         <div class="affine-drag-hover-rect" style=${hoverRectStyle}></div>

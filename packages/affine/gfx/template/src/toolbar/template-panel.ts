@@ -484,9 +484,9 @@ export class EdgelessTemplatePanel extends WithDisposable(LitElement) {
               // amendment of 2026-11-22): a group between the search field
               // and the cards.
               return html`<div
-                class="category-entry ${_currentCategory === cate
-                  ? 'selected'
-                  : ''}"
+                class="category-entry ${
+                  _currentCategory === cate ? 'selected' : ''
+                }"
                 role="button"
                 aria-pressed=${_currentCategory === cate ? 'true' : 'false'}
                 @click=${() => {
@@ -503,47 +503,48 @@ export class EdgelessTemplatePanel extends WithDisposable(LitElement) {
         <div class="template-viewport">
           <div class="template-scrollcontent" data-scrollable>
             <div class="template-list">
-              ${this._loading
-                ? html`<affine-template-loading
+              ${
+                this._loading
+                  ? html`<affine-template-loading
                     style=${styleMap({
                       position: 'absolute',
                       left: '50%',
                       top: '50%',
                     })}
                   ></affine-template-loading>`
-                : repeat(
-                    _templates,
-                    // The template object itself: two saved frames may share
-                    // a title (`FrameTemplateProvider`), and a name key
-                    // would draw one tile for both.
-                    template => template,
-                    template => {
-                      const preview = template.preview
-                        ? template.preview.startsWith('<svg')
-                          ? html`${unsafeSVG(template.preview)}`
-                          : html`<img
+                  : repeat(
+                      _templates,
+                      // The template object itself: two saved frames may share
+                      // a title (`FrameTemplateProvider`), and a name key
+                      // would draw one tile for both.
+                      template => template,
+                      template => {
+                        const preview = template.preview
+                          ? template.preview.startsWith('<svg')
+                            ? html`${unsafeSVG(template.preview)}`
+                            : html`<img
                               src="${template.preview}"
                               class="template-preview"
                               loading="lazy"
                             />`
-                        : defaultPreview;
+                          : defaultPreview;
 
-                      const isBeingDragged =
-                        draggingElement && draggingElement.data === template;
-                      // The one place that asks the host's catalogue for the
-                      // WORDING above the identity — see `resolveTemplateName`.
-                      const displayName = resolveTemplateName(
-                        this.edgeless.std,
-                        template
-                      );
-                      // A named button: the menu model walks the cards with
-                      // the arrows, and Enter places one at the centre of the
-                      // view (ADR 0054, amendment of 2026-11-22).
-                      const addLabel = translateKey(
-                        this.edgeless.std,
-                        ...TEMPLATE_PANEL_ADD
-                      );
-                      return html`
+                        const isBeingDragged =
+                          draggingElement && draggingElement.data === template;
+                        // The one place that asks the host's catalogue for the
+                        // WORDING above the identity — see `resolveTemplateName`.
+                        const displayName = resolveTemplateName(
+                          this.edgeless.std,
+                          template
+                        );
+                        // A named button: the menu model walks the cards with
+                        // the arrows, and Enter places one at the centre of the
+                        // view (ADR 0054, amendment of 2026-11-22).
+                        const addLabel = translateKey(
+                          this.edgeless.std,
+                          ...TEMPLATE_PANEL_ADD
+                        );
+                        return html`
                         <div
                           class=${`template-item ${
                             template === this._loadingTemplate ? 'loading' : ''
@@ -567,22 +568,27 @@ export class EdgelessTemplatePanel extends WithDisposable(LitElement) {
                           }}
                         >
                           ${preview}
-                          ${template === this._loadingTemplate
-                            ? html`<affine-template-loading></affine-template-loading>`
-                            : nothing}
-                          ${displayName
-                            ? html`<affine-tooltip
+                          ${
+                            template === this._loadingTemplate
+                              ? html`<affine-template-loading></affine-template-loading>`
+                              : nothing
+                          }
+                          ${
+                            displayName
+                              ? html`<affine-tooltip
                                 .offset=${12}
                                 .autoHide=${true}
                                 tip-position="top"
                               >
                                 ${displayName}
                               </affine-tooltip>`
-                            : nothing}
+                              : nothing
+                          }
                         </div>
                       `;
-                    }
-                  )}
+                      }
+                    )
+              }
             </div>
           </div>
           <overlay-scrollbar></overlay-scrollbar>

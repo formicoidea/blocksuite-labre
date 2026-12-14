@@ -88,9 +88,11 @@ export class EdgelessEdgySeniorButton extends EdgelessToolbarToolMixin(
   override render() {
     return html`<edgeless-toolbar-button
       class="edgy-button"
-      .tooltip=${this.popper
-        ? ''
-        : translateKey(this.edgeless.std, 'com.labre.framework.edgy', 'EDGY')}
+      .tooltip=${
+        this.popper
+          ? ''
+          : translateKey(this.edgeless.std, 'com.labre.framework.edgy', 'EDGY')
+      }
       .tooltipOffset=${4}
       .active=${!!this.popper || this._armed}
       @click=${this._toggleMenu}

@@ -211,8 +211,8 @@ describe('group', () => {
   });
 
   test('one undo after an ungroup puts the whole group back', async () => {
-    const childIds = [1, 2, 3].map(
-      () => service.crud.addElement('shape', { shapeType: 'rect' })!
+    const childIds = [1, 2, 3].map(() =>
+      service.crud.addElement('shape', { shapeType: 'rect' })!
     );
     const children = new Y.Map<boolean>();
     childIds.forEach(id => children.set(id, true));

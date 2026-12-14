@@ -283,9 +283,10 @@ export class AttachmentHtmlView extends WithDisposable(LitElement) {
       @click=${stopEvent}
       @dblclick=${stopEvent}
     >
-      ${this._fullscreen
-        ? nothing
-        : html`<button
+      ${
+        this._fullscreen
+          ? nothing
+          : html`<button
             type="button"
             data-testid="attachment-html-interact"
             aria-pressed=${this._interacting}
@@ -297,9 +298,11 @@ export class AttachmentHtmlView extends WithDisposable(LitElement) {
                 ? ATTACHMENT_HTML_STOP_INTERACTING
                 : ATTACHMENT_HTML_INTERACT)
             )}
-          </button>`}
-      ${document.fullscreenEnabled
-        ? html`<button
+          </button>`
+      }
+      ${
+        document.fullscreenEnabled
+          ? html`<button
             type="button"
             data-testid="attachment-html-fullscreen"
             aria-label=${fullscreenLabel}
@@ -308,7 +311,8 @@ export class AttachmentHtmlView extends WithDisposable(LitElement) {
           >
             ${this._fullscreen ? ExpandCloseIcon() : ExpandFullIcon()}
           </button>`
-        : nothing}
+          : nothing
+      }
     </div>`;
   }
 

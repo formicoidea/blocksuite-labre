@@ -555,9 +555,9 @@ export class ImageCropOverlay extends WithDisposable(LitElement) {
             <div
               class="edge"
               role="separator"
-              aria-orientation=${edge === 'n' || edge === 's'
-                ? 'horizontal'
-                : 'vertical'}
+              aria-orientation=${
+                edge === 'n' || edge === 's' ? 'horizontal' : 'vertical'
+              }
               aria-label=${this.edgeLabels[edge]}
               data-edge=${edge}
               data-testid=${`image-crop-edge-${edge}`}

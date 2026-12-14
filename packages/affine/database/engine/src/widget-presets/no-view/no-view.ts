@@ -196,14 +196,17 @@ export class DataViewNoView extends SignalWatcher(
       >
         ${this.wording(DATA_VIEW_NO_VIEW)}
       </div>
-      ${offer && hint
-        ? html`<div class="dv-no-view-hint">${hint}</div>`
-        : nothing}
-      ${offer
-        ? html`<data-view-component-button
-            data-testid="${action
-              ? 'database-no-view-host-action'
-              : 'database-no-view-add'}"
+      ${
+        offer && hint
+          ? html`<div class="dv-no-view-hint">${hint}</div>`
+          : nothing
+      }
+      ${
+        offer
+          ? html`<data-view-component-button
+            data-testid="${
+              action ? 'database-no-view-host-action' : 'database-no-view-add'
+            }"
             data-view-focus-fallback
             role="button"
             tabindex="0"
@@ -214,7 +217,8 @@ export class DataViewNoView extends SignalWatcher(
             .icon="${action ? undefined : PlusIcon()}"
             .text="${action ? action.label : this.wording(VIEWS_BAR_ADD_VIEW)}"
           ></data-view-component-button>`
-        : nothing}
+          : nothing
+      }
     </div>`;
   }
 }

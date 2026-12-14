@@ -32,8 +32,8 @@ model. Extracted from the code, not from a style guide.**
   ```
 
 - **Props** use the accessor form: `@property({ attribute: false }) accessor
-model!: Model;` and `@state()` for internals. `@consume({ context:
-stdContext }) accessor std!` injects the runtime.
+  model!: Model;` and `@state()` for internals. `@consume({ context:
+  stdContext }) accessor std!` injects the runtime.
 - **Subclass, do not copy.** `EdgelessWardleyMenu extends EdgelessCommandMenu`
   is fifteen lines and renders from the command registry.
 
@@ -118,7 +118,7 @@ stdContext }) accessor std!` injects the runtime.
 - Painting is `ElementRendererExtension(type, renderer)`; export the renderer
   as a bare function so tests drive it with a canvas stub.
 - Interaction is a `GfxElementModelView` subclass with `static override
-type`, registered with `context.register(View)`.
+  type`, registered with `context.register(View)`.
 - **Hit-testing seam.** The model's `includesPoint` is picking geometry. To
   widen the _interactive_ area without changing picking, override
   `includesPoint` in the **view**, call `super` first:
@@ -163,7 +163,7 @@ that says why the spec exists, and a parity test for anything spelled twice.
   `verbatimModuleSyntax`. `override` and `import type` where they apply.
 - `.js` suffix on relative imports in `src/`.
 - Named exports only.
-- Prettier only. No ESLint.
+- Oxfmt handles formatting. Oxlint reports correctness warnings.
 - Comments and identifiers in English. Docblocks say why and cite the issue
   or ADR.
 - `ponytail:` marks a deliberate shortcut, with its ceiling and the condition

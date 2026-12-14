@@ -533,8 +533,9 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
                   `
                 )
             )}
-            ${isError
-              ? html`
+            ${
+              isError
+                ? html`
                   <div class="affine-embed-linked-doc-card-content-reload">
                     <div
                       class="affine-embed-linked-doc-card-content-reload-button"
@@ -545,7 +546,7 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
                     </div>
                   </div>
                 `
-              : html`
+                : html`
                   <div class="affine-embed-linked-doc-content-date">
                     <span
                       >${translateKey(
@@ -556,16 +557,19 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
 
                     <span>${dateText}</span>
                   </div>
-                `}
+                `
+            }
           </div>
 
-          ${showDefaultBanner
-            ? html`
+          ${
+            showDefaultBanner
+              ? html`
                 <div class="affine-embed-linked-doc-banner default">
                   ${defaultBanner}
                 </div>
               `
-            : nothing}
+              : nothing
+          }
         </div>
       `
     );

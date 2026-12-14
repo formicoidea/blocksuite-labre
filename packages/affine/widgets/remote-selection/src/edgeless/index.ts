@@ -269,8 +269,10 @@ export class EdgelessRemoteSelectionWidget extends WidgetComponent<RootBlockMode
               backgroundColor: _remoteColorManager.get(id),
             })}
           >
-            ${cursor.user?.name ??
-            translateKey(this.std, ...REMOTE_SELECTION_UNKNOWN_USER)}
+            ${
+              cursor.user?.name ??
+              translateKey(this.std, ...REMOTE_SELECTION_UNKNOWN_USER)
+            }
           </div>
         </div>`;
       }

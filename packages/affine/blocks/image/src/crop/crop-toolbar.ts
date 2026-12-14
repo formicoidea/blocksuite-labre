@@ -90,8 +90,9 @@ export function imageCropToolbarAction(
                 `;
               }
             )}
-            ${crop
-              ? html`
+            ${
+              crop
+                ? html`
                   <editor-menu-action
                     aria-label=${original}
                     data-testid="image-crop-original"
@@ -102,7 +103,8 @@ export function imageCropToolbarAction(
                     <span class="label">${original}</span>
                   </editor-menu-action>
                 `
-              : nothing}
+                : nothing
+            }
           </div>
         </editor-menu-button>
       `;

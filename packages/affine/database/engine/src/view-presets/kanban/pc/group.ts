@@ -228,16 +228,18 @@ export class KanbanGroup extends SignalWatcher(
             `;
           }
         )}
-        ${this.view.readonly$.value || this.view.rowsLocked$.value
-          ? nothing
-          : html`<div class="add-card" @click="${this.clickAddCard}">
+        ${
+          this.view.readonly$.value || this.view.rowsLocked$.value
+            ? nothing
+            : html`<div class="add-card" @click="${this.clickAddCard}">
               <div
                 style="margin-right: 4px;width: 16px;height: 16px;display:flex;align-items:center;"
               >
                 ${AddCursorIcon()}
               </div>
               ${wordingFrom(this)(DATA_VIEW_GROUP_ADD)}
-            </div>`}
+            </div>`
+        }
       </div>
     `;
   }

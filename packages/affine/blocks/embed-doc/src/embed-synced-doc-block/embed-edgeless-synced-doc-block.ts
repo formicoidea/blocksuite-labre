@@ -126,15 +126,17 @@ export class EmbedEdgelessSyncedDocBlockComponent extends toEdgelessEmbedBlock(
             ${header}
           </div>
           <div class="affine-embed-synced-doc-editor">
-            ${this.isPageMode && this._isEmptySyncedDoc
-              ? html`
+            ${
+              this.isPageMode && this._isEmptySyncedDoc
+                ? html`
                   <div class="affine-embed-synced-doc-editor-empty">
                     <span>
                       ${translateKey(this.std, ...EMBED_DOC_CARD_EMPTY_CONTENT)}
                     </span>
                   </div>
                 `
-              : guard([editorMode, syncedDoc], renderEditor)}
+                : guard([editorMode, syncedDoc], renderEditor)
+            }
           </div>
           <div class="affine-embed-synced-doc-editor-overlay"></div>
         </div>

@@ -52,9 +52,10 @@ export const cdSubdomainSeedKey = (kind: string) =>
  * invents a "ddd-shared" framework.
  */
 export const ES_STICKY_SEEDS: ChromeWording[] = [
-  ...ES_STICKIES.map(
-    (preset): ChromeWording => [esStickySeedKey(preset.kind), preset.label]
-  ),
+  ...ES_STICKIES.map((preset): ChromeWording => [
+    esStickySeedKey(preset.kind),
+    preset.label,
+  ]),
   [esStickySeedKey('hotspot'), ES_HOTSPOT.label],
 ];
 

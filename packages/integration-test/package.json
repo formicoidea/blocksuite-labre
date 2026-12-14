@@ -4,7 +4,7 @@
   "description": "Integration test for BlockSuite",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "vp dev",
     "build": "tsc",
     "test:unit": "vitest --browser.headless --run",
     "test:debug": "PWDEBUG=1 npx vitest"
@@ -65,12 +65,15 @@
     "!dist/__tests__"
   ],
   "devDependencies": {
-    "@vanilla-extract/vite-plugin": "5.1.4",
-    "@vitest/browser-playwright": "4.1.12",
-    "vite": "^7.3.7",
+    "@typescript/native": "catalog:",
+    "@vanilla-extract/vite-plugin": "5.2.6",
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "catalog:",
+    "vite": "catalog:",
     "vite-plugin-istanbul": "^9.0.1",
     "vite-plugin-wasm": "^3.5.0",
-    "vitest": "4.1.12"
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
   },
   "version": "0.22.4"
 }

@@ -55,9 +55,11 @@ export class BookmarkImportButton extends SignalWatcher(
       .showTooltip=${false}
       @click=${this._onClick}
     >
-      ${importing
-        ? LoadingIcon({ size: '20px' })
-        : DownloadIcon({ width: '20px', height: '20px' })}
+      ${
+        importing
+          ? LoadingIcon({ size: '20px' })
+          : DownloadIcon({ width: '20px', height: '20px' })
+      }
       <span class="label">${label}</span>
     </editor-icon-button>`;
   }
