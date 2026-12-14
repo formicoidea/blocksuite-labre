@@ -10,10 +10,8 @@ parity tests for anything spelled twice.**
 | unit        | `packages/**/src/__tests__/**/*.unit.spec.ts`          | vitest, happy-dom (some packages use browser mode)             | `yarn test:unit`, or one package from where its config expects (below) |
 | integration | `packages/integration-test/src/__tests__/**/*.spec.ts` | vitest browser mode, Playwright chromium, serial, two sessions | `yarn test:integration`                                                |
 
-One unit package runs from the repo root, with `--config`, when its
-`vitest.config.ts` sets `test.root: './packages/…'`, and from its own
-directory when it does not; the wrong place finds no files. Commands and the
-list of which is which: [01-setup.md](01-setup.md#tests).
+Run a package from its directory or pass a file filter to `yarn test:unit`
+from the repository root. See [setup](01-setup.md#tests).
 
 ## What to test where
 

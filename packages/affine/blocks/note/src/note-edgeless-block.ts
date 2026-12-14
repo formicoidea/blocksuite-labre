@@ -329,10 +329,11 @@ export class EdgelessNoteBlockComponent extends toGfxBlockComponent(
           .editing=${this._editing}
         ></edgeless-note-mask>
 
-        ${isCollapsable &&
-        tool.currentToolName$.value !== 'frameNavigator' &&
-        (!this.model.isPageBlock() || !hasHeader)
-          ? html`<div
+        ${
+          isCollapsable &&
+          tool.currentToolName$.value !== 'frameNavigator' &&
+          (!this.model.isPageBlock() || !hasHeader)
+            ? html`<div
               class="${classMap({
                 [styles.collapseButton]: true,
                 flip: isCollapseArrowUp,
@@ -347,7 +348,8 @@ export class EdgelessNoteBlockComponent extends toGfxBlockComponent(
             >
               ${MoreIndicator}
             </div>`
-          : nothing}
+            : nothing
+        }
         ${this._collapsedContent()}
       </div>
     `;

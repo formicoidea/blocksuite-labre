@@ -270,13 +270,15 @@ export class EmbedIframeLinkInputPopup extends EmbedIframeLinkInputBase {
 
     return html`
       <div class=${modalMainWrapperClass}>
-        ${showCloseButton
-          ? html`
+        ${
+          showCloseButton
+            ? html`
               <div class="popup-close-button" @click=${this._onClose}>
                 ${CloseIcon({ width: '20', height: '20' })}
               </div>
             `
-          : nothing}
+            : nothing
+        }
         <div class="link-input-popup-content-wrapper">
           <div class="title">${titleText}</div>
           <div class="description">${descriptionText}</div>

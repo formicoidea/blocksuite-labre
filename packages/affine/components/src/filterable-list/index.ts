@@ -140,10 +140,12 @@ export class FilterableListComponent<Props = unknown> extends WithDisposable(
           <input
             id="filter-input"
             type="text"
-            placeholder=${this.options?.placeholder ??
-            (this.std
-              ? translateKey(this.std, ...FILTERABLE_LIST_SEARCH_PLACEHOLDER)
-              : FILTERABLE_LIST_SEARCH_PLACEHOLDER[1])}
+            placeholder=${
+              this.options?.placeholder ??
+              (this.std
+                ? translateKey(this.std, ...FILTERABLE_LIST_SEARCH_PLACEHOLDER)
+                : FILTERABLE_LIST_SEARCH_PLACEHOLDER[1])
+            }
             @input="${() => {
               this._filterText = this._filterInput?.value;
               this._curFocusIndex = 0;

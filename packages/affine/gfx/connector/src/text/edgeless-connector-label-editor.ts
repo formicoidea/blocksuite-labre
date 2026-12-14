@@ -581,22 +581,26 @@ export class EdgelessConnectorLabelEditor extends WithDisposable(
         <rich-text
           .yText=${yText}
           .enableFormat=${false}
-          style=${isEmpty
-            ? styleMap({
-                position: 'absolute',
-                left: 0,
-                top: 0,
-                padding: `${LABEL_VERTICAL_PADDING}px ${LABEL_HORIZONTAL_PADDING}px`,
-              })
-            : nothing}
+          style=${
+            isEmpty
+              ? styleMap({
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  padding: `${LABEL_VERTICAL_PADDING}px ${LABEL_HORIZONTAL_PADDING}px`,
+                })
+              : nothing
+          }
         ></rich-text>
-        ${isEmpty
-          ? html`
+        ${
+          isEmpty
+            ? html`
               <span class="edgeless-connector-label-editor-placeholder">
                 ${translateKey(this.std, ...CONNECTOR_ADD_TEXT)}
               </span>
             `
-          : nothing}
+            : nothing
+        }
       </div>
     `;
   }

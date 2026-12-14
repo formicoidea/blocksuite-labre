@@ -69,17 +69,21 @@ export const GroupTitle = (
       ${icon} ${renderUniLit(view, props)} ${columnName}
       ${GroupHeaderCount(groupData)}
     </div>
-    ${!ops.readonly
-      ? html` <div class="${opsClass}">
-          ${groupData.property.view.rowsLocked$.value
-            ? nothing
-            : html`<div @click="${ops.clickAdd}" class="${groupHeaderOp}">
+    ${
+      !ops.readonly
+        ? html` <div class="${opsClass}">
+          ${
+            groupData.property.view.rowsLocked$.value
+              ? nothing
+              : html`<div @click="${ops.clickAdd}" class="${groupHeaderOp}">
                 ${PlusIcon()}
-              </div>`}
+              </div>`
+          }
           <div @click="${ops.clickOps}" class="${groupHeaderOp}">
             ${MoreHorizontalIcon()}
           </div>
         </div>`
-      : nothing}
+        : nothing
+    }
   `;
 };

@@ -188,36 +188,34 @@ const SPECS: Spec[] = [
       row: { swatch: 'square', color: CLOUD.fill },
     },
   },
-  ...CM_RELATIONSHIPS.map(
-    (preset): Spec => ({
-      id: `add${preset.kind[0].toUpperCase()}${preset.kind.slice(1)}`,
-      label: preset.label,
-      iconKey: `ddd-context-map.relationship.${preset.kind}`,
-      element: `relationship:${preset.kind}`,
-      kind: 'tool',
-      icon: relationSwatch(preset.dashed, preset.upDown),
-      // No longer a placement: the nine patterns arm the connector tool and the
-      // user DRAWS the relation between two contexts. See
-      // `activateContextMapRelationship` for why the free-floating group had to
-      // go. The telemetry `element` value is untouched.
-      run: std =>
-        activateContextMapRelationship(
-          std.get(GfxControllerIdentifier),
-          preset.kind
-        ),
-      // One row per PATTERN, not one for `context-map:relationship`: a legend
-      // that said "Relationship" would document nothing a reader could use. Both
-      // the row and the command come out of the same preset, so the dashed
-      // sample marks the two "no real integration" patterns exactly as the board
-      // draws them, and a tenth pattern gets its row with no edit.
-      legend: {
-        role: CM_PATTERN_ROLE[preset.kind],
-        section: CONTEXT_MAP_SEED_LEGEND_RELATIONSHIPS,
-        labelPrefix: preset.abbrev,
-        row: { swatch: 'line', color: LABEL_COLOR, dashed: preset.dashed },
-      },
-    })
-  ),
+  ...CM_RELATIONSHIPS.map((preset): Spec => ({
+    id: `add${preset.kind[0].toUpperCase()}${preset.kind.slice(1)}`,
+    label: preset.label,
+    iconKey: `ddd-context-map.relationship.${preset.kind}`,
+    element: `relationship:${preset.kind}`,
+    kind: 'tool',
+    icon: relationSwatch(preset.dashed, preset.upDown),
+    // No longer a placement: the nine patterns arm the connector tool and the
+    // user DRAWS the relation between two contexts. See
+    // `activateContextMapRelationship` for why the free-floating group had to
+    // go. The telemetry `element` value is untouched.
+    run: std =>
+      activateContextMapRelationship(
+        std.get(GfxControllerIdentifier),
+        preset.kind
+      ),
+    // One row per PATTERN, not one for `context-map:relationship`: a legend
+    // that said "Relationship" would document nothing a reader could use. Both
+    // the row and the command come out of the same preset, so the dashed
+    // sample marks the two "no real integration" patterns exactly as the board
+    // draws them, and a tenth pattern gets its row with no edit.
+    legend: {
+      role: CM_PATTERN_ROLE[preset.kind],
+      section: CONTEXT_MAP_SEED_LEGEND_RELATIONSHIPS,
+      labelPrefix: preset.abbrev,
+      row: { swatch: 'line', color: LABEL_COLOR, dashed: preset.dashed },
+    },
+  })),
 ];
 
 export const contextMapCommands: CommandDescriptor[] = SPECS.map(

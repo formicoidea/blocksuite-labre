@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host",
-    "dev:hmr": "WC_HMR=1 vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "dev": "vp dev --host",
+    "dev:hmr": "WC_HMR=1 vp dev",
+    "build": "vp build",
+    "preview": "vp preview"
   },
   "dependencies": {
     "@blocksuite/icons": "^2.2.12",
@@ -34,14 +34,15 @@
   "devDependencies": {
     "@tweakpane/core": "^2.0.4",
     "@types/micromatch": "^4.0.9",
-    "@vanilla-extract/vite-plugin": "5.1.4",
+    "@vanilla-extract/vite-plugin": "5.2.6",
     "es-module-lexer": "^1.5.4",
     "magic-string": "^0.30.11",
     "micromatch": "^4.0.7",
-    "vite": "^7.3.7",
+    "vite": "catalog:",
     "vite-plugin-istanbul": "^9.0.1",
     "vite-plugin-wasm": "^3.5.0",
-    "vite-plugin-web-components-hmr": "^0.1.3"
+    "vite-plugin-web-components-hmr": "^0.1.3",
+    "vite-plus": "catalog:"
   },
   "version": "0.22.4"
 }

@@ -245,15 +245,17 @@ export class RecordDetail extends SignalWatcher(
               );
             }
           )}
-          ${!this.readonly && !this.view.propertiesLocked$.value
-            ? html` <div
+          ${
+            !this.readonly && !this.view.propertiesLocked$.value
+              ? html` <div
                 class="add-property"
                 @click="${this._clickAddProperty}"
               >
                 <div class="icon">${PlusIcon()}</div>
                 ${wordingFrom(this)(DATA_VIEW_ADD_PROPERTY)}
               </div>`
-            : nothing}
+              : nothing
+          }
         </div>
         ${keyed(this.rowId, this.renderNote())}
       </div>

@@ -87,15 +87,17 @@ describe('multiple scopes', () => {
       }
     }
   }
-  const manager = new ExtensionManager([ViewExt1, ViewExt2]);
-  const pageExtensions = manager.get('page');
-  const edgelessExtensions = manager.get('edgeless');
+
   it('should be able to load extensions from different scopes', () => {
+    const manager = new ExtensionManager([ViewExt1, ViewExt2]);
+    const pageExtensions = manager.get('page');
+    const edgelessExtensions = manager.get('edgeless');
     expect(pageExtensions).toEqual([Ext2, Ext4]);
     expect(edgelessExtensions).toEqual([Ext3, Ext5]);
   });
 
   it('should cache provider instances', () => {
+    const manager = new ExtensionManager([ViewExt1, ViewExt2]);
     manager.get('page');
     manager.get('edgeless');
     expect(setup1).toHaveBeenCalledTimes(1);

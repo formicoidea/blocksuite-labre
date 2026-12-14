@@ -239,9 +239,11 @@ const createSettingMenus = (
         name: wording(DATA_VIEW_FILTER),
         prefix: FilterIcon(),
         postfix: html` <div style="font-size: 14px;">
-            ${filterCount === 0
-              ? ''
-              : wording(DATA_VIEW_FILTER_COUNT, { count: filterCount })}
+            ${
+              filterCount === 0
+                ? ''
+                : wording(DATA_VIEW_FILTER_COUNT, { count: filterCount })
+            }
           </div>
           ${ArrowRightSmallIcon()}`,
         select: () => {
@@ -281,9 +283,11 @@ const createSettingMenus = (
         name: wording(DATA_VIEW_SORT),
         prefix: SortIcon(),
         postfix: html` <div style="font-size: 14px;">
-            ${sortCount === 0
-              ? ''
-              : wording(DATA_VIEW_SORT_COUNT, { count: sortCount })}
+            ${
+              sortCount === 0
+                ? ''
+                : wording(DATA_VIEW_SORT_COUNT, { count: sortCount })
+            }
           </div>
           ${ArrowRightSmallIcon()}`,
         select: () => {

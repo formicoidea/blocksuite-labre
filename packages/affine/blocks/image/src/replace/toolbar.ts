@@ -166,8 +166,9 @@ export function replaceMenuToolbarAction(how: {
           `}
         >
           <div data-size="large" data-orientation="vertical">
-            ${picture
-              ? html`
+            ${
+              picture
+                ? html`
                   <editor-menu-action
                     aria-label=${withImage}
                     data-testid="image-replace-with-image"
@@ -177,7 +178,8 @@ export function replaceMenuToolbarAction(how: {
                     <span class="label">${withImage}</span>
                   </editor-menu-action>
                 `
-              : nothing}
+                : nothing
+            }
             ${toShape ? renderShapeSubmenu(ctx, outer, how.toShape) : nothing}
           </div>
         </editor-menu-button>

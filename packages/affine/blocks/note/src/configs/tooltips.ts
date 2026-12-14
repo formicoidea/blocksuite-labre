@@ -310,7 +310,7 @@ export const TodoTooltip = html`<svg width="170" height="68" viewBox="0 0 170 68
 <rect x="28" y="40.1364" width="142" height="8" rx="4" fill="#8E8D91" fill-opacity="0.55"/>
 </g>
 </svg>
-`
+`;
 
 export const tooltips: Record<string, SlashMenuTooltip> = {
   Text: {

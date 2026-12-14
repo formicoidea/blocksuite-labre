@@ -103,21 +103,25 @@ const GroupTitleMobile = (
       ${icon} ${renderUniLit(groupData.view, props)} ${columnName}
       ${GroupHeaderCount(groupData)}
     </div>
-    ${ops.readonly
-      ? nothing
-      : html` <div class="group-header-ops">
-          ${groupData.property.view.rowsLocked$.value
-            ? nothing
-            : html`<div
+    ${
+      ops.readonly
+        ? nothing
+        : html` <div class="group-header-ops">
+          ${
+            groupData.property.view.rowsLocked$.value
+              ? nothing
+              : html`<div
                 @click="${ops.clickAdd}"
                 class="group-header-op add-card"
               >
                 ${PlusIcon()}
-              </div>`}
+              </div>`
+          }
           <div @click="${ops.clickOps}" class="group-header-op">
             ${MoreHorizontalIcon()}
           </div>
-        </div>`}
+        </div>`
+    }
   `;
 };
 
@@ -226,20 +230,24 @@ export const GroupTitle = (
       ${icon} ${renderUniLit(groupData.view, props)} ${columnName}
       ${GroupHeaderCount(groupData)}
     </div>
-    ${ops.readonly
-      ? nothing
-      : html` <div class="group-header-ops">
-          ${groupData.property.view.rowsLocked$.value
-            ? nothing
-            : html`<div
+    ${
+      ops.readonly
+        ? nothing
+        : html` <div class="group-header-ops">
+          ${
+            groupData.property.view.rowsLocked$.value
+              ? nothing
+              : html`<div
                 @click="${ops.clickAdd}"
                 class="group-header-op add-card"
               >
                 ${PlusIcon()}
-              </div>`}
+              </div>`
+          }
           <div @click="${ops.clickOps}" class="group-header-op">
             ${MoreHorizontalIcon()}
           </div>
-        </div>`}
+        </div>`
+    }
   `;
 };

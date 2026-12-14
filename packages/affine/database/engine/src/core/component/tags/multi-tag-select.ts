@@ -410,11 +410,13 @@ export class MultiTagSelect extends SignalWatcher(
       <div data-testid="tag-name" class="${tagTextStyle}">
         ${tagLabel(name, wording => this.say(wording))}
       </div>
-      ${onDelete
-        ? html` <div class="${tagDeleteIconStyle}" @click="${onDelete}">
+      ${
+        onDelete
+          ? html` <div class="${tagDeleteIconStyle}" @click="${onDelete}">
             ${CloseIcon()}
           </div>`
-        : nothing}
+          : nothing
+      }
     </div>`;
   }
 
@@ -427,11 +429,13 @@ export class MultiTagSelect extends SignalWatcher(
           'layer/insideBorder/border'
         )};margin: 4px 0;"
       ></div>
-      ${editable
-        ? html`<div class="${selectOptionsTipsStyle}">
+      ${
+        editable
+          ? html`<div class="${selectOptionsTipsStyle}">
             ${this.say(TAG_SELECT_TIP)}
           </div>`
-        : nothing}
+          : nothing
+      }
       <div data-testid="tag-option-list" class="${selectOptionsContainerStyle}">
         ${repeat(
           this.tagManager.filteredOptions$.value,
@@ -451,38 +455,44 @@ export class MultiTagSelect extends SignalWatcher(
             };
             return html`
               <div
-                ${reorderable && !select.isCreate
-                  ? sortable(select.id)
-                  : nothing}
+                ${
+                  reorderable && !select.isCreate
+                    ? sortable(select.id)
+                    : nothing
+                }
                 class="${classes}"
                 data-selected-option="${isSelected ? 'true' : 'false'}"
                 @mouseenter="${mouseenter}"
                 @click="${select.select}"
               >
                 <div class="${selectOptionContentStyle}">
-                  ${select.isCreate
-                    ? html` <div class="${selectOptionNewIconStyle}">
+                  ${
+                    select.isCreate
+                      ? html` <div class="${selectOptionNewIconStyle}">
                         ${this.say(TAG_SELECT_CREATE)}
                       </div>`
-                    : reorderable
-                      ? html`
+                      : reorderable
+                        ? html`
                           <div
                             ${dragHandler(select.id)}
                             class="${selectOptionDragHandlerStyle}"
                           ></div>
                         `
-                      : nothing}
+                        : nothing
+                  }
                   ${this.renderTag(select.value, select.color)}
                 </div>
-                ${editable && !select.isCreate && this.optionEdits !== 'create'
-                  ? html` <div
+                ${
+                  editable && !select.isCreate && this.optionEdits !== 'create'
+                    ? html` <div
                       class="${selectOptionIconStyle}"
                       @click="${clickOption}"
                       data-testid="option-more"
                     >
                       ${MoreHorizontalIcon()}
                     </div>`
-                  : null}
+                    : null
+                }
               </div>
             `;
           }
@@ -664,11 +674,13 @@ const popMobileTagSelect = (target: PopupTarget, ops: TagSelectOptions) => {
                     });
                     return html`
                       <div style="display: flex; align-items:center;">
-                        ${option.isCreate
-                          ? html` <div style="margin-right: 8px;">
+                        ${
+                          option.isCreate
+                            ? html` <div style="margin-right: 8px;">
                               ${say(TAG_SELECT_CREATE)}
                             </div>`
-                          : ''}
+                            : ''
+                        }
                         <div class="${tagContainerStyle}" style=${style}>
                           <div class="${tagTextStyle}">
                             ${tagLabel(option.value, say)}

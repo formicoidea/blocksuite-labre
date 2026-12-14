@@ -299,8 +299,9 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
       'reading-node-type',
       translateKey(this.std, 'com.labre.reading.field.type', 'Type of node'),
       html`<div class="reading-value">${label}</div>
-        ${chain
-          ? html`<div class="reading-note" data-testid="reading-specialises">
+        ${
+          chain
+            ? html`<div class="reading-note" data-testid="reading-specialises">
               ${translateKey(
                 this.std,
                 'com.labre.reading.field.specialises',
@@ -308,7 +309,8 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
               )}
               ${chain}
             </div>`
-          : nothing}`
+            : nothing
+        }`
     );
   }
 
@@ -359,8 +361,9 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
       'reading-nature',
       translateKey(this.std, 'com.labre.reading.field.nature', 'Nature'),
       html`${value}
-      ${unknown.length
-        ? html`<div class="reading-note" data-testid="reading-nature-unknown">
+      ${
+        unknown.length
+          ? html`<div class="reading-note" data-testid="reading-nature-unknown">
             ${translateKey(
               this.std,
               'com.labre.reading.nature.unknown-record-value',
@@ -373,9 +376,11 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
               'a value this framework does not describe.'
             )}
           </div>`
-        : nothing}
-      ${differs && writable
-        ? html`<div class="reading-actions">
+          : nothing
+      }
+      ${
+        differs && writable
+          ? html`<div class="reading-actions">
             <button
               class="reading-action"
               type="button"
@@ -392,7 +397,8 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
               · ${proposed.map(id => this._natureLabel(tagId, id)).join(', ')}
             </button>
           </div>`
-        : nothing}`
+          : nothing
+      }`
     );
   }
 
@@ -460,18 +466,21 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
         'com.labre.reading.field.relations',
         'Parent-child relations'
       ),
-      html`${reading.relations.length === 0
-        ? html`<div class="reading-empty">
+      html`${
+        reading.relations.length === 0
+          ? html`<div class="reading-empty">
             ${translateKey(
               this.std,
               'com.labre.reading.relations.none',
               'No typed link touches this component.'
             )}
           </div>`
-        : nothing}
+          : nothing
+      }
       ${lines}
-      ${contradictions.length
-        ? html`<div class="reading-note" data-testid="reading-contradiction">
+      ${
+        contradictions.length
+          ? html`<div class="reading-note" data-testid="reading-contradiction">
             ${translateKey(
               this.std,
               'com.labre.reading.relations.contradiction',
@@ -481,7 +490,8 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
               .map(relation => relation.otherName || relation.otherId)
               .join(', ')}
           </div>`
-        : nothing}`
+          : nothing
+      }`
     );
   }
 
@@ -577,15 +587,18 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
       translateKey(this.std, label.labelKey, label.labelFallback),
       phase
         ? html`<div class="reading-value" data-zone-id=${phase.zoneId}>
-              ${words ||
-              translateKey(
-                this.std,
-                'com.labre.reading.zone.unnamed',
-                'Unnamed'
-              )}
+              ${
+                words ||
+                translateKey(
+                  this.std,
+                  'com.labre.reading.zone.unnamed',
+                  'Unnamed'
+                )
+              }
             </div>
-            ${phase.inTransitionBand
-              ? html`<div class="reading-note" data-testid="reading-phase-band">
+            ${
+              phase.inTransitionBand
+                ? html`<div class="reading-note" data-testid="reading-phase-band">
                   ${translateKey(
                     this.std,
                     'com.labre.reading.phase.band',
@@ -593,7 +606,8 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
                   )}
                   ${phase.bandId ? html`(${phase.bandId})` : nothing}
                 </div>`
-              : nothing}`
+                : nothing
+            }`
         : html`<div class="reading-empty" data-testid="reading-phase-none">
             ${translateKey(this.std, none.labelKey, none.labelFallback)}
           </div>`
@@ -612,13 +626,15 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
         'Naming convention'
       ),
       html`<div class="reading-value" data-conforms=${String(naming.conforms)}>
-        ${naming.conforms
-          ? translateKey(
-              this.std,
-              'com.labre.reading.naming.conforms',
-              'The name follows the convention of its nature.'
-            )
-          : translateKey(this.std, naming.hintKey, naming.hintFallback)}
+        ${
+          naming.conforms
+            ? translateKey(
+                this.std,
+                'com.labre.reading.naming.conforms',
+                'The name follows the convention of its nature.'
+              )
+            : translateKey(this.std, naming.hintKey, naming.hintFallback)
+        }
       </div>`
     );
   }
@@ -650,22 +666,25 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
       'reading-record',
       translateKey(this.std, 'com.labre.reading.field.record', 'Record'),
       html`<div class="reading-value">
-          ${bound
-            ? translateKey(
-                this.std,
-                'com.labre.reading.record.linked',
-                'Linked'
-              )
-            : html`<span class="reading-empty"
+          ${
+            bound
+              ? translateKey(
+                  this.std,
+                  'com.labre.reading.record.linked',
+                  'Linked'
+                )
+              : html`<span class="reading-empty"
                 >${translateKey(
                   this.std,
                   'com.labre.reading.record.none',
                   'Not linked to a record.'
                 )}</span
-              >`}
+              >`
+          }
         </div>
-        ${!bound && picker && writable
-          ? html`<div class="reading-actions">
+        ${
+          !bound && picker && writable
+            ? html`<div class="reading-actions">
               <button
                 class="reading-action"
                 type="button"
@@ -681,7 +700,8 @@ export class ReadingProposalWidget extends EditorAnchoredPanel {
                 )}
               </button>
             </div>`
-          : nothing}`
+            : nothing
+        }`
     );
   }
 

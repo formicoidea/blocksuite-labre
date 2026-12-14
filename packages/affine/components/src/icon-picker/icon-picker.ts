@@ -218,10 +218,11 @@ export class AffineIconPicker extends LitElement {
     return html`
       <header class="icon-picker-header">
         <div class="icon-picker-tabs">
-          ${offered.length < 2
-            ? null
-            : offered.map(
-                tab => html`
+          ${
+            offered.length < 2
+              ? null
+              : offered.map(
+                  tab => html`
                   <button
                     type="button"
                     data-tab=${tab.value}
@@ -231,10 +232,12 @@ export class AffineIconPicker extends LitElement {
                     ${iconPickerWording(this, tab.wording)}
                   </button>
                 `
-              )}
+                )
+          }
         </div>
-        ${this.showRemove
-          ? html`
+        ${
+          this.showRemove
+            ? html`
               <button
                 class="icon-picker-remove"
                 type="button"
@@ -244,7 +247,8 @@ export class AffineIconPicker extends LitElement {
                 ${iconPickerWording(this, ICON_PICKER_REMOVE)}
               </button>
             `
-          : null}
+            : null
+        }
       </header>
     `;
   }
@@ -253,17 +257,19 @@ export class AffineIconPicker extends LitElement {
     return html`
       ${this._renderHeader()}
       <main class="icon-picker-body">
-        ${this._shownTab === 'emoji'
-          ? html`<affine-emoji-picker-panel
+        ${
+          this._shownTab === 'emoji'
+            ? html`<affine-emoji-picker-panel
               .rememberRecent=${this.rememberRecent}
               .translation=${this.translation}
               ?framed=${!this._bare}
             ></affine-emoji-picker-panel>`
-          : html`<affine-icon-picker-panel
+            : html`<affine-icon-picker-panel
               .color=${this.color}
               .rememberRecent=${this.rememberRecent}
               .translation=${this.translation}
-            ></affine-icon-picker-panel>`}
+            ></affine-icon-picker-panel>`
+        }
       </main>
     `;
   }

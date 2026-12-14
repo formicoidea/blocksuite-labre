@@ -193,8 +193,9 @@ export class EmbedGithubBlockComponent extends EmbedBlockComponent<
                   ${titleIcon}
                 </div>
 
-                ${status && statusText
-                  ? html`<div
+                ${
+                  status && statusText
+                    ? html`<div
                       class=${classMap({
                         'affine-embed-github-content-title-status-icon': true,
                         [githubType]: true,
@@ -207,7 +208,8 @@ export class EmbedGithubBlockComponent extends EmbedBlockComponent<
 
                       <span>${statusText}</span>
                     </div>`
-                  : nothing}
+                    : nothing
+                }
               </div>
 
               <div class="affine-embed-github-content-title-text">
@@ -219,8 +221,9 @@ export class EmbedGithubBlockComponent extends EmbedBlockComponent<
               ${descriptionText}
             </div>
 
-            ${githubType === 'issue' && assignees
-              ? html`
+            ${
+              githubType === 'issue' && assignees
+                ? html`
                   <div class="affine-embed-github-content-assignees">
                     <div
                       class="affine-embed-github-content-assignees-text label"
@@ -231,38 +234,43 @@ export class EmbedGithubBlockComponent extends EmbedBlockComponent<
                     <div
                       class="affine-embed-github-content-assignees-text users"
                     >
-                      ${assignees.length === 0
-                        ? html`<span
+                      ${
+                        assignees.length === 0
+                          ? html`<span
                             class="affine-embed-github-content-assignees-text-users placeholder"
                             >No one</span
                           >`
-                        : repeat(
-                            assignees,
-                            assignee => assignee,
-                            (assignee, index) =>
-                              html`<span
+                          : repeat(
+                              assignees,
+                              assignee => assignee,
+                              (assignee, index) =>
+                                html`<span
                                   class="affine-embed-github-content-assignees-text-users user"
                                   @click=${() =>
                                     this._handleAssigneeClick(assignee)}
                                   >${`@${assignee}`}</span
                                 >
                                 ${index === assignees.length - 1 ? '' : `, `}`
-                          )}
+                            )
+                      }
                     </div>
                   </div>
                 `
-              : nothing}
+                : nothing
+            }
 
             <div class="affine-embed-github-content-url" @click=${this.open}>
               <span class="affine-embed-github-content-repo"
                 >${`${owner}/${repo} |`}</span
               >
 
-              ${createdAt
-                ? html`<span class="affine-embed-github-content-date"
+              ${
+                createdAt
+                  ? html`<span class="affine-embed-github-content-date"
                     >${dateText} |</span
                   >`
-                : nothing}
+                  : nothing
+              }
               <span>github.com</span>
 
               <div class="affine-embed-github-content-url-icon">

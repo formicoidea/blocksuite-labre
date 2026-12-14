@@ -392,8 +392,9 @@ export class DataViewHeaderViews extends WidgetBase {
     });
     const addLabel = this.wording(VIEWS_BAR_ADD_VIEW);
     return html`
-      ${hidden.length
-        ? html`<div
+      ${
+        hidden.length
+          ? html`<div
             class="database-view-button dv-hover"
             data-overflow-more
             data-testid="database-views-more"
@@ -406,10 +407,12 @@ export class DataViewHeaderViews extends WidgetBase {
           >
             ${this.moreLabel(hidden.length)}
           </div>`
-        : nothing}
-      ${!canAddView(this.dataSource)
-        ? nothing
-        : html`<div
+          : nothing
+      }
+      ${
+        !canAddView(this.dataSource)
+          ? nothing
+          : html`<div
             class="database-view-button dv-icon-16 dv-hover"
             data-testid="database-add-view-button"
             role="button"
@@ -422,7 +425,8 @@ export class DataViewHeaderViews extends WidgetBase {
             @keydown="${activateOnEnterOrSpace}"
           >
             ${PlusIcon()}
-          </div>`}
+          </div>`
+      }
     `;
   };
 
@@ -465,11 +469,13 @@ export class DataViewHeaderViews extends WidgetBase {
         >
           <uni-lit class="icon" .uni="${this.getRenderer(id)?.icon}"></uni-lit>
           <div class="name">${view?.name}</div>
-          ${shownAs
-            ? html`<span class="shown-as" data-testid="database-view-shown-as"
+          ${
+            shownAs
+              ? html`<span class="shown-as" data-testid="database-view-shown-as"
                 >${shownAs}</span
               >`
-            : nothing}
+              : nothing
+          }
         </div>
       `;
     });

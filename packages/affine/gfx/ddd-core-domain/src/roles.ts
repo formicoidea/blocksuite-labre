@@ -185,15 +185,13 @@ const DEFS: readonly RoleDef[] = [
   // both the id and the wording come from that one place, so a fourth mode added
   // there arrives here with its role — and, through the role, with its legend
   // row — and no edit. The colour stays where a colour belongs, in the preset.
-  ...TEAM_TOPOLOGIES.map(
-    (preset): RoleDef => ({
-      id: CORE_DOMAIN_ROLE[preset.kind],
-      parent: CORE_DOMAIN_ROLE.marker,
-      kind: 'node',
-      labelKey: `com.labre.core-domain.role.marker-${preset.kind}`,
-      labelFallback: preset.label,
-    })
-  ),
+  ...TEAM_TOPOLOGIES.map((preset): RoleDef => ({
+    id: CORE_DOMAIN_ROLE[preset.kind],
+    parent: CORE_DOMAIN_ROLE.marker,
+    kind: 'node',
+    labelKey: `com.labre.core-domain.role.marker-${preset.kind}`,
+    labelFallback: preset.label,
+  })),
   /**
    * The movement over time: "this context is moving there".
    *

@@ -45,7 +45,7 @@ than one open at a time.
    result: `yarn architecture --check`,
    `node_modules/.bin/likec4 validate architecture`,
    `npx vitest run architecture-map` from `packages/affine/all`,
-   `npx prettier --check architecture scripts`.
+   `yarn vp fmt --check architecture scripts`.
 6. Commit `chore: weekly domain overlay` (conventional commit, no scope,
    no model name, no changeset: the map ships with the next release), push,
    open or update the PR to `blocksuite-labre-main`, assigned to

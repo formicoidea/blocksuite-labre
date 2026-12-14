@@ -54,7 +54,7 @@ function deepActive(): Element | null {
 
 /** Whether `node` lies inside `root`, crossing shadow boundaries upwards. */
 function within(node: Node | null, root: Node): boolean {
-  for (let current = node; current; ) {
+  for (let current = node; current;) {
     if (current === root) return true;
     current = current.parentNode ?? (current as ShadowRoot).host ?? null;
   }

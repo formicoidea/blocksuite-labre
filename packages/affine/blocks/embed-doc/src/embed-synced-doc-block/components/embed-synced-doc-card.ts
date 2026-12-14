@@ -223,15 +223,18 @@ export class EmbedSyncedDocCard extends WithDisposable(ShadowlessElement) {
             </div>
           </div>
 
-          ${showDefaultNoteContent
-            ? html`<div class="affine-embed-synced-doc-content-note default">
+          ${
+            showDefaultNoteContent
+              ? html`<div class="affine-embed-synced-doc-content-note default">
                 ${defaultNoteContent}
               </div>`
-            : nothing}
+              : nothing
+          }
           <div class="affine-embed-synced-doc-content-note render"></div>
 
-          ${error
-            ? html`
+          ${
+            error
+              ? html`
                 <div class="affine-embed-synced-doc-card-content-reload">
                   <div
                     class="affine-embed-synced-doc-card-content-reload-button"
@@ -242,24 +245,27 @@ export class EmbedSyncedDocCard extends WithDisposable(ShadowlessElement) {
                   </div>
                 </div>
               `
-            : html`
+              : html`
                 <div class="affine-embed-synced-doc-card-content-date">
                   <span>${translateKey(std, ...EMBED_DOC_UPDATED_LABEL)}</span>
 
                   <span>${dateText}</span>
                 </div>
-              `}
+              `
+          }
         </div>
 
         <div class="affine-embed-synced-doc-card-banner render"></div>
 
-        ${showDefaultBanner
-          ? html`
+        ${
+          showDefaultBanner
+            ? html`
               <div class="affine-embed-synced-doc-card-banner default">
                 ${defaultBanner}
               </div>
             `
-          : nothing}
+            : nothing
+        }
       </div>
     `;
   }

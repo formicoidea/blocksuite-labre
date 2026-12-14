@@ -221,11 +221,13 @@ export class TableViewUI extends DataViewUIBase<TableViewUILogic> {
       paddingRight: `${vPadding}px`,
     });
     return html`
-      ${this.logic.headerWidget
-        ? renderUniLit(this.logic.headerWidget, {
-            dataViewLogic: this.logic,
-          })
-        : ''}
+      ${
+        this.logic.headerWidget
+          ? renderUniLit(this.logic.headerWidget, {
+              dataViewLogic: this.logic,
+            })
+          : ''
+      }
       <div
         class="${tableWrapperStyle} dv-table-wrapper"
         style="${wrapperStyle}"

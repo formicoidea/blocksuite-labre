@@ -199,13 +199,15 @@ export class RelationCell extends BaseCellRenderer<
     const links = readRelationLinks(this.value);
     const host = this.host;
     return html`<div class="${relationCellStyle}">
-      ${links.length
-        ? repeat(
-            links,
-            link => link.docId,
-            link => this.renderChip(link.docId, host)
-          )
-        : nothing}
+      ${
+        links.length
+          ? repeat(
+              links,
+              link => link.docId,
+              link => this.renderChip(link.docId, host)
+            )
+          : nothing
+      }
     </div>`;
   }
 }

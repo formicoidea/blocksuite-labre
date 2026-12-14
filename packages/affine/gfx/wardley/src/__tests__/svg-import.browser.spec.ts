@@ -18,6 +18,7 @@ import { importWardleyOwm } from '../import';
 import { WARDLEY_SVG_IMPORT } from '../interchange';
 import { WARDLEY_ROLE } from '../roles';
 import { importWardleySvg } from '../svg-import';
+import { TEA_SHOP_OWM } from './owm-corpus';
 import { HEURISTIC_OWM, SVG_CORPUS } from './svg-corpus';
 
 /**
@@ -217,8 +218,7 @@ describe('an OnlineWardleyMaps export', () => {
     );
   });
 
-  it('imports to the same map as its OWM text — the tea shop', async () => {
-    const { TEA_SHOP_OWM } = await import('./owm-corpus');
+  it('imports to the same map as its OWM text — the tea shop', () => {
     expectSameMap(
       summarise(read(SVG_CORPUS.teaShopOwm).elements),
       summarise(importWardleyOwm(TEA_SHOP_OWM).elements)
@@ -464,8 +464,7 @@ describe('a wardley-map-renderer SVG', () => {
     ],
   ])(
     'imports the tea shop to the same map as its OWM text (%s)',
-    async (_mode, source, version) => {
-      const { TEA_SHOP_OWM } = await import('./owm-corpus');
+    (_mode, source, version) => {
       const result = read(source);
       expect(result.report.sourceVersion).toBe(version);
       expectSameMap(

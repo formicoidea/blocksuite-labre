@@ -188,9 +188,11 @@ export class MobileTableGroup extends SignalWatcher(
             }
           }}
         >
-          ${this.collapsed$.value
-            ? ToggleRightIcon({ width: '16px', height: '16px' })
-            : ToggleDownIcon({ width: '16px', height: '16px' })}
+          ${
+            this.collapsed$.value
+              ? ToggleRightIcon({ width: '16px', height: '16px' })
+              : ToggleDownIcon({ width: '16px', height: '16px' })
+          }
         </div>
         ${GroupTitle(this.group, {
           readonly: this.view.readonly$.value,
@@ -226,9 +228,10 @@ export class MobileTableGroup extends SignalWatcher(
           }
         )}
       </div>
-      ${this.view.readonly$.value || this.view.rowsLocked$.value
-        ? null
-        : html` <div
+      ${
+        this.view.readonly$.value || this.view.rowsLocked$.value
+          ? null
+          : html` <div
             class="data-view-table-group-add-row dv-hover"
             @click="${this.clickAddRow}"
           >
@@ -241,7 +244,8 @@ export class MobileTableGroup extends SignalWatcher(
                 >${wordingOf(this.std)(DATA_VIEW_NEW_PAGE)}</span
               >
             </div>
-          </div>`}
+          </div>`
+      }
     `;
   }
 

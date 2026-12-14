@@ -47,6 +47,8 @@
   ],
   "version": "5.2.0",
   "devDependencies": {
-    "@vanilla-extract/vite-plugin": "5.1.4"
+    "@typescript/native": "catalog:",
+    "@vanilla-extract/vite-plugin": "5.2.6",
+    "vite": "catalog:"
   }
 }

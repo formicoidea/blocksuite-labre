@@ -58,15 +58,17 @@ export class EdgelessConnectorToolButton extends QuickToolMixin(
           this.edgeless.std,
           ...CONNECTOR_MODE_WORDING[mode]
         )}
-        .tooltip=${this.popper
-          ? ''
-          : html`<affine-tooltip-content-with-shortcut
+        .tooltip=${
+          this.popper
+            ? ''
+            : html`<affine-tooltip-content-with-shortcut
               data-tip="${translateKey(
                 this.edgeless.std,
                 ...CONNECTOR_MODE_WORDING[mode]
               )}"
               data-shortcut="${'C'}"
-            ></affine-tooltip-content-with-shortcut>`}
+            ></affine-tooltip-content-with-shortcut>`
+        }
         .tooltipOffset=${17}
         .active=${active}
         .iconContainerPadding=${6}

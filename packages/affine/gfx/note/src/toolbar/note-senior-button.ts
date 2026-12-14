@@ -186,15 +186,17 @@ export class EdgelessNoteSeniorButton extends EdgelessToolbarToolMixin(
 
     return html`<edgeless-toolbar-button
       class="edgeless-note-button"
-      .tooltip=${this.popper
-        ? ''
-        : html`<affine-tooltip-content-with-shortcut
+      .tooltip=${
+        this.popper
+          ? ''
+          : html`<affine-tooltip-content-with-shortcut
             data-tip="${translateKey(
               this.edgeless.std,
               ...GFX_NOTE_TOOL_LABEL
             )}"
             data-shortcut="${'N'}"
-          ></affine-tooltip-content-with-shortcut>`}
+          ></affine-tooltip-content-with-shortcut>`
+      }
       .tooltipOffset=${5}
       .active=${this.active}
     >

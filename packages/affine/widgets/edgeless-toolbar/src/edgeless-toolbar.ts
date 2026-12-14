@@ -824,17 +824,15 @@ export class EdgelessToolbarWidget extends WidgetComponent<RootBlockModel> {
   private _renderContent() {
     return html`
       <div class="quick-tools">
-        ${this._quickTools
-          .slice(0, this._visibleQuickToolSize)
-          .map(
-            (tool, index) =>
-              html`<div
+        ${this._quickTools.slice(0, this._visibleQuickToolSize).map(
+          (tool, index) =>
+            html`<div
                 class="quick-tool-item"
                 ?data-keyboard-highlight=${index === this.keyboardHighlight}
               >
                 ${tool.content}
               </div>`
-          )}
+        )}
       </div>
       <div class="quick-tool-more">
         <icon-button
@@ -887,10 +885,12 @@ export class EdgelessToolbarWidget extends WidgetComponent<RootBlockModel> {
             html`<div
               class="senior-tool-item"
               data-senior-index=${this.scrollSeniorToolIndex + index}
-              ?data-keyboard-highlight=${this._walkableQuickToolSize +
-                this.scrollSeniorToolIndex +
-                index ===
-              this.keyboardHighlight}
+              ?data-keyboard-highlight=${
+                this._walkableQuickToolSize +
+                  this.scrollSeniorToolIndex +
+                  index ===
+                this.keyboardHighlight
+              }
             >
               ${tool.content}
               <div class="cell-ring"></div>
@@ -1144,9 +1144,8 @@ export class EdgelessToolbarWidget extends WidgetComponent<RootBlockModel> {
       return `senior:${seniors[senior]?.name ?? senior}`;
     };
     const buttons = await Promise.all(
-      items.map(
-        async (item): Promise<HTMLElement[]> =>
-          isMore(item) ? [item] : rowButtonsIn(item)
+      items.map(async (item): Promise<HTMLElement[]> =>
+        isMore(item) ? [item] : rowButtonsIn(item)
       )
     );
     return items.flatMap((item, index) => {
@@ -1960,15 +1959,17 @@ export class EdgelessToolbarWidget extends WidgetComponent<RootBlockModel> {
               @keydown=${this._onRowKeydown}
               @focusin=${this._onRowFocusIn}
               @focusout=${this._onRowFocusOut}
-              data-dense-quick=${this._denseQuickTools &&
-              this._hiddenQuickTools.length > 0}
+              data-dense-quick=${
+                this._denseQuickTools && this._hiddenQuickTools.length > 0
+              }
               data-dense-senior=${this._denseSeniorTools}
               @dblclick=${stopPropagation}
               @mousedown=${this._onContainerMouseDown}
               @pointerdown=${this._onContainerPointerDown}
             >
-              ${this.isPresentMode
-                ? html`<presentation-toolbar
+              ${
+                this.isPresentMode
+                  ? html`<presentation-toolbar
                     .edgeless=${this.block}
                     .settingMenuShow=${this.presentSettingMenuShow}
                     .frameMenuShow=${this.presentFrameMenuShow}
@@ -1978,7 +1979,8 @@ export class EdgelessToolbarWidget extends WidgetComponent<RootBlockModel> {
                       (this.presentFrameMenuShow = show)}
                     .containerWidth=${this.containerWidth}
                   ></presentation-toolbar>`
-                : nothing}
+                  : nothing
+              }
               ${this.isPresentMode ? nothing : this._renderContent()}
             </div>
           </smooth-corner>
@@ -2118,7 +2120,7 @@ function pressedEntry(entries: ToolbarRowEntry[], item: HTMLElement) {
   if (drawn.length < 2) return drawn[0];
   const target = deepElementAtCentre(item);
   const holds = (button: HTMLElement) => {
-    for (let node: Node | null = target; node; ) {
+    for (let node: Node | null = target; node;) {
       if (node === button) return true;
       node = node.parentNode ?? (node as ShadowRoot).host ?? null;
     }

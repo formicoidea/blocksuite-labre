@@ -276,21 +276,25 @@ export class LinkedDocPopover extends SignalWatcher(
     // An empty box reads as a broken menu: since "@" only references
     // existing pages, "no match" is an ordinary outcome and says so.
     return html`<div class="linked-doc-popover" style="${style}">
-      ${shown.length === 0
-        ? html`<div class="group-title" data-testid="linked-doc-no-result">
+      ${
+        shown.length === 0
+          ? html`<div class="group-title" data-testid="linked-doc-no-result">
             <div class="group-title-text">
               ${translateKey(this.context.std, ...LINKED_DOC_NO_RESULT)}
             </div>
           </div>`
-        : nothing}
+          : nothing
+      }
       ${shown.map((group, idx) => {
         return html`
           <div class="divider" ?hidden=${idx === 0}></div>
           <div class="group-title">
             <div class="group-title-text">${group.name}</div>
-            ${group.isLoading
-              ? html`<span class="loading-icon">${LoadingIcon()}</span>`
-              : nothing}
+            ${
+              group.isLoading
+                ? html`<span class="loading-icon">${LoadingIcon()}</span>`
+                : nothing
+            }
           </div>
           <div class="group" style=${group.styles ?? ''}>
             ${group.items.map(({ key, name, icon, action }) => {

@@ -109,9 +109,9 @@ export class OutlineBlockPreview extends SignalWatcher(
               [styles.linkedDocText]: true,
               [styles.linkedDocTextUnavailable]: unavailable,
             })}
-            >${title.length
-              ? title
-              : translateKey(this._std, ...DOC_UNTITLED)}</span
+            >${
+              title.length ? title : translateKey(this._std, ...DOC_UNTITLED)
+            }</span
           ></span
         >`;
       } else if (delta.attributes?.latex) {
@@ -143,11 +143,13 @@ export class OutlineBlockPreview extends SignalWatcher(
         class="${styles.text} ${styles.textGeneral} ${headingClass}"
         >${previewText}</span
       >
-      ${this._context.showIcons$.value
-        ? html`<span class=${iconClass}
+      ${
+        this._context.showIcons$.value
+          ? html`<span class=${iconClass}
             >${previewIconMap[block.props.type]}</span
           >`
-        : nothing}`;
+          : nothing
+      }`;
   }
 
   override render() {
@@ -190,67 +192,84 @@ export class OutlineBlockPreview extends SignalWatcher(
         assertType<BookmarkBlockModel>(block);
         return html`
           <span class="${styles.text} ${styles.textGeneral}"
-            >${block.props.title ||
-            block.props.url ||
-            translateKey(this._std, ...OUTLINE_PLACEHOLDER_BOOKMARK)}</span
+            >${
+              block.props.title ||
+              block.props.url ||
+              translateKey(this._std, ...OUTLINE_PLACEHOLDER_BOOKMARK)
+            }</span
           >
-          ${showPreviewIcon
-            ? html`<span class=${iconClass}
+          ${
+            showPreviewIcon
+              ? html`<span class=${iconClass}
                 >${previewIconMap['bookmark']}</span
               >`
-            : nothing}
+              : nothing
+          }
         `;
       case 'affine:code':
         assertType<CodeBlockModel>(block);
         return html`
           <span class="${styles.text} ${styles.textGeneral}"
-            >${block.props.language ??
-            translateKey(this._std, ...OUTLINE_PLACEHOLDER_CODE)}</span
+            >${
+              block.props.language ??
+              translateKey(this._std, ...OUTLINE_PLACEHOLDER_CODE)
+            }</span
           >
-          ${showPreviewIcon
-            ? html`<span class=${iconClass}>${previewIconMap['code']}</span>`
-            : nothing}
+          ${
+            showPreviewIcon
+              ? html`<span class=${iconClass}>${previewIconMap['code']}</span>`
+              : nothing
+          }
         `;
       case 'affine:database':
         assertType<DatabaseBlockModel>(block);
         return html`
           <span class="${styles.text} ${styles.textGeneral}"
-            >${block.props.title.toString().length
-              ? block.props.title.toString()
-              : translateKey(this._std, ...OUTLINE_PLACEHOLDER_DATABASE)}</span
+            >${
+              block.props.title.toString().length
+                ? block.props.title.toString()
+                : translateKey(this._std, ...OUTLINE_PLACEHOLDER_DATABASE)
+            }</span
           >
-          ${showPreviewIcon
-            ? html`<span class=${iconClass}>${previewIconMap['table']}</span>`
-            : nothing}
+          ${
+            showPreviewIcon
+              ? html`<span class=${iconClass}>${previewIconMap['table']}</span>`
+              : nothing
+          }
         `;
       case 'affine:image':
         assertType<ImageBlockModel>(block);
         return html`
           <span class="${styles.text} ${styles.textGeneral}"
-            >${block.props.caption?.length
-              ? block.props.caption
-              : translateKey(this._std, ...OUTLINE_PLACEHOLDER_IMAGE)}</span
+            >${
+              block.props.caption?.length
+                ? block.props.caption
+                : translateKey(this._std, ...OUTLINE_PLACEHOLDER_IMAGE)
+            }</span
           >
-          ${showPreviewIcon
-            ? html`<span class=${iconClass}>${previewIconMap['image']}</span>`
-            : nothing}
+          ${
+            showPreviewIcon
+              ? html`<span class=${iconClass}>${previewIconMap['image']}</span>`
+              : nothing
+          }
         `;
       case 'affine:attachment':
         assertType<AttachmentBlockModel>(block);
         return html`
           <span class="${styles.text} ${styles.textGeneral}"
-            >${block.props.name?.length
-              ? block.props.name
-              : translateKey(
-                  this._std,
-                  ...OUTLINE_PLACEHOLDER_ATTACHMENT
-                )}</span
+            >${
+              block.props.name?.length
+                ? block.props.name
+                : translateKey(this._std, ...OUTLINE_PLACEHOLDER_ATTACHMENT)
+            }</span
           >
-          ${showPreviewIcon
-            ? html`<span class=${iconClass}
+          ${
+            showPreviewIcon
+              ? html`<span class=${iconClass}
                 >${previewIconMap['attachment']}</span
               >`
-            : nothing}
+              : nothing
+          }
         `;
       default:
         return nothing;

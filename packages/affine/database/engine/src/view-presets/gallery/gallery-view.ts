@@ -163,11 +163,13 @@ export class GalleryViewUI extends FlatViewUI<GalleryViewUILogic> {
       style=${styleMap(rowColorStyle(viewRowColor(view, rowId)))}
       @click="${this.onRowClick}"
     >
-      ${title
-        ? html`<div class="dv-gallery-card-title">
+      ${
+        title
+          ? html`<div class="dv-gallery-card-title">
             ${this.renderCell(title, rowId, true)}
           </div>`
-        : nothing}
+          : nothing
+      }
       ${repeat(
         view.bodyProperties$.value,
         property => property.id,

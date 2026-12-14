@@ -316,9 +316,11 @@ export class EdgeDirectionWidget extends WidgetComponent<RootBlockModel> {
       data-testid="edge-direction-label"
       data-edge-id=${edgeId}
       data-arrow=${anchor.flipped ? 'start' : 'end'}
-      title=${edge.role.labelKey
-        ? translateKey(this.std, edge.role.labelKey, edge.role.labelFallback)
-        : verb}
+      title=${
+        edge.role.labelKey
+          ? translateKey(this.std, edge.role.labelKey, edge.role.labelFallback)
+          : verb
+      }
       style=${styleMap({
         left: `${x}px`,
         top: `${y}px`,

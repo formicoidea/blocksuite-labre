@@ -22,7 +22,7 @@ its `docs/adr/0002` and `docs/feature-flags.md`).
 
 3. **Hot reload of a host-defined custom element.** HMR re-evaluated the
    container module into a new class the tag was not bound to; `new
-Container()` threw "illegal constructor" and the page hung.
+   Container()` threw "illegal constructor" and the page hung.
    _Rule:_ the module that defines the container accepts hot updates by
    reloading the page.
 
@@ -312,7 +312,7 @@ Container()` threw "illegal constructor" and the page hung.
 38. **A red `ci:local` that never ran a test.**
     On a Windows workstation shared with Docker and two Supabase stacks,
     `yarn test:unit` failed in about 90 s with `Failed to connect to the
-browser session … within the timeout`: Chromium could not start the
+    browser session … within the timeout`: Chromium could not start the
     browser projects, and no test ran at all. The same tree passed once the
     load dropped (702 files, 9 174 tests in 21 min). A worktree checked out
     with `core.autocrlf=true` fails `prettier --check` on every file for the

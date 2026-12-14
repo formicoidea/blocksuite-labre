@@ -430,8 +430,9 @@ export class ImageBlockPageComponent extends SignalWatcher(
         })}
         style=${styleMap(cropped ? cropped.style : imageSize)}
       >
-        ${cropped
-          ? html`<div class="labre-image-crop-window">
+        ${
+          cropped
+            ? html`<div class="labre-image-crop-window">
               <img
                 class="drag-target"
                 draggable="false"
@@ -443,7 +444,7 @@ export class ImageBlockPageComponent extends SignalWatcher(
                 @error=${this._handleError}
               />
             </div>`
-          : html`<img
+            : html`<img
               class="drag-target"
               draggable="false"
               loading="lazy"
@@ -451,7 +452,8 @@ export class ImageBlockPageComponent extends SignalWatcher(
               alt=${caption}
               @load=${this._onLoad}
               @error=${this._handleError}
-            />`}
+            />`
+        }
         ${imageSelectedRect} ${this.block.cropController.renderOverlay(blobUrl)}
       </div>
 

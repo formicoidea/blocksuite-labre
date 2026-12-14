@@ -126,9 +126,9 @@ export class MyEditorContainer extends SignalWatcher(
       this.store.root?.id + mode,
       html`<div
         data-theme=${mode === 'page' ? theme.app$.value : theme.edgeless$.value}
-        class=${mode === 'page'
-          ? 'affine-page-viewport'
-          : 'affine-edgeless-viewport'}
+        class=${
+          mode === 'page' ? 'affine-page-viewport' : 'affine-edgeless-viewport'
+        }
       >
         ${this.std.render()}
       </div>`
@@ -258,7 +258,7 @@ one store per document opened in it, until you release it
 - **A preview built on a query store** (`doc.getStore({ query })`) is
   released the same way once the preview is gone. Previews asking for the
   same options share one cached store: hold it with `holdPreviewStore(doc,
-options)` from `@labre/affine-shared/utils` and call `release()` when
+  options)` from `@labre/affine-shared/utils` and call `release()` when
   yours goes; the last release disposes of it. The library's own previews
   (drag image, linked-doc card, frame card, surface-ref note) do.
 - **A store you never dispose of stays** for the workspace's life, one per

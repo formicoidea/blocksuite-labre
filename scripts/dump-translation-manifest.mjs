@@ -37,7 +37,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST_TS = './packages/affine/all/src/translations.ts';
-/** Inside `node_modules` so it is ignored by git, prettier and every scan. */
+/** Inside `node_modules` so it is ignored by git, Oxfmt and every scan. */
 const BUNDLE = path.join(ROOT, 'node_modules', '.translation-manifest.mjs');
 
 /** RFC 4180: wrap a cell in quotes and double any quote inside it. */

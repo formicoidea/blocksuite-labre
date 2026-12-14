@@ -149,7 +149,7 @@ export function recogniseLabreExport(
   const groupsOf = (entry: Marked) => {
     const chain: { id: string }[] = [];
     const seen = new Set<string>();
-    for (let id = entry.group; id !== undefined && !seen.has(id); ) {
+    for (let id = entry.group; id !== undefined && !seen.has(id);) {
       seen.add(id);
       chain.push({ id });
       id = byId.get(id)?.group;

@@ -53,7 +53,7 @@ never patches library code and never imports from `store/test`.
 - Relative imports carry the `.js` suffix in `src/`. Test files under
   `__tests__` import siblings without it.
 - Named exports only. No default exports in library code.
-- Prettier formats everything. No ESLint.
+- Use Oxfmt for formatting and Oxlint for correctness warnings.
 - Every package: `"private": true`, `"type": "module"`,
   `"sideEffects": false`, `"license": "MPL-2.0"`, a hand-written `exports`
   map with narrow entries.

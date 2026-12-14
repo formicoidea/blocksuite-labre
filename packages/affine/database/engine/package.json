@@ -51,7 +51,9 @@
     "!dist/__tests__"
   ],
   "devDependencies": {
-    "vitest": "4.1.12"
+    "@typescript/native": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "version": "5.2.0"
 }

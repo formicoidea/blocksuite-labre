@@ -282,9 +282,10 @@ export class EmbedIframeErrorCard extends WithDisposable(LitElement) {
             ${embedIframeErrorMessage(this.std, this.error)}
           </div>
           <div class="error-info">
-            ${this.readonly
-              ? nothing
-              : html`
+            ${
+              this.readonly
+                ? nothing
+                : html`
                   <div class="button edit" @click=${this._toggleEdit}>
                     <span class="icon"
                       >${EditIcon({ width: '16px', height: '16px' })}</span
@@ -296,7 +297,8 @@ export class EmbedIframeErrorCard extends WithDisposable(LitElement) {
                       )}</span
                     >
                   </div>
-                `}
+                `
+            }
             <div class="button retry" @click=${this._handleRetry}>
               <span class="icon"
                 >${ResetIcon({ width: '16px', height: '16px' })}</span

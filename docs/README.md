@@ -31,7 +31,7 @@ short, states the rule first, then the reason, then where the code is.
 
 ## Prerequisites shared by every door
 
-- Node `>=18.19 <23`, yarn 4 (the repo pins it in `package.json`).
+- Node `^22.18.0 || ^24.11.0 || ^26.0.0`, yarn 4 (the repo pins it in `package.json`).
 - TypeScript strict. Web components rendered with Lit. State in Yjs.
 - Comments, identifiers, commit messages and documentation are in English.
 

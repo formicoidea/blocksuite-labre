@@ -119,9 +119,10 @@ export class MobileTableHeader extends SignalWatcher(
             `;
           }
         )}
-        ${this.readonly || this.tableViewManager.propertiesLocked$.value
-          ? nothing
-          : html`<div
+        ${
+          this.readonly || this.tableViewManager.propertiesLocked$.value
+            ? nothing
+            : html`<div
               @click="${this._onAddColumn}"
               class="mobile-table-add-column"
               data-testid="dv-table-add-property"
@@ -129,7 +130,8 @@ export class MobileTableHeader extends SignalWatcher(
               aria-label="${wordingOf(this.std)(DATA_VIEW_NEW_PROPERTY)}"
             >
               ${PlusIcon()}
-            </div>`}
+            </div>`
+        }
         <div class="scale-div" style="width: 1px;height: 1px;"></div>
       </div>
     `;

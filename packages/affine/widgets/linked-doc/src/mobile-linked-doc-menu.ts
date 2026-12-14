@@ -58,8 +58,10 @@ export class AffineMobileLinkedDocMenu extends SignalWatcher(
       >
         ${MoreHorizontalIcon()}
         <div class="text">
-          ${group.overflowText ||
-          translateKey(this.context.std, ...LINKED_DOC_OVERFLOW_MORE)}
+          ${
+            group.overflowText ||
+            translateKey(this.context.std, ...LINKED_DOC_OVERFLOW_MORE)
+          }
         </div>
       </div>`;
     }

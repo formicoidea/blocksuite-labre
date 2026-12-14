@@ -37,7 +37,9 @@
     "zod": "^4.6.6"
   },
   "devDependencies": {
-    "vitest": "4.1.12"
+    "@typescript/native": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "exports": {
     ".": "./src/index.ts",

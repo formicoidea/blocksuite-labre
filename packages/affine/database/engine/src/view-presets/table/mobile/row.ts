@@ -285,8 +285,9 @@ export class MobileTableRow extends SignalWatcher(
               >
               </mobile-table-cell>
               <div class="${cellDivider}"></div>
-              ${isTitle
-                ? html`<div class="mobile-row-ops">
+              ${
+                isTitle
+                  ? html`<div class="mobile-row-ops">
                     ${thread}
                     <div
                       class="mobile-row-open"
@@ -297,9 +298,10 @@ export class MobileTableRow extends SignalWatcher(
                     >
                       ${openLabel}
                     </div>
-                    ${view.readonly$.value
-                      ? nothing
-                      : html`<div
+                    ${
+                      view.readonly$.value
+                        ? nothing
+                        : html`<div
                           class="mobile-row-more"
                           data-testid="dv-row-more"
                           role="button"
@@ -307,9 +309,11 @@ export class MobileTableRow extends SignalWatcher(
                           @click="${this.moreRow}"
                         >
                           ${MoreHorizontalIcon()}
-                        </div>`}
+                        </div>`
+                    }
                   </div>`
-                : nothing}
+                  : nothing
+              }
             </div>
           `;
         }

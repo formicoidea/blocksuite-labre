@@ -11,9 +11,7 @@ creates its own root `Y.Doc` and, by default, in-memory no-op sync engines.
 import { WorkspaceImpl } from '@labre/store';
 
 const workspace = new WorkspaceImpl({ id: 'my-workspace' });
-workspace.storeExtensions = [
-  /* your block schema + service extensions */
-];
+workspace.storeExtensions = [/* your block schema + service extensions */];
 workspace.start();
 
 // docs

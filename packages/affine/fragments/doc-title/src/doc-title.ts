@@ -305,9 +305,9 @@ export class DocTitle extends WithDisposable(ShadowlessElement) {
 
     return html`
       <div
-        class="doc-title-container ${isEmpty
-          ? 'doc-title-container-empty'
-          : ''} ${bandStd ? 'doc-title-container-with-band' : ''}"
+        class="doc-title-container ${
+          isEmpty ? 'doc-title-container-empty' : ''
+        } ${bandStd ? 'doc-title-container-with-band' : ''}"
         data-block-is-title="true"
         data-placeholder=${this._placeholder}
       >
@@ -320,15 +320,17 @@ export class DocTitle extends WithDisposable(ShadowlessElement) {
           .wrapText=${this.wrapText}
         ></rich-text>
       </div>
-      ${bandStd
-        ? html`<div class="doc-title-band">
+      ${
+        bandStd
+          ? html`<div class="doc-title-band">
             <labre-title-band
               .std=${bandStd}
               .docId=${this.doc.id}
               .surface=${'page'}
             ></labre-title-band>
           </div>`
-        : nothing}
+          : nothing
+      }
     `;
   }
 

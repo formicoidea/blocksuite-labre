@@ -135,9 +135,11 @@ export class EdgelessNoteShadowPanel extends WithDisposable(LitElement) {
             <edgeless-tool-icon-button
               class="item-icon"
               data-testid=${shadow.type.replace('--', '')}
-              .tooltip=${std
-                ? translateKey(std, ...shadow.tooltipWording)
-                : shadow.tooltipWording[1]}
+              .tooltip=${
+                std
+                  ? translateKey(std, ...shadow.tooltipWording)
+                  : shadow.tooltipWording[1]
+              }
               .tipPosition=${'bottom'}
               .iconContainerPadding=${0}
               style=${styleMap({

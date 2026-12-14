@@ -247,18 +247,20 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
           ?data-scale=${undefined}
         >
           <div class="affine-embed-synced-doc-editor">
-            ${isPageMode && this._isEmptySyncedDoc
-              ? html`
+            ${
+              isPageMode && this._isEmptySyncedDoc
+                ? html`
                   <div class="affine-embed-synced-doc-editor-empty">
                     <span>
                       ${translateKey(this.std, ...EMBED_DOC_CARD_EMPTY_CONTENT)}
                     </span>
                   </div>
                 `
-              : guard(
-                  [editorMode, syncedDoc, appTheme, edgelessTheme],
-                  renderEditor
-                )}
+                : guard(
+                    [editorMode, syncedDoc, appTheme, edgelessTheme],
+                    renderEditor
+                  )
+            }
           </div>
           <div
             class=${classMap({

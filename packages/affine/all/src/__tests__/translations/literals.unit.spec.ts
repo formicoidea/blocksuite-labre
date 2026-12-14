@@ -656,7 +656,9 @@ const KEPT_HITS: readonly { file: string; text: string }[] = [
   ].map(file => ({ file, text: '&lpar;&nbsp;${}&nbsp;&rpar;' })),
 ];
 
-const keptLookup = new Set(KEPT_HITS.map(({ file, text }) => `${file} ${text}`));
+const keptLookup = new Set(
+  KEPT_HITS.map(({ file, text }) => `${file} ${text}`)
+);
 
 function isExplicitlyKept(file: string, text: string): boolean {
   return keptLookup.has(`${file} ${text}`);

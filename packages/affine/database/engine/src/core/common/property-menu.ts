@@ -52,7 +52,8 @@ const currentTypeName = (property: Property, wording: Wording) => {
  */
 const lockedNameConfig =
   (property: Property, wording: Wording): MenuConfig =>
-  () => html`
+  () =>
+    html`
     <div
       data-testid="dv-property-locked"
       style="display:flex;flex-direction:column;gap:4px;padding:4px 6px;margin-bottom:8px;"

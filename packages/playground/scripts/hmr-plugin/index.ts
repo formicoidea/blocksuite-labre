@@ -5,10 +5,10 @@ import {
   presets,
 } from 'vite-plugin-web-components-hmr';
 
-import { fineTuneHmr } from './fine-tune.js';
+import { fineTuneHmr } from './fine-tune.ts';
 
 const customLitPath = path.resolve(
-  __dirname,
+  import.meta.dirname,
   '../../../blocks/src/_legacy/index.js'
 );
 

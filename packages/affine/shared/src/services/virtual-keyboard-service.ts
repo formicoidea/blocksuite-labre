@@ -6,8 +6,7 @@ export interface VirtualKeyboardProvider {
   readonly height$: ReadonlySignal<number>;
 }
 
-export interface VirtualKeyboardProviderWithAction
-  extends VirtualKeyboardProvider {
+export interface VirtualKeyboardProviderWithAction extends VirtualKeyboardProvider {
   show: () => void;
   hide: () => void;
 }

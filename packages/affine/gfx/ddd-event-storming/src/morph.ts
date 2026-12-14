@@ -78,15 +78,13 @@ interface StickyFace {
 }
 
 export const ES_STICKY_FACES: readonly StickyFace[] = [
-  ...ES_STICKIES.map(
-    (preset): StickyFace => ({
-      kind: preset.kind,
-      fill: preset.fill,
-      text: preset.text,
-      label: preset.label,
-      shapeType: ShapeType.Rect,
-    })
-  ),
+  ...ES_STICKIES.map((preset): StickyFace => ({
+    kind: preset.kind,
+    fill: preset.fill,
+    text: preset.text,
+    label: preset.label,
+    shapeType: ShapeType.Rect,
+  })),
   {
     kind: 'hotspot',
     fill: ES_HOTSPOT.fill,
