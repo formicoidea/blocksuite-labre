@@ -108,6 +108,21 @@ So **a CSS-only override of an `--affine-*` variable does not re-skin the editor
 
 **Pages dragged in from the host.** `PageDropProvider` changes no stored format: a drop writes one ordinary `affine:embed-linked-doc` card, the block "Show here" and a pasted page link make. On every native dragover the editor calls `verdict({ types, docId })`, with the `dataTransfer.types` the browser exposes then (never the data: know which page you drag from your own state) and the open document's id. `'ignore'` leaves the drag to the editor as before; `'refuse'` draws no drop line and lets the browser show its no-drop cursor (a read-only document refuses whatever you answer); `'accept'` draws the drop line. On the drop of an accepted drag (no files) the editor calls `drop({ dataTransfer, docId })` once, synchronously: do what the drop means to you (move the page under `docId`) and return `{ pageId, undo?, redo? }`, or `null` to place nothing. The card goes on the drop line in a note (page view, or a note on the canvas), else centred on the drop point on the canvas (CRUD `addBlock`, active layer), else at the end of the last note in the page view; it is one undo step, and `undo` / `redo` are called when that step is undone or redone, after the card left or came back. A step whose card another peer already removed is skipped by the history, and your hooks with it. If the card cannot be placed, `undo` is called at once. A drop into an editor nested in another (a synced page's content) is placed once, by the innermost editor.
 
+## Document and row icons
+
+A host can set `titleIcon(docId, readonly)` on `doc-title` to return a Lit
+template before the editable text. Render a passive glyph for a read-only
+document. Without this callback the title keeps its original layout.
+
+For hosted databases, implement `rowIconOf(rowId)` on
+`HostedDataSourceBase`. The title cell in table, gallery, kanban and list
+reads this value reactively. Return an emoji or a coloured catalogue icon,
+or `null` for the default page glyph. Omit the method to hide the slot.
+Provide `changeRowIcon(rowId, anchor)` to open a picker at the button and
+`canChangeRowIcon(rowId)` to restrict editing per row. Read-only cells and
+hosts without a change handler show only the glyph. The host persists the
+selection and updates its signal.
+
 ## How to read this table when something is missing
 
 If a button "never existed", check the seam before filing a bug. The Labre
