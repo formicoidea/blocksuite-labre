@@ -1,5 +1,21 @@
 # @labre/affine-widget-edgeless-auto-connect
 
+## 5.3.2
+
+### Patch Changes
+
+- Updated dependencies [968412a]
+- Updated dependencies [68eb194]
+- Updated dependencies [7ff308a]
+- Updated dependencies [b8b2315]
+  - @labre/std@5.3.2
+  - @labre/affine-shared@5.3.2
+  - @labre/affine-block-surface@5.3.2
+  - @labre/affine-components@5.3.2
+  - @labre/affine-model@5.3.2
+  - @labre/affine-ext-loader@5.3.2
+  - @labre/global@5.3.2
+
 ## 5.3.1
 
 ### Patch Changes

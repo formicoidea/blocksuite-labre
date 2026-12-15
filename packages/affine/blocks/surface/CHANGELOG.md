@@ -1,5 +1,21 @@
 # @labre/affine-block-surface
 
+## 5.3.2
+
+### Patch Changes
+
+- 7ff308a: The board SVG export no longer writes an empty `stroke-dasharray` on solid strokes, and the canvas renderer no longer leaks a saved state for an element type with no renderer (#881).
+- Updated dependencies [968412a]
+- Updated dependencies [68eb194]
+- Updated dependencies [b8b2315]
+  - @labre/std@5.3.2
+  - @labre/affine-shared@5.3.2
+  - @labre/affine-components@5.3.2
+  - @labre/affine-model@5.3.2
+  - @labre/affine-ext-loader@5.3.2
+  - @labre/global@5.3.2
+  - @labre/store@5.3.2
+
 ## 5.3.1
 
 ### Patch Changes
