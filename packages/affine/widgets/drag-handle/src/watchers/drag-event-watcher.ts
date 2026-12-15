@@ -3,6 +3,7 @@ import {
   EMBED_IFRAME_DEFAULT_WIDTH_IN_SURFACE,
 } from '@labre/affine-block-embed';
 import { ParagraphBlockComponent } from '@labre/affine-block-paragraph';
+import { applyCreationLayer } from '@labre/affine-block-surface';
 import { DropIndicator } from '@labre/affine-components/drop-indicator';
 import {
   AttachmentBlockModel,
@@ -78,6 +79,7 @@ import type { AffineDragHandleWidget } from '../drag-handle.js';
 import { PreviewHelper } from '../helpers/preview-helper.js';
 import { gfxBlocksFilter } from '../middleware/blocks-filter.js';
 import { cardStyleUpdater } from '../middleware/card-style-updater.js';
+import { creationLayer } from '../middleware/creation-layer.js';
 import { newIdCrossDoc } from '../middleware/new-id-cross-doc.js';
 import { reorderList } from '../middleware/reorder-list';
 import {
@@ -88,6 +90,17 @@ import {
   includeTextSelection,
   isOutOfNoteBlock,
 } from '../utils.js';
+
+/**
+ * The layer `creationLayer` stamped on a dropped block's snapshot, to write
+ * back with its new `xywh`: a drop within the document MOVES the block and
+ * ignores the snapshot's props (#883). The default layer is no key at all, so
+ * there is nothing to write for it.
+ */
+function stampedLayer(snapshot: BlockSnapshot) {
+  const { layer } = snapshot.props;
+  return typeof layer === 'string' ? { layer } : {};
+}
 
 export type DragBlockEntity = {
   type: 'blocks';
@@ -1185,6 +1198,7 @@ export class DragEventWatcher {
                 if (block.flavour === 'affine:embed-iframe') {
                   store.updateBlock(block.id, {
                     xywh: content[idx].props.xywh,
+                    ...stampedLayer(content[idx]),
                   });
                 } else if (
                   block.flavour === 'affine:image' ||
@@ -1195,6 +1209,7 @@ export class DragEventWatcher {
                   store.updateBlock(block.id, {
                     xywh: content[idx].props.xywh,
                     style: content[idx].props.style,
+                    ...stampedLayer(content[idx]),
                   });
                 }
               }
@@ -1217,6 +1232,7 @@ export class DragEventWatcher {
               if (block.flavour === 'affine:embed-iframe') {
                 store.updateBlock(block.id, {
                   xywh: content[idx].props.xywh,
+                  ...stampedLayer(content[idx]),
                 });
               } else if (
                 block.flavour === 'affine:attachment' ||
@@ -1225,6 +1241,7 @@ export class DragEventWatcher {
                 store.updateBlock(block.id, {
                   xywh: content[idx].props.xywh,
                   style: content[idx].props.style,
+                  ...stampedLayer(content[idx]),
                 });
               }
             });
@@ -1272,6 +1289,19 @@ export class DragEventWatcher {
           ? findNoteBlockModel(originalModel)
           : null;
 
+        // A note created on the canvas, like any other: on top of the stack,
+        // in the viewer's active layer (ADR 0031 §6, #883).
+        const noteProps: Record<string, unknown> = {
+          xywh: new Bound(
+            point.x,
+            point.y,
+            DEFAULT_NOTE_WIDTH,
+            DEFAULT_NOTE_HEIGHT
+          ).serialize(),
+          index: this.gfx.layer.generateIndex(),
+        };
+        applyCreationLayer(this.std, noteProps);
+
         let noteId: string;
         if (originalNote) {
           const placement =
@@ -1281,30 +1311,13 @@ export class DragEventWatcher {
 
           noteId = store.addSiblingBlocks(
             originalNote,
-            [
-              {
-                flavour: 'affine:note',
-                xywh: new Bound(
-                  point.x,
-                  point.y,
-                  DEFAULT_NOTE_WIDTH,
-                  DEFAULT_NOTE_HEIGHT
-                ).serialize(),
-              },
-            ],
+            [{ flavour: 'affine:note', ...noteProps }],
             placement
           )[0];
         } else {
           noteId = store.addBlock(
             'affine:note',
-            {
-              xywh: new Bound(
-                point.x,
-                point.y,
-                DEFAULT_NOTE_WIDTH,
-                DEFAULT_NOTE_HEIGHT
-              ).serialize(),
-            },
+            noteProps,
             this.widget.store.root!
           );
         }
@@ -1449,6 +1462,7 @@ export class DragEventWatcher {
       reorderList(std),
       surfaceRefToEmbed(std),
       cardStyleUpdater(std),
+      creationLayer(std),
     ];
 
     if (selectedIds) {

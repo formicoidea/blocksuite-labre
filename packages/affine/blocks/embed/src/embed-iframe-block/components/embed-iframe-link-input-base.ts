@@ -1,10 +1,19 @@
-import type { EmbedIframeBlockModel } from '@labre/affine-model';
+import { applyCreationLayer, sourceLayerOf } from '@labre/affine-block-surface';
+import {
+  BookmarkStyles,
+  type EmbedIframeBlockModel,
+} from '@labre/affine-model';
+import {
+  EMBED_CARD_HEIGHT,
+  EMBED_CARD_WIDTH,
+} from '@labre/affine-shared/consts';
 import {
   EmbedIframeService,
   NotificationProvider,
   translateKey,
 } from '@labre/affine-shared/services';
 import { isValidUrl, stopPropagation } from '@labre/affine-shared/utils';
+import { Bound } from '@labre/global/gfx';
 import { WithDisposable } from '@labre/global/lit';
 import { noop } from '@labre/global/utils';
 import {
@@ -49,8 +58,25 @@ export class EmbedIframeLinkInputBase extends WithDisposable(LitElement) {
     const index = parent?.children.indexOf(model);
     const flavour = 'affine:bookmark';
 
+    const props: Record<string, unknown> = { url };
+    if (this.inSurface) {
+      // The card takes the iframe's place on the canvas (#883): its position
+      // at the card's size, its depth, its layer and its shared hide, as the
+      // toolbar's "card view" does (ADR 0031 §6).
+      const style = BookmarkStyles[1];
+      const bound = Bound.deserialize(model.xywh);
+      bound.w = EMBED_CARD_WIDTH[style];
+      bound.h = EMBED_CARD_HEIGHT[style];
+      props.style = style;
+      props.xywh = bound.serialize();
+      props.index = model.index;
+      props.layer = sourceLayerOf(model);
+      applyCreationLayer(this.std, props);
+      if (model.props.hiddenForEveryone) props.hiddenForEveryone = true;
+    }
+
     this.store.transact(() => {
-      const blockId = this.store.addBlock(flavour, { url }, parent, index);
+      const blockId = this.store.addBlock(flavour, props, parent, index);
       this.store.deleteBlock(model);
       if (this.inSurface) {
         this.std.selection.setGroup('gfx', [
