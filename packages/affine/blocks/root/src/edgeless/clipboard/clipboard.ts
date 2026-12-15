@@ -40,8 +40,8 @@ import {
   matchModels,
   normalizeCanvasExportColors,
   referenceToNode,
-  typeUntypedImages,
 } from '@labre/affine-shared/utils';
+import { typeUntypedImages } from '@labre/affine-shared/untyped-images';
 import { DisposableGroup } from '@labre/global/disposable';
 import { BlockSuiteError, ErrorCode } from '@labre/global/exceptions';
 import {

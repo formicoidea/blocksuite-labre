@@ -23,6 +23,7 @@ import {
   TelemetryProvider,
   translateKey,
 } from '@labre/affine-shared/services';
+import { typeUntypedImages } from '@labre/affine-shared/untyped-images';
 import { openSingleFileWith } from '@labre/affine-shared/utils';
 import { Bound, type IVec } from '@labre/global/gfx';
 import type { BlockComponent } from '@labre/std';
@@ -216,10 +217,11 @@ export const mediaRender: DraggableTool['render'] = async (bound, edgeless) => {
   }
   if (!file) return null;
 
-  const files = [file];
+  // An untyped photo is still an image (#853).
+  const files = await typeUntypedImages([file]);
 
   // image
-  if (file.type.startsWith('image/')) {
+  if (files[0].type.startsWith('image/')) {
     const [id] = await addImages(std, files, {
       point,
       maxWidth: MAX_IMAGE_WIDTH,

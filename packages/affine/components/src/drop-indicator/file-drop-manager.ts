@@ -6,8 +6,8 @@ import {
   getClosestBlockComponentByPoint,
   isInsidePageEditor,
   matchModels,
-  typeUntypedImages,
 } from '@labre/affine-shared/utils';
+import { typeUntypedImages } from '@labre/affine-shared/untyped-images';
 import { createIdentifier } from '@labre/global/di';
 import type { IVec } from '@labre/global/gfx';
 import { Point } from '@labre/global/gfx';

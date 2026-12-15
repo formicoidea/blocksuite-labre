@@ -10,6 +10,7 @@ import {
   type AssetRef,
   translateKey,
 } from '@labre/affine-shared/services';
+import { typeUntypedImages } from '@labre/affine-shared/untyped-images';
 import {
   getImageFilesFromLocal,
   openSingleFileWith,
@@ -283,8 +284,10 @@ export async function pickReplacement(
     const [source] = await imagePropsFrom(std, [asset]);
     return source ? { kind: 'image', source } : null;
   }
-  const file = await openSingleFileWith();
-  if (!file) return null;
+  const chosen = await openSingleFileWith();
+  if (!chosen) return null;
+  // An untyped photo is still an image (#853).
+  const [file] = await typeUntypedImages([chosen]);
   if (file.type.startsWith('image/')) {
     const source = await imageSourceFromFile(std, file);
     return source ? { kind: 'image', source } : null;

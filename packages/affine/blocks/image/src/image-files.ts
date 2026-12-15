@@ -1,4 +1,4 @@
-import { typeUntypedImages } from '@labre/affine-shared/utils';
+import { typeUntypedImages } from '@labre/affine-shared/untyped-images';
 
 /**
  * Keeps the image files, in order. A typed file is kept when its type is an

@@ -2,7 +2,6 @@
 // See https://github.com/DefinitelyTyped/DefinitelyTyped/blob/master/types/wicg-file-system-access/index.d.ts
 // See also https://caniuse.com/?search=showOpenFilePicker
 import { BlockSuiteError, ErrorCode } from '@labre/global/exceptions';
-import { typeUntypedImages } from './untyped-images.js';
 
 interface OpenFilePickerOptions {
   types?:
@@ -168,19 +167,8 @@ export async function openFilesWith(
  *
  * `undefined` is "Any": no filter at all, which is what the dialog shows when
  * nobody narrowed it.
- *
- * An untyped image comes back typed from its bytes (`typeUntypedImages`,
- * #853): every caller routes on `file.type`.
  */
 async function openFilesWithSpec(
-  spec: FilePickerSpec | undefined,
-  multiple: boolean
-): Promise<File[] | null> {
-  const files = await chooseFiles(spec, multiple);
-  return files ? typeUntypedImages(files) : null;
-}
-
-async function chooseFiles(
   spec: FilePickerSpec | undefined,
   multiple: boolean
 ): Promise<File[] | null> {

@@ -23,9 +23,14 @@ async function sniffImageType(file: File): Promise<string | null> {
  * Some sources hand out files with `type: ""` (`showOpenFilePicker()` in the
  * Android WebView, some HEIC/AVIF or extension-less files). Every intake
  * routes on `file.type.startsWith('image/')`, so such a photo became an
- * attachment, or nothing. Typing it once where files enter the editor (the
- * file chooser, a drop, a canvas paste) makes every one of those checks right
- * (#853, after #842).
+ * attachment, or nothing. Typing it once where files enter the editor (a
+ * drop, a canvas paste, and the two callers that route a chosen file: Replace
+ * and the basket) makes every one of those checks right (#853, after #842).
+ *
+ * Its own entry (`@labre/affine-shared/untyped-images`), out of the `./utils`
+ * barrel and so out of the file chooser: `file-type` pulls Node-only modules
+ * a neutral bundle cannot resolve, and the barrel is in every headless
+ * interchange graph (`interchange-headless.unit.spec.ts`, `affine/all`).
  *
  * Images only: an untyped `.bpmn` or `.zip` reaches its importer exactly as
  * before.

@@ -4,8 +4,8 @@
  *
  * `pickReplacement` sorts the chosen file on `file.type.startsWith('image/')`;
  * an untyped photo (Android WebView, HEIC/AVIF, extension-less files) was
- * answered as a file, so the element became an attachment card. The chooser
- * now types such a file from its bytes. The chooser is the real one here,
+ * answered as a file, so the element became an attachment card. Replace now
+ * types such a file from its bytes. The chooser is the real one here,
  * answered through its fallback `<input type="file">`: the other specs of
  * this package mock it, and would not see it hand back an untyped file.
  *
