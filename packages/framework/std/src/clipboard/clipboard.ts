@@ -90,6 +90,11 @@ export class Clipboard extends LifeCycleWatcher {
         if (item.length === 0) {
           continue;
         }
+        // ponytail: an untyped file (`type: ""`) matches no image adapter and
+        // lands on `*/*`, so a page paste makes it an attachment (#853). OS
+        // clipboard files almost always carry a type. Upgrade: let the page
+        // clipboard hand typed files in (`typeUntypedImages`, affine-shared;
+        // std cannot import it), read before the event's data is released.
         if (
           // if all files are not the same target type, fallback to */*
           !item

@@ -40,6 +40,7 @@ import {
   matchModels,
   normalizeCanvasExportColors,
   referenceToNode,
+  typeUntypedImages,
 } from '@labre/affine-shared/utils';
 import { DisposableGroup } from '@labre/global/disposable';
 import { BlockSuiteError, ErrorCode } from '@labre/global/exceptions';
@@ -238,13 +239,17 @@ export class EdgelessClipboardController extends PageClipboard {
     const point: IVec = [lastMousePos.x, lastMousePos.y];
 
     if (isPureFileInClipboard(data)) {
-      const files = data.files;
-      if (files.length === 0) return;
+      if (data.files.length === 0) return;
+      // Sorted on `file.type` below: an untyped photo was pasted as an
+      // attachment until it was typed from its bytes (#853).
+      const files = await typeUntypedImages([...data.files]);
+      // The await above leaves room for the store to turn readonly.
+      if (this.std.store.readonly) return;
 
       const imageFiles: File[] = [],
         attachmentFiles: File[] = [];
 
-      [...files].forEach(file => {
+      files.forEach(file => {
         if (file.type.startsWith('image/')) {
           imageFiles.push(file);
         } else {
@@ -260,7 +265,7 @@ export class EdgelessClipboardController extends PageClipboard {
           shouldTransformPoint: false,
         });
       } else {
-        await addAttachments(this.std, [...files], point, false);
+        await addAttachments(this.std, files, point, false);
       }
 
       this.std.getOptional(TelemetryProvider)?.track('CanvasElementAdded', {

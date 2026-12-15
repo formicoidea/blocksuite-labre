@@ -102,3 +102,57 @@ describe('cancelling the fallback file picker', () => {
     expect(document.querySelectorAll('.affine-upload-input')).toHaveLength(0);
   });
 });
+
+describe('a file the chooser hands out with no MIME type', () => {
+  /**
+   * Some pickers answer `type: ""` for a photo (Android WebView, HEIC/AVIF,
+   * extension-less files), and every caller of the chooser — the image
+   * button, the basket, Replace — routes on `file.type.startsWith('image/')`:
+   * such a photo became an attachment (#853). The chooser now types it from
+   * its bytes, once, for all of them.
+   *
+   * What it would catch: an untyped PNG answered untyped; a typed file
+   * retyped; an untyped file that is not an image given a type.
+   */
+  const PNG_BYTES = Uint8Array.from(
+    atob(
+      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC'
+    ),
+    c => c.charCodeAt(0)
+  );
+  const LAST_MODIFIED = 1234;
+
+  /** Answers the mounted fallback input with `files`, as a user would. */
+  async function choose(files: File[]) {
+    const pending = openFilesWith('Any', true);
+    const input = document.querySelector<HTMLInputElement>(
+      '.affine-upload-input'
+    );
+    Object.defineProperty(input, 'files', { value: files });
+    input?.dispatchEvent(new Event('change'));
+    return pending;
+  }
+
+  it('types an untyped image from its bytes, name and date kept', async () => {
+    const [file] = (await choose([
+      new File([PNG_BYTES], 'photo', { lastModified: LAST_MODIFIED }),
+    ]))!;
+
+    expect(file?.type).toBe('image/png');
+    expect(file?.name).toBe('photo');
+    expect(file?.lastModified).toBe(LAST_MODIFIED);
+  });
+
+  it('never retypes a typed file, and leaves an untyped non-image alone', async () => {
+    const typed = new File([PNG_BYTES], 'a.txt', { type: 'text/plain' });
+    const text = new File(['plain text'], 'notes');
+
+    const files = await choose([typed, text]);
+
+    expect(files?.map(f => [f.name, f.type])).toEqual([
+      ['a.txt', 'text/plain'],
+      ['notes', ''],
+    ]);
+    expect(files?.[0]).toBe(typed);
+  });
+});

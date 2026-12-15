@@ -1983,7 +1983,7 @@ model {
   extend features.shared.utils {
     metadata {
       domain ['file']
-      domain_file '0.09'
+      domain_file '0.10'
     }
   }
   extend features.widgets.drag-handle {

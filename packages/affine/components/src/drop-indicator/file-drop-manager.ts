@@ -6,6 +6,7 @@ import {
   getClosestBlockComponentByPoint,
   isInsidePageEditor,
   matchModels,
+  typeUntypedImages,
 } from '@labre/affine-shared/utils';
 import { createIdentifier } from '@labre/global/di';
 import type { IVec } from '@labre/global/gfx';
@@ -274,26 +275,34 @@ export class FileDropExtension extends LifeCycleWatcher {
           target?.modelState.model ?? null
         );
         const placement = target?.placement === 'before' ? 'before' : 'after';
-
-        const values = std.provider
-          .getAll(FileDropConfigExtensionIdentifier)
-          .values();
-
-        for (const ext of values) {
-          if (!ext.onDrop) continue;
-
-          const options = {
-            std,
-            files: [...droppedFiles],
-            targetModel,
-            placement,
-            point: [x, y],
-          } satisfies DropProps;
-
-          if (ext.onDrop(options)) break;
-        }
-
         this.onDragLeave();
+
+        // Typed before any option sees them: the options route on `file.type`,
+        // and an untyped photo went to the attachment option (#853). The
+        // target is read above, while the drop line still points at it.
+        typeUntypedImages([...droppedFiles])
+          .then(files => {
+            // The await above leaves room for the store to turn readonly.
+            if (std.store.readonly) return;
+            const values = std.provider
+              .getAll(FileDropConfigExtensionIdentifier)
+              .values();
+
+            for (const ext of values) {
+              if (!ext.onDrop) continue;
+
+              const options = {
+                std,
+                files,
+                targetModel,
+                placement,
+                point: [x, y],
+              } satisfies DropProps;
+
+              if (ext.onDrop(options)) break;
+            }
+          })
+          .catch(console.error);
       })
     );
   }

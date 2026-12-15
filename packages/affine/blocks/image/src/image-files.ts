@@ -1,18 +1,4 @@
-/** `file-type` reads at most this many bytes from the start of a file. */
-const FILE_TYPE_SAMPLE_SIZE = 4100;
-
-async function detectImageType(file: File): Promise<string | null> {
-  try {
-    const buffer = await file.slice(0, FILE_TYPE_SAMPLE_SIZE).arrayBuffer();
-    const FileType = await import('file-type');
-    const fileType = await FileType.fileTypeFromBuffer(buffer);
-    return fileType?.mime.startsWith('image/') ? fileType.mime : null;
-  } catch (error) {
-    // Skip this file only, so the other files of the batch are still inserted.
-    console.error(`Failed to detect the type of ${file.name}`, error);
-    return null;
-  }
-}
+import { typeUntypedImages } from '@labre/affine-shared/utils';
 
 /**
  * Keeps the image files, in order. A typed file is kept when its type is an
@@ -22,24 +8,11 @@ async function detectImageType(file: File): Promise<string | null> {
  * Some pickers hand out files with `type: ""` (`showOpenFilePicker()` in the
  * Android WebView, some HEIC/AVIF or extension-less files); filtering on
  * `file.type` alone dropped them silently (#842, port of
- * toeverything/AFFiNE#16069).
+ * toeverything/AFFiNE#16069). The editor's own intakes type such files where
+ * they enter (#853); this still holds for a host handing files straight to
+ * `addImages` or `addSiblingImageBlocks`, which are public.
  */
 export async function normalizeImageFiles(files: File[]): Promise<File[]> {
-  const images = await Promise.all(
-    files.map(async file => {
-      if (file.type) {
-        return file.type.startsWith('image/') ? file : null;
-      }
-
-      const type = await detectImageType(file);
-      if (!type) return null;
-
-      return new File([file], file.name, {
-        type,
-        lastModified: file.lastModified,
-      });
-    })
-  );
-
-  return images.filter(file => file !== null);
+  const typed = await typeUntypedImages(files);
+  return typed.filter(file => file.type.startsWith('image/'));
 }
