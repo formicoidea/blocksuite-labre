@@ -9,6 +9,8 @@
  * block has no language, and takes part in the recently-used order persisted
  * in localStorage like any other entry. Its list name is a sentinel that never
  * reaches the model.
+ *
+ * The list itself is the host's (#880): see the last describe below.
  */
 import type { FilterableListOptions } from '@labre/affine-components/filterable-list';
 import {
@@ -22,6 +24,7 @@ import { TestWorkspace } from '@labre/store/test';
 import { signal } from '@preact/signals-core';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { resolveCodeLanguage } from '../code-block.js';
 import { LanguageListButton } from '../code-toolbar/components/lang-button.js';
 
 const shown = vi.hoisted(() => ({
@@ -36,7 +39,13 @@ vi.mock('@labre/affine-components/filterable-list', () => ({
   },
 }));
 
-const STORAGE_KEY = 'blocksuite:code-block:lang-list';
+const STORAGE_KEY = 'labre:code-block:recent-langs';
+const LEGACY_STORAGE_KEY = 'blocksuite:code-block:lang-list';
+
+const HOST_LANGS = [
+  { id: 'python', name: 'Python', aliases: ['py'] },
+  { id: 'javascript', name: 'JavaScript', aliases: ['js'] },
+];
 
 let seq = 0;
 
@@ -68,17 +77,14 @@ function aCodeBlock(language: string | null): {
 }
 
 /** Mounts the button on a stubbed block and opens its language list. */
-async function openPicker(language: string | null) {
+async function openPicker(language: string | null, langs = HOST_LANGS) {
   const { store, model } = aCodeBlock(language);
   const blockComponent = {
     store,
     model,
     // No TranslationProvider, no telemetry: English fallbacks, nothing sent.
     std: { getOptional: () => undefined },
-    langs: [
-      { id: 'python', name: 'Python', aliases: ['py'] },
-      { id: 'javascript', name: 'JavaScript', aliases: ['js'] },
-    ],
+    langs,
     languageName$: signal(''),
   };
   const button = document.createElement(
@@ -144,34 +150,95 @@ describe('code block language picker, Plain Text', () => {
     expect(options.items[0]).toBe(plainText);
     button.remove();
 
-    const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY)!) as {
-      name: string;
-    }[];
-    expect(persisted.map(entry => entry.name)).toEqual([
+    // Ids only: a label is in the locale of the session that wrote it.
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual([
       plainText.name,
       'javascript',
-      'python',
     ]);
 
     const reopened = await openPicker('python');
-    expect(reopened.options.items[0].label).toBe('Plain Text');
+    expect(reopened.options.items.map(entry => entry.label)).toEqual([
+      'Plain Text',
+      'JavaScript',
+      'Python',
+    ]);
   });
+});
 
-  it('adds itself to a list persisted before it existed', async () => {
+/**
+ * The host's languages, the user's order — issue #880.
+ *
+ * The button used to persist its WHOLE list under one global key and, when the
+ * key was present, offer that list instead of the host's
+ * `CodeBlockConfigExtension.langs`. A list written by another configuration
+ * (or the last editor unmounted) offered languages the host does not
+ * highlight: with python and javascript configured and `[rust]` stored, the
+ * picker showed Rust, and picking it wrote a language `resolveCodeLanguage`
+ * cannot find, so the block rendered as plain text. Only a recently-used
+ * ORDER of ids is remembered now, applied to the host's list.
+ */
+describe('code block language picker, host list (#880)', () => {
+  it('offers the host languages whatever an older full list stored', async () => {
     localStorage.setItem(
-      STORAGE_KEY,
-      JSON.stringify([
-        { name: 'javascript', label: 'JavaScript', aliases: ['js'] },
-        { name: 'python', label: 'Python', aliases: ['py'] },
-      ])
+      LEGACY_STORAGE_KEY,
+      JSON.stringify([{ name: 'rust', label: 'Rust', aliases: ['rs'] }])
     );
 
     const { options } = await openPicker('python');
 
-    expect(options.items.map(entry => entry.label)).toEqual([
-      'Plain Text',
-      'JavaScript',
-      'Python',
+    expect(options.items.map(entry => entry.name)).toEqual([
+      ':plain-text',
+      'python',
+      'javascript',
+    ]);
+  });
+
+  it('applies the stored recent order to the host languages and ignores unknown ids', async () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(['rust', 'javascript', ':plain-text'])
+    );
+
+    const { options } = await openPicker('python');
+
+    expect(options.items.map(entry => entry.name)).toEqual([
+      'javascript',
+      ':plain-text',
+      'python',
+    ]);
+  });
+
+  it('writes only ids, drops the old full list, and keeps the picked language renderable', async () => {
+    localStorage.setItem(
+      LEGACY_STORAGE_KEY,
+      JSON.stringify([{ name: 'rust', label: 'Rust', aliases: ['rs'] }])
+    );
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(['rust']));
+    const { model, options, item } = await openPicker('python');
+
+    options.onSelect(item('javascript'));
+
+    expect(model.props.language).toBe('javascript');
+    // The stubbed langs carry no shiki loader, which resolving never reads.
+    expect(
+      resolveCodeLanguage(model.props.language, HOST_LANGS as never)?.id
+    ).toBe('javascript');
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual([
+      'javascript',
+      'rust',
+    ]);
+    expect(localStorage.getItem(LEGACY_STORAGE_KEY)).toBeNull();
+  });
+
+  it('survives a malformed stored order', async () => {
+    localStorage.setItem(STORAGE_KEY, '{not json');
+
+    const { options } = await openPicker('python');
+
+    expect(options.items.map(entry => entry.name)).toEqual([
+      ':plain-text',
+      'python',
+      'javascript',
     ]);
   });
 });

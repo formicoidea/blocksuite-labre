@@ -35,6 +35,42 @@ function languageOf(item: FilterableListItem): string | null {
   return item.name === PLAIN_TEXT_ITEM_NAME ? null : item.name;
 }
 
+/**
+ * The picker's recently-used order: list names (language ids and the Plain
+ * Text sentinel), most recent first. Only the ORDER is remembered (#880): the
+ * list is always the host's `CodeBlockConfigExtension.langs`, so an id stored
+ * under another configuration is ignored, never offered. The key used to hold
+ * the whole list and, when present, replaced the host's languages with it, so
+ * the picker offered languages the block could not highlight; that legacy key
+ * is ignored, and removed on the next write.
+ */
+const RECENT_LANGUAGES_KEY = 'labre:code-block:recent-langs';
+const LEGACY_LANG_LIST_KEY = 'blocksuite:code-block:lang-list';
+
+// Storage can be unavailable (a sandboxed frame throws on access) or hold
+// anything: the degraded path is the host's order, nothing remembered.
+function readRecentLanguages(): string[] {
+  try {
+    const stored: unknown = JSON.parse(
+      localStorage.getItem(RECENT_LANGUAGES_KEY) ?? '[]'
+    );
+    if (!Array.isArray(stored)) return [];
+    return stored.filter((name): name is string => typeof name === 'string');
+  } catch {
+    return [];
+  }
+}
+
+function rememberLanguage(name: string): void {
+  const recent = [name, ...readRecentLanguages().filter(n => n !== name)];
+  try {
+    localStorage.setItem(RECENT_LANGUAGES_KEY, JSON.stringify(recent));
+    localStorage.removeItem(LEGACY_LANG_LIST_KEY);
+  } catch {
+    // Not remembered; the pick itself is already in the store.
+  }
+}
+
 export class LanguageListButton extends WithDisposable(
   SignalWatcher(LitElement)
 ) {
@@ -94,6 +130,7 @@ export class LanguageListButton extends WithDisposable(
           sortedBundledLanguages.splice(index, 1);
           sortedBundledLanguages.unshift(item);
         }
+        rememberLanguage(item.name);
         const { store, model } = this.blockComponent;
         // The button is disabled on a readonly store, but a list opened
         // before the store turned readonly can still fire.
@@ -145,39 +182,26 @@ export class LanguageListButton extends WithDisposable(
   override connectedCallback(): void {
     super.connectedCallback();
 
-    const langList = localStorage.getItem('blocksuite:code-block:lang-list');
-    const languages: FilterableListItem[] = langList
-      ? JSON.parse(langList)
-      : this.blockComponent.langs.map(lang => ({
-          label: lang.name,
-          name: lang.id,
-          aliases: lang.aliases,
-        }));
-
-    // A list persisted before the entry existed lacks it, and a persisted
-    // label is in the locale of the session that wrote it: keep the entry's
-    // recently-used position, refresh its words.
     const plainText: FilterableListItem = {
       label: translateKey(this.blockComponent.std, ...CODE_PLAIN_TEXT_LANGUAGE),
       name: PLAIN_TEXT_ITEM_NAME,
       aliases: ['plain', 'text', 'plaintext', 'txt', 'none'],
     };
-    const index = languages.findIndex(
-      item => item.name === PLAIN_TEXT_ITEM_NAME
+    const languages: FilterableListItem[] = [
+      plainText,
+      ...this.blockComponent.langs.map(lang => ({
+        label: lang.name,
+        name: lang.id,
+        aliases: lang.aliases,
+      })),
+    ];
+    // Recently used first, the rest in the host's order (the sort is stable).
+    const rank = new Map(readRecentLanguages().map((name, i) => [name, i]));
+    const rankOf = (item: FilterableListItem) =>
+      rank.get(item.name) ?? rank.size;
+    this._sortedBundledLanguages = languages.sort(
+      (a, b) => rankOf(a) - rankOf(b)
     );
-    if (index === -1) {
-      languages.unshift(plainText);
-    } else {
-      languages[index] = plainText;
-    }
-    this._sortedBundledLanguages = languages;
-
-    this.disposables.add(() => {
-      localStorage.setItem(
-        'blocksuite:code-block:lang-list',
-        JSON.stringify(this._sortedBundledLanguages)
-      );
-    });
   }
 
   override render() {
