@@ -18,13 +18,17 @@
  * selections closed under containment — a copied container brings its
  * contents.
  *
- * Not held: a selection that SPLITS a container, a frame's member copied with
- * an element outside the frame (or a group's member picked inside the group).
- * The canvas stacks that member by its container's index, the paste — which
- * did not receive the container — by the member's own, so the two orders
- * differ (measured with this generator: every seed diverges). Whether the
- * paste should stack by the source container is a product decision, reported
- * rather than decided here.
+ * Also held since #882, through the copy (`restackCopied`, which
+ * `prepareClipboardData` and `prepareCloneData` run): a selection that SPLITS
+ * a container — a frame's member copied with an element outside the frame, a
+ * group's member picked inside the group, mixed with loose shapes and whole
+ * containers. The canvas stacks that member by its container's index, which
+ * the paste never receives; the copy now writes indexes in the canvas' order,
+ * so the paste keeps the order the user saw (product owner's decision,
+ * 2026-12-15). Before the fix every seed of that test diverged. The copy's
+ * order reads no user layer, as the paste does not: a layer-first order (the
+ * full `compareLayer`) breaks the parity of a frame and its member in
+ * different layers, measured on five of the eight seeds.
  */
 import {
   getSurfaceBlock,
@@ -52,6 +56,7 @@ import { describe, expect, test } from 'vitest';
 import {
   pastedIndexes,
   pastedParentage,
+  restackCopied,
 } from '../edgeless/clipboard/paste-order.js';
 
 let seq = 0;
@@ -214,6 +219,18 @@ function pasted(store: Store, models: readonly GfxModel[]) {
   );
 }
 
+/** The new indexes a copy then paste would write, by the copied model's id. */
+function pastedCopy(store: Store, models: readonly GfxModel[]) {
+  const raw = rawDataOf(models);
+  restackCopied(stdStub(store), models, raw);
+  return pastedIndexes(
+    stdStub(store),
+    raw,
+    pastedParentage(raw),
+    new Map<string, string>()
+  );
+}
+
 /** Every same-layer pair the paste orders unlike the canvas, as ids. */
 function divergences(
   surface: SurfaceBlockModel,
@@ -275,5 +292,47 @@ describe('the paste stacks what it pastes as the canvas stacked it', () => {
     expect(divergences(surface, selection, pasted(store, selection))).toEqual(
       []
     );
+  });
+
+  test.each(SEEDS)('a selection that splits its containers, seed %i', seed => {
+    const { store, surface, models } = generatedBoard(seed);
+    const next = random(seed * 17);
+    const all = models();
+    const containerOf = new Map<string, string>();
+    for (const data of rawDataOf(all)) {
+      const children =
+        'flavour' in data ? data.props.childElementIds : data.children;
+      for (const id of Object.keys((children ?? {}) as object)) {
+        containerOf.set(id, data.id);
+      }
+    }
+    const byId = new Map(all.map(model => [model.id, model]));
+    const descendants = (id: string): string[] => [
+      id,
+      ...[...containerOf]
+        .filter(([, parent]) => parent === id)
+        .flatMap(([child]) => descendants(child)),
+    ];
+    // Any model, a container's member or not, picked on its own: members of
+    // frames and groups copied without their container, mixed with loose
+    // shapes and whole containers. A picked container brings its members, as
+    // every copy path does (copy, duplicate, alt-drag): `restackCopied` holds
+    // for a selection closed under containment, not for a container copied
+    // without some of its members.
+    const chosen = all.filter(() => next() < 0.4);
+    const selection = [
+      ...new Set(chosen.flatMap(model => descendants(model.id))),
+    ].map(id => byId.get(id)!);
+
+    expect(selection.some(model => containerOf.has(model.id))).toBe(true);
+    expect(
+      selection.some(
+        model =>
+          containerOf.has(model.id) && !selection.includes(model.groups[0])
+      )
+    ).toBe(true);
+    expect(
+      divergences(surface, selection, pastedCopy(store, selection))
+    ).toEqual([]);
   });
 });
