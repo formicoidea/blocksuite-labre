@@ -5784,7 +5784,7 @@ model {
   features.components.view-dropdown-menu -[imports]-> features.shared.services '1 import'
   features.components.view-dropdown-menu -[imports]-> framework.global_.lit '1 import'
   features.components.view-dropdown-menu -[imports]-> framework.std.src '1 import'
-  features.database.block.adapters -[imports]-> features.database.block.properties '1 import'
+  features.database.block.adapters -[imports]-> features.database.block.properties '2 imports'
   features.database.block.adapters -[imports]-> features.database.engine.src '1 import'
   features.database.block.adapters -[imports]-> features.shared.adapters '4 imports'
   features.database.block.adapters -[imports]-> framework.store.src '3 imports, 2 type-only'
