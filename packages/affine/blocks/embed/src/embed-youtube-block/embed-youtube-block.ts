@@ -17,7 +17,10 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 import { styleMap } from '@labre/global/lit';
 
 import { EmbedBlockComponent } from '../common/embed-block-element.js';
-import { PROVIDER_PLAYER_SANDBOX } from '../common/iframe-sandbox.js';
+import {
+  PROVIDER_PLAYER_REFERRER_POLICY,
+  PROVIDER_PLAYER_SANDBOX,
+} from '../common/iframe-sandbox.js';
 import { getEmbedCardIcons } from '../common/utils.js';
 import { youtubeUrlRegex } from './embed-youtube-model.js';
 import type { EmbedYoutubeBlockService } from './embed-youtube-service.js';
@@ -174,6 +177,7 @@ export class EmbedYoutubeBlockComponent extends EmbedBlockComponent<
                       loading="lazy"
                       credentialless
                       sandbox=${PROVIDER_PLAYER_SANDBOX}
+                      referrerpolicy=${PROVIDER_PLAYER_REFERRER_POLICY}
                     ></iframe>
 
                     <!-- overlay to prevent the iframe from capturing pointer events -->

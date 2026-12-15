@@ -134,3 +134,38 @@ instead of navigating to it. An image block keeps its own type: `image/svg+xml`
 is what paints an `<img>`, and no script runs there (measured in the three
 browsers). Held by `blob-type.unit.spec.ts` and
 `integration-test/.../page/attachment-blob-type.spec.ts`.
+
+### 2026-12-15: the YouTube player sets its referrer policy
+
+The dedicated YouTube player set no `referrerpolicy`, so it inherited the host
+page's. Under a hardened host (`Referrer-Policy: same-origin` or `no-referrer`,
+the default of Labre's other apps) the player request carried no Referer, and
+YouTube answered "Error 153, video player configuration error" (issue #873,
+reproduced in a browser; the same frame plays once it sends its origin).
+YouTube's Required Minimum Functionality terms require a Referer and recommend
+`strict-origin-when-cross-origin`. Upstream AFFiNE fixed the YouTube frame
+alone (toeverything/AFFiNE#16094).
+
+The principle: the library never overrides the host's `Referrer-Policy`,
+except where a provider refuses to work without a Referer, on evidence (here
+the RMF terms and the reproduced Error 153). Forcing a policy on a frame that
+does not need it would tell that third party the host's origin even when the
+host chose `no-referrer`.
+
+So `PROVIDER_PLAYER_REFERRER_POLICY = 'strict-origin-when-cross-origin'` lives
+beside `PROVIDER_PLAYER_SANDBOX` in `blocks/embed/src/common/iframe-sandbox.ts`
+and the YouTube player alone carries it. It sends the origin, never the path,
+so no document id reaches the provider; it is the browser default, so a host
+that sets no policy sees no change. The Loom and Figma players set none and
+follow the host's policy: never more than the host allows, the browser default
+when the host sets none. A player joins YouTube only on the same kind of
+evidence. Held by `embed-provider-sandbox.unit.spec.ts`: the rendered YouTube
+player carries the value, the Loom and Figma players carry none, and every
+`<iframe>` of the package sets no referrer policy or exactly this one (the
+embed-iframe block forwards its provider config's option).
+
+Deliberately left out: the generic provider of `embed-iframe-block` keeps the
+`no-referrer-when-downgrade` it sets today (`configs/providers/generic.ts`),
+which sends the full url of the host page. That is a privacy question of its
+own, decided apart from this fix. The attachment pdf frame and the html frame
+are unchanged.

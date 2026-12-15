@@ -8,6 +8,7 @@ export {
 export * from './common/embed-note-content-styles';
 export {
   HOST_PAGE_SANDBOX,
+  PROVIDER_PLAYER_REFERRER_POLICY,
   PROVIDER_PLAYER_SANDBOX,
   TRUSTED_SANDBOX,
   UNTRUSTED_SANDBOX,

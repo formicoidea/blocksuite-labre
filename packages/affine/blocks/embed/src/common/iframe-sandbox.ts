@@ -44,3 +44,29 @@ export {
  */
 export const PROVIDER_PLAYER_SANDBOX =
   'allow-same-origin allow-scripts allow-presentation';
+
+/**
+ * Referrer policy of a dedicated player whose provider refuses to play without
+ * a Referer: YouTube, today the only one (ADR 0028, amendment of 2026-12-15).
+ *
+ * The library never overrides the host's `Referrer-Policy`, except where a
+ * provider refuses to work without a Referer. YouTube does: under a hardened
+ * host (`Referrer-Policy: same-origin` or `no-referrer`) its player request
+ * carries no Referer, and it answers "Error 153, video player configuration
+ * error". Its Required Minimum Functionality terms require a Referer and
+ * recommend this exact value
+ * (https://developers.google.com/youtube/terms/required-minimum-functionality).
+ * Issue #873, reproduced in a browser; upstream AFFiNE fixed the YouTube frame
+ * alone (toeverything/AFFiNE#16094).
+ *
+ * `strict-origin-when-cross-origin` sends the origin, never the path, so no
+ * document id leaves the host; it is also the browser default, so a host that
+ * sets no policy sees no change. The Loom and Figma players and the named
+ * providers of `embed-iframe-block` deliberately set none and inherit the
+ * host's policy: never more than the host allows, the browser default when the
+ * host sets none. A frame takes this value only on evidence that its provider
+ * breaks without a Referer. (The generic provider's own
+ * `no-referrer-when-downgrade` is decided apart, #877.)
+ */
+export const PROVIDER_PLAYER_REFERRER_POLICY =
+  'strict-origin-when-cross-origin';
