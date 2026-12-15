@@ -51,7 +51,13 @@ function mountHandle(source: Connection, target: Connection) {
         },
       },
     },
-    slots: { value: { elementResizeEnd: { next: vi.fn() } } },
+    doc: { value: { readonly: false } },
+    slots: {
+      value: {
+        elementResizeStart: { next: vi.fn() },
+        elementResizeEnd: { next: vi.fn() },
+      },
+    },
     connectionOverlay: { value: overlay },
     requestUpdate: { value: vi.fn() },
   });

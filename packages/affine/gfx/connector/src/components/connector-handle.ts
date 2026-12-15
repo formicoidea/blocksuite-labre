@@ -92,14 +92,10 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
   }
 
   private _bindEvent() {
-    const slots = this.slots;
-
     this._disposables.addFromEvent(this._startHandler, 'pointerdown', e => {
-      slots.elementResizeStart.next();
       this._capPointerDown(e, 'source');
     });
     this._disposables.addFromEvent(this._endHandler, 'pointerdown', e => {
-      slots.elementResizeStart.next();
       this._capPointerDown(e, 'target');
     });
     this._disposables.add(() => {
@@ -161,6 +157,9 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
    */
   private _startCurveMidpointDrag(_startEvent: PointerEvent) {
     const { gfx, connector, slots, _disposables } = this;
+    // The `@field()` setter below writes the Y.Map with no readonly check of
+    // its own: a drag started here would write (#855).
+    if (this.doc.readonly) return;
 
     slots.elementResizeStart.next();
 
@@ -335,6 +334,11 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
   private _capPointerDown(e: PointerEvent, connection: 'target' | 'source') {
     const { gfx, connector, slots, _disposables } = this;
     e.stopPropagation();
+    // Every move writes `connector[connection]` through its `@field()`
+    // setter, which does not check readonly itself (#855). Checked before the
+    // resize slot, so a refused gesture does not open one it never closes.
+    if (this.doc.readonly) return;
+    slots.elementResizeStart.next();
     const otherSide = connection === 'source' ? 'target' : 'source';
     _disposables.addFromEvent(document, 'pointermove', e => {
       const point = gfx.viewport.toModelCoordFromClientCoord([e.x, e.y]);
