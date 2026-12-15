@@ -16,6 +16,7 @@ import DOMPurify from 'dompurify';
 
 import { serializeElement } from '../utils/clone-utils';
 import { isAttachmentBlock, isImageBlock } from '../utils/query';
+import { restackCopied } from './paste-order.js';
 
 type FrameSnapshot = BlockSnapshot & {
   props: FrameBlockProps;
@@ -65,10 +66,9 @@ export async function prepareClipboardData(
     undefined,
     std.provider
   );
-  return {
-    snapshot: selected.filter(d => !!d),
-    blobs,
-  };
+  const snapshot = selected.filter(d => !!d);
+  restackCopied(std, selectedAll, snapshot);
+  return { snapshot, blobs };
 }
 
 export function isPureFileInClipboard(clipboardData: DataTransfer) {

@@ -1,6 +1,7 @@
 import type { BlockStdScope } from '@labre/std';
 import {
   GfxControllerIdentifier,
+  type GfxModel,
   type SerializedElement,
   SortOrder,
 } from '@labre/std/gfx';
@@ -110,4 +111,49 @@ export function pastedIndexes(
     newIndexes.set(id, nextIndex());
   });
   return newIndexes;
+}
+
+/**
+ * Rewrites the `index` of copied data so that it spells the order the canvas
+ * stacked the copied models in (#882), before the data leaves for the
+ * clipboard or a clone. The canvas stacks a frame's or a group's member by its
+ * topmost container's index; a copy that leaves the container out handed the
+ * paste the member's own index, and the paste — which knows the pasted
+ * containers only — could invert the member and a shape it sat over or under.
+ *
+ * The order is `pastedIndexes`' own, fed with the CANVAS parentage
+ * (`GfxModel.groups`, copied or not) instead of the pasted one, so no third
+ * copy of the ancestor rule exists. It does not read user layers, as the
+ * paste does not (ADR 0031 §4: two layers stack by rank whatever the indexes
+ * say); a frame and its member in different layers keep their parity that
+ * way, which a layer-first order would break. A copied container still comes
+ * before its members, so the paste's own ancestor rule finds the same order.
+ * The source models are not touched: `data` is the copy's own serialization.
+ * `models` is closed under containment (a copied container brings its
+ * members), as every copy path makes it.
+ */
+export function restackCopied(
+  std: BlockStdScope,
+  models: readonly GfxModel[],
+  data: readonly (SerializedElement | BlockSnapshot)[]
+) {
+  const parents = new Map<string, string>();
+  const originalIndexes = new Map<string, string>();
+  for (const model of models) {
+    originalIndexes.set(model.id, model.index);
+    let child: GfxModel = model;
+    for (const group of model.groups) {
+      parents.set(child.id, group.id);
+      originalIndexes.set(group.id, group.index);
+      child = group;
+    }
+  }
+
+  const indexes = pastedIndexes(std, [], parents, originalIndexes);
+  for (const item of data) {
+    const index = indexes.get(item.id);
+    if (index === undefined) continue;
+    if ('flavour' in item) item.props = { ...item.props, index };
+    else item.index = index;
+  }
 }

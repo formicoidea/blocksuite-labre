@@ -22,6 +22,8 @@ import {
 } from '@labre/std/gfx';
 import type { BlockSnapshot, Transformer } from '@labre/store';
 
+import { restackCopied } from '../clipboard/paste-order.js';
+
 /**
  * return all elements in the tree of the elements
  */
@@ -62,7 +64,11 @@ export function prepareCloneData(elements: GfxModel[], std: BlockStdScope) {
     }
     return data;
   });
-  return res.filter((d): d is SerializedElement | BlockSnapshot => !!d);
+  const data = res.filter((d): d is SerializedElement | BlockSnapshot => !!d);
+  // The copies stack as their sources did, a member cloned without its
+  // container included (#882).
+  restackCopied(std, elements, data);
+  return data;
 }
 
 export function serializeElement(
