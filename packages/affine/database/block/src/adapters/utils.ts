@@ -2,6 +2,7 @@ import type { ColumnDataType, SerializedCells } from '@labre/affine-model';
 import type { BlockSnapshot, DeltaInsert } from '@labre/store';
 
 import { databaseBlockModels } from '../properties/model';
+import { readStoredCellValue } from '../properties/stored-shapes.js';
 
 function calculateColumnWidths(rows: string[][]): number[] {
   return (
@@ -39,7 +40,10 @@ export function formatTable(rows: string[][]): string {
 }
 export const isDelta = (value: unknown): value is { delta: DeltaInsert[] } => {
   if (typeof value === 'object' && value !== null) {
-    return '$blocksuite:internal:text$' in value;
+    return (
+      '$blocksuite:internal:text$' in value &&
+      Array.isArray((value as { delta?: unknown }).delta)
+    );
   }
   return false;
 };
@@ -89,17 +93,18 @@ export const processTable = (
         });
         return;
       }
-      let value: string | { delta: DeltaInsert[] };
+      // A rich-text value in snapshot form is not a `Text`: it never goes
+      // through the column schema, or its content would read as the default.
       if (isDelta(cell.value)) {
-        value = cell.value;
-      } else {
-        value = property.config.rawValue.toString({
-          value: cell.value,
-          data: col.data,
-        });
+        row.cells.push({ value: cell.value });
+        return;
       }
+      const { rawValue } = property.config;
       row.cells.push({
-        value,
+        value: rawValue.toString({
+          value: readStoredCellValue(col.type, rawValue, cell.value),
+          data: col.data,
+        }),
       });
     });
     table.rows.push(row);
