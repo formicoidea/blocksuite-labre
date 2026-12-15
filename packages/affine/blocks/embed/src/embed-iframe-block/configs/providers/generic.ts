@@ -68,7 +68,7 @@ const genericConfig = {
     allowFullscreen: true,
     style: { border: 'none', borderRadius: '8px' },
     allow: 'clipboard-read; clipboard-write; picture-in-picture;',
-    referrerpolicy: 'no-referrer-when-downgrade',
+    // no referrerpolicy: an arbitrary site follows the host's policy (#877)
   },
 };
 

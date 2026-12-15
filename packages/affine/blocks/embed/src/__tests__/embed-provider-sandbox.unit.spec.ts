@@ -192,8 +192,8 @@ describe('every iframe rendered by this package is sandboxed', () => {
     const policy = /\breferrerpolicy=(?:"([^"]*)"|\$\{([^}]+)\})/.exec(tag);
     if (policy === null) return;
     const value = policy[1] ?? policy[2];
-    // The embed-iframe block forwards the option of its provider config;
-    // the generic provider's value is decided apart (#877).
+    // The embed-iframe block forwards the option of its provider config,
+    // held against the registered configs in embed-iframe-sandbox (#877).
     if (value === 'ifDefined(referrerpolicy)') return;
     expect(value).toBe('PROVIDER_PLAYER_REFERRER_POLICY');
   });

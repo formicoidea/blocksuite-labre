@@ -47,7 +47,7 @@ export const PROVIDER_PLAYER_SANDBOX =
 
 /**
  * Referrer policy of a dedicated player whose provider refuses to play without
- * a Referer: YouTube, today the only one (ADR 0028, amendment of 2026-12-15).
+ * a Referer: YouTube, today the only one (ADR 0028, amendments of 2026-12-15).
  *
  * The library never overrides the host's `Referrer-Policy`, except where a
  * provider refuses to work without a Referer. YouTube does: under a hardened
@@ -61,12 +61,11 @@ export const PROVIDER_PLAYER_SANDBOX =
  *
  * `strict-origin-when-cross-origin` sends the origin, never the path, so no
  * document id leaves the host; it is also the browser default, so a host that
- * sets no policy sees no change. The Loom and Figma players and the named
- * providers of `embed-iframe-block` deliberately set none and inherit the
- * host's policy: never more than the host allows, the browser default when the
- * host sets none. A frame takes this value only on evidence that its provider
- * breaks without a Referer. (The generic provider's own
- * `no-referrer-when-downgrade` is decided apart, #877.)
+ * sets no policy sees no change. The Loom and Figma players and every
+ * provider of `embed-iframe-block`, the generic one included (#877),
+ * deliberately set none and inherit the host's policy: never more than the
+ * host allows, the browser default when the host sets none. A frame takes this
+ * value only on evidence that its provider breaks without a Referer.
  */
 export const PROVIDER_PLAYER_REFERRER_POLICY =
   'strict-origin-when-cross-origin';
