@@ -1,5 +1,23 @@
 # @labre/affine-fragment-outline
 
+## 5.3.2
+
+### Patch Changes
+
+- Updated dependencies [968412a]
+- Updated dependencies [68eb194]
+- Updated dependencies [b8b2315]
+  - @labre/std@5.3.2
+  - @labre/affine-shared@5.3.2
+  - @labre/affine-components@5.3.2
+  - @labre/affine-block-note@5.3.2
+  - @labre/affine-fragment-doc-title@5.3.2
+  - @labre/affine-model@5.3.2
+  - @labre/affine-rich-text@5.3.2
+  - @labre/affine-ext-loader@5.3.2
+  - @labre/global@5.3.2
+  - @labre/store@5.3.2
+
 ## 5.3.1
 
 ### Patch Changes

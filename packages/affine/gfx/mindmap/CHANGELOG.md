@@ -1,5 +1,33 @@
 # @labre/affine-gfx-mindmap
 
+## 5.3.2
+
+### Patch Changes
+
+- b8b2315: A photo with no MIME type is now inserted as an image, not as an attachment card, when it is dropped (page or canvas), pasted on the canvas, picked from the basket or chosen in « Replace » (#853). Pasting such a file in a page still makes an attachment.
+- Updated dependencies [a8f0784]
+- Updated dependencies [968412a]
+- Updated dependencies [68eb194]
+- Updated dependencies [7ff308a]
+- Updated dependencies [b8b2315]
+  - @labre/affine-gfx-connector@5.3.2
+  - @labre/std@5.3.2
+  - @labre/affine-shared@5.3.2
+  - @labre/affine-block-surface@5.3.2
+  - @labre/affine-components@5.3.2
+  - @labre/affine-block-image@5.3.2
+  - @labre/affine-gfx-shape@5.3.2
+  - @labre/affine-block-attachment@5.3.2
+  - @labre/affine-gfx-pointer@5.3.2
+  - @labre/affine-gfx-template@5.3.2
+  - @labre/affine-gfx-text@5.3.2
+  - @labre/affine-model@5.3.2
+  - @labre/affine-rich-text@5.3.2
+  - @labre/affine-widget-edgeless-toolbar@5.3.2
+  - @labre/affine-ext-loader@5.3.2
+  - @labre/global@5.3.2
+  - @labre/store@5.3.2
+
 ## 5.3.1
 
 ### Patch Changes

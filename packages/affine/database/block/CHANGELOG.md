@@ -1,5 +1,28 @@
 # @labre/affine-block-database
 
+## 5.3.2
+
+### Patch Changes
+
+- 33d25cf: Exporting a database whose cells were cut, cleared or left behind by a column type change no longer fails in Markdown, HTML or plain text: each cell exports as the view shows it, so empty cells export empty (an empty progress as `0`, an empty checkbox as `False`) (#874).
+- Updated dependencies [a9ec47d]
+- Updated dependencies [968412a]
+- Updated dependencies [68eb194]
+- Updated dependencies [b8b2315]
+  - @labre/affine-widget-drag-handle@5.3.2
+  - @labre/std@5.3.2
+  - @labre/affine-shared@5.3.2
+  - @labre/affine-components@5.3.2
+  - @labre/affine-database-engine@5.3.2
+  - @labre/affine-inline-preset@5.3.2
+  - @labre/affine-inline-reference@5.3.2
+  - @labre/affine-model@5.3.2
+  - @labre/affine-rich-text@5.3.2
+  - @labre/affine-widget-slash-menu@5.3.2
+  - @labre/affine-ext-loader@5.3.2
+  - @labre/global@5.3.2
+  - @labre/store@5.3.2
+
 ## 5.3.1
 
 ### Patch Changes

@@ -1,5 +1,27 @@
 # @labre/affine-block-embed
 
+## 5.3.2
+
+### Patch Changes
+
+- a9ec47d: On the canvas, a block dragged out of a note (the note wrapping a text block, or a canvas block such as an image) and a block dropped from another document land in the active layer, the wrapping note on top of the stack; a link an iframe cannot embed becomes a bookmark card in the iframe's place, at the card's size, keeping its stacking, its layer and "Hide for everyone" instead of an invisible card at the origin (#883).
+- 2d8256c: A generic iframe embed no longer sets its own referrer policy: it follows the host's `Referrer-Policy`, so it no longer sends the page path to the embedded site, and with no host policy the browser default sends only the origin (#877). A host that wants a policy on these frames can override the `generic` config through `EmbedIframeConfigIdentifier('generic')`.
+- 6167470: YouTube embeds now send their origin as Referer, so they keep playing under a strict host `Referrer-Policy` (`same-origin`, `no-referrer`) instead of showing "Error 153" (#873). Loom and Figma embeds set no policy of their own and follow the host's.
+- Updated dependencies [968412a]
+- Updated dependencies [68eb194]
+- Updated dependencies [7ff308a]
+- Updated dependencies [b8b2315]
+  - @labre/std@5.3.2
+  - @labre/affine-shared@5.3.2
+  - @labre/affine-block-surface@5.3.2
+  - @labre/affine-components@5.3.2
+  - @labre/affine-model@5.3.2
+  - @labre/affine-rich-text@5.3.2
+  - @labre/affine-widget-slash-menu@5.3.2
+  - @labre/affine-ext-loader@5.3.2
+  - @labre/global@5.3.2
+  - @labre/store@5.3.2
+
 ## 5.3.1
 
 ### Patch Changes
