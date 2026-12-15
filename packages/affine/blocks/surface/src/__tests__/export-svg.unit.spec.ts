@@ -100,6 +100,37 @@ describe('createSvgContext', () => {
     expect(serialize()).toMatch(/<path[^>]*stroke-dasharray="6,4"/);
   });
 
+  test('a solid stroke carries no stroke-dasharray, a dashed one keeps it (#881)', () => {
+    // svgcanvas 2.6.0 starts `lineDash` as `[]` where its "SVG default" is
+    // `null`, so every stroke drawn before the first `setLineDash` was
+    // written with `stroke-dasharray=""`, an invalid value some importers
+    // choke on.
+    const { ctx, serialize } = createSvgContext(50, 50);
+
+    ctx.strokeStyle = '#000000';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, 40);
+    ctx.stroke();
+    ctx.save();
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(10, 0);
+    ctx.lineTo(10, 40);
+    ctx.stroke();
+    ctx.restore();
+    ctx.beginPath();
+    ctx.moveTo(20, 0);
+    ctx.lineTo(20, 40);
+    ctx.stroke();
+
+    const paths = serialize().match(/<path\b[^>]*>/g) ?? [];
+    expect(paths).toHaveLength(3);
+    expect(paths[0]).not.toContain('stroke-dasharray');
+    expect(paths[1]).toContain('stroke-dasharray="6,4"');
+    expect(paths[2]).not.toContain('stroke-dasharray');
+  });
+
   test('the canvas handed to RoughCanvas resolves back to the context', () => {
     const { ctx, canvas } = createSvgContext(10, 10);
 

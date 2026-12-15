@@ -413,6 +413,11 @@ export function createSvgContext(width: number, height: number): SvgContext {
   // The one Canvas2D method a renderer calls that svgcanvas lacks — see
   // `readLineDash`. Without it a single `getLineDash()` aborts the export.
   context.getLineDash = () => readLineDash(context.lineDash);
+  // svgcanvas 2.6.0 starts `lineDash` as `[]` while its SVG default is
+  // `null`, so every stroke drawn before the first `setLineDash` was written
+  // with an invalid `stroke-dasharray=""` (#881). `setLineDash([])` stores
+  // `null`; `save()`/`restore()` copy the style, so it holds from here on.
+  ctx.setLineDash([]);
 
   const internals = context as unknown as SvgCanvasInternals;
   installPathOps(internals);

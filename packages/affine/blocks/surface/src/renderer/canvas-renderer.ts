@@ -835,13 +835,15 @@ export class CanvasRenderer {
           ctx.restore();
         } else {
           renderStats && (renderStats.renderedElementCount += 1);
-          ctx.save();
           const renderFn = this.std.getOptional<ElementRenderer>(
             ElementRendererIdentifier(element.type)
           );
-
+          // Checked before `save()`: a `continue` after it left one state on
+          // the stack per skipped element, and the pass's closing `restore()`
+          // then popped that instead of the caller's (#881).
           if (!renderFn) continue;
 
+          ctx.save();
           ctx.globalAlpha = element.opacity ?? 1;
           const dx = element.x - bound.x;
           const dy = element.y - bound.y;
