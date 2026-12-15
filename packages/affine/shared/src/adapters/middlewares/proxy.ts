@@ -4,6 +4,30 @@ import { signal } from '@preact/signals-core';
 
 import { DEFAULT_IMAGE_PROXY_ENDPOINT } from '../../consts';
 
+/**
+ * Whether the absolute URL `url` lies under `base`: the same origin, compared
+ * parsed and exactly, and a path inside `base`'s path on a segment boundary.
+ * Never a string prefix: `https://proxy.example.com.evil.net/…` starts with
+ * `https://proxy.example.com`, and so does `…/image-proxy-evil` with
+ * `…/image-proxy` (#854). Both are resolved against the page, so a host may
+ * set a relative proxy (`/api/image-proxy`); with no page (a headless job) a
+ * relative or unparsable URL lies under nothing.
+ */
+export function isUrlUnder(url: string, base: string): boolean {
+  let target: URL;
+  let root: URL;
+  try {
+    const page = globalThis.location?.href;
+    target = new URL(url, page);
+    root = new URL(base, page);
+  } catch {
+    return false;
+  }
+  if (target.origin !== root.origin) return false;
+  const dir = root.pathname.endsWith('/') ? root.pathname : root.pathname + '/';
+  return target.pathname === root.pathname || target.pathname.startsWith(dir);
+}
+
 export const customImageProxyMiddleware = (
   imageProxyURL: string
 ): TransformerMiddleware => {
@@ -52,7 +76,7 @@ export class ImageProxyService extends StoreExtension {
   }
 
   buildUrl(imageUrl: string) {
-    if (!this.imageProxyURL || imageUrl.startsWith(this.imageProxyURL)) {
+    if (!this.imageProxyURL || isUrlUnder(imageUrl, this.imageProxyURL)) {
       return imageUrl;
     }
 
@@ -69,7 +93,7 @@ export class ImageProxyService extends StoreExtension {
    */
   crossOriginOf(src: string): 'anonymous' | undefined {
     const proxy = this.imageProxyURL;
-    return proxy && src.startsWith(proxy) ? 'anonymous' : undefined;
+    return proxy && isUrlUnder(src, proxy) ? 'anonymous' : undefined;
   }
 
   get imageProxyURL() {

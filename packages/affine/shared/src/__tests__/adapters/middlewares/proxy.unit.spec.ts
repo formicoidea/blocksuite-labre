@@ -110,3 +110,58 @@ describe('ImageProxyService.crossOriginOf (#844)', () => {
     expect(svc.crossOriginOf(svc.buildUrl(REMOTE))).toBeUndefined();
   });
 });
+
+/**
+ * #854: "already proxied" was a string prefix test, so with a bare-origin
+ * proxy a look-alike host (`https://proxy.example.com.evil.net/…`) passed for
+ * the proxy: it was neither wrapped nor treated as third-party, and got
+ * `crossorigin="anonymous"`. The match is now the parsed origin, exactly, and
+ * the proxy's path on a segment boundary.
+ */
+describe('the proxy match is origin and path, not a string prefix (#854)', () => {
+  const BARE = 'https://proxy.example.com';
+  const PATHED = 'https://proxy.example.com/image-proxy';
+  const LOOK_ALIKE = 'https://proxy.example.com.evil.net/pixel.png';
+
+  it('proxies a look-alike host of a bare-origin proxy', () => {
+    const svc = service();
+    svc.setImageProxyURL(BARE);
+    expect(svc.buildUrl(LOOK_ALIKE)).toBe(
+      `${BARE}?url=${encodeURIComponent(LOOK_ALIKE)}`
+    );
+    expect(svc.crossOriginOf(LOOK_ALIKE)).toBeUndefined();
+  });
+
+  it('proxies a path of the proxy host outside the proxy path', () => {
+    const svc = service();
+    svc.setImageProxyURL(PATHED);
+    for (const outside of [
+      'https://proxy.example.com/other/pixel.png',
+      'https://proxy.example.com/image-proxy-evil/pixel.png',
+    ]) {
+      expect(svc.buildUrl(outside)).toBe(
+        `${PATHED}?url=${encodeURIComponent(outside)}`
+      );
+      expect(svc.crossOriginOf(outside)).toBeUndefined();
+    }
+  });
+
+  it('recognises the URLs the proxy itself serves', () => {
+    const svc = service();
+    for (const proxy of [BARE, PATHED, `${PATHED}/`]) {
+      svc.setImageProxyURL(proxy);
+      const proxied = svc.buildUrl(REMOTE);
+      expect(svc.buildUrl(proxied)).toBe(proxied);
+      expect(svc.crossOriginOf(proxied)).toBe('anonymous');
+    }
+  });
+
+  it('recognises the URLs a relative proxy serves', () => {
+    const svc = service();
+    svc.setImageProxyURL('/api/image-proxy');
+    const proxied = svc.buildUrl(REMOTE);
+    expect(proxied).toBe(`/api/image-proxy?url=${encodeURIComponent(REMOTE)}`);
+    expect(svc.buildUrl(proxied)).toBe(proxied);
+    expect(svc.crossOriginOf(proxied)).toBe('anonymous');
+  });
+});
