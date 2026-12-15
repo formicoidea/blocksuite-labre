@@ -48,7 +48,7 @@
       "true"
     ],
     "packages/affine/gfx/bpmn/src/export.ts": [
-      "<?xml version=\"1.0\" encoding=\"UTF-8\"?>n${}n"
+      "<?xml version=\"1.0\" encoding=\"UTF-8\"?> ${}"
     ],
     "packages/affine/gfx/c4/src/templates.ts": [
       "C4"

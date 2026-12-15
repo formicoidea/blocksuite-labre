@@ -117,16 +117,35 @@ const OBJECT_PROP = new RegExp(
  * afterwards.
  *
  * Narrow on purpose. The declaration is matched by its NAME (the repo's
- * `…_SEED` / `…_LABEL` convention) and its body is taken up to the closing
- * `\n};` of a top-level const, because a `${…}` inside a value would stop a
- * brace-counting scan on its own closing brace. A value that interpolates is
+ * `…_SEED` / `…_LABEL` convention) and its body is taken up to its own closing
+ * `}` (or `]`) at column 0, then an optional `as const` and `satisfies …`, then
+ * `;` — because a `${…}` inside a value would stop a brace-counting scan on its
+ * own closing brace. The body may not cross another line that starts at
+ * column 0, so a one-line table (`const DEFAULT_LABEL_SIZE = { w: 16 };`)
+ * never borrows the next top-level `\n};` as its end (#860: the bare `\n};`
+ * skipped every `} as const;` table and ran bpmn's and edgy's composed seeds
+ * hundreds of lines past their end). An object body yields its `key: '…'`
+ * values, an array body its lone `'…'` elements.
+ *
+ * Matches `const TEA_SEED = {\n  cup: 'Cup',\n} as const;`; rejects the
+ * one-line `const X_LABEL = { w: 1 };` (no closing bracket on its own line).
+ *
+ * ponytail: a table whose body holds a multi-line template literal with a line
+ * at column 0 is not scanned (a false negative, never an overrun); a value
+ * nested one level down (`umlDiagram: [key, 'Diagram']`) is not either. An AST
+ * walk lifts both.
+ *
+ * A value that interpolates is
  * skipped for the same reason C4's type line is not compared letter for
  * letter: what the source states is not what the table holds, so this scan can
  * check the KEY's existence for it no better than P3 can.
  */
-const SEED_TABLE = /const\s+\w*(?:SEED|LABEL)\w*[^=\n]*=\s*\{([\s\S]*?)\n\};/g;
+const SEED_TABLE =
+  /const\s+\w*(?:SEED|LABEL)\w*[^=\n]*=\s*(?:\{((?:(?!\n[^\s}])[\s\S])*?)\n\}|\[((?:(?!\n[^\s\]])[\s\S])*?)\n\])(?:\s+as\s+const)?(?:\s+satisfies\s+[^;]+)?;/g;
 const TABLE_VALUE =
   /^\s*(?:'[^']+'|"[^"]+"|\[[^\]]+\]|[\w-]+)\s*:\s*(['"`])((?:(?!\1)[^\\]|\\.)*)\1\s*,?\s*$/gm;
+/** An array table's element: a lone quoted literal on its own line. */
+const ARRAY_VALUE = /^\s*(['"`])((?:(?!\1)[^\\]|\\.)*)\1\s*,?\s*$/gm;
 
 /**
  * P6 — a FALLBACK literal: `` x || 'Untitled' ``, `` y ?? 'Imported diagram' ``.
@@ -168,9 +187,22 @@ const TOAST_MESSAGE =
 /** A file that resolves wordings: a `translateKey` call, a wording, a key. */
 const SEAM_USE = /translateKey|Wording|com\.labre\./;
 
-/** Undo the one level of backslash-escaping a quoted literal can carry. */
+const ESCAPED_WHITESPACE: Record<string, string> = {
+  n: '\n',
+  r: '\r',
+  t: '\t',
+};
+
+/**
+ * Undo the one level of backslash-escaping a quoted literal can carry. `\n`,
+ * `\r` and `\t` are whitespace, not letters: read as `n` they glued two lines
+ * of a keyed fallback together, so it no longer matched the manifest (#860).
+ */
 function unescapeQuoted(raw: string): string {
-  return raw.replace(/\\(.)/g, '$1');
+  return raw.replace(
+    /\\(.)/g,
+    (_, char: string) => ESCAPED_WHITESPACE[char] ?? char
+  );
 }
 
 /**
@@ -178,12 +210,14 @@ function unescapeQuoted(raw: string): string {
  * interpolation by `${}` — so `'Frame: ' + title` and `` `Frame: ${title}` ``
  * would normalise the same way if both were ever caught, and so a hit can be
  * compared against a manifest fallback whose own placeholders are `{{name}}`.
+ * A literal that states the `{{name}}` form itself (a `ChromeWording` tuple
+ * read by an array table, `['com.labre.frame.seed', 'Frame {{n}}']`) folds
+ * the same way, or it could never match the fallback it is.
  */
 function normalizeLiteral(text: string): string {
-  return unescapeQuoted(text)
-    .trim()
-    .replace(/\s+/g, ' ')
-    .replace(/\$\{[^{}]*\}/g, '${}');
+  return normalizeFallback(
+    unescapeQuoted(text).replace(/\$\{[^{}]*\}/g, '${}')
+  );
 }
 
 /** Same normalisation for a manifest fallback (`{{name}}` placeholders). */
@@ -295,8 +329,12 @@ function findHits(src: string): string[] {
     if (looksLikeObjectProse(value)) hits.push(normalizeLiteral(value));
   }
 
-  for (const [, body] of src.matchAll(SEED_TABLE)) {
-    for (const match of body.matchAll(TABLE_VALUE)) {
+  for (const [, objectBody, arrayBody] of src.matchAll(SEED_TABLE)) {
+    const values =
+      objectBody === undefined
+        ? arrayBody.matchAll(ARRAY_VALUE)
+        : objectBody.matchAll(TABLE_VALUE);
+    for (const match of values) {
       const value = match[2];
       if (value.includes('${')) continue;
       if (looksLikeObjectProse(value)) hits.push(normalizeLiteral(value));
@@ -478,7 +516,7 @@ const KEPT_HITS: readonly { file: string; text: string }[] = [
   // no host ever shows it, and no translator could do anything with it.
   {
     file: 'packages/affine/gfx/bpmn/src/export.ts',
-    text: '<?xml version="1.0" encoding="UTF-8"?>n${}n',
+    text: '<?xml version="1.0" encoding="UTF-8"?> ${}',
   },
 
   // `TemplateCategory.name` reused as the fallback of an EXISTING senior-button
@@ -781,6 +819,43 @@ describe('literal translation guard', () => {
     expect(findHits('html`<div>${a} ${b}</div>`')).not.toEqual(
       expect.arrayContaining([expect.stringContaining('a')])
     );
+  });
+
+  /**
+   * **Would have caught #860.** P5 ended a table at the first `\n};` of the
+   * file, so a table closed by `} as const;` (Wardley's two worked-map seeds,
+   * the estuarine legends) was never scanned, and a table followed later by
+   * an unrelated `\n};` was scanned far past its own end (bpmn and edgy
+   * composed templates, Wardley's toolbox). Arrays were not seen at all. And
+   * an escaped `\n` in a fallback read as a bare `n`, so a keyed multi-line
+   * seed no longer matched its own manifest fallback.
+   */
+  test('detector self-test: a seed table ends at its own closing bracket (#860)', () => {
+    expect(
+      findHits(`const MAP_SEED = {\n  cup: 'Cup of Tea',\n} as const;`)
+    ).toContain('Cup of Tea');
+    expect(
+      findHits(
+        `const FRAME_SEED = {\n  a: 'Some diagram',\n} as const satisfies Partial<\n  Record<string, string>\n>;`
+      )
+    ).toContain('Some diagram');
+    expect(
+      findHits(
+        `const AXIS_LABELS = [\n  'Value Chain',\n  'Evolution',\n] as const;`
+      )
+    ).toEqual(expect.arrayContaining(['Value Chain', 'Evolution']));
+
+    // A one-line table must not borrow the next top-level `\n};` as its end.
+    expect(
+      findHits(
+        `const DEFAULT_LABEL_SIZE = { w: 16, h: 16 };\n\nfunction f() {\n  return {\n    kind: 'Not a seed',\n  };\n}\n\nconst other = {\n  a: 1,\n};`
+      )
+    ).not.toContain('Not a seed');
+
+    // An escaped newline is a newline, so the hit matches its manifest fallback.
+    expect(
+      findHits(`const NOTE_SEED = {\n  a: 'Annotations:\\n1. Some prose',\n};`)
+    ).toContain(normalizeFallback('Annotations:\n1. Some prose'));
   });
 
   test('no new untranslated literal, no stale baseline entry', async () => {
