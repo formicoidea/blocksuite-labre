@@ -161,6 +161,36 @@ describe('a readonly document refuses surface writes', () => {
     expect(countHandles()).toBe(0);
   });
 
+  test('a selected connector loses its end and midpoint handles when the board turns readonly', async () => {
+    // #855: the handle's drags write `source` / `target` /
+    // `curveControlPoint` through `@field()` setters that do not check
+    // readonly themselves, so the handle must not be there to press.
+    const id = gfx.surface!.addElement({
+      type: 'connector',
+      source: { position: [0, 0] },
+      target: { position: [200, 0] },
+    });
+    gfx.selection.set({ elements: [id], editing: false });
+    await wait();
+
+    const widget = document.querySelector('edgeless-selected-rect');
+    const handleCount = () =>
+      (widget?.shadowRoot ?? widget)?.querySelectorAll(
+        'edgeless-connector-handle'
+      ).length ?? 0;
+
+    // Control: selected while writable, the handle is there.
+    expect(handleCount()).toBe(1);
+
+    std.store.readonly = true;
+    await wait();
+    expect(handleCount()).toBe(0);
+
+    std.store.readonly = false;
+    await wait();
+    expect(handleCount()).toBe(1);
+  });
+
   // ------------------------------------------------------------- keyboard
 
   /**

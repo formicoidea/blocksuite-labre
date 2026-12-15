@@ -701,7 +701,11 @@ export class EdgelessSelectedRectWidget extends WidgetComponent<RootBlockModel> 
       );
     }
 
+    // No connector handle on a readonly store: its end and midpoint drags
+    // write through `@field()` setters (#855). Re-rendered on the flip by
+    // the `readonlyUpdated` subscription.
     if (
+      !this.store.readonly &&
       elements.length === 1 &&
       elements[0] instanceof ConnectorElementModel &&
       !elements[0].isLocked()
