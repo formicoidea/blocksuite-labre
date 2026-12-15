@@ -3,7 +3,10 @@ import { ThemeProvider } from '@labre/affine-shared/services';
 import { render, type TemplateResult } from 'lit';
 import { beforeAll, describe, expect, test } from 'vitest';
 
-import { PROVIDER_PLAYER_SANDBOX } from '../common/iframe-sandbox.js';
+import {
+  PROVIDER_PLAYER_REFERRER_POLICY,
+  PROVIDER_PLAYER_SANDBOX,
+} from '../common/iframe-sandbox.js';
 import { EmbedFigmaBlockComponent } from '../embed-figma-block/embed-figma-block.js';
 import { EmbedLoomBlockComponent } from '../embed-loom-block/embed-loom-block.js';
 import { EmbedYoutubeBlockComponent } from '../embed-youtube-block/embed-youtube-block.js';
@@ -48,8 +51,16 @@ function renderPlayer(
   return container;
 }
 
+/**
+ * The rendered players carry the provider sandbox (#389). YouTube alone also
+ * carries the referrer policy (#873): without it the player inherits the
+ * host's `Referrer-Policy`, and under `no-referrer` YouTube receives no
+ * Referer and refuses to play (Error 153). Loom and Figma play without one, so
+ * they set none and follow the host's policy, never telling the provider more
+ * than the host allows.
+ */
 describe('a dedicated provider player is sandboxed', () => {
-  test('the youtube player carries the provider sandbox', () => {
+  test('the youtube player carries the provider sandbox and referrer policy', () => {
     const iframe = renderPlayer(EmbedYoutubeBlockComponent, {
       url: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ',
       videoId: 'aqz-KE-bpKQ',
@@ -58,9 +69,12 @@ describe('a dedicated provider player is sandboxed', () => {
 
     expect(iframe).not.toBeNull();
     expect(iframe?.getAttribute('sandbox')).toBe(PROVIDER_PLAYER_SANDBOX);
+    expect(iframe?.getAttribute('referrerpolicy')).toBe(
+      PROVIDER_PLAYER_REFERRER_POLICY
+    );
   });
 
-  test('the figma player carries the provider sandbox', () => {
+  test('the figma player carries the provider sandbox and follows the host referrer policy', () => {
     const iframe = renderPlayer(EmbedFigmaBlockComponent, {
       url: 'https://www.figma.com/file/abc/Board',
       title: 'Board',
@@ -68,9 +82,10 @@ describe('a dedicated provider player is sandboxed', () => {
 
     expect(iframe).not.toBeNull();
     expect(iframe?.getAttribute('sandbox')).toBe(PROVIDER_PLAYER_SANDBOX);
+    expect(iframe?.hasAttribute('referrerpolicy')).toBe(false);
   });
 
-  test('the loom player carries the provider sandbox', () => {
+  test('the loom player carries the provider sandbox and follows the host referrer policy', () => {
     const iframe = renderPlayer(EmbedLoomBlockComponent, {
       url: 'https://www.loom.com/share/abc',
       videoId: 'abc',
@@ -79,6 +94,7 @@ describe('a dedicated provider player is sandboxed', () => {
 
     expect(iframe).not.toBeNull();
     expect(iframe?.getAttribute('sandbox')).toBe(PROVIDER_PLAYER_SANDBOX);
+    expect(iframe?.hasAttribute('referrerpolicy')).toBe(false);
   });
 
   test('the three players keep `allow-same-origin`', () => {
@@ -86,6 +102,16 @@ describe('a dedicated provider player is sandboxed', () => {
     // a black frame: the sandbox must never be tightened past this point
     // without re-testing the three players in a browser with network.
     expect(PROVIDER_PLAYER_SANDBOX.split(' ')).toContain('allow-same-origin');
+  });
+
+  test('the referrer policy sends the origin and never the path', () => {
+    // YouTube's Required Minimum Functionality terms require a Referer and
+    // recommend this value; it is also the browser default, so a host with no
+    // policy sees no change. A stricter value brings Error 153 back (#873); a
+    // laxer one sends the document path to the provider.
+    expect(PROVIDER_PLAYER_REFERRER_POLICY).toBe(
+      'strict-origin-when-cross-origin'
+    );
   });
 });
 
@@ -96,6 +122,12 @@ describe('a dedicated provider player is sandboxed', () => {
  *
  * Every `<iframe>` this package renders points at a third party, so every one
  * of them must carry a sandbox. A new embed block is covered for free.
+ *
+ * Would also have caught #873: the YouTube player set no `referrerpolicy`,
+ * inherited a strict host policy and sent no Referer, which YouTube answers
+ * with Error 153. The library never overrides the host's policy otherwise: a
+ * frame sets no `referrerpolicy`, or exactly the provider player one, and
+ * only where its provider refuses to work without a Referer.
  */
 describe('every iframe rendered by this package is sandboxed', () => {
   const sources = import.meta.glob<string>('../**/*.ts', {
@@ -138,5 +170,31 @@ describe('every iframe rendered by this package is sandboxed', () => {
 
     expect(sandbox).not.toBeNull();
     expect((sandbox?.[1] ?? sandbox?.[2] ?? '').trim()).not.toBe('');
+  });
+
+  test('the youtube player carries the provider referrer policy', () => {
+    // Positive check: without it the sweep below could pass on no policy at all.
+    const youtube = openingTags.filter(found =>
+      found.path.includes('embed-youtube-block')
+    );
+
+    expect(youtube.length).toBe(1);
+    expect(youtube[0]?.tag).toContain(
+      'referrerpolicy=${PROVIDER_PLAYER_REFERRER_POLICY}'
+    );
+  });
+
+  test.each(
+    openingTags.map(
+      found => [`${found.path}:${found.line}`, found.tag] as const
+    )
+  )('%s sets no referrer policy or the provider player one', (_where, tag) => {
+    const policy = /\breferrerpolicy=(?:"([^"]*)"|\$\{([^}]+)\})/.exec(tag);
+    if (policy === null) return;
+    const value = policy[1] ?? policy[2];
+    // The embed-iframe block forwards the option of its provider config;
+    // the generic provider's value is decided apart (#877).
+    if (value === 'ifDefined(referrerpolicy)') return;
+    expect(value).toBe('PROVIDER_PLAYER_REFERRER_POLICY');
   });
 });
