@@ -169,3 +169,31 @@ Deliberately left out: the generic provider of `embed-iframe-block` keeps the
 which sends the full url of the host page. That is a privacy question of its
 own, decided apart from this fix. The attachment pdf frame and the html frame
 are unchanged.
+
+### 2026-12-15: the generic provider follows the host's referrer policy
+
+Decided by the product owner on issue #877, after the amendment above left the
+question open. The generic provider of `embed-iframe-block` (any https url a
+reader embeds) set `referrerpolicy: 'no-referrer-when-downgrade'`. That policy
+sends the full url of the host page, path and query, to the embedded site: in
+Labre the workspace and document ids. Being set on the frame, it also overrode
+a stricter `Referrer-Policy` of the host. A library default respects privacy,
+and an arbitrary site is the least trusted frame there is.
+
+Under the principle of the amendment above (no override of the host's policy
+without a provider that refuses to work otherwise), `configs/providers/generic.ts`
+now sets no `referrerpolicy` at all. The frame inherits the host's policy,
+like the named providers (spotify, miro, google docs, google drive,
+excalidraw): never more than the host allows, and on a host that sets none the
+browser default (`strict-origin-when-cross-origin`) already sends the origin
+alone. Forcing that value instead would tell an arbitrary site the host's
+origin even when the host chose `no-referrer`, with no evidence any site needs
+it. A host that wants a policy on these frames overrides the `generic` config
+through `EmbedIframeConfigIdentifier('generic')` (`di.override`), which keeps
+the untrusted sandbox bound to that name.
+
+Held by `embed-iframe-sandbox.unit.spec.ts`: every registered
+`EmbedIframeConfig` sets no referrer policy or one that never sends the path
+cross-origin (`no-referrer`, `same-origin`, `origin`, `strict-origin`,
+`strict-origin-when-cross-origin`), and a generic embed renders with no
+`referrerpolicy` attribute.
