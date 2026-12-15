@@ -52,6 +52,66 @@ function rangeFromElementExternal(ele: GfxModel): number[] | null {
 
 export const DEFAULT_GRID_SIZE = 3000;
 
+/**
+ * The most cells one element is filed in, or one query walks (#862).
+ *
+ * Filing costs about 2 µs a cell (measured: a 3e6-unit square, 1e6 cells, took
+ * 1.96 s), and every element is filed when the editor mounts. A stored box has
+ * no upper size — a paste, an import, a remote peer, a caller-sized headless
+ * builder — so without a ceiling a 1e8 x 1e8 box froze every reader and
+ * `1e309` (read back as `Infinity`) never returned. 1024 cells is about
+ * 2 ms, well under a 16 ms frame, and still a 96 000-unit square: no drawn
+ * element comes near it. A box past the cap, or not finite, goes to an
+ * overflow set every query scans; a query past it scans every element. The
+ * cost then grows with the element count, never with the box.
+ */
+const MAX_CELLS = 1024;
+
+/**
+ * False for a range past the cap, for an empty or inverted one and for one
+ * whose indices are not safe integers. A stored negative size reaches here
+ * unnormalised, and an empty side times an infinite one is 0 or -Infinity,
+ * under any cap, while the row loop still runs to Infinity. Past 2^53 (a box
+ * at 1e20) `i++` leaves `i` where it was. `isSafeInteger` also rejects NaN
+ * and Infinity.
+ */
+function withinCap(range: number[]) {
+  const [minRow, maxRow, minCol, maxCol] = range;
+  const rows = maxRow - minRow + 1;
+  const cols = maxCol - minCol + 1;
+  return (
+    range.every(Number.isSafeInteger) &&
+    rows > 0 &&
+    cols > 0 &&
+    rows * cols <= MAX_CELLS
+  );
+}
+
+/**
+ * The element sets a query over `range` must read: the overflow set always,
+ * then the cells of the range, or every indexed element when the range is
+ * past the cap. The caller's bound test decides; this only bounds the walk.
+ */
+function* setsToScan<T>(
+  range: number[],
+  grids: Map<string, Set<T>>,
+  overflow: Set<T>,
+  everything: Iterable<T>
+): Generator<Iterable<T>> {
+  yield overflow;
+  if (!withinCap(range)) {
+    yield everything;
+    return;
+  }
+  const [minRow, maxRow, minCol, maxCol] = range;
+  for (let i = minRow; i <= maxRow; i++) {
+    for (let j = minCol; j <= maxCol; j++) {
+      const grid = grids.get(i + '|' + j);
+      if (grid) yield grid;
+    }
+  }
+}
+
 const typeFilters = {
   block: (model: GfxModel | GfxLocalElementModel) =>
     model instanceof GfxBlockElementModel,
@@ -86,6 +146,14 @@ export class GridManager extends GfxExtension {
 
   private readonly _externalGrids = new Map<string, Set<GfxModel>>();
 
+  /**
+   * Elements whose box is past `MAX_CELLS` or not finite. Filed in their
+   * `_elementToGrids` entry like a cell, so `remove` needs no special case.
+   */
+  private readonly _overflow = new Set<GfxModel | GfxLocalElementModel>();
+
+  private readonly _externalOverflow = new Set<GfxModel>();
+
   private readonly _grids = new Map<
     string,
     Set<GfxModel | GfxLocalElementModel>
@@ -103,10 +171,16 @@ export class GridManager extends GfxExtension {
       return;
     }
 
-    const [minRow, maxRow, minCol, maxCol] = range;
     const grids = new Set<Set<GfxModel>>();
     this._externalElementToGrids.set(element, grids);
 
+    if (!withinCap(range)) {
+      this._externalOverflow.add(element);
+      grids.add(this._externalOverflow);
+      return;
+    }
+
+    const [minRow, maxRow, minCol, maxCol] = range;
     for (let i = minRow; i <= maxRow; i++) {
       for (let j = minCol; j <= maxCol; j++) {
         let grid = this._getExternalGrid(i, j);
@@ -150,32 +224,34 @@ export class GridManager extends GfxExtension {
         grid.delete(element);
       }
     }
+    // Its keys are what a query past the cap scans: a removed element must
+    // leave them.
+    this._externalElementToGrids.delete(element);
   }
 
   private _searchExternal(
     bound: IBound,
     options: { filterFunc: FilterFunc; strict: boolean }
   ): Set<GfxModel> {
-    const [minRow, maxRow, minCol, maxCol] = rangeFromBound(bound);
     const results = new Set<GfxModel>();
     const b = Bound.from(bound);
 
-    for (let i = minRow; i <= maxRow; i++) {
-      for (let j = minCol; j <= maxCol; j++) {
-        const gridElements = this._getExternalGrid(i, j);
-        if (!gridElements) continue;
-
-        for (const element of gridElements) {
-          const externalBound = element.externalBound;
-          if (
-            options.filterFunc(element) &&
-            externalBound &&
-            (options.strict
-              ? b.contains(externalBound)
-              : intersects(externalBound, bound))
-          ) {
-            results.add(element);
-          }
+    for (const gridElements of setsToScan(
+      rangeFromBound(bound),
+      this._externalGrids,
+      this._externalOverflow,
+      this._externalElementToGrids.keys()
+    )) {
+      for (const element of gridElements) {
+        const externalBound = element.externalBound;
+        if (
+          options.filterFunc(element) &&
+          externalBound &&
+          (options.strict
+            ? b.contains(externalBound)
+            : intersects(externalBound, bound))
+        ) {
+          results.add(element);
         }
       }
     }
@@ -200,10 +276,17 @@ export class GridManager extends GfxExtension {
       this._addToExternalGrids(element);
     }
 
-    const [minRow, maxRow, minCol, maxCol] = rangeFromElement(element);
+    const range = rangeFromElement(element);
     const grids = new Set<Set<GfxModel | GfxLocalElementModel>>();
     this._elementToGrids.set(element, grids);
 
+    if (!withinCap(range)) {
+      this._overflow.add(element);
+      grids.add(this._overflow);
+      return;
+    }
+
+    const [minRow, maxRow, minCol, maxCol] = range;
     for (let i = minRow; i <= maxRow; i++) {
       for (let j = minCol; j <= maxCol; j++) {
         let grid = this._getGrid(i, j);
@@ -240,7 +323,6 @@ export class GridManager extends GfxExtension {
     reverseChecking: boolean = false,
     filter?: (model: GfxModel | GfxLocalElementModel) => boolean
   ) {
-    const [minRow, maxRow, minCol, maxCol] = rangeFromBound(bound);
     const b = Bound.from(bound);
     const check = reverseChecking
       ? (target: Bound) => {
@@ -250,14 +332,15 @@ export class GridManager extends GfxExtension {
           return strict ? b.contains(target) : intersects(target, b);
         };
 
-    for (let i = minRow; i <= maxRow; i++) {
-      for (let j = minCol; j <= maxCol; j++) {
-        const gridElements = this._getGrid(i, j);
-        if (!gridElements) continue;
-        for (const element of gridElements) {
-          if ((!filter || filter(element)) && check(element.elementBound)) {
-            return true;
-          }
+    for (const gridElements of setsToScan(
+      rangeFromBound(bound),
+      this._grids,
+      this._overflow,
+      this._elementToGrids.keys()
+    )) {
+      for (const element of gridElements) {
+        if ((!filter || filter(element)) && check(element.elementBound)) {
+          return true;
         }
       }
     }
@@ -358,7 +441,6 @@ export class GridManager extends GfxExtension {
     | (GfxModel | GfxLocalElementModel)[]
     | Set<GfxModel | GfxLocalElementModel> {
     const strict = options.strict ?? false;
-    const [minRow, maxRow, minCol, maxCol] = rangeFromBound(bound);
     const b = Bound.from(bound);
     const returnSet = options.useSet ?? false;
     const filterFunc =
@@ -373,20 +455,21 @@ export class GridManager extends GfxExtension {
       }
     );
 
-    for (let i = minRow; i <= maxRow; i++) {
-      for (let j = minCol; j <= maxCol; j++) {
-        const gridElements = this._getGrid(i, j);
-        if (!gridElements) continue;
-        for (const element of gridElements) {
-          if (
-            !(element as GfxPrimitiveElementModel).hidden &&
-            filterFunc(element) &&
-            (strict
-              ? b.contains(element.elementBound)
-              : intersects(element.responseBound, b))
-          ) {
-            results.add(element);
-          }
+    for (const gridElements of setsToScan(
+      rangeFromBound(bound),
+      this._grids,
+      this._overflow,
+      this._elementToGrids.keys()
+    )) {
+      for (const element of gridElements) {
+        if (
+          !(element as GfxPrimitiveElementModel).hidden &&
+          filterFunc(element) &&
+          (strict
+            ? b.contains(element.elementBound)
+            : intersects(element.responseBound, b))
+        ) {
+          results.add(element);
         }
       }
     }
