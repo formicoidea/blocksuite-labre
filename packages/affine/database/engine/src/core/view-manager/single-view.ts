@@ -112,6 +112,9 @@ export interface SingleView {
 
   lockRows(lock: boolean): void;
 
+  /** While searching, even an unfiltered count depends on the visible cells. */
+  readonly searchPropertyIds$?: ReadonlySignal<readonly string[]>;
+
   isLocked$: ReadonlySignal<boolean>;
 }
 
@@ -119,6 +122,10 @@ export abstract class SingleViewBase<
   ViewData extends DataViewDataType = DataViewDataType,
 > implements SingleView {
   private readonly searchString = signal('');
+
+  readonly searchPropertyIds$ = computed(() =>
+    this.searchString.value ? this.propertyIds$.value : []
+  );
 
   private readonly traitMap = new Map<symbol, unknown>();
 

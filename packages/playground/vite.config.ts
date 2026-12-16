@@ -104,6 +104,10 @@ export default defineConfig(async ({ mode }) => {
             import.meta.dirname,
             'examples/canvas-viewer/strict.html'
           ),
+          'examples/p0-recette': resolve(
+            import.meta.dirname,
+            'examples/p0-recette/index.html'
+          ),
         },
         treeshake: true,
         output: {

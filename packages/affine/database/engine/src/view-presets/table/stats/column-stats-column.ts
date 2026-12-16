@@ -17,7 +17,7 @@ import type { Group } from '../../../core/group-by/trait.js';
 import {
   typeSystem,
   VALUES_PENDING_MARK,
-  valuesReady,
+  viewCalculationStatus,
 } from '../../../core/index.js';
 import { statsFunctions } from '../../../core/statistics/index.js';
 import type { StatisticsConfig } from '../../../core/statistics/types.js';
@@ -176,10 +176,11 @@ export class DatabaseColumnStatsCell extends SignalWatcher(
     if (!func) {
       return null;
     }
-    const dataSource = this.column.view.manager.dataSource;
     const wording = wordingFrom(this);
     const name = sayLabel(wording, func.displayName ?? '', func.displayWording);
-    if (!valuesReady(dataSource)) {
+    const inputs = func.type === 'count-all' ? [] : [this.column.id];
+    if (this.group) inputs.push(this.group.property.id);
+    if (viewCalculationStatus(this.column.view, inputs) !== 'ready') {
       return { name, value: VALUES_PENDING_MARK };
     }
     return {

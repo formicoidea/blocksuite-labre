@@ -1558,13 +1558,13 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/engine
         metadata {
           path 'packages/affine/database/engine'
-          files '349'
+          files '351'
         }
         core = folder 'core/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/engine/src/core
           metadata {
             path 'packages/affine/database/engine/src/core'
-            files '174'
+            files '176'
           }
         }
         property-presets = folder 'property-presets/' {
@@ -3430,7 +3430,7 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/playground
       metadata {
         path 'packages/playground'
-        files '41'
+        files '44'
       }
       apps_ = folder 'apps/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/playground/apps
@@ -3443,7 +3443,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/playground/examples
         metadata {
           path 'packages/playground/examples'
-          files '2'
+          files '5'
         }
       }
       scripts = folder 'scripts/' {
@@ -3768,7 +3768,7 @@ model {
   features.database.block -[uses]-> model_.model_ '24 imports, 16 type-only'
   features.database.editor -[uses]-> features.components '9 imports'
   features.database.editor -[uses]-> features.database.block '9 imports, 1 type-only'
-  features.database.editor -[uses]-> features.database.engine '9 imports, 1 type-only'
+  features.database.editor -[uses]-> features.database.engine '10 imports, 1 type-only'
   features.database.editor -[uses]-> features.ext-loader '1 import'
   features.database.editor -[uses]-> features.shared '19 imports, 4 type-only'
   features.database.editor -[uses]-> features.widgets.slash-menu '2 imports, 1 type-only'
@@ -3780,7 +3780,7 @@ model {
   features.database.engine -[uses]-> framework.global_ '116 imports, 5 type-only'
   features.database.engine -[uses]-> framework.std '83 imports, 10 type-only'
   features.database.engine -[uses]-> framework.store '12 imports, 2 type-only'
-  features.database.engine -[uses]-> model_.model_ '7 imports, 4 type-only'
+  features.database.engine -[uses]-> model_.model_ '8 imports, 5 type-only'
   features.database.view-block -[uses]-> features.components '3 imports'
   features.database.view-block -[uses]-> features.database.block '5 imports'
   features.database.view-block -[uses]-> features.database.engine '11 imports, 4 type-only'
@@ -4287,7 +4287,8 @@ model {
   model_.model_ -[uses]-> framework.store '36 imports, 1 type-only'
   tooling.integration-test -[uses]-> assembly.all '10 imports, 2 type-only'
   tooling.playground -[uses]-> assembly.all '103 imports, 20 type-only'
-  tooling.playground -[uses]-> features.database.engine '3 imports'
+  tooling.playground -[uses]-> features.components '1 import'
+  tooling.playground -[uses]-> features.database.engine '6 imports'
   tooling.playground -[uses]-> features.shared '4 imports, 1 type-only'
   tooling.playground -[uses]-> framework.sync '1 import, 1 type-only'
   tooling.playground -[uses]-> model_.model_ '2 imports'
@@ -5917,7 +5918,7 @@ model {
   features.database.editor.src -[imports]-> features.database.editor.properties-panel '2 imports'
   features.database.editor.src -[imports]-> features.database.editor.view-bar '1 import'
   features.database.editor.src -[imports]-> features.database.editor.view-settings '1 import'
-  features.database.editor.src -[imports]-> features.database.engine.src '2 imports'
+  features.database.editor.src -[imports]-> features.database.engine.src '3 imports'
   features.database.editor.src -[imports]-> features.ext-loader.src '1 import'
   features.database.editor.src -[imports]-> features.shared.commands '1 import'
   features.database.editor.src -[imports]-> features.shared.services '7 imports, 1 type-only'
@@ -5961,7 +5962,7 @@ model {
   features.database.engine.core -[imports]-> framework.global_.lit '20 imports'
   features.database.engine.core -[imports]-> framework.std.src '28 imports, 7 type-only'
   features.database.engine.core -[imports]-> framework.store.src '6 imports, 2 type-only'
-  features.database.engine.core -[imports]-> model_.model_.src '6 imports, 3 type-only'
+  features.database.engine.core -[imports]-> model_.model_.src '7 imports, 4 type-only'
   features.database.engine.property-presets -[imports]-> features.components.context-menu '3 imports'
   features.database.engine.property-presets -[imports]-> features.components.date-picker '1 import'
   features.database.engine.property-presets -[imports]-> features.components.icon-picker '1 import'
@@ -7778,4 +7779,8 @@ model {
   tooling.playground.examples -[imports]-> assembly.all.src '1 import'
   tooling.playground.examples -[imports]-> assembly.all.std '3 imports'
   tooling.playground.examples -[imports]-> assembly.all.store '1 import'
+  tooling.playground.examples -[imports]-> features.components.icons_ '1 import'
+  tooling.playground.examples -[imports]-> features.database.engine.property-presets '1 import'
+  tooling.playground.examples -[imports]-> features.database.engine.src '1 import'
+  tooling.playground.examples -[imports]-> features.database.engine.view-presets '1 import'
 }
