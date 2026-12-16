@@ -1154,7 +1154,7 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/components
       metadata {
         path 'packages/affine/components'
-        files '145'
+        files '146'
       }
       block-selection = folder 'block-selection/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/components/src/block-selection
@@ -1286,7 +1286,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/components/src/icon-picker
         metadata {
           path 'packages/affine/components/src/icon-picker'
-          files '11'
+          files '12'
         }
       }
       icons_ = folder 'icons/' {
@@ -3747,7 +3747,7 @@ model {
   features.blocks.table -[uses]-> framework.std '10 imports, 3 type-only'
   features.blocks.table -[uses]-> framework.store '11 imports, 5 type-only'
   features.blocks.table -[uses]-> model_.model_ '12 imports, 4 type-only'
-  features.components -[uses]-> features.shared '83 imports, 7 type-only'
+  features.components -[uses]-> features.shared '84 imports, 7 type-only'
   features.components -[uses]-> framework.global_ '57 imports, 5 type-only'
   features.components -[uses]-> framework.std '50 imports, 14 type-only'
   features.components -[uses]-> framework.store '8 imports, 7 type-only'
@@ -5709,6 +5709,7 @@ model {
   features.components.html-frame -[imports]-> framework.global_.lit '1 import'
   features.components.icon-picker -[imports]-> features.components.portal '1 import'
   features.components.icon-picker -[imports]-> features.components.src '3 imports'
+  features.components.icon-picker -[imports]-> features.shared.consts '1 import'
   features.components.icon-picker -[imports]-> features.shared.services '5 imports, 3 type-only'
   features.components.icon-picker -[imports]-> features.shared.theme '2 imports'
   features.components.icon-picker -[imports]-> framework.global_.exceptions '1 import'
