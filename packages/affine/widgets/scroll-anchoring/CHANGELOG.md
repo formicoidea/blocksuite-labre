@@ -1,5 +1,15 @@
 # @labre/affine-widget-scroll-anchoring
 
+## 5.4.0
+
+### Patch Changes
+
+- @labre/affine-ext-loader@5.4.0
+- @labre/affine-model@5.4.0
+- @labre/affine-shared@5.4.0
+- @labre/global@5.4.0
+- @labre/std@5.4.0
+
 ## 5.3.2
 
 ### Patch Changes
