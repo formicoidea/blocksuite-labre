@@ -1,5 +1,26 @@
 # @labre/affine-fragment-doc-title
 
+## 5.4.0
+
+### Minor Changes
+
+- f29dd5c: The page title takes two more host slots: `titleActions` (controls in its top padding, shown on hover, on focus and always under a coarse pointer, never moving the title; a wrapped row pushes the title down) and `titleFooter` (content under the title, before the band). `titleIcon` may return `nothing` to draw no icon cell at all. Keys pressed in either slot never reach the title.
+
+### Patch Changes
+
+- Updated dependencies [f29dd5c]
+  - @labre/affine-components@5.4.0
+  - @labre/affine-block-surface@5.4.0
+  - @labre/affine-database-engine@5.4.0
+  - @labre/affine-inline-reference@5.4.0
+  - @labre/affine-rich-text@5.4.0
+  - @labre/affine-ext-loader@5.4.0
+  - @labre/affine-model@5.4.0
+  - @labre/affine-shared@5.4.0
+  - @labre/global@5.4.0
+  - @labre/std@5.4.0
+  - @labre/store@5.4.0
+
 ## 5.3.2
 
 ### Patch Changes
