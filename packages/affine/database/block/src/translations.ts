@@ -294,6 +294,45 @@ export const DATABASE_FORMULA_UNREADABLE: ChromeWording = [
   'Unavailable',
 ];
 
+/** The formula field's accessible name: the editor shows no title. */
+export const DATABASE_FORMULA_INPUT_LABEL: ChromeWording = [
+  'com.labre.database.formula.input-label',
+  'Formula of {{name}}',
+];
+
+export const DATABASE_FORMULA_SEARCH: ChromeWording = [
+  'com.labre.database.formula.search',
+  'Property or function',
+];
+
+/** A row of the preview picker without a title: its place in the view. */
+export const DATABASE_FORMULA_ROW_NUMBER: ChromeWording = [
+  'com.labre.database.formula.row-number',
+  'Row {{number}}',
+];
+
+export const DATABASE_FORMULA_NO_MATCH: ChromeWording = [
+  'com.labre.database.formula.no-match',
+  'No property or function matches',
+];
+
+/** What the help pane says before anything is pointed at. */
+export const DATABASE_FORMULA_HINT: ChromeWording = [
+  'com.labre.database.formula.hint',
+  'Click a property or a function to insert it at the cursor. Write text between quotes.',
+];
+
+/** Under a pointed property: its value on the previewed row. */
+export const DATABASE_FORMULA_PROPERTY_VALUE: ChromeWording = [
+  'com.labre.database.formula.property-value',
+  'On the previewed row: {{value}}',
+];
+
+export const DATABASE_FORMULA_SHORTCUTS: ChromeWording = [
+  'com.labre.database.formula.shortcuts',
+  'Ctrl+Enter to save, Esc to cancel',
+];
+
 /** One word per family of `FORMULA_FUNCTIONS`. */
 export const DATABASE_FORMULA_FAMILY_WORDINGS: Record<
   FormulaFunction['family'],
@@ -568,6 +607,13 @@ export const DATABASE_WORDINGS: readonly ChromeWording[] = [
   DATABASE_FORMULA_DEBUG_VALUES,
   DATABASE_FORMULA_DEBUG_VALUE,
   DATABASE_FORMULA_UNREADABLE,
+  DATABASE_FORMULA_INPUT_LABEL,
+  DATABASE_FORMULA_SEARCH,
+  DATABASE_FORMULA_NO_MATCH,
+  DATABASE_FORMULA_ROW_NUMBER,
+  DATABASE_FORMULA_HINT,
+  DATABASE_FORMULA_PROPERTY_VALUE,
+  DATABASE_FORMULA_SHORTCUTS,
   ...Object.values(DATABASE_FORMULA_FAMILY_WORDINGS),
   // The kinds the property types already name keep the types' keys.
   ...Object.values(DATABASE_FORMULA_KIND_WORDINGS).filter(([key]) =>

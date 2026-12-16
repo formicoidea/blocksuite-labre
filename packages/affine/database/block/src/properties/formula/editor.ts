@@ -1,6 +1,6 @@
+import { foldForSearch } from '@labre/affine-components/context-menu';
 import {
   CANCEL_LABEL,
-  FILTERABLE_LIST_SEARCH_PLACEHOLDER,
   SAVE_LABEL,
 } from '@labre/affine-components/translations';
 import {
@@ -28,13 +28,21 @@ import {
   DATABASE_FORMULA_DEBUG_EXPRESSION,
   DATABASE_FORMULA_DEBUG_VALUE,
   DATABASE_FORMULA_DEBUG_VALUES,
+  DATABASE_FORMULA_EDIT,
   DATABASE_FORMULA_ERROR_WORDINGS,
   DATABASE_FORMULA_FAMILY_WORDINGS,
+  DATABASE_FORMULA_HINT,
+  DATABASE_FORMULA_INPUT_LABEL,
   DATABASE_FORMULA_KIND_WORDINGS,
+  DATABASE_FORMULA_NO_MATCH,
   DATABASE_FORMULA_NO_ROWS,
   DATABASE_FORMULA_PLACEHOLDER,
   DATABASE_FORMULA_PREVIEW,
+  DATABASE_FORMULA_PROPERTY_VALUE,
   DATABASE_FORMULA_RESULT_TYPE,
+  DATABASE_FORMULA_ROW_NUMBER,
+  DATABASE_FORMULA_SEARCH,
+  DATABASE_FORMULA_SHORTCUTS,
   DATABASE_FORMULA_UNREADABLE,
 } from '../../translations.js';
 import {
@@ -48,10 +56,16 @@ import {
 } from './values.js';
 
 /** What an empty error span marks: a no-break space, so the mark shows. */
-const MARK_PLACEHOLDER = '\u00a0';
+const MARK_PLACEHOLDER = ' ';
 
 /** Rows the preview offers: a picker, not a browser. */
 const PREVIEW_ROWS = 50;
+
+/** Characters of the draft shown on each side of an error's span. */
+const EXCERPT_RADIUS = 16;
+
+/** The id the formula field names its status line by. */
+const STATUS_ID = 'formula-editor-status';
 
 /**
  * The identifier ending the text, spaces after it allowed: `"1 + round "`
@@ -94,6 +108,39 @@ export function insertAt(
 export const propertyReference = (name: string) =>
   `prop(${JSON.stringify(name)})`;
 
+/**
+ * What a function inserts: its name and `(`, the caret left on the first
+ * argument; a function without arguments comes closed.
+ */
+export const functionInsertion = (fn: FormulaFunction) =>
+  fn.signature.startsWith(`${fn.name}()`) ? `${fn.name}()` : `${fn.name}(`;
+
+/**
+ * The few characters around an error's span, on one line, its edges cut
+ * with an ellipsis: the error reads where it is, not as a second copy of a
+ * long formula. An empty span marks one character.
+ */
+export function errorExcerpt(
+  expression: string,
+  start: number,
+  end: number,
+  radius = EXCERPT_RADIUS
+): { before: string; marked: string; after: string } {
+  // Any whitespace, line breaks included, as one space: `'a\nb'` reads
+  // `'a b'`, `'ab'` stays. https://regex101.com/?regex=%5Cs&testString=a%0Ab
+  const oneLine = (text: string) => text.replace(/\s/g, ' ');
+  const markEnd = Math.max(end, start + 1);
+  const from = Math.max(0, start - radius);
+  const to = Math.min(expression.length, markEnd + radius);
+  return {
+    before: (from > 0 ? '…' : '') + oneLine(expression.slice(from, start)),
+    marked: oneLine(expression.slice(start, markEnd)) || MARK_PLACEHOLDER,
+    after:
+      oneLine(expression.slice(markEnd, to)) +
+      (to < expression.length ? '…' : ''),
+  };
+}
+
 /** What the editor reopens on: the stored definition, names in place of ids. */
 export function draftOf(property: Property): string {
   const source = property.view.manager.dataSource;
@@ -103,14 +150,27 @@ export function draftOf(property: Property): string {
     : '';
 }
 
+/** What the pointer or the keyboard is on in the list; the help explains it. */
+type Pointed =
+  | { kind: 'property'; id: string }
+  | { kind: 'function'; fn: FormulaFunction };
+
 /**
  * The formula editor (dashboard V3, lot F): opened from the property menu
- * over the view, never in a side panel. The expression, the properties and
- * functions to insert, the signature of the call the caret is in, the
- * result and its type on a chosen row, and a debug pane with the stored
- * expression and the values it read. Save writes the definition once;
- * Cancel and Escape write nothing. A compile error (syntax, unknown name, a
- * cycle) disables Save and marks its span.
+ * over the view, never in a side panel (`openFormulaEditor` places it).
+ *
+ * Its height is set by its placement, never by its content: the list, the
+ * help and the debug pane scroll inside it, an error takes the one status
+ * line under the field, so a search or an error never moves it (labre
+ * recette of 2026-12-16: it jumped and ran off the window).
+ *
+ * The expression, a status line (the error and its span, or the keys), the
+ * properties and functions to insert (Arrow keys from the search, Enter
+ * inserts), what the pointed entry is (its signature, a property's value on
+ * the previewed row), the result and its type on a chosen row, and a debug
+ * pane with the stored expression and the values it read. Save writes the
+ * definition once; Cancel and Escape write nothing. A compile error (syntax,
+ * unknown name, a cycle) disables Save and marks its span.
  */
 export class FormulaEditor extends SignalWatcher(
   WithDisposable(ShadowlessElement)
@@ -120,23 +180,29 @@ export class FormulaEditor extends SignalWatcher(
       display: flex;
       flex-direction: column;
       gap: 8px;
-      width: 640px;
-      max-width: calc(100vw - 16px);
-      max-height: min(560px, calc(100vh - 16px));
+      width: min(640px, calc(100vw - 16px));
+      height: 440px;
+      max-height: calc(100vh - 16px);
       padding: 12px;
       box-sizing: border-box;
+      overflow: hidden;
       border-radius: 8px;
       border: 1px solid var(--affine-border-color);
       background: var(--affine-background-overlay-panel-color);
       box-shadow: var(--affine-menu-shadow);
       color: var(--affine-text-primary-color);
+      font-family: var(--affine-font-family);
       font-size: 14px;
       line-height: 22px;
     }
-    .formula-editor-input {
-      width: 100%;
-      min-height: 72px;
+    affine-database-formula-editor * {
       box-sizing: border-box;
+    }
+    .formula-editor-input {
+      flex: none;
+      width: 100%;
+      height: 76px;
+      margin: 0;
       padding: 8px;
       border-radius: 4px;
       border: 1px solid var(--affine-border-color);
@@ -144,63 +210,173 @@ export class FormulaEditor extends SignalWatcher(
       color: inherit;
       font-family: var(--affine-font-code-family);
       font-size: 13px;
-      resize: vertical;
+      line-height: 20px;
+      resize: none;
     }
-    .formula-editor-input:focus-visible {
+    .formula-editor-input:focus,
+    .formula-editor-search:focus {
+      border-color: var(--affine-primary-color);
       outline: 2px solid var(--affine-focus-ring-color, var(--affine-primary-color));
       outline-offset: -1px;
     }
+    .formula-editor-input[aria-invalid='true'] {
+      border-color: var(--affine-error-color);
+      outline-color: var(--affine-error-color);
+    }
+    .formula-editor-status {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 22px;
+      min-width: 0;
+      font-size: 12px;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .formula-editor-status > * {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .formula-editor-error-excerpt {
+      flex: 1;
+      height: 22px;
+      padding: 0 4px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: var(--affine-text-secondary-color);
+      font-family: var(--affine-font-code-family);
+      font-size: 12px;
+      text-align: left;
+      white-space: pre;
+      cursor: pointer;
+    }
+    .formula-editor-error-excerpt mark {
+      background: transparent;
+      color: var(--affine-error-color);
+      text-decoration: underline wavy;
+    }
     .formula-editor-body {
+      flex: 1;
+      min-height: 0;
       display: flex;
       gap: 12px;
-      min-height: 0;
-      flex: 1;
     }
     .formula-editor-list {
-      width: 240px;
-      flex-shrink: 0;
+      flex: none;
+      width: 232px;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       gap: 4px;
-      min-height: 0;
+    }
+    .formula-editor-search,
+    .formula-editor-row {
+      flex: none;
+      height: 28px;
+      min-width: 0;
+      padding: 0 8px;
+      border-radius: 4px;
+      border: 1px solid var(--affine-border-color);
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 13px;
     }
     .formula-editor-items {
+      flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      max-height: 280px;
+      overscroll-behavior: contain;
+    }
+    .formula-editor-heading {
+      padding: 8px 8px 2px;
+      font-size: 12px;
+      line-height: 18px;
+      color: var(--affine-text-secondary-color);
+    }
+    .formula-editor-item {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      width: 100%;
+      height: 28px;
+      padding: 3px 8px;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 13px;
+      text-align: left;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .formula-editor-item:hover,
+    .formula-editor-item:focus-visible {
+      background: var(--affine-hover-color);
+      outline: none;
+    }
+    .formula-editor-item:focus-visible {
+      box-shadow: inset 0 0 0 2px var(--affine-focus-ring-color, var(--affine-primary-color));
+    }
+    .formula-editor-item-name {
+      flex: none;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .formula-editor-item-args {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-size: 12px;
+      color: var(--affine-text-secondary-color);
     }
     .formula-editor-side {
       flex: 1;
       min-width: 0;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 12px;
       overflow-y: auto;
+      overscroll-behavior: contain;
     }
-    .formula-editor-heading {
-      font-size: 12px;
-      color: var(--affine-text-secondary-color);
-      padding: 4px 4px 0;
+    .formula-editor-section {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
-    .formula-editor-item {
-      display: block;
-      width: 100%;
-      min-height: 28px;
-      padding: 0 8px;
-      border: none;
+    .formula-editor-help {
+      flex: none;
+      min-height: 72px;
+      padding: 8px;
       border-radius: 4px;
-      background: transparent;
-      color: inherit;
-      text-align: left;
-      font: inherit;
-      cursor: pointer;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      background: var(--affine-background-secondary-color);
     }
-    .formula-editor-item:hover,
-    .formula-editor-item:focus-visible {
-      background: var(--affine-hover-color);
-      outline: none;
+    .formula-editor-preview-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .formula-editor-preview-row select {
+      flex: 1;
+    }
+    .formula-editor-result {
+      display: flex;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 4px 12px;
+    }
+    .formula-editor-result-value {
+      font-family: var(--affine-font-code-family);
+      font-size: 16px;
+      line-height: 24px;
+      white-space: pre-wrap;
+      word-break: break-word;
     }
     .formula-editor-code {
       font-family: var(--affine-font-code-family);
@@ -208,32 +384,33 @@ export class FormulaEditor extends SignalWatcher(
       white-space: pre-wrap;
       word-break: break-word;
     }
+    /* Signatures share the monospace face with multiline previews, but
+       each list item has exactly one line, including its arguments. */
+    .formula-editor-item .formula-editor-code {
+      white-space: nowrap;
+    }
     .formula-editor-muted {
+      font-size: 12px;
+      line-height: 18px;
       color: var(--affine-text-secondary-color);
     }
     .formula-editor-error {
       color: var(--affine-error-color);
     }
-    .formula-editor-error mark {
-      background: transparent;
-      color: inherit;
-      text-decoration: underline wavy;
-      cursor: pointer;
-    }
-    .formula-editor-search,
-    .formula-editor-row {
-      height: 28px;
-      padding: 0 8px;
-      border-radius: 4px;
-      border: 1px solid var(--affine-border-color);
-      background: transparent;
-      color: inherit;
-      font: inherit;
-    }
     .formula-editor-footer {
+      flex: none;
       display: flex;
-      justify-content: flex-end;
+      align-items: center;
       gap: 8px;
+    }
+    .formula-editor-toggle {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-right: auto;
+      font-size: 13px;
+      color: var(--affine-text-secondary-color);
+      cursor: pointer;
     }
     .formula-editor-button {
       height: 28px;
@@ -254,6 +431,13 @@ export class FormulaEditor extends SignalWatcher(
       opacity: 0.5;
       cursor: default;
     }
+    .formula-editor-button:focus-visible,
+    .formula-editor-error-excerpt:focus-visible,
+    .formula-editor-row:focus-visible,
+    .formula-editor-toggle input:focus-visible {
+      outline: 2px solid var(--affine-focus-ring-color, var(--affine-primary-color));
+      outline-offset: 1px;
+    }
   `;
 
   @litProperty({ attribute: false })
@@ -271,8 +455,8 @@ export class FormulaEditor extends SignalWatcher(
   private readonly search$ = signal('');
   private readonly previewRow$ = signal<string | undefined>(undefined);
   private readonly debug$ = signal(false);
-  /** The list entry under the pointer, whose help shows over the caret's. */
-  private readonly hovered$ = signal<FormulaFunction | undefined>(undefined);
+  /** The list entry under the pointer or the focus, whose help shows. */
+  private readonly pointed$ = signal<Pointed | undefined>(undefined);
 
   private get source() {
     return this.property.view.manager.dataSource;
@@ -311,18 +495,41 @@ export class FormulaEditor extends SignalWatcher(
 
   override connectedCallback() {
     super.connectedCallback();
+    this.setAttribute('role', 'dialog');
+    this.setAttribute('aria-label', this.wording(DATABASE_FORMULA_EDIT));
     this.draft$.value = draftOf(this.property);
     this.caret$.value = this.draft$.value.length;
+    // The popup hangs inside the editor host, whose keyboard and clipboard
+    // handlers would act on the view under it (a selected cell). Escape goes
+    // on: the popup closes on it at the document.
+    const keep = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === 'Escape') return;
+      event.stopPropagation();
+    };
+    (['keydown', 'keyup', 'copy', 'cut', 'paste'] as const).forEach(type =>
+      this.disposables.addFromEvent(this, type, keep)
+    );
   }
 
   override firstUpdated() {
     const input = this.input;
-    input?.focus();
+    // Focused before the first placement: it must not scroll the page.
+    input?.focus({ preventScroll: true });
     input?.setSelectionRange(this.caret$.value, this.caret$.value);
   }
 
   private get input() {
     return this.querySelector<HTMLTextAreaElement>('.formula-editor-input');
+  }
+
+  private get search() {
+    return this.querySelector<HTMLInputElement>('.formula-editor-search');
+  }
+
+  private items() {
+    return [
+      ...this.querySelectorAll<HTMLButtonElement>('.formula-editor-item'),
+    ];
   }
 
   /** The draft as Save writes it: `undefined` clears, `null` refuses. */
@@ -362,6 +569,32 @@ export class FormulaEditor extends SignalWatcher(
     }
   };
 
+  private readonly onSearchKeydown = (event: KeyboardEvent) => {
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      this.items()[0]?.focus();
+      return;
+    }
+    if (event.key === 'Enter' && !event.isComposing) {
+      event.preventDefault();
+      this.items()[0]?.click();
+    }
+  };
+
+  /** Arrows walk the entries; up from the first goes back to the search. */
+  private readonly onListKeydown = (event: KeyboardEvent) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    event.preventDefault();
+    const items = this.items();
+    const at = items.findIndex(item => item === document.activeElement);
+    const next = event.key === 'ArrowDown' ? at + 1 : at - 1;
+    if (next < 0) {
+      this.search?.focus();
+      return;
+    }
+    items[Math.min(next, items.length - 1)]?.focus();
+  };
+
   private insert(text: string) {
     const input = this.input;
     const start = input?.selectionStart ?? this.draft$.value.length;
@@ -369,6 +602,8 @@ export class FormulaEditor extends SignalWatcher(
     const next = insertAt(this.draft$.value, start, end, text);
     this.draft$.value = next.expression;
     this.caret$.value = next.caret;
+    // Back on the field, the help follows the caret again.
+    this.pointed$.value = undefined;
     if (!input) return;
     input.value = next.expression;
     input.focus();
@@ -379,31 +614,61 @@ export class FormulaEditor extends SignalWatcher(
     const input = this.input;
     if (!input) return;
     input.focus();
-    input.setSelectionRange(error.start, error.end);
+    input.setSelectionRange(error.start, Math.max(error.end, error.start + 1));
+  }
+
+  private point(pointed: Pointed | undefined) {
+    return () => {
+      this.pointed$.value = pointed;
+    };
   }
 
   private renderList() {
-    const query = this.search$.value.trim().toLowerCase();
-    const matches = (text: string) => text.toLowerCase().includes(query);
+    const query = foldForSearch(this.search$.value.trim());
+    const matches = (text: string) => foldForSearch(text).includes(query);
     const source = this.source;
     const properties = source.properties$.value
       .filter(id => id !== this.property.id)
       .map(id => ({ id, name: source.propertyNameGet(id) }))
       .filter(({ name }) => matches(name));
-    const families = Object.keys(
-      DATABASE_FORMULA_FAMILY_WORDINGS
-    ) as FormulaFunction['family'][];
+    const families = (
+      Object.keys(
+        DATABASE_FORMULA_FAMILY_WORDINGS
+      ) as FormulaFunction['family'][]
+    )
+      .map(family => ({
+        family,
+        functions: FORMULA_FUNCTIONS.filter(
+          fn => fn.family === family && matches(fn.name)
+        ),
+      }))
+      .filter(({ functions }) => functions.length);
+    const empty = !properties.length && !families.length;
     return html`<div class="formula-editor-list">
       <input
         class="formula-editor-search"
         data-testid="formula-editor-search"
+        type="search"
         .value="${this.search$.value}"
-        placeholder="${this.wording(FILTERABLE_LIST_SEARCH_PLACEHOLDER)}"
+        placeholder="${this.wording(DATABASE_FORMULA_SEARCH)}"
+        aria-label="${this.wording(DATABASE_FORMULA_SEARCH)}"
         @input="${(event: Event) => {
           this.search$.value = (event.target as HTMLInputElement).value;
         }}"
+        @keydown="${this.onSearchKeydown}"
       />
-      <div class="formula-editor-items">
+      <div
+        class="formula-editor-items"
+        @keydown="${this.onListKeydown}"
+        @pointerleave="${this.point(undefined)}"
+      >
+        ${
+          empty
+            ? html`<div class="formula-editor-heading">
+              ${this.wording(DATABASE_FORMULA_NO_MATCH)}
+            </div>`
+            : nothing
+        }
         ${
           properties.length
             ? html`<div class="formula-editor-heading">
@@ -414,58 +679,91 @@ export class FormulaEditor extends SignalWatcher(
         ${repeat(
           properties,
           ({ id }) => id,
-          ({ name }) =>
+          ({ id, name }) =>
             html`<button
               class="formula-editor-item"
               data-testid="formula-editor-property"
+              tabindex="-1"
+              title="${propertyReference(name)}"
               @click="${() => this.insert(propertyReference(name))}"
-            >
-              ${name}
-            </button>`
+              @pointerenter="${this.point({ kind: 'property', id })}"
+              @focus="${this.point({ kind: 'property', id })}"
+            ><span class="formula-editor-item-name">${name}</span></button>`
         )}
-        ${families.map(family => {
-          const functions = FORMULA_FUNCTIONS.filter(
-            fn => fn.family === family && matches(fn.name)
-          );
-          if (!functions.length) return nothing;
-          return html`<div class="formula-editor-heading">
-              ${this.wording(DATABASE_FORMULA_FAMILY_WORDINGS[family])}
-            </div>
-            ${repeat(
-              functions,
-              fn => fn.name,
-              fn =>
-                html`<button
-                  class="formula-editor-item formula-editor-code"
-                  data-testid="formula-editor-function"
-                  @click="${() => this.insert(`${fn.name}(`)}"
-                  @pointerenter="${() => (this.hovered$.value = fn)}"
-                  @pointerleave="${() => (this.hovered$.value = undefined)}"
-                  @focus="${() => (this.hovered$.value = fn)}"
-                  @blur="${() => (this.hovered$.value = undefined)}"
-                >
-                  ${fn.name}
-                </button>`
-            )}`;
-        })}
+        ${families.map(
+          ({ family, functions }) =>
+            html`<div class="formula-editor-heading">
+                ${this.wording(DATABASE_FORMULA_FAMILY_WORDINGS[family])}
+              </div>
+              ${repeat(
+                functions,
+                fn => fn.name,
+                fn =>
+                  html`<button
+                    class="formula-editor-item"
+                    data-testid="formula-editor-function"
+                    tabindex="-1"
+                    title="${fn.signature}"
+                    @click="${() => this.insert(functionInsertion(fn))}"
+                    @pointerenter="${this.point({ kind: 'function', fn })}"
+                    @focus="${this.point({ kind: 'function', fn })}"
+                  ><span class="formula-editor-item-name formula-editor-code"
+                    >${fn.name}</span
+                  ><span class="formula-editor-item-args formula-editor-code"
+                    >${fn.signature.slice(fn.name.length)}</span
+                  ></button>`
+              )}`
+        )}
       </div>
     </div>`;
   }
 
-  private renderHelp() {
-    const name = callAt(this.draft$.value, this.caret$.value);
-    const fn =
-      this.hovered$.value ?? FORMULA_FUNCTIONS.find(f => f.name === name);
-    if (!fn) return nothing;
-    return html`<div
-      class="formula-editor-code"
-      data-testid="formula-editor-help"
-    >
-      ${fn.signature}
-    </div>`;
+  private valueText(id: string, rowId: string): string {
+    const value = cellAsFormulaValue(this.source, id, rowId);
+    if (value === undefined) return this.wording(DATABASE_FORMULA_UNREADABLE);
+    return (
+      formulaValueText(value) ||
+      this.wording(DATABASE_FORMULA_KIND_WORDINGS.empty)
+    );
   }
 
-  private rowLabel(rowId: string): string {
+  private renderHelp() {
+    const pointed = this.pointed$.value;
+    if (pointed?.kind === 'property') {
+      const rowId = this.previewRowId$.value;
+      return html`<div class="formula-editor-code">
+          ${propertyReference(this.source.propertyNameGet(pointed.id))}
+        </div>
+        ${
+          rowId
+            ? html`<div class="formula-editor-muted">
+              ${this.wording(DATABASE_FORMULA_PROPERTY_VALUE, {
+                value: this.valueText(pointed.id, rowId),
+              })}
+            </div>`
+            : nothing
+        }`;
+    }
+    const name = callAt(this.draft$.value, this.caret$.value);
+    const fn =
+      pointed?.kind === 'function'
+        ? pointed.fn
+        : FORMULA_FUNCTIONS.find(f => f.name === name);
+    if (!fn) {
+      return html`<div class="formula-editor-muted">
+        ${this.wording(DATABASE_FORMULA_HINT)}
+      </div>`;
+    }
+    return html`<div class="formula-editor-muted">
+        ${this.wording(DATABASE_FORMULA_FAMILY_WORDINGS[fn.family])}
+      </div>
+      <div class="formula-editor-code" data-testid="formula-editor-help">
+        ${fn.signature}
+      </div>`;
+  }
+
+  /** A row's title, or its place in the view: never its id. */
+  private rowLabel(rowId: string, index: number): string {
     const source = this.source;
     const title = source.properties$.value.find(
       id => source.propertyTypeGet(id) === 'title'
@@ -473,7 +771,35 @@ export class FormulaEditor extends SignalWatcher(
     const text = title
       ? formulaValueText(cellAsFormulaValue(source, title, rowId) ?? null)
       : '';
-    return text || rowId;
+    return (
+      text || this.wording(DATABASE_FORMULA_ROW_NUMBER, { number: index + 1 })
+    );
+  }
+
+  private renderResult() {
+    const result = this.preview$.value;
+    if (result?.status === 'error') {
+      return html`<div
+        class="formula-editor-error"
+        data-testid="formula-editor-preview-error"
+      >
+        ${this.wording(DATABASE_FORMULA_ERROR_WORDINGS[result.error.code])}
+      </div>`;
+    }
+    if (result?.status !== 'ready') return nothing;
+    return html`<div class="formula-editor-result">
+      <div
+        class="formula-editor-result-value"
+        data-testid="formula-editor-preview"
+      >${formulaValueText(result.value)}</div>
+      <div class="formula-editor-muted" data-testid="formula-editor-result-type">
+        ${this.wording(DATABASE_FORMULA_RESULT_TYPE, {
+          type: this.wording(
+            DATABASE_FORMULA_KIND_WORDINGS[formulaValueKind(result.value)]
+          ),
+        })}
+      </div>
+    </div>`;
   }
 
   private renderPreview() {
@@ -483,8 +809,7 @@ export class FormulaEditor extends SignalWatcher(
         ${this.wording(DATABASE_FORMULA_NO_ROWS)}
       </div>`;
     }
-    const result = this.preview$.value;
-    return html`<label class="formula-editor-muted">
+    return html`<label class="formula-editor-preview-row formula-editor-muted">
         ${this.wording(DATABASE_FORMULA_PREVIEW)}
         <select
           class="formula-editor-row"
@@ -496,66 +821,26 @@ export class FormulaEditor extends SignalWatcher(
           ${repeat(
             rows,
             id => id,
-            id =>
+            (id, index) =>
               html`<option
                 value="${id}"
                 ?selected="${id === this.previewRowId$.value}"
               >
-                ${this.rowLabel(id)}
+                ${this.rowLabel(id, index)}
               </option>`
           )}
         </select>
       </label>
-      ${
-        result?.status === 'ready'
-          ? html`<div
-              class="formula-editor-code"
-              data-testid="formula-editor-preview"
-            >
-              ${formulaValueText(result.value)}
-            </div>
-            <div
-              class="formula-editor-muted"
-              data-testid="formula-editor-result-type"
-            >
-              ${this.wording(DATABASE_FORMULA_RESULT_TYPE, {
-                type: this.wording(
-                  DATABASE_FORMULA_KIND_WORDINGS[formulaValueKind(result.value)]
-                ),
-              })}
-            </div>`
-          : nothing
-      }
-      ${
-        result?.status === 'error'
-          ? html`<div
-            class="formula-editor-error"
-            data-testid="formula-editor-preview-error"
-          >
-            ${this.wording(DATABASE_FORMULA_ERROR_WORDINGS[result.error.code])}
-          </div>`
-          : nothing
-      }`;
+      ${this.renderResult()}`;
   }
 
   private renderDebug() {
     const compiled = this.compiled$.value;
+    if (!this.debug$.value || compiled?.status !== 'ready') return nothing;
     const rowId = this.previewRowId$.value;
-    const toggle = html`<label class="formula-editor-muted">
-      <input
-        type="checkbox"
-        data-testid="formula-editor-debug"
-        .checked="${this.debug$.value}"
-        @change="${(event: Event) => {
-          this.debug$.value = (event.target as HTMLInputElement).checked;
-        }}"
-      />
-      ${this.wording(DATABASE_FORMULA_DEBUG)}
-    </label>`;
-    if (!this.debug$.value || compiled?.status !== 'ready') return toggle;
     const source = this.source;
     const { expression, dependencies } = compiled.definition;
-    return html`${toggle}
+    return html`<div class="formula-editor-section">
       <div class="formula-editor-muted">
         ${this.wording(DATABASE_FORMULA_DEBUG_EXPRESSION)}
       </div>
@@ -570,68 +855,96 @@ export class FormulaEditor extends SignalWatcher(
             ${repeat(
               dependencies,
               id => id,
-              id => {
-                const value = cellAsFormulaValue(source, id, rowId);
-                return html`<div
+              id =>
+                html`<div
                   class="formula-editor-code"
                   data-testid="formula-editor-dependency"
                 >
                   ${this.wording(DATABASE_FORMULA_DEBUG_VALUE, {
                     name: source.propertyNameGet(id),
-                    value:
-                      value === undefined
-                        ? this.wording(DATABASE_FORMULA_UNREADABLE)
-                        : formulaValueText(value),
+                    value: this.valueText(id, rowId),
                   })}
-                </div>`;
-              }
+                </div>`
             )}`
           : nothing
-      }`;
+      }
+    </div>`;
   }
 
-  private renderCompileError() {
+  /** The error and where it is, or the keys: one line that never grows. */
+  private renderStatus() {
     const compiled = this.compiled$.value;
-    if (compiled?.status !== 'error') return nothing;
+    if (compiled?.status !== 'error') {
+      return html`<div class="formula-editor-status" id="${STATUS_ID}">
+        <span class="formula-editor-muted">
+          ${this.wording(DATABASE_FORMULA_SHORTCUTS)}
+        </span>
+      </div>`;
+    }
     const { error } = compiled;
-    const draft = this.draft$.value;
-    // An empty span still marks where the reader looks: one character wide.
-    const end = Math.max(error.end, error.start + 1);
+    const message = this.wording(DATABASE_FORMULA_ERROR_WORDINGS[error.code]);
+    const { before, marked, after } = errorExcerpt(
+      this.draft$.value,
+      error.start,
+      error.end
+    );
     return html`<div
-      class="formula-editor-error"
+      class="formula-editor-status formula-editor-error"
+      id="${STATUS_ID}"
       data-testid="formula-editor-error"
+      role="alert"
     >
-      ${this.wording(DATABASE_FORMULA_ERROR_WORDINGS[error.code])}
-      <div class="formula-editor-code">
-        ${draft.slice(0, error.start)}<mark
-          data-testid="formula-editor-error-span"
-          @click="${() => this.select(error)}"
-          >${draft.slice(error.start, end) || MARK_PLACEHOLDER}</mark
-        >${draft.slice(end)}
-      </div>
+      <span>${message}</span>
+      <button
+        class="formula-editor-error-excerpt"
+        title="${message}"
+        @click="${() => this.select(error)}"
+      >${before}<mark data-testid="formula-editor-error-span">${marked}</mark
+      >${after}</button>
     </div>`;
   }
 
   override render() {
+    const invalid = this.compiled$.value?.status === 'error';
     return html`<textarea
         class="formula-editor-input"
         data-testid="formula-editor-input"
         spellcheck="false"
         .value="${this.draft$.value}"
         placeholder="${this.wording(DATABASE_FORMULA_PLACEHOLDER)}"
+        aria-label="${this.wording(DATABASE_FORMULA_INPUT_LABEL, {
+          name: this.source.propertyNameGet(this.property.id),
+        })}"
+        aria-describedby="${STATUS_ID}"
+        aria-invalid="${invalid ? 'true' : 'false'}"
         @input="${this.onInput}"
         @click="${this.onCaret}"
         @keyup="${this.onCaret}"
         @keydown="${this.onKeydown}"
       ></textarea>
-      ${this.renderCompileError()}
+      ${this.renderStatus()}
       <div class="formula-editor-body">
         ${this.renderList()}
         <div class="formula-editor-side">
-          ${this.renderHelp()} ${this.renderPreview()} ${this.renderDebug()}
+          <div class="formula-editor-section formula-editor-help">
+            ${this.renderHelp()}
+          </div>
+          <div class="formula-editor-section">${this.renderPreview()}</div>
+          ${this.renderDebug()}
         </div>
       </div>
       <div class="formula-editor-footer">
+        <label class="formula-editor-toggle">
+          <input
+            type="checkbox"
+            data-testid="formula-editor-debug"
+            .checked="${this.debug$.value}"
+            @change="${(event: Event) => {
+              this.debug$.value = (event.target as HTMLInputElement).checked;
+            }}"
+          />
+          ${this.wording(DATABASE_FORMULA_DEBUG)}
+        </label>
         <button
           class="formula-editor-button"
           data-testid="formula-editor-cancel"

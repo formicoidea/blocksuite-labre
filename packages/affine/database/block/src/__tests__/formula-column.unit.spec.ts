@@ -13,12 +13,21 @@
  * - an error read as `0` by the filters and statistics (it is `null`);
  * - the editor writing on Cancel, saving a definition that does not
  *   compile, or reopening on ids instead of names;
+ * - the editor hung on the menu entry that leaves with the menu (it sat
+ *   off the top of the window), its height following its content (it
+ *   jumped on a search or an error), a function row three lines tall (the
+ *   template's whitespace kept by `pre-wrap`), or a key typed in the
+ *   formula reaching the view under the popup;
  * - the column missing from the inline database's type list;
  * - a relation link the reader cannot see (no right, host still loading,
  *   no host) entering a formula, even as a count;
  * - a statistic or a chart over a failing formula, or over a relation not
  *   loaded yet, reading as definitive.
  */
+import {
+  popMenu,
+  popupTargetFromElement,
+} from '@labre/affine-components/context-menu';
 import type { DatabaseBlockModel } from '@labre/affine-model';
 import { fillPlaceholders } from '@labre/affine-shared/services';
 import type { InsertToPosition } from '@labre/affine-shared/utils';
@@ -40,9 +49,17 @@ import { FormulaEditor } from '../properties/formula/editor.js';
 import {
   callAt,
   draftOf,
+  errorExcerpt,
+  functionInsertion,
   insertAt,
   propertyReference,
 } from '../properties/formula/editor.js';
+import {
+  EDITOR_MAX_HEIGHT,
+  EDITOR_MIN_HEIGHT,
+  editorAnchor,
+  editorHeight,
+} from '../properties/formula/menu.js';
 import {
   formulaResultJson,
   formulaResultText,
@@ -499,5 +516,148 @@ describe('the formula editor', () => {
     expect(byTestId(editor, 'formula-editor-help')?.textContent).toContain(
       'round('
     );
+  });
+});
+
+describe('the formula editor panel', () => {
+  it('cuts an error excerpt around its span, on one line', () => {
+    const long = 'prop("Quantity") * 12prop("Name")';
+    const at = long.indexOf('prop("Name")');
+    expect(errorExcerpt(long, at, at + 4, 4)).toEqual({
+      before: '…* 12',
+      marked: 'prop',
+      after: '("Na…',
+    });
+    expect(errorExcerpt('a\n+', 2, 2).marked).toBe('+');
+    expect(errorExcerpt('1 +', 3, 3).marked).toBe(' ');
+  });
+
+  it('inserts a call open on its first argument, closed without any', () => {
+    const fn = (signature: string) => ({
+      name: signature.slice(0, signature.indexOf('(')),
+      family: 'number' as const,
+      signature,
+    });
+    expect(functionInsertion(fn('round(number, decimals?) → number'))).toBe(
+      'round('
+    );
+    expect(functionInsertion(fn('pi() → number'))).toBe('pi()');
+  });
+
+  it('takes the room on its side, between its two bounds', () => {
+    expect(editorHeight(1000)).toBe(EDITOR_MAX_HEIGHT);
+    expect(editorHeight(380.6)).toBe(380);
+    expect(editorHeight(100)).toBe(EDITOR_MIN_HEIGHT);
+  });
+
+  it('hangs where the menu hung, not on the entry leaving with it', () => {
+    const header = document.createElement('div');
+    document.body.append(header);
+    const target = popupTargetFromElement(header);
+    const { menu, close } = popMenu(target, { options: { items: [] } });
+    const entry = Object.assign(document.createElement('div'), { menu });
+    expect(editorAnchor(entry)).toBe(target);
+    close();
+    const loose = document.createElement('div');
+    expect(editorAnchor(loose).element).toBe(loose);
+  });
+
+  it('opens focused on the formula', async () => {
+    const { editor } = mount(new FormulaSource());
+    await editor.updateComplete;
+    expect(document.activeElement).toBe(
+      byTestId(editor, 'formula-editor-input')
+    );
+  });
+
+  it('keeps its height through a search and an error', async () => {
+    const { editor } = mount(new FormulaSource());
+    await editor.updateComplete;
+    const height = editor.getBoundingClientRect().height;
+    const search = byTestId(
+      editor,
+      'formula-editor-search'
+    ) as HTMLInputElement;
+    search.value = 'zzz';
+    search.dispatchEvent(new Event('input'));
+    await editor.updateComplete;
+    expect(editor.getBoundingClientRect().height).toBe(height);
+    await type(editor, 'prop("Quantity") * 12prop("Price")');
+    expect(byTestId(editor, 'formula-editor-error')).not.toBeNull();
+    expect(editor.getBoundingClientRect().height).toBe(height);
+  });
+
+  it('draws every function on one row as tall as a property', async () => {
+    const { editor } = mount(new FormulaSource());
+    await editor.updateComplete;
+    const property = byTestId(editor, 'formula-editor-property');
+    const fn = byTestId(editor, 'formula-editor-function');
+    const ROW = 28;
+    expect(property?.getBoundingClientRect().height).toBe(ROW);
+    expect(fn?.getBoundingClientRect().height).toBe(ROW);
+    // A fixed-height button may still spill a wrapped signature into the
+    // next row. Check every rendered line, including the longest signatures.
+    for (const item of editor.querySelectorAll<HTMLElement>(
+      '[data-testid="formula-editor-function"]'
+    )) {
+      expect(item.scrollHeight).toBeLessThanOrEqual(item.clientHeight);
+    }
+    expect(fn?.getBoundingClientRect().left).toBe(
+      property?.getBoundingClientRect().left
+    );
+  });
+
+  it('walks the list from the search and inserts with Enter', async () => {
+    const { editor } = mount(new FormulaSource());
+    await editor.updateComplete;
+    const search = byTestId(
+      editor,
+      'formula-editor-search'
+    ) as HTMLInputElement;
+    search.value = 'roun';
+    search.dispatchEvent(new Event('input'));
+    await editor.updateComplete;
+    // Out of the Tab order: Tab leaves the list in one press.
+    expect(
+      [...editor.querySelectorAll('.formula-editor-item')].every(
+        item => item.getAttribute('tabindex') === '-1'
+      )
+    ).toBe(true);
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    expect(document.activeElement?.textContent).toContain('round');
+    search.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    await editor.updateComplete;
+    expect(editor.draft$.value).toBe('round(');
+    expect(document.activeElement).toBe(
+      byTestId(editor, 'formula-editor-input')
+    );
+  });
+
+  it('keeps its keys from the view under it, but lets Escape close it', async () => {
+    const { editor } = mount(new FormulaSource());
+    await editor.updateComplete;
+    const heard = vi.fn();
+    document.body.addEventListener('keydown', heard);
+    const input = byTestId(editor, 'formula-editor-input');
+    input?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true })
+    );
+    expect(heard).not.toHaveBeenCalled();
+    input?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    );
+    expect(heard).toHaveBeenCalledOnce();
+    document.body.removeEventListener('keydown', heard);
+  });
+
+  it('names an untitled row by its place, never by its id', async () => {
+    const { editor } = mount(new FormulaSource());
+    await editor.updateComplete;
+    const options = [
+      ...editor.querySelectorAll<HTMLOptionElement>(
+        '[data-testid="formula-editor-row"] option'
+      ),
+    ].map(option => option.textContent?.trim());
+    expect(options).toEqual(['Row 1', 'Row 2']);
   });
 });

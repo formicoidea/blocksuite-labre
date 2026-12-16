@@ -730,6 +730,7 @@ const popMobileMenu = (
       closePopup();
     },
   });
+  if (target) menuAnchors.set(menu, target);
   model.append(menu.menuElement);
   const closePopup = () => {
     model.remove();
@@ -746,6 +747,18 @@ const popMobileMenu = (
     },
   };
 };
+
+/**
+ * Where each open menu hangs. An entry that opens a popup of its own hangs
+ * it there, because the entry leaves with the menu: anchored to the entry,
+ * the formula editor sat on a vanished rect, off the top of the window
+ * (labre recette of the formula editor, 2026-12-16).
+ */
+const menuAnchors = new WeakMap<Menu, PopupTarget>();
+
+/** The target `menu` was opened on by `popMenu`, when it was. */
+export const menuAnchorOf = (menu: Menu): PopupTarget | undefined =>
+  menuAnchors.get(menu);
 
 export const popMenu = (
   target: PopupTarget,
@@ -768,6 +781,7 @@ export const popMenu = (
     ...props.options,
     onClose: onClose,
   });
+  menuAnchors.set(menu, target);
   const closePopup = createPopup(target, menu.menuElement, {
     onClose: () => {
       menu.close();
