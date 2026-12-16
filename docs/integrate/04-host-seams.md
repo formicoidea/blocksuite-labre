@@ -110,9 +110,22 @@ So **a CSS-only override of an `--affine-*` variable does not re-skin the editor
 
 ## Document and row icons
 
-A host can set `titleIcon(docId, readonly)` on `doc-title` to return a Lit
-template before the editable text. Render a passive glyph for a read-only
-document. Without this callback the title keeps its original layout.
+The host can supply three optional callbacks on `doc-title`. Each receives
+`(docId, readonly)` and returns a Lit template or `nothing` to omit the slot.
+
+- `titleIcon` draws a glyph before the editable text. Omitting it leaves the
+  text aligned with the content, including when the title is empty.
+- `titleActions` draws controls above the title on hover, keyboard focus or a
+  touch screen. Return `nothing` for editing controls on a read-only document.
+- `titleFooter` draws content such as a database description below the title,
+  before the properties band. The host owns the content and its persistence.
+
+Showing the actions never moves the title; a row of them that wraps on a
+narrow screen pushes the title down instead of covering it. Keys pressed in
+the actions or the footer stay there: Enter never splits the title.
+
+Keep the glyph and footer passive on read-only documents. Hosts that omit
+all three callbacks retain the original layout.
 
 For hosted databases, implement `rowIconOf(rowId)` on
 `HostedDataSourceBase`. The title cell in table, gallery, kanban and list

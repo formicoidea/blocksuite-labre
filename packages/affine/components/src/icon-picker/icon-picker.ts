@@ -50,14 +50,18 @@ export class AffineIconPicker extends LitElement {
 
   static override styles = css`
     /*
-     * The frame is sized on emoji-mart's own picker (nine 36px cells plus its
-     * padding and scrollbar gutter, 435px high), so switching tabs never
-     * resizes the popup.
+     * One frame for both tabs, so switching never resizes the popup. 384px
+     * holds the whole colour row of the Icons tab (ten 32px swatches) with its
+     * 12px margins and emoji-mart's nine 36px cells (its own 435px height);
+     * below 400px of viewport it shrinks to stay inside the 8px margin the
+     * popup keeps (open-icon-picker.ts). The colour row wraps and emoji-mart
+     * draws fewer cells per line.
      */
     :host {
       display: flex;
       flex-direction: column;
-      width: 352px;
+      box-sizing: border-box;
+      width: min(384px, calc(100vw - 16px));
       height: 435px;
       border-radius: 8px;
       border: 1px solid ${unsafeCSSVarV2('layer/insideBorder/border')};

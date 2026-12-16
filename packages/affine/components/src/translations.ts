@@ -258,6 +258,11 @@ export const COLOR_NAME_MAGENTA: ChromeWording = [
   'com.labre.color-name.magenta',
   'magenta',
 ];
+/** The icon picker's alone: the grey of a host's default page glyph. */
+export const COLOR_NAME_SLATE: ChromeWording = [
+  'com.labre.color-name.slate',
+  'slate',
+];
 
 /** Keyed by the raw colour id both `highlight-dropdown-menu` and `icon-data` use. */
 export const COLOR_NAME_WORDINGS: Readonly<Record<string, ChromeWording>> = {
@@ -270,6 +275,7 @@ export const COLOR_NAME_WORDINGS: Readonly<Record<string, ChromeWording>> = {
   purple: COLOR_NAME_PURPLE,
   grey: COLOR_NAME_GREY,
   magenta: COLOR_NAME_MAGENTA,
+  slate: COLOR_NAME_SLATE,
 };
 
 /* ── Icon / emoji picker ──────────────────────────────────────────────── */
@@ -606,6 +612,7 @@ export const COMPONENTS_WORDINGS: readonly ChromeWording[] = [
   COLOR_NAME_PURPLE,
   COLOR_NAME_GREY,
   COLOR_NAME_MAGENTA,
+  COLOR_NAME_SLATE,
   ICON_PICKER_FILTER_PLACEHOLDER,
   ICON_PICKER_NO_ICON_FOUND,
   ICON_PICKER_NO_EMOJI_FOUND,

@@ -1,4 +1,4 @@
-export { DocTitle } from './doc-title';
+export { DocTitle, type TitleSlot } from './doc-title';
 export {
   type ChipTag,
   chipValueView,

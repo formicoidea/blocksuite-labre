@@ -79,6 +79,7 @@ export class AffineEmojiPickerPanel extends WithDisposable(LitElement) {
     }
 
     :host([framed]) em-emoji-picker {
+      justify-content: center;
       width: 100%;
       height: 100%;
       min-height: 0;
@@ -161,6 +162,19 @@ export class AffineEmojiPickerPanel extends WithDisposable(LitElement) {
     );
   };
 
+  /**
+   * In the frame, as many 36px cells per line as its width holds after
+   * emoji-mart's 12px left padding and 16px scrollbar gutter: nine in the
+   * 384px frame, fewer on a phone. Unlaid (no width), emoji-mart's own nine.
+   * Read once at open, so a rotation keeps the count. Emoji-mart's
+   * `dynamicWidth` would follow it but ignores the gutter and clips a column.
+   */
+  private _perLine(): { perLine?: number } {
+    const width = this.framed ? this.clientWidth : 0;
+    if (!width) return {};
+    return { perLine: Math.max(1, Math.floor((width - 28) / 36)) };
+  }
+
   override firstUpdated() {
     const picker = new Picker({
       data: emojiMartData,
@@ -178,6 +192,7 @@ export class AffineEmojiPickerPanel extends WithDisposable(LitElement) {
         ? [FREQUENT_CATEGORY, ...EMOJI_CATEGORIES]
         : EMOJI_CATEGORIES,
       ...(this.rememberRecent ? {} : { maxFrequentRows: 0 }),
+      ...this._perLine(),
       onEmojiSelect: this._select,
     }) as unknown as HTMLElement;
     this._container.append(picker);

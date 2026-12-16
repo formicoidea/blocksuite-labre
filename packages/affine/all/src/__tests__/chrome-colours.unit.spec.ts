@@ -26,7 +26,8 @@ import {
  *
  * A raw colour literal (`#hex`, `rgb(`, `rgba(`) in a shipped file of the
  * library outside the notations (`gfx/*`, whose colours are content under the
- * Standard-Fidelity Rule, and `model`, the file format). A token's fallback
+ * Standard-Fidelity Rule, the icon picker's copies of their senior glyphs, and
+ * `model`, the file format). A token's fallback
  * (`var(--x, #fff)`, `cssVarV2('x', '#fff')`) is not counted: the token wins
  * wherever the theme is loaded. Comments are not counted.
  *
@@ -40,6 +41,16 @@ import {
 const BASELINE_PATH = join(HERE, '..', 'chrome-colours.baseline.json');
 
 const SCOPE = /^packages\/affine\/(?!gfx\/|model\/)/;
+
+/**
+ * Notation content outside `gfx/`, out of scope like `gfx/` itself: the icon
+ * picker's copies of the framework senior-button glyphs, which core paints
+ * without the framework bundles. Their colours are the notations' own, held
+ * to the originals by `framework-glyph-parity.unit.spec.ts`. This file alone.
+ */
+const NOTATION_COPIES = new Set([
+  'packages/affine/components/src/icon-picker/framework-icons.ts',
+]);
 
 const COMMENTS = /\/\*[\s\S]*?\*\/|(^|[^:'"`\w])\/\/.*$/gm;
 const VAR_FALLBACK =
@@ -60,9 +71,10 @@ function countChromeColours(source: string): number {
 
 async function scan(): Promise<Record<string, number>> {
   const counts: Record<string, number> = {};
-  const files = sourceFiles(join(ROOT, 'packages/affine')).filter(file =>
-    SCOPE.test(toRepoRelative(file))
-  );
+  const files = sourceFiles(join(ROOT, 'packages/affine')).filter(file => {
+    const relative = toRepoRelative(file);
+    return SCOPE.test(relative) && !NOTATION_COPIES.has(relative);
+  });
   for (const { path, text } of await readSources(files)) {
     const relative = toRepoRelative(path);
     const count = countChromeColours(text);

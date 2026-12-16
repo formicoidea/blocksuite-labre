@@ -1,4 +1,10 @@
 /**
+ * What it would have caught on the icon data: the default page and base
+ * glyphs or the framework glyphs missing from the list, a struck logo still
+ * offered or no longer painted, a framework glyph that a host rule on `svg`
+ * can resize or whose shapes parse outside the SVG namespace (drawn blank in
+ * a browser), two instances sharing a gradient id.
+ *
  * The picker's elements, mounted on their own: the tabbed `affine-icon-picker`,
  * its emoji half (emoji-mart's picker, the callout's since the picker was
  * unified with it) and its icon half.
@@ -18,7 +24,7 @@
  * - the one-tab picker (the callout's) still drawing a tab bar or a frame
  *   around emoji-mart's own.
  */
-import { type LitElement, nothing } from 'lit';
+import { type LitElement, nothing, render } from 'lit';
 import { beforeAll, describe, expect, test } from 'vitest';
 
 import type { AffineIconPickerPanel } from '../icon-picker/affine-icon-picker-panel.js';
@@ -26,7 +32,9 @@ import type { AffineEmojiPickerPanel } from '../icon-picker/emoji-picker-panel.j
 import {
   DEFAULT_ICON_COLOR,
   filterIcons,
+  findIcon,
   getIcons,
+  ICON_COLORS,
   renderAffineIcon,
 } from '../icon-picker/icon-data.js';
 import { effects } from '../icon-picker/index.js';
@@ -87,6 +95,78 @@ describe('icon data', () => {
 
     expect(filtered.length).toBeGreaterThan(0);
     expect(filtered.every(icon => /collection/i.test(icon.name))).toBe(true);
+  });
+
+  test('offers the default page and base glyphs right after the Labre marks', () => {
+    const names = getIcons().map(icon => icon.name);
+    expect(names.slice(0, 4)).toEqual(['Labre', 'LabreColor', 'Page', 'Table']);
+    // Offered once, under the id documents already store.
+    expect(names.filter(name => name === 'Table')).toHaveLength(1);
+    expect(filterIcons(getIcons(), 'base').map(icon => icon.name)).toContain(
+      'Table'
+    );
+  });
+
+  test('offers the struck logo variants no more, yet still paints them', () => {
+    const names = getIcons().map(icon => icon.name);
+    for (const name of [
+      'Logo2',
+      'Logo2Duotone',
+      'Logo3',
+      'Logo3Duotone',
+      'Logo4Duotone',
+    ]) {
+      expect(names, name).not.toContain(name);
+      expect(renderAffineIcon(name), name).not.toBe(nothing);
+    }
+    for (const name of ['Logo1', 'Logo1Duotone', 'Logo4']) {
+      expect(names, name).toContain(name);
+    }
+  });
+
+  test('offers every framework glyph as drawn and tinted with the picked colour', () => {
+    const frameworks = getIcons().filter(icon =>
+      icon.name.startsWith('Framework')
+    );
+    expect(frameworks).toHaveLength(18);
+
+    const paint = (name: string) => {
+      const host = document.createElement('div');
+      render(findIcon(name)!.render(), host);
+      return host;
+    };
+    for (const icon of frameworks) {
+      const drawn = paint(icon.name);
+      // A nested <svg> is resized by any host rule on `svg`.
+      expect(drawn.querySelectorAll('svg'), icon.name).toHaveLength(1);
+      // An \`html\` fragment inside the <svg> parses as XHTML and paints nothing.
+      const shapes = [...drawn.querySelectorAll('svg *')];
+      expect(shapes.length, icon.name).toBeGreaterThan(0);
+      expect(
+        shapes.filter(el => el.namespaceURI !== 'http://www.w3.org/2000/svg'),
+        icon.name
+      ).toEqual([]);
+      expect(drawn.innerHTML.includes('currentColor'), icon.name).toBe(
+        icon.name.endsWith('Color')
+      );
+    }
+  });
+
+  test('gives each painted gradient its own id', () => {
+    const ids = [0, 1].map(() => {
+      const host = document.createElement('div');
+      render(findIcon('FrameworkWardleyColor')!.render(), host);
+      return host.querySelector('linearGradient')?.id;
+    });
+    expect(ids[0]).toBeTruthy();
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  test('offers the grey of the default page glyph, verbatim', () => {
+    // A host stores and validates this exact string.
+    expect(ICON_COLORS.find(color => color.name === 'slate')?.value).toBe(
+      'var(--affine-text-secondary-color, #475569)'
+    );
   });
 
   test('an unknown icon name renders nothing rather than throwing', () => {
