@@ -10,16 +10,18 @@
  * 3. arrival: « Revenir à la cible » opens the view the target lives in and
  *    brings back the exact selection (blocks selected, frame fitted).
  *
- * Form and place of the badge (PO, 2026-12-16: the original flag and three
- * variants compared before a choice): the bench alone sets
- * `data-featured-variant` on the editor's column, read by the same widget
- * every host mounts, which draws the original without it. The choice lives in
- * this page's memory, never stored. A thread counter sits on the first
- * featured block and on the frame, so the two marks are seen together; the
- * narrow column stands in for the shell with its fil open (an editor 27px
- * wider than its blocks on the right). « Mesurer » lists, per badge, what it
- * covers (thread mark, text, drag handle, frame title, editor's edge) and
- * the contrast of its icon and its bar, in the current theme.
+ * The bench renders the widget every host mounts, in the form the PO chose
+ * (2026-12-16): in the page, the bar in the left margin and a round flag
+ * right after the thread counter; on the canvas, the outline and a flag left
+ * of the frame's top-left corner. Its blue is Labre's, set by `index.html`
+ * through `--labre-featured-color` as the shell does. A thread counter sits
+ * on the first featured block and on the frame, so the two marks are seen
+ * together; the narrow column stands in for the shell with its fil open (an
+ * editor 27px wider than its blocks on the right). « Mesurer » lists, per
+ * badge, what it covers (thread mark, text, drag handle, frame title,
+ * editor's edge), its room to the thread mark on its row, and the contrast
+ * of its icon and its bar, in the current theme. The counter on « Décision »
+ * can be set, since a real one is not capped.
  *
  * The host here is the smallest stand-in for `FeaturedService`: an in-memory
  * list, deduplicated by the key the library hands over. It persists nothing
@@ -44,6 +46,10 @@ import {
   type ThreadMark,
   ThreadMarksExtension,
 } from '@labre/affine/shared/services';
+import {
+  GfxBlockElementModel,
+  GfxControllerIdentifier,
+} from '@labre/affine/std/gfx';
 import { type Store, Text } from '@labre/affine/store';
 import { TestWorkspace } from '@labre/affine/store/test';
 import type { TestAffineEditorContainer } from '@labre/integration-test';
@@ -192,9 +198,27 @@ editor.edgelessSpecs = [
 const column = document.getElementById('editor');
 column?.append(editor);
 
+// A fresh canvas may restore the zoom of a wider column. Fit the sample
+// without selecting it, so normal and "return to target" remain distinct.
+function fitSampleFrame() {
+  if (editor.mode !== 'edgeless') return;
+  const gfx = editor.std.getOptional(GfxControllerIdentifier);
+  const frame = gfx?.getElementById(seeded.frameId);
+  if (gfx && frame instanceof GfxBlockElementModel) {
+    gfx.viewport.setViewportByBound(frame.elementBound, [40, 40, 40, 40]);
+  }
+}
+if (column) {
+  new ResizeObserver(() => requestAnimationFrame(fitSampleFrame)).observe(
+    column
+  );
+}
+
 async function showView(mode: 'page' | 'edgeless') {
   editor.switchEditor(mode);
   await editor.updateComplete;
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  fitSampleFrame();
   repaint();
 }
 
@@ -238,18 +262,33 @@ function paragraph(text: string) {
   return element;
 }
 
-const VARIANTS = [
-  ['original', 'Original : drapeau dans la gouttière droite'],
-  ['margin-flag', 'Drapeau à gauche, sur le trait en marge'],
-  ['bookmark', 'Marque-page à gauche'],
-  ['star', 'Étoile à droite'],
-] as const;
 /** How far left of a block the drag handle reaches (list item). */
 const HANDLE_REACH = 34;
 const HANDLE_WIDTH = 32;
 /** WCAG 1.4.11: an icon or a bar against what is next to it. */
 const NON_TEXT_CONTRAST = 3;
 const LUMINANCE_OFFSET = 0.05;
+
+/**
+ * The counter on « Décision » is not capped: set it to 12, 99, 100 or a long
+ * number to check that the flag keeps its distance or drops below.
+ */
+function counterInput() {
+  const wrapper = document.createElement('label');
+  const input = document.createElement('input');
+  input.type = 'number';
+  input.min = '1';
+  input.value = String(PASSAGE_MESSAGES);
+  input.addEventListener('change', () => {
+    const count = Math.max(1, Math.trunc(Number(input.value)) || 1);
+    threadMarks.value = threadMarks.value.map((mark, index) =>
+      index === 0 ? { ...mark, count } : mark
+    );
+    repaint();
+  });
+  wrapper.append('Discussions sur « Décision » ', input);
+  return wrapper;
+}
 
 function checkbox(label: string, onChange: (checked: boolean) => void) {
   const wrapper = document.createElement('label');
@@ -264,29 +303,6 @@ function checkbox(label: string, onChange: (checked: boolean) => void) {
 function repaint() {
   window.dispatchEvent(new Event('resize'));
   requestAnimationFrame(() => requestAnimationFrame(measure));
-}
-
-function variantPicker() {
-  const fieldset = document.createElement('fieldset');
-  const legend = document.createElement('legend');
-  legend.textContent = 'Forme et place du repère';
-  fieldset.append(legend);
-  VARIANTS.forEach(([value, label], index) => {
-    const wrapper = document.createElement('label');
-    const input = document.createElement('input');
-    input.type = 'radio';
-    input.name = 'featured-variant';
-    input.value = value;
-    input.checked = index === 0;
-    input.addEventListener('change', () => {
-      if (value === 'original') delete column?.dataset.featuredVariant;
-      else column?.setAttribute('data-featured-variant', value);
-      repaint();
-    });
-    wrapper.append(input, ` ${label}`);
-    fieldset.append(wrapper);
-  });
-  return fieldset;
 }
 
 /** Elements matching `selector` in the shadow roots of the `hosts`. */
@@ -405,6 +421,12 @@ function measure() {
         ) {
           covered.push('bord de l’éditeur');
         }
+        // The horizontal room left to the nearest thread mark on its row.
+        const gaps = obstacles[0]?.[1]
+          .filter(other => other.top < rect.bottom && rect.top < other.bottom)
+          .map(other =>
+            Math.max(other.left - rect.right, rect.left - other.right)
+          );
         const style = getComputedStyle(badge);
         const bar = badge.nextElementSibling;
         const barColor = bar
@@ -413,11 +435,14 @@ function measure() {
           : '';
         const item = document.createElement('li');
         item.textContent = [
-          `${badge.dataset.variant} · ${badge.dataset.entryId}`,
+          `${editor.mode} · ${badge.dataset.entryId}`,
           `icône ${contrast(style.color, style.backgroundColor)}`,
           bar?.classList.contains('featured-bar')
             ? `trait ${contrast(getComputedStyle(bar).backgroundColor, page)}`
             : `contour ${contrast(barColor, page)}`,
+          gaps?.length
+            ? `écart au fil ${Math.min(...gaps).toFixed(1)} px`
+            : 'pas de fil sur sa ligne',
           covered.length > 0
             ? `chevauche : ${covered.join(', ')}`
             : 'aucun chevauchement',
@@ -448,12 +473,12 @@ bench?.append(
     button('Vue Canevas', () => showView('edgeless'))
   ),
   section(
-    'Comparer le repère',
+    'Contrôles de recette',
     paragraph(
       'Le passage « Décision » et le cadre portent aussi un fil : le ' +
         'compteur de discussion et le repère se voient ensemble.'
     ),
-    variantPicker(),
+    counterInput(),
     checkbox('Zone étroite (Fil ouvert)', checked => {
       column?.classList.toggle('narrow', checked);
       repaint();

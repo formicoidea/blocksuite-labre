@@ -56,6 +56,13 @@ before rendering. Missing targets have no fallback text. An activated link
 in a surface preview delegates navigation to its own host and must leave the
 canvas in reading mode.
 
+A page marks a passage with a left bar and a flag after the discussion count
+in the right gutter. A canvas places the flag outside the frame at the top
+left, away from the discussion count. Hosts can set `--labre-featured-color`
+on the editor host to tint the flag, the bar, the outline and their soft halo.
+The default follows the focus ring or primary colour. The document stores
+no presentation settings for these marks.
+
 ## Compatibility and release
 
 Older hosts must preserve unrecognized descriptors and decline edits they

@@ -1,4 +1,4 @@
-import { BookmarkIcon, FlagPanelIcon, StarIcon } from '@blocksuite/icons/lit';
+import { FlagPanelIcon } from '@blocksuite/icons/lit';
 import {
   FEATURED_MARK,
   type FeaturedEntry,
@@ -7,6 +7,7 @@ import {
   featuredTargetMode,
   type FeaturedTarget,
   resolveFeaturedTarget,
+  ThreadMarksProvider,
   translateKey,
 } from '@labre/affine-shared/services';
 import {
@@ -22,15 +23,20 @@ import { cssVarV2 } from '@toeverything/theme/v2';
 import { css, html, nothing, unsafeCSS } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
+import { AFFINE_THREAD_MARKS_WIDGET } from './widget.js';
+
 export const AFFINE_FEATURED_MARKS_WIDGET = 'affine-featured-marks-widget';
 
 /**
- * Where a featured passage is marked, relative to the widget's origin:
+ * Where a featured passage is marked, relative to the widget's origin (PO
+ * choice, labre P6, 2026-12-16):
  *
  * - `bar`: blocks, a thin bar in the left margin from the first block's top
- *   to the last one's bottom, its badge in the right gutter;
- * - `frame`: a canvas frame, an outline on its edge, its badge on the top
- *   edge left of the corner (the corner is the thread mark's).
+ *   to the last one's bottom, its badge in the right gutter right after the
+ *   thread mark's slot;
+ * - `frame`: a canvas frame, an outline on its edge, its badge outside it,
+ *   left of its top-left corner (its title sits above that corner, its thread
+ *   mark on the top-right one).
  */
 export type FeaturedMarkPlace =
   | {
@@ -38,42 +44,14 @@ export type FeaturedMarkPlace =
       x: number;
       top: number;
       height: number;
+      /** The badge's right edge: its name grows from there, leftwards. */
       badgeX: number;
       /** Set when the badge is not at the passage's top (below a thread mark). */
       badgeTop?: number;
-      /**
-       * `badgeX` is the badge's right edge: its name, shown on hover and on
-       * focus, then grows towards the text, never past the editor's edge.
-       */
-      badgeEnd?: boolean;
+      /** The smaller badge, when the gutter is too narrow for the regular one. */
+      compact?: boolean;
     }
   | { shape: 'frame'; x: number; y: number; width: number; height: number };
-
-/**
- * The badge's form and place, under comparison with the PO (labre P6,
- * 2026-12-16): `original` (flag, right gutter), `margin-flag` (flag on the
- * bar, left of the drag handle), `bookmark` (same place, bookmark), `star`
- * (star, right gutter, kept inside the editor). Every host gets `original`;
- * only the P6 bench asks for another, through `data-featured-variant` on an
- * ancestor of the editor host: no setting, nothing persisted, no host API.
- * Once the PO chooses, the winner becomes the only form and this goes.
- */
-type FeaturedMarkVariant = 'original' | 'margin-flag' | 'bookmark' | 'star';
-const VARIANTS: readonly FeaturedMarkVariant[] = [
-  'original',
-  'margin-flag',
-  'bookmark',
-  'star',
-];
-const VARIANT_ATTRIBUTE = 'data-featured-variant';
-
-/** `host` is absent only for the unit spec's fake std. */
-function benchVariant(host: Element | undefined): FeaturedMarkVariant {
-  const asked = host
-    ?.closest(`[${VARIANT_ATTRIBUTE}]`)
-    ?.getAttribute(VARIANT_ATTRIBUTE);
-  return VARIANTS.find(variant => variant === asked) ?? 'original';
-}
 
 export interface PlacedFeaturedMark {
   entry: FeaturedEntry;
@@ -83,61 +61,33 @@ export interface PlacedFeaturedMark {
 /** Gap between a passage's text and its bar, in pixels. */
 const BAR_GAP = 8;
 /**
- * Offset of the badge from a block's right edge: past the thread mark's slot
- * (a pill at `right + 8`, about 40px wide), so the two never overlap.
+ * Least offset of the badge from a block's right edge: past a one-digit
+ * thread mark (a pill at `right + 8`, about 38px wide). A wider counter
+ * pushes the badge further: its measured width plus `THREAD_CLEAR`.
  */
 const BADGE_GUTTER = 52;
 /**
- * A variant's badge, icon alone (`.featured-badge.is-variant`): 20px, so it
- * fits the 24px gutter the shell leaves with its fil open, 2px from the text
- * and from the edge. Under 24px, WCAG 2.5.8 holds by spacing: nothing else
- * to click within 2px, the thread mark a row above.
+ * Room between a thread mark and the badge: the badge's focus ring reaches
+ * 4px out (2px offset, 2px wide), and 2px stay clear past it. Recette P6:
+ * a counter at 12 overlapped the badge by 1.3px at the fixed offset.
  */
-const BADGE_SIZE = 20;
+const THREAD_CLEAR = 6;
+const BADGE_SIZE = 24;
 /**
- * How far left of a block the drag handle reaches: 16px wide, offset 18px
- * for a list item (`DRAG_HANDLE_CONTAINER_*` in the drag-handle widget). It
- * spans the block's whole height, so nothing else fits in that column.
+ * The compact badge (`.is-compact`): 20px, so it fits the 24px gutter the
+ * shell leaves with its fil open, 2px from the text and from the edge. Under
+ * 24px, WCAG 2.5.8 holds by spacing: nothing else to click within 2px, the
+ * thread mark a row above. The frame's badge takes it too.
  */
-const HANDLE_REACH = 34;
+const COMPACT_SIZE = 20;
 /** Room kept between a badge and its neighbour or the editor's edge. */
 const BADGE_GAP = 2;
 /** The thread mark's offset from a block's right edge (`widget.ts`). */
 const THREAD_INSET = 8;
 /** A thread mark's row in the right gutter: 24px tall, then a gap. */
 const THREAD_ROW = 28;
-/** Centres the 2px bar on the badge. */
-const BAR_ON_BADGE = 9;
-const VARIANT_ICONS = {
-  original: FlagPanelIcon,
-  'margin-flag': FlagPanelIcon,
-  bookmark: BookmarkIcon,
-  star: StarIcon,
-} satisfies Record<FeaturedMarkVariant, () => unknown>;
-
-type FramePlace = Extract<FeaturedMarkPlace, { shape: 'frame' }>;
-/** Room between a frame's edge and a badge drawn outside it. */
+/** Room between a frame's edge and its badge. */
 const FRAME_GAP = 8;
-/** Below the thread mark centred on a frame's top-right corner (24px). */
-const THREAD_CORNER_CLEAR = 20;
-const leftOfFrame = (place: FramePlace) =>
-  `translate(${place.x}px, ${place.y}px) translate(calc(-100% - ${FRAME_GAP}px), 0)`;
-/**
- * Where a frame's badge goes. The variants draw it outside the frame: its
- * title sits above its top-left corner, its content inside, its thread mark
- * on its top-right corner.
- */
-const FRAME_BADGE = {
-  original: (place: FramePlace) =>
-    `translate(${place.x + place.width}px, ${place.y}px) translate(calc(-100% - 24px), -50%)`,
-  'margin-flag': leftOfFrame,
-  bookmark: leftOfFrame,
-  star: (place: FramePlace) =>
-    `translate(${place.x + place.width + FRAME_GAP}px, ${place.y + THREAD_CORNER_CLEAR}px)`,
-} satisfies Record<FeaturedMarkVariant, (place: FramePlace) => string>;
-
-const accentClass = (variant: FeaturedMarkVariant) =>
-  variant === 'original' ? '' : 'is-variant';
 
 /**
  * The marks to draw: one per target, whatever the number of entries the host
@@ -164,14 +114,19 @@ export function placeFeaturedMarks(
 /**
  * The "Mise en avant" marks (labre lot C2), one widget for both views,
  * mounted on the root beside the thread marks. A passage keeps its own layout:
- * no fill, no glow, only a thin bar in the margin, or an outline on a frame,
- * in the blue of the icon palette, and a badge whose name is announced and
- * shown on hover and on focus. Activating the badge asks the host to show the
+ * no fill, only a thin bar in the margin, or an outline on a frame, under a
+ * light diffuse halo, and a round flag whose name is announced and floats
+ * above it on hover and on focus. Activating the badge asks the host to show the
  * entry. It reads the seam and the layout and writes nothing; without the
  * seam it renders nothing.
  */
 export class FeaturedMarksWidget extends WidgetComponent {
   static override styles = css`
+    /*
+     * The host's colour first (Labre feeds its brand blue, --lab-link), then
+     * the focus ring's, then the chrome accent: a host that sets nothing
+     * paints the accent of its theme.
+     */
     :host {
       position: absolute;
       top: 0;
@@ -181,44 +136,15 @@ export class FeaturedMarksWidget extends WidgetComponent {
       overflow: visible;
       pointer-events: none;
       z-index: 1;
-      --featured-accent: ${unsafeCSS(cssVarV2('block/callout/icon/blue'))};
-    }
-
-    /*
-     * The variants under comparison take the activated icon blue, 3:1 or
-     * more on the panel and the page in light and dark; the original keeps
-     * its callout blue untouched.
-     */
-    .is-variant {
-      --featured-accent: ${unsafeCSS(cssVarV2('icon/activated'))};
-    }
-
-    .featured-badge.is-variant {
-      height: 20px;
-      min-width: 20px;
-      padding: 0 1px;
-      border-radius: 10px;
-    }
-
-    /*
-     * A variant's name floats above its badge, which never widens: grown in
-     * the line, it covered the passage's first words. It starts at the
-     * badge's outer edge (its right one when .is-end) and runs away from it.
-     */
-    .featured-badge.is-variant .featured-label {
-      position: absolute;
-      bottom: calc(100% + 4px);
-      left: 0;
-      padding: 2px 6px;
-      border: 1px solid ${unsafeCSS(cssVarV2('layer/insideBorder/border'))};
-      border-radius: 4px;
-      background: ${unsafeCSS(cssVarV2('layer/background/overlayPanel'))};
-      box-shadow: var(--affine-shadow-1);
-    }
-
-    .featured-badge.is-variant.is-end .featured-label {
-      right: 0;
-      left: auto;
+      --featured-accent: var(
+        --labre-featured-color,
+        var(--affine-focus-ring-color, var(--affine-primary-color))
+      );
+      --featured-halo: color-mix(
+        in srgb,
+        var(--featured-accent) 40%,
+        transparent
+      );
     }
 
     .featured-bar,
@@ -230,27 +156,30 @@ export class FeaturedMarksWidget extends WidgetComponent {
       box-sizing: border-box;
     }
 
+    /* The halo is the bar's and the outline's alone, never the badge's. */
     .featured-bar {
       width: 2px;
       border-radius: 1px;
       background: var(--featured-accent);
+      box-shadow: 0 0 6px var(--featured-halo);
       pointer-events: none;
     }
 
     .featured-frame {
       border: 2px solid var(--featured-accent);
       border-radius: 4px;
+      box-shadow: 0 0 10px var(--featured-halo);
       pointer-events: none;
     }
 
     .featured-badge {
       display: flex;
       align-items: center;
-      gap: 4px;
+      justify-content: center;
+      width: 24px;
       height: 24px;
-      min-width: 24px;
-      padding: 0 4px;
-      border-radius: 12px;
+      padding: 0;
+      border-radius: 50%;
       border: 1px solid ${unsafeCSS(cssVarV2('layer/insideBorder/border'))};
       background: ${unsafeCSS(cssVarV2('layer/background/overlayPanel'))};
       box-shadow: var(--affine-shadow-1);
@@ -262,22 +191,46 @@ export class FeaturedMarksWidget extends WidgetComponent {
       pointer-events: auto;
     }
 
+    .featured-badge.is-compact {
+      width: 20px;
+      height: 20px;
+    }
+
     .featured-badge svg {
       flex: none;
       width: 16px;
       height: 16px;
     }
 
+    /*
+     * The name floats above its badge, which never widens: grown in the line,
+     * it covered the passage's first words. It starts at the badge's right
+     * edge and runs leftwards, so it stays inside the editor and, on a frame,
+     * away from it.
+     */
     .featured-label {
       display: none;
+      position: absolute;
+      bottom: calc(100% + 4px);
+      right: 0;
+      padding: 2px 6px;
+      border: 1px solid ${unsafeCSS(cssVarV2('layer/insideBorder/border'))};
+      border-radius: 4px;
+      background: ${unsafeCSS(cssVarV2('layer/background/overlayPanel'))};
+      box-shadow: var(--affine-shadow-1);
       color: ${unsafeCSS(cssVarV2('text/primary'))};
       white-space: nowrap;
+      pointer-events: none;
     }
 
     .featured-badge:is(:hover, :focus-visible) .featured-label {
-      display: inline;
+      display: block;
     }
 
+    /*
+     * A ring 2px off the round badge: neither its grey hairline at rest nor
+     * the thicker bar on hover, so keyboard focus reads on its own.
+     */
     .featured-badge:focus-visible {
       outline: 2px solid
         var(--affine-focus-ring-color, var(--featured-accent));
@@ -344,62 +297,87 @@ export class FeaturedMarksWidget extends WidgetComponent {
         this._refresh();
       })
     );
+    // A counter that widens moves the badge: measured a frame later, once the
+    // thread marks widget has drawn it.
+    const threads = std.getOptional(ThreadMarksProvider);
+    if (threads) {
+      _disposables.add(
+        effect(() => {
+          threads.marks$.value;
+          requestAnimationFrame(() => this._refresh());
+        })
+      );
+    }
   }
 
   private _locateBlocks(
     blockIds: readonly string[],
-    origin: DOMRect,
-    variant: FeaturedMarkVariant
+    origin: DOMRect
   ): FeaturedMarkPlace | null {
-    const rects = blockIds
-      .map(id => this.std.view.getBlock(id)?.getBoundingClientRect())
-      .filter((rect): rect is DOMRect =>
-        Boolean(rect && (rect.width > 0 || rect.height > 0))
-      );
-    if (rects.length === 0) return null;
+    const blocks = blockIds.flatMap(id => {
+      const rect = this.std.view.getBlock(id)?.getBoundingClientRect();
+      return rect && (rect.width > 0 || rect.height > 0) ? [{ id, rect }] : [];
+    });
+    if (blocks.length === 0) return null;
+    const rects = blocks.map(({ rect }) => rect);
     const left = Math.min(...rects.map(rect => rect.left));
     const right = Math.max(...rects.map(rect => rect.right));
     const top = Math.min(...rects.map(rect => rect.top));
     const bottom = Math.max(...rects.map(rect => rect.bottom));
-    const original = {
+    const bar = {
       shape: 'bar',
       x: left - origin.left - BAR_GAP,
       top: top - origin.top,
       height: bottom - top,
-      badgeX: right - origin.left + BADGE_GUTTER,
     } as const;
-    if (variant === 'original') return original;
 
-    // The variants stay inside what the editor shows (its client box, so
-    // never under its scrollbar): a host panel beside it, the shell's fil,
-    // would cover a badge drawn past it.
+    // The badge stays inside what the editor shows (its client box, so never
+    // under its scrollbar): a host panel beside it, the shell's fil, would
+    // cover a badge drawn past it.
     const box = getViewportElement(this.std.host) ?? this.std.host;
-    const edgeLeft = box.getBoundingClientRect().left + box.clientLeft;
-    const edgeRight = edgeLeft + box.clientWidth;
-
-    // On the bar, left of the drag handle, which owns the margin's column
-    // beside the text over each block's whole height.
-    const marginLeft = left - HANDLE_REACH - BADGE_GAP - BADGE_SIZE;
-    if (variant !== 'star' && marginLeft >= edgeLeft + BADGE_GAP) {
-      return {
-        ...original,
-        x: marginLeft + BAR_ON_BADGE - origin.left,
-        badgeX: marginLeft - origin.left,
-      };
+    const edgeRight =
+      box.getBoundingClientRect().left + box.clientLeft + box.clientWidth;
+    // Past the thread mark on the passage's first row, which sits at its
+    // block's right edge plus THREAD_INSET.
+    const badgeLeft = Math.max(
+      right + BADGE_GUTTER,
+      ...blocks
+        .filter(({ rect }) => rect.top === top)
+        .map(
+          ({ id, rect }) =>
+            rect.right + THREAD_INSET + this._threadMarkWidth(id) + THREAD_CLEAR
+        )
+    );
+    const besideThread = badgeLeft + BADGE_SIZE;
+    if (besideThread <= edgeRight - BADGE_GAP) {
+      return { ...bar, badgeX: besideThread - origin.left };
     }
-    // The right gutter, under the thread mark's row and aligned with it: the
-    // star always, the left variants when the margin is too narrow for the
-    // badge beside the handle (the shell with its fil open).
+    // Too narrow (the shell with its fil open): the compact badge, under the
+    // thread mark's row and aligned with it, never on the text.
     const badgeRight = Math.max(
-      Math.min(right + THREAD_INSET + BADGE_SIZE, edgeRight - BADGE_GAP),
-      right + BADGE_GAP + BADGE_SIZE
+      Math.min(right + THREAD_INSET + COMPACT_SIZE, edgeRight - BADGE_GAP),
+      right + BADGE_GAP + COMPACT_SIZE
     );
     return {
-      ...original,
+      ...bar,
       badgeX: badgeRight - origin.left,
       badgeTop: top - origin.top + THREAD_ROW,
-      badgeEnd: true,
+      compact: true,
     };
+  }
+
+  /**
+   * The width of a block's thread mark, measured: the counter is not capped.
+   * Its width, unlike its place, does not wait for the thread marks widget's
+   * next frame after a resize or a scroll. 0 when there is none.
+   */
+  private _threadMarkWidth(blockId: string): number {
+    const mark = this.std.host
+      .querySelector(AFFINE_THREAD_MARKS_WIDGET)
+      ?.shadowRoot?.querySelector(
+        `.thread-mark[data-target-id="${CSS.escape(blockId)}"]`
+      );
+    return mark?.getBoundingClientRect().width ?? 0;
   }
 
   private _locateFrame(
@@ -425,8 +403,7 @@ export class FeaturedMarksWidget extends WidgetComponent {
 
   private _locate(
     target: FeaturedTarget,
-    origin: DOMRect,
-    variant: FeaturedMarkVariant
+    origin: DOMRect
   ): FeaturedMarkPlace | null {
     // A target of the other view carries no mark: a passage's blocks also
     // render in a canvas note, and were marked there a second time.
@@ -436,63 +413,51 @@ export class FeaturedMarksWidget extends WidgetComponent {
     if (!live) return null;
     return live.kind === 'frame'
       ? this._locateFrame(live.frameId, origin)
-      : this._locateBlocks(live.blockIds, origin, variant);
+      : this._locateBlocks(live.blockIds, origin);
   }
 
   private _badge(
     entry: FeaturedEntry,
     label: string,
-    style: ReturnType<typeof styleMap>,
-    variant: FeaturedMarkVariant,
-    end: boolean
+    transform: string,
+    compact: boolean
   ) {
     return html`<button
-      class="featured-badge ${accentClass(variant)} ${end ? 'is-end' : ''}"
+      class="featured-badge ${compact ? 'is-compact' : ''}"
       data-testid="featured-mark"
-      data-variant=${variant}
       data-entry-id=${entry.id}
       aria-label=${label}
-      title=${label}
-      style=${style}
+      style=${styleMap({ transform: `${transform} translate(-100%, 0)` })}
       @pointerdown=${(event: PointerEvent) => event.stopPropagation()}
       @click=${(event: MouseEvent) => {
         event.stopPropagation();
         this.std.getOptional(FeaturedProvider)?.open?.(entry.id);
       }}
     >
-      ${VARIANT_ICONS[variant]()}<span class="featured-label">${label}</span>
+      ${FlagPanelIcon()}<span class="featured-label">${label}</span>
     </button>`;
   }
 
-  private _mark(
-    { entry, place }: PlacedFeaturedMark,
-    label: string,
-    variant: FeaturedMarkVariant
-  ) {
+  private _mark({ entry, place }: PlacedFeaturedMark, label: string) {
     if (place.shape === 'frame') {
-      const badge = styleMap({ transform: FRAME_BADGE[variant](place) });
       const outline = styleMap({
         width: `${place.width}px`,
         height: `${place.height}px`,
         transform: `translate(${place.x}px, ${place.y}px)`,
       });
-      // Left of the frame, the name runs away from it, to the left.
-      const end = variant === 'margin-flag' || variant === 'bookmark';
-      return html`${this._badge(entry, label, badge, variant, end)}<div
-          class="featured-frame ${accentClass(variant)}"
+      const badge = `translate(${place.x - FRAME_GAP}px, ${place.y}px)`;
+      return html`${this._badge(entry, label, badge, true)}<div
+          class="featured-frame"
           style=${outline}
         ></div>`;
     }
-    const badge = styleMap({
-      transform: `translate(${place.badgeX}px, ${place.badgeTop ?? place.top}px)${place.badgeEnd ? ' translate(-100%, 0)' : ''}`,
-    });
+    const badge = `translate(${place.badgeX}px, ${place.badgeTop ?? place.top}px)`;
     const bar = styleMap({
       height: `${place.height}px`,
       transform: `translate(${place.x}px, ${place.top}px)`,
     });
-    const end = place.badgeEnd ?? false;
-    return html`${this._badge(entry, label, badge, variant, end)}<div
-        class="featured-bar ${accentClass(variant)}"
+    return html`${this._badge(entry, label, badge, place.compact ?? false)}<div
+        class="featured-bar"
         style=${bar}
       ></div>`;
   }
@@ -504,16 +469,15 @@ export class FeaturedMarksWidget extends WidgetComponent {
     if (entries.length === 0) return nothing;
 
     const origin = this.getBoundingClientRect();
-    const variant = benchVariant(this.std.host);
     const placed = placeFeaturedMarks(entries, target =>
-      this._locate(target, origin, variant)
+      this._locate(target, origin)
     );
     if (placed.length === 0) return nothing;
     const label = translateKey(this.std, ...FEATURED_MARK);
     return html`${repeat(
       placed,
       ({ entry }) => entry.id,
-      mark => this._mark(mark, label, variant)
+      mark => this._mark(mark, label)
     )}`;
   }
 }
