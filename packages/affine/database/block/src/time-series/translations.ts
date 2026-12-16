@@ -1,7 +1,4 @@
-import {
-  CONTEXT_MENU_DONE,
-  SAVE_LABEL,
-} from '@labre/affine-components/translations';
+import { SAVE_LABEL } from '@labre/affine-components/translations';
 import {
   ACTION_CANCEL,
   type ChromeWording,
@@ -72,15 +69,6 @@ export const DATABASE_SERIES_PAST_READ_ONLY: ChromeWording = [
   'com.labre.database.series.past-read-only',
   'Older reading, read only',
 ];
-export const DATABASE_SERIES_CORRECT: ChromeWording = [
-  'com.labre.database.series.correct',
-  'Correct this reading',
-];
-export const DATABASE_SERIES_CORRECTING: ChromeWording = [
-  'com.labre.database.series.correcting',
-  'Correcting this reading',
-];
-export const DATABASE_SERIES_CORRECT_DONE = CONTEXT_MENU_DONE;
 export const DATABASE_SERIES_REFUSED: ChromeWording = [
   'com.labre.database.series.refused',
   'You are not allowed to do this.',
@@ -245,8 +233,6 @@ export const DATABASE_SERIES_WORDINGS: readonly ChromeWording[] = [
   DATABASE_SERIES_COMPARE_WITH,
   DATABASE_SERIES_COMPARE_STOP,
   DATABASE_SERIES_PAST_READ_ONLY,
-  DATABASE_SERIES_CORRECT,
-  DATABASE_SERIES_CORRECTING,
   DATABASE_SERIES_REFUSED,
   DATABASE_SERIES_CONFLICT,
   DATABASE_SERIES_FAILED,

@@ -21,8 +21,6 @@ export const FR: Record<string, string> = {
   'com.labre.database.series.compare-with': 'Comparer avec',
   'com.labre.database.series.compare-stop': 'Arrêter la comparaison',
   'com.labre.database.series.past-read-only': 'Relevé antérieur, en lecture',
-  'com.labre.database.series.correct': 'Corriger ce relevé',
-  'com.labre.database.series.correcting': 'Correction de ce relevé',
   'com.labre.context-menu.done': 'Terminer',
   'com.labre.database.series.refused':
     'Vous n’avez pas le droit de faire cela.',

@@ -3,7 +3,7 @@ import type { SeriesSource } from '@labre/affine/blocks/database';
 /**
  * The P2 bench's fictitious source (PRD J, « Comportement attendu »): eight
  * articles, three common columns and two variable ones. Léa manages and
- * writes; Sam reads everything but article H and corrects nothing. Local
+ * writes; Sam reads everything but article H and writes nothing. Local
  * memory only: nothing leaves the page, nothing is stored.
  */
 

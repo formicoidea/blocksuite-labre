@@ -5,6 +5,18 @@ import {
   startOfSeriesBucket,
 } from '../time-series/calendar.js';
 import { SeriesError } from '../time-series/errors.js';
+import { boxes, pairs } from './distribution.js';
+import {
+  categoryLabel,
+  categoryOf,
+  isCategory,
+  nodeLabel,
+  type Category,
+  type Complete,
+  type Failure,
+  type Rows,
+} from './groups.js';
+import { categoricalFlow, relations, temporalFlow } from './links.js';
 import {
   incompatibleThreshold,
   parseChartQuery,
@@ -18,11 +30,9 @@ import type {
   ChartPoint,
 } from './types.js';
 
-type Rows = Extract<ChartRows, { status: 'ready' }>;
-type Complete = Extract<ChartResult, { points: ChartPoint[] }>;
-type Failure = Exclude<ChartResult, Complete>;
 type Line = Extract<ChartQuery, { type: 'line' }>;
-type Bars = Extract<ChartQuery, { type: 'bar' | 'donut' }>;
+type Bars = Extract<ChartQuery, { type: 'bar' | 'donut' | 'pie' | 'treemap' }>;
+type TemporalFlow = Extract<ChartQuery, { type: 'sankey'; stageId: string }>;
 type MapQuery = Extract<ChartQuery, { type: 'map' }>;
 
 /** Split curves materialize the full row × reading product, including gaps. */
@@ -60,32 +70,42 @@ function categories(
   query: Bars,
   result: Complete
 ): Failure | undefined {
-  const kind = rows.kind(query.groupBy);
-  if (kind !== 'boolean' && kind !== 'tag')
+  const sub = query.type === 'treemap' ? query.subGroupBy : undefined;
+  const leaf = sub ?? query.groupBy;
+  if (!isCategory(rows, query.groupBy) || (sub && !isCategory(rows, sub)))
     return { status: 'invalid', reason: 'incompatible-property' };
-  const groups = new Map<string | boolean | null, Measure>();
+  const groups = new Map<
+    string,
+    { category: Category; parent: Category; metric: Measure }
+  >();
   for (const rowId of rows.rowIds) {
-    const category = rows.cell(rowId, query.groupBy) ?? null;
-    if (
-      category !== null &&
-      !(
-        (kind === 'boolean' && typeof category === 'boolean') ||
-        (kind === 'tag' && typeof category === 'string')
-      )
-    )
+    const category = categoryOf(rows, leaf, rows.cell(rowId, leaf));
+    const parent = sub
+      ? categoryOf(rows, query.groupBy, rows.cell(rowId, query.groupBy))
+      : null;
+    if (category === undefined || parent === undefined)
       return { status: 'error' };
-    const metric = groups.get(category) ?? new Measure(query.measure.operation);
-    if (!addRow(rows, query.measure, metric, rowId)) return { status: 'error' };
-    groups.set(category, metric);
-  }
-  for (const [category, metric] of groups) {
-    const label =
-      typeof category === 'string'
-        ? (rows.label?.(query.groupBy, category) ?? category)
-        : null;
-    result.points.push({
-      ...point('category:' + JSON.stringify(category), label, metric),
+    const key =
+      'category:' + JSON.stringify(sub ? [parent, category] : category);
+    const group = groups.get(key) ?? {
       category,
+      parent,
+      metric: new Measure(query.measure.operation),
+    };
+    if (!addRow(rows, query.measure, group.metric, rowId))
+      return { status: 'error' };
+    groups.set(key, group);
+  }
+  for (const [key, { category, parent, metric }] of groups) {
+    result.points.push({
+      ...point(key, categoryLabel(rows, leaf, category), metric),
+      category,
+      ...(sub
+        ? {
+            parentKey: JSON.stringify(parent),
+            parentLabel: nodeLabel(rows, query.groupBy, parent),
+          }
+        : {}),
     });
   }
   if (query.sort && query.sort !== 'source') {
@@ -94,22 +114,25 @@ function categories(
       a === b ? 0 : a == null ? 1 : b == null ? -1 : direction * (a - b)
     );
   }
-  if (query.type === 'donut' && result.points.length) {
-    let total = 0;
-    for (const { value } of result.points) {
-      if (value === null) continue;
-      if (value < 0) return { status: 'invalid', reason: 'donut' };
-      total += value;
-    }
-    if (!Number.isFinite(total)) return { status: 'error' };
-    if (total <= 0) return { status: 'invalid', reason: 'donut' };
+  return;
+}
+
+function checkArea(result: Complete): Failure | undefined {
+  const reason = result.type === 'donut' ? 'donut' : 'positive-total';
+  let total = 0;
+  for (const { value } of result.points) {
+    if (value === null) continue;
+    if (value < 0) return { status: 'invalid', reason };
+    total += value;
   }
+  if (!Number.isFinite(total)) return { status: 'error' };
+  if (result.points.length && total <= 0) return { status: 'invalid', reason };
   return;
 }
 
 function periods(
   rows: Rows,
-  query: Line,
+  query: Line | TemporalFlow,
   result: Complete,
   readings?: ChartReadings
 ): Failure | undefined {
@@ -126,7 +149,7 @@ function periods(
     result.timeZone = readings.axis.timeZone;
   }
   const periodCount = readings.periods.length;
-  if (query.splitByRow) {
+  if (query.type === 'line' && query.splitByRow) {
     if (!periodCount || !rows.rowIds.length) return;
     const pointLimit = Math.min(
       query.maxGroups ?? MAX_SPLIT_POINTS,
@@ -150,24 +173,18 @@ function periods(
   // Read one period at a time so the host can reuse its active snapshot.
   // Emit each series contiguously, in view order, with time increasing.
   const sorted = [...readings.periods].sort((a, b) => a.position - b.position);
+  if (query.type === 'sankey')
+    return temporalFlow(rows, query, result, readings, sorted);
   for (const [periodIndex, { id, position, label }] of sorted.entries()) {
     const metric = query.splitByRow
       ? undefined
       : new Measure(measure.operation);
     for (const [rowIndex, rowId] of rows.rowIds.entries()) {
-      // A host can fail while reading a single historical cell. Never
-      // publish a partial series or leave the computed signal in a thrown state.
-      let value: number | null | undefined;
-      try {
-        value = readings.value(
-          id,
-          rowId,
-          measure.operation === 'count-all' ? undefined : measure.propertyId
-        );
-      } catch (error) {
-        if (error instanceof SeriesError) throw error;
-        return { status: 'error' };
-      }
+      const value = readings.value(
+        id,
+        rowId,
+        measure.operation === 'count-all' ? undefined : measure.propertyId
+      );
       if (value != null && !Number.isFinite(value)) return { status: 'error' };
       if (metric) {
         if (value !== undefined) metric.add(rowId, value);
@@ -300,12 +317,6 @@ export function calculateCompleteChart(
 ): ChartResult {
   if (new Set(rows.rowIds).size !== rows.rowIds.length)
     return { status: 'incomplete' };
-  if (
-    query.type !== 'map' &&
-    query.measure.operation !== 'count-all' &&
-    rows.kind(query.measure.propertyId) !== 'number'
-  )
-    return { status: 'invalid', reason: 'incompatible-property' };
   const result: Complete = {
     status: 'ready',
     type: query.type,
@@ -316,37 +327,72 @@ export function calculateCompleteChart(
   if ('threshold' in query && query.threshold)
     result.threshold = query.threshold;
   let failure: Failure | undefined;
-  switch (query.type) {
-    case 'number': {
-      const metric = new Measure(query.measure.operation);
-      for (const rowId of rows.rowIds)
-        if (!addRow(rows, query.measure, metric, rowId))
-          return { status: 'error' };
-      result.points.push(point('total', null, metric));
-      break;
-    }
-    case 'donut':
-    case 'bar':
-      failure = categories(rows, query, result);
-      break;
-    case 'line':
-      try {
-        failure = curve(rows, query, result, readings);
-      } catch (error) {
-        if (error instanceof SeriesError) {
-          if (error.code === 'unavailable') return { status: 'unavailable' };
-          if (error.code === 'invalid-property')
-            return { status: 'invalid', reason: 'incompatible-property' };
-          return { status: 'error' };
-        }
-        throw error;
+  try {
+    if (
+      'measure' in query &&
+      query.measure.operation !== 'count-all' &&
+      rows.kind(query.measure.propertyId) !== 'number'
+    )
+      return { status: 'invalid', reason: 'incompatible-property' };
+    switch (query.type) {
+      case 'number': {
+        const metric = new Measure(query.measure.operation);
+        for (const rowId of rows.rowIds)
+          if (!addRow(rows, query.measure, metric, rowId))
+            return { status: 'error' };
+        result.points.push(point('total', null, metric));
+        break;
       }
-      break;
-    case 'map':
-      failure = coordinates(rows, query, result);
-      break;
+      case 'pie':
+      case 'treemap':
+      case 'donut':
+      case 'bar':
+        failure = categories(rows, query, result);
+        break;
+      case 'line':
+        failure = curve(rows, query, result, readings);
+        break;
+      case 'scatter':
+      case 'quadrant':
+        failure = pairs(rows, query, result);
+        break;
+      case 'boxplot':
+        failure = boxes(rows, query, result);
+        break;
+      case 'graph':
+      case 'chord':
+        failure = relations(rows, query, result);
+        break;
+      case 'sankey':
+        failure =
+          'stageId' in query
+            ? periods(rows, query, result, readings)
+            : categoricalFlow(rows, query, result);
+        break;
+      case 'map':
+        failure = coordinates(rows, query, result);
+        break;
+    }
+  } catch (error) {
+    // A provider can fail while reading any historical cell or target.
+    // Never leave stale contributors in the reading signal.
+    if (error instanceof SeriesError) {
+      if (error.code === 'unavailable') return { status: 'unavailable' };
+      if (error.code === 'invalid-property')
+        return { status: 'invalid', reason: 'incompatible-property' };
+    }
+    return { status: 'error' };
   }
   if (failure) return failure;
+  if (
+    query.type === 'pie' ||
+    query.type === 'treemap' ||
+    query.type === 'donut' ||
+    query.type === 'sankey'
+  ) {
+    const error = checkArea(result);
+    if (error) return error;
+  }
   if (query.maxGroups !== undefined && result.points.length > query.maxGroups)
     return { status: 'invalid', reason: 'too-many-groups' };
   if (result.points.some(p => p.value != null && !Number.isFinite(p.value)))

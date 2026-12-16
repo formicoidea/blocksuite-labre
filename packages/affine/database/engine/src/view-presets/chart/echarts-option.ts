@@ -1,5 +1,16 @@
-import type { ChartPoint, ChartResult } from '../../core/chart/types.js';
+import type {
+  ChartPoint,
+  ChartQuery,
+  ChartResult,
+} from '../../core/chart/types.js';
 
+import {
+  axisStyle,
+  EXTENDED,
+  linkItems,
+  round,
+  treemapOrder,
+} from './echarts-extended.js';
 import { equalEarth } from './equal-earth.js';
 import { MAP_ID, ZOOM_LIMITS } from './map-navigation.js';
 export { navigateMap } from './map-navigation.js';
@@ -34,11 +45,12 @@ export type ChartOptionInput = {
 };
 
 type Option = Record<string, unknown>;
+/** Positions read only the points, whatever the result around them. */
+type Plotted = { points: readonly ChartPoint[] };
 
 /** Geodetic bounds of the input before projection. */
 const LONGITUDE = 180;
 const LATITUDE = 90;
-const DONUT_RADIUS = ['48%', '72%'];
 const POINT_SIZE = 8;
 /** The whole WGS 84 extent, north-west then south-east corner. */
 const WORLD: [[number, number], [number, number]] = [
@@ -46,16 +58,9 @@ const WORLD: [[number, number], [number, number]] = [
   [LONGITUDE, -LATITUDE],
 ];
 const GRATICULE = { longitude: 60, latitude: 30 };
-const GRID_OPACITY = 0.5;
 const THRESHOLD_WIDTH = 2;
 /** The 4px spacing base (DESIGN.md): 8 around, 16 right for the last label, 24 above for value labels. */
 const GRID = { left: 8, right: 16, top: 24, bottom: 8 };
-
-const axisStyle = (colors: ChartColors) => ({
-  axisLine: { lineStyle: { color: colors.line } },
-  axisLabel: { color: colors.secondaryText },
-  splitLine: { lineStyle: { color: colors.line, opacity: GRID_OPACITY } },
-});
 
 const markThreshold = (
   input: ChartOptionInput,
@@ -110,7 +115,7 @@ const valueLabel = (input: ChartOptionInput, position: string) => ({
 });
 
 /** The engine emits a rectangular series-major matrix with explicit gaps. */
-function seriesLength(result: ReadyResult): number {
+function seriesLength(result: Plotted): number {
   const id = result.points[0]?.seriesId;
   if (id === undefined) return result.points.length;
   const boundary = result.points.findIndex(point => point.seriesId !== id);
@@ -118,7 +123,7 @@ function seriesLength(result: ReadyResult): number {
 }
 
 export function chartPointIndex(
-  result: ReadyResult,
+  result: Plotted,
   seriesIndex: number,
   dataIndex: number
 ): number {
@@ -134,7 +139,7 @@ export function chartPointIndex(
     : -1;
 }
 
-export function chartPointPosition(result: ReadyResult, index: number) {
+export function chartPointPosition(result: Plotted, index: number) {
   const size = seriesLength(result) || 1;
   return { seriesIndex: Math.floor(index / size), dataIndex: index % size };
 }
@@ -229,33 +234,7 @@ const BUILD: Record<
       ],
     };
   },
-  donut: input => ({
-    legend: {
-      show: input.legend ?? true,
-      bottom: 0,
-      textStyle: { color: input.colors.text },
-    },
-    series: [
-      {
-        type: 'pie',
-        radius: DONUT_RADIUS,
-        avoidLabelOverlap: true,
-        data: input.result.points.map((point, index) => ({
-          name: input.labelOf(point),
-          value: point.value ?? 0,
-          itemStyle: {
-            color: input.colors.series[index % input.colors.series.length],
-          },
-        })),
-        label: {
-          show: !!input.labels,
-          color: input.colors.text,
-          formatter: (params: { name: string; value: number }) =>
-            `${params.name}: ${input.format(params.value)}`,
-        },
-      },
-    ],
-  }),
+  donut: round('donut'),
   line: input => ({
     xAxis: {
       type: input.result.axisKind === 'relative' ? 'value' : 'time',
@@ -263,6 +242,7 @@ const BUILD: Record<
       axisLabel: {
         color: input.colors.secondaryText,
         formatter: input.formatX,
+        hideOverlap: true,
       },
     },
     yAxis: {
@@ -275,6 +255,7 @@ const BUILD: Record<
   }),
   map: input =>
     input.worldMap ? onWorldMap(input, input.worldMap) : onGraticule(input),
+  ...EXTENDED,
 };
 
 /** Points on the offline outline (P4): drag to pan, click points only. */
@@ -343,7 +324,89 @@ export function chartOption(input: ChartOptionInput): Option | undefined {
     // description would be English and say less.
     aria: { enabled: true, label: { enabled: false }, decal: { show: true } },
     textStyle: { fontFamily: 'inherit' },
+    // What no series colours itself (a treemap, a chord) takes the editor palette.
+    color: input.colors.series,
     grid: GRID,
     ...BUILD[input.result.type](input),
   };
+}
+
+/** What a click reports: a network says whether a node or an edge. */
+export type ChartEvent = {
+  seriesIndex?: number;
+  dataIndex?: number;
+  dataType?: string;
+  data?: unknown;
+};
+
+/** Read back by (series, index): their items carry no `pointIndex`. */
+const POSITIONAL = new Set<ChartQuery['type']>(['bar', 'line', 'map']);
+
+/**
+ * The point a click landed on, -1 for none (a network node, a treemap
+ * group, an axis). Items that stand for a point carry its index; the older
+ * shapes are read by position.
+ */
+export function chartEventPointIndex(
+  points: readonly ChartPoint[],
+  event: ChartEvent,
+  type: ChartQuery['type']
+): number {
+  const { data } = event;
+  if (typeof data === 'object' && data !== null && 'pointIndex' in data) {
+    const index = data.pointIndex;
+    return typeof index === 'number' &&
+      Number.isInteger(index) &&
+      index >= 0 &&
+      index < points.length
+      ? index
+      : -1;
+  }
+  if (!POSITIONAL.has(type)) return -1;
+  return chartPointIndex(
+    { points },
+    event.seriesIndex ?? 0,
+    event.dataIndex ?? -1
+  );
+}
+
+export type ChartPointTarget = {
+  seriesIndex: number;
+  dataIndex: number;
+  dataType?: 'edge';
+};
+
+/**
+ * The item `highlight`, `downplay` and `showTip` take for a point, the one a
+ * click on it reports; undefined when nothing draws it (a sankey self-loop).
+ */
+export function chartPointTarget(
+  points: readonly ChartPoint[],
+  index: number,
+  type: ChartQuery['type']
+): ChartPointTarget | undefined {
+  if (!Number.isInteger(index) || !points[index]) return;
+  switch (type) {
+    case 'graph':
+    case 'chord':
+    case 'sankey': {
+      const edge = linkItems(points, type).findIndex(
+        item => item.pointIndex === index
+      );
+      return edge < 0
+        ? undefined
+        : { seriesIndex: 0, dataIndex: edge, dataType: 'edge' };
+    }
+    case 'treemap': {
+      const item = treemapOrder(points).indexOf(index);
+      // The virtual root is item 0.
+      return item < 0 ? undefined : { seriesIndex: 0, dataIndex: item + 1 };
+    }
+    case 'line':
+    case 'bar':
+    case 'map':
+      return chartPointPosition({ points }, index);
+    default:
+      return { seriesIndex: 0, dataIndex: index };
+  }
 }

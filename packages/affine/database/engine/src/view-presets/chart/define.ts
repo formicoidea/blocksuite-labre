@@ -41,12 +41,22 @@ const BARS_DRAWN = 100;
 const SLICES_DRAWN = 12;
 /** The largest series the §6 performance recette measures. */
 const POINTS_DRAWN = 10_000;
+/** A force layout or a ring of links stops reading, and settling, past this. */
+const NODES_DRAWN = 500;
 const RENDER_LIMIT: Record<ChartQuery['type'], number | undefined> = {
   number: undefined,
   bar: BARS_DRAWN,
   donut: SLICES_DRAWN,
   line: POINTS_DRAWN,
   map: POINTS_DRAWN,
+  pie: SLICES_DRAWN,
+  treemap: BARS_DRAWN,
+  scatter: POINTS_DRAWN,
+  quadrant: POINTS_DRAWN,
+  boxplot: BARS_DRAWN,
+  sankey: BARS_DRAWN,
+  graph: NODES_DRAWN,
+  chord: BARS_DRAWN,
 };
 export const chartRenderLimit = (type: ChartQuery['type']) =>
   RENDER_LIMIT[type];

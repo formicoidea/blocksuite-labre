@@ -27,12 +27,23 @@ import {
 import type { ChartViewUILogic } from './chart-view.js';
 import type { ChartSettings } from './define.js';
 import {
-  type ChartFieldKind,
+  categoriesOf,
+  type ChartField,
+  CHART_TYPE_FAMILIES,
   CHART_TYPE_WORDINGS,
   compatibleTypes,
+  type FlowMode,
+  flowModeOf,
+  legendApplies,
+  measureApplies,
   measureOf,
+  measureOperations,
+  numbersOf,
   readerTimeZone,
+  relationsOf,
   splitApplies,
+  stagesOf,
+  switchFlow,
   thresholdApplies,
 } from './settings.js';
 import { thresholdForm } from './threshold-form.js';
@@ -40,6 +51,13 @@ import {
   CHART_ACCENT,
   CHART_AXIS_READINGS,
   CHART_CONFIGURE,
+  CHART_DISTRIBUTION,
+  CHART_FLOW,
+  CHART_FLOW_BETWEEN,
+  CHART_FLOW_FROM,
+  CHART_FLOW_STAGE,
+  CHART_FLOW_STAGES,
+  CHART_FLOW_TO,
   CHART_LABELS,
   CHART_LATITUDE,
   CHART_LEGEND,
@@ -50,6 +68,7 @@ import {
   CHART_MEASURE_MAX,
   CHART_MEASURE_MIN,
   CHART_MEASURE_SUM,
+  CHART_NONE,
   CHART_NOT_SET,
   CHART_OPTIONS,
   CHART_ORIENTATION_HORIZONTAL,
@@ -57,17 +76,23 @@ import {
   CHART_PERIOD_DAY,
   CHART_PERIOD_MONTH,
   CHART_PERIOD_WEEK,
+  CHART_RELATION,
   CHART_SERIES,
   CHART_SERIES_COMBINED,
   CHART_SERIES_PER_ROW,
   CHART_SORT_ASCENDING,
   CHART_SORT_DESCENDING,
   CHART_SORT_SOURCE,
+  CHART_SUB_GROUP_BY,
+  CHART_SWAP_AXES,
   CHART_SWAP_COORDINATES,
+  CHART_SWAP_FLOW,
   CHART_THRESHOLD,
   CHART_THRESHOLD_REMOVE,
   CHART_TYPE,
+  CHART_X,
   CHART_X_AXIS,
+  CHART_Y,
 } from './translations.js';
 
 type Operation = Exclude<ViewMeasure['operation'], 'count-all'>;
@@ -95,8 +120,12 @@ const SORTS: Record<Sort, ChromeWording> = {
 };
 /** A threshold starts in the palette's alert colour; the user may change it. */
 const THRESHOLD_ACCENT = 'red';
+const FLOW_MODES: Record<FlowMode, ChromeWording> = {
+  between: CHART_FLOW_BETWEEN,
+  stages: CHART_FLOW_STAGES,
+};
 
-type Field = { id: string; kind: ChartFieldKind; name: string };
+type Field = ChartField & { name: string };
 
 const swatch = (value: string) =>
   html`<span
@@ -195,24 +224,40 @@ export function chartConfigItems(
     const current = view.settings$.peek();
     if (current) logic.apply({ ...current, ...patch } as ChartSettings);
   };
+  const compatible = compatibleTypes(fields, readings);
   const items = [
     entry(
       'dv-chart-type',
       wording(CHART_TYPE),
       wording(CHART_TYPE_WORDINGS[settings.type]),
-      compatibleTypes(fields, readings).map(type =>
-        menu.action({
-          name: wording(CHART_TYPE_WORDINGS[type]),
-          isSelected: type === settings.type,
-          select: () => logic.retype(type),
-        })
+      CHART_TYPE_FAMILIES.map(family =>
+        family.filter(type => compatible.includes(type))
       )
+        .filter(family => family.length)
+        .map(family =>
+          menu.group({
+            items: family.map(type =>
+              menu.action({
+                name: wording(CHART_TYPE_WORDINGS[type]),
+                testId: `dv-chart-type-${type}`,
+                isSelected: type === settings.type,
+                select: () => logic.retype(type),
+              })
+            ),
+          })
+        )
     ),
   ];
-  if (settings.type !== 'map') {
+  if (measureApplies(settings.type)) {
     items.push(measureEntry(settings, fields, wording, apply));
   }
-  items.push(...axisEntries(settings, fields, wording, apply, readings));
+  // A flow's other reading replaces its properties, never merges with them.
+  const replace = (next: ChartSettings | undefined) => {
+    if (next) logic.apply(next);
+  };
+  items.push(
+    ...axisEntries(settings, fields, wording, apply, readings, replace)
+  );
   const series = seriesEntry(settings, wording, apply);
   if (series) items.push(series);
   const options = optionsEntry(
@@ -273,7 +318,11 @@ function measureEntry(
   apply: (patch: Partial<ChartSettings>) => void
 ) {
   const measure = measureOf(settings);
-  const numbers = fields.filter(field => field.kind === 'number');
+  const numbers = numbersOf(fields);
+  const allowed = measureOperations(settings.type);
+  const operations = (Object.keys(OPERATIONS) as Operation[]).filter(
+    operation => !allowed || allowed.includes(operation)
+  );
   return entry(
     'dv-chart-measure',
     wording(CHART_MEASURE),
@@ -284,7 +333,7 @@ function measureEntry(
         isSelected: measure.operation === 'count-all',
         select: () => apply({ measure: { operation: 'count-all' } }),
       }),
-      ...(Object.keys(OPERATIONS) as Operation[]).map(operation =>
+      ...operations.map(operation =>
         menu.subMenu({
           name: wording(OPERATIONS[operation].name),
           hide: () => !numbers.length,
@@ -321,58 +370,177 @@ function fieldItems(
   );
 }
 
+/** One property for one role: its name, or "Choose…" while unset. */
+function roleEntry(
+  testId: string,
+  name: string,
+  fields: readonly Field[],
+  candidates: readonly Field[],
+  selected: string | undefined,
+  wording: Wording,
+  pick: (id: string) => void
+) {
+  return entry(
+    testId,
+    name,
+    fieldName(fields, selected) ?? wording(CHART_NOT_SET),
+    fieldItems(candidates, selected, pick)
+  );
+}
+
 function axisEntries(
   settings: ChartSettings,
   fields: readonly Field[],
   wording: Wording,
   apply: (patch: Partial<ChartSettings>) => void,
-  readings: boolean
+  readings: boolean,
+  replace: (settings: ChartSettings | undefined) => void
 ): MenuConfig[] {
-  if (settings.type === 'bar' || settings.type === 'donut') {
-    const categories = fields.filter(
-      f => f.kind === 'tag' || f.kind === 'boolean'
-    );
+  const categories = categoriesOf(fields);
+  if (
+    settings.type === 'bar' ||
+    settings.type === 'donut' ||
+    settings.type === 'pie' ||
+    settings.type === 'treemap'
+  ) {
     const sort = settings.sort ?? 'source';
-    return [
-      entry(
-        'dv-chart-group-by',
-        wording(DATA_VIEW_GROUP_BY),
-        fieldName(fields, settings.groupBy) ?? wording(CHART_NOT_SET),
-        [
-          ...fieldItems(categories, settings.groupBy, groupBy =>
-            apply({ groupBy })
+    const subGroupBy =
+      settings.type === 'treemap' ? settings.subGroupBy : undefined;
+    const groupEntry = entry(
+      'dv-chart-group-by',
+      wording(DATA_VIEW_GROUP_BY),
+      fieldName(fields, settings.groupBy) ?? wording(CHART_NOT_SET),
+      [
+        // A second level equal to the first would nest a group in itself.
+        ...fieldItems(categories, settings.groupBy, groupBy =>
+          apply(
+            groupBy === subGroupBy
+              ? ({ groupBy, subGroupBy: undefined } as Partial<ChartSettings>)
+              : { groupBy }
+          )
+        ),
+        menu.group({
+          items: (Object.keys(SORTS) as Sort[]).map(key =>
+            menu.action({
+              name: wording(SORTS[key]),
+              isSelected: key === sort,
+              select: () => apply({ sort: key }),
+            })
           ),
-          menu.group({
-            items: (Object.keys(SORTS) as Sort[]).map(key =>
-              menu.action({
-                name: wording(SORTS[key]),
-                isSelected: key === sort,
-                select: () => apply({ sort: key }),
-              })
-            ),
+        }),
+        ...(settings.type === 'bar'
+          ? [
+              menu.group({
+                items: (['vertical', 'horizontal'] as const).map(orientation =>
+                  menu.action({
+                    name: wording(
+                      orientation === 'vertical'
+                        ? CHART_ORIENTATION_VERTICAL
+                        : CHART_ORIENTATION_HORIZONTAL
+                    ),
+                    isSelected:
+                      (settings.orientation ?? 'vertical') === orientation,
+                    select: () => apply({ orientation }),
+                  })
+                ),
+              }),
+            ]
+          : []),
+      ]
+    );
+    if (settings.type !== 'treemap') return [groupEntry];
+    return [
+      groupEntry,
+      entry(
+        'dv-chart-sub-group-by',
+        wording(CHART_SUB_GROUP_BY),
+        fieldName(fields, subGroupBy) ?? wording(CHART_NONE),
+        [
+          menu.action({
+            name: wording(CHART_NONE),
+            isSelected: !subGroupBy,
+            select: () =>
+              apply({ subGroupBy: undefined } as Partial<ChartSettings>),
           }),
-          ...(settings.type === 'bar'
-            ? [
-                menu.group({
-                  items: (['vertical', 'horizontal'] as const).map(
-                    orientation =>
-                      menu.action({
-                        name: wording(
-                          orientation === 'vertical'
-                            ? CHART_ORIENTATION_VERTICAL
-                            : CHART_ORIENTATION_HORIZONTAL
-                        ),
-                        isSelected:
-                          (settings.orientation ?? 'vertical') === orientation,
-                        select: () => apply({ orientation }),
-                      })
-                  ),
-                }),
-              ]
-            : []),
+          ...fieldItems(
+            categories.filter(field => field.id !== settings.groupBy),
+            subGroupBy,
+            id => apply({ subGroupBy: id } as Partial<ChartSettings>)
+          ),
         ]
       ),
     ];
+  }
+  if (settings.type === 'scatter' || settings.type === 'quadrant') {
+    const numbers = numbersOf(fields);
+    // Two independent questions, as a map's coordinates (G).
+    return [
+      roleEntry(
+        'dv-chart-x',
+        wording(CHART_X),
+        fields,
+        numbers,
+        settings.xId,
+        wording,
+        xId => apply({ xId } as Partial<ChartSettings>)
+      ),
+      roleEntry(
+        'dv-chart-y',
+        wording(CHART_Y),
+        fields,
+        numbers,
+        settings.yId,
+        wording,
+        yId => apply({ yId } as Partial<ChartSettings>)
+      ),
+      menu.action({
+        name: wording(CHART_SWAP_AXES),
+        testId: 'dv-chart-swap-axes',
+        select: () =>
+          apply({
+            xId: settings.yId,
+            yId: settings.xId,
+          } as Partial<ChartSettings>),
+      }),
+    ];
+  }
+  if (settings.type === 'boxplot') {
+    return [
+      roleEntry(
+        'dv-chart-group-by',
+        wording(DATA_VIEW_GROUP_BY),
+        fields,
+        categories,
+        settings.groupBy,
+        wording,
+        groupBy => apply({ groupBy })
+      ),
+      roleEntry(
+        'dv-chart-distribution',
+        wording(CHART_DISTRIBUTION),
+        fields,
+        numbersOf(fields),
+        settings.propertyId,
+        wording,
+        propertyId => apply({ propertyId } as Partial<ChartSettings>)
+      ),
+    ];
+  }
+  if (settings.type === 'graph' || settings.type === 'chord') {
+    return [
+      roleEntry(
+        'dv-chart-relation',
+        wording(CHART_RELATION),
+        fields,
+        relationsOf(fields),
+        settings.relationId,
+        wording,
+        relationId => apply({ relationId } as Partial<ChartSettings>)
+      ),
+    ];
+  }
+  if (settings.type === 'sankey') {
+    return flowEntries(settings, fields, wording, apply, replace);
   }
   if (settings.type === 'line') {
     const axis = settings.axis;
@@ -462,6 +630,83 @@ function axisEntries(
   return [];
 }
 
+function flowEntries(
+  settings: Extract<ChartSettings, { type: 'sankey' }>,
+  fields: readonly Field[],
+  wording: Wording,
+  apply: (patch: Partial<ChartSettings>) => void,
+  replace: (settings: ChartSettings | undefined) => void
+): MenuConfig[] {
+  const mode = flowModeOf(settings);
+  const categories = categoriesOf(fields);
+  const available: Record<FlowMode, boolean> = {
+    between: categories.length >= 2,
+    stages: stagesOf(fields).length > 0,
+  };
+  const modes = entry(
+    'dv-chart-flow',
+    wording(CHART_FLOW),
+    wording(FLOW_MODES[mode]),
+    (Object.keys(FLOW_MODES) as FlowMode[]).map(key =>
+      menu.action({
+        name: wording(FLOW_MODES[key]),
+        testId: `dv-chart-flow-${key}`,
+        hide: () => !available[key],
+        isSelected: key === mode,
+        select: () => {
+          if (key !== mode) replace(switchFlow(settings, key, fields));
+        },
+      })
+    )
+  );
+  if ('stageId' in settings) {
+    return [
+      modes,
+      roleEntry(
+        'dv-chart-stage',
+        wording(CHART_FLOW_STAGE),
+        fields,
+        stagesOf(fields),
+        settings.stageId,
+        wording,
+        stageId => apply({ stageId } as Partial<ChartSettings>)
+      ),
+    ];
+  }
+  // Independent ends, as a map's coordinates: the same property at both ends
+  // is the engine's to refuse, and both entries stay here to fix it.
+  return [
+    modes,
+    roleEntry(
+      'dv-chart-flow-from',
+      wording(CHART_FLOW_FROM),
+      fields,
+      categories,
+      settings.fromId,
+      wording,
+      fromId => apply({ fromId } as Partial<ChartSettings>)
+    ),
+    roleEntry(
+      'dv-chart-flow-to',
+      wording(CHART_FLOW_TO),
+      fields,
+      categories,
+      settings.toId,
+      wording,
+      toId => apply({ toId } as Partial<ChartSettings>)
+    ),
+    menu.action({
+      name: wording(CHART_SWAP_FLOW),
+      testId: 'dv-chart-swap-flow',
+      select: () =>
+        apply({
+          fromId: settings.toId,
+          toId: settings.fromId,
+        } as Partial<ChartSettings>),
+    }),
+  ];
+}
+
 function colorName(wording: Wording, name: string) {
   const pair = COLOR_NAME_WORDINGS[name];
   return pair ? wording(pair) : name;
@@ -542,10 +787,7 @@ function optionsEntry(
     const stored = current();
     return stored && 'threshold' in stored ? stored.threshold : undefined;
   };
-  // A legend names the slices of a donut, the rows of a line per row.
-  const legend =
-    settings.type === 'donut' ||
-    (settings.type === 'line' && !!settings.splitByRow);
+  const legend = legendApplies(settings);
   return entry('dv-chart-options', wording(CHART_OPTIONS), '', [
     menu.toggleSwitch({
       name: wording(CHART_LABELS),

@@ -43,6 +43,15 @@ export type ChartQuery = Pick<
         Categories &
         NumericAxis)
     | ({ type: 'donut' } & Measure & Categories)
+    | ({ type: 'pie' } & Measure & Categories)
+    | ({ type: 'treemap'; subGroupBy?: string } & Measure & Categories)
+    | { type: 'scatter'; xId: string; yId: string }
+    | { type: 'quadrant'; xId: string; yId: string }
+    | { type: 'boxplot'; groupBy: string; propertyId: string }
+    | { type: 'graph'; relationId: string }
+    | { type: 'chord'; relationId: string }
+    | ({ type: 'sankey'; fromId: string; toId: string } & Measure)
+    | ({ type: 'sankey'; stageId: string } & Measure)
     | ({ type: 'line'; axis: ChartAxis; splitByRow?: boolean } & Measure &
         NumericAxis)
     | { type: 'map'; latitudeId: string; longitudeId: string }
@@ -62,12 +71,28 @@ export type ChartPoint = {
   readingId?: string;
   /** Row identity for a split reading line, even at gaps in membership. */
   seriesId?: string;
+  xy?: [x: number, y: number];
+  box?: [low: number, q1: number, median: number, q3: number, high: number];
+  outliers?: { value: number; rowId: string }[];
+  parentKey?: string;
+  parentLabel?: string;
+  /** Node identity is distinct from the possibly ambiguous display label. */
+  link?: {
+    source: string;
+    target: string;
+    sourceLabel: string;
+    targetLabel: string;
+    /** Arrival column in a temporal flow, even after a gap. */
+    arrivalIndex?: number;
+  };
   coordinates?: [longitude: number, latitude: number];
 };
 
 export type ChartExclusion = {
   rowId: string;
   reason:
+    | 'missing-value'
+    | 'invalid-value'
     | 'missing-date'
     | 'invalid-date'
     | 'missing-latitude'
@@ -84,6 +109,7 @@ export type ChartResult =
         | 'configuration'
         | 'threshold'
         | 'donut'
+        | 'positive-total'
         | 'too-many-groups'
         | 'incompatible-property';
     }
@@ -107,7 +133,13 @@ export type ChartRows =
       rowIds: readonly string[];
       kind: (
         propertyId: string
-      ) => 'number' | 'date' | 'boolean' | 'tag' | undefined;
+      ) => 'number' | 'date' | 'boolean' | 'tag' | 'relation' | undefined;
+      /** Return only readable targets, after the host has resolved all access checks. */
+      relations?: (
+        rowId: string,
+        propertyId: string
+      ) => readonly { id: string; title: string }[];
+      title?: (rowId: string) => string;
       cell: (rowId: string, propertyId: string) => unknown;
       label?: (propertyId: string, tag: string) => string | undefined;
     };
@@ -120,8 +152,14 @@ export type ChartReadings =
       sourceId: string;
       revision: number;
       axis: { kind: 'absolute'; timeZone: string } | { kind: 'relative' };
+      temporalPropertyIds?: readonly string[];
       periods: readonly { id: string; position: number; label?: string }[];
       /** undefined = outside this reading, null = member with no measurement. */
+      category?: (
+        readingId: string,
+        rowId: string,
+        propertyId: string
+      ) => string | boolean | null | undefined;
       value: (
         readingId: string,
         rowId: string,

@@ -1,0 +1,521 @@
+import type { ChartPoint, ChartQuery } from '../../core/chart/types.js';
+import type { ChartColors, ChartOptionInput } from './echarts-option.js';
+
+/**
+ * The eight shapes beyond bar, line, donut and map. Every drawn item that
+ * stands for a point carries `pointIndex`: a click reads it back whatever
+ * order ECharts keeps internally (a treemap flattens its tree, a graph its
+ * edges), and `chartPointTarget` finds the same item for the keyboard.
+ */
+
+type Option = Record<string, unknown>;
+type Builder = (input: ChartOptionInput) => Option;
+type Range = { min: number; max: number };
+
+const GRID_OPACITY = 0.5;
+const POINT_SIZE = 8;
+/** The 4px spacing base (DESIGN.md), doubled. */
+const INSET = 8;
+const LABEL_WIDTH = 120;
+const ROUND_RADIUS = { donut: ['48%', '72%'], pie: ['0%', '72%'] };
+const SLICE_GROWTH = 4;
+const EMPHASIS_SCALE = 1.5;
+const BOX_STROKE = 2;
+const DECIMAL = 10;
+/** Quarters, counter-clockwise from the top right: each takes a palette hue. */
+const TOP_RIGHT = 0;
+const TOP_LEFT = 1;
+const BOTTOM_LEFT = 2;
+const BOTTOM_RIGHT = 3;
+const NODE_MIN = 10;
+const NODE_MAX = 28;
+const EDGE_MAX = 6;
+const NODE_SIZE: Range = { min: NODE_MIN, max: NODE_MAX };
+const EDGE_WIDTH: Range = { min: 1, max: EDGE_MAX };
+const RIBBON_OPACITY = 0.35;
+const EDGE_OPACITY = 0.7;
+const CURVENESS = 0.3;
+const SANKEY_CURVENESS = 0.5;
+/** A circular graph keeps a margin for its rotated names. */
+const RING_MARGIN = '15%';
+const CHORD_RADIUS = ['58%', '66%'];
+const CHORD_GAP_DEGREES = 2;
+/** Treemap: gaps between groups, then between a group's tiles. */
+const GROUP_GAP = 2;
+const TILE_GAP = 1;
+const UPPER_LABEL_HEIGHT = 20;
+/** Tiles of one group: lighter to darker shades of the group's hue. */
+const SHADE_LIGHT = 0.35;
+const SHADE_DARK = 0.55;
+
+export const axisStyle = (colors: ChartColors) => ({
+  axisLine: { lineStyle: { color: colors.line } },
+  axisLabel: { color: colors.secondaryText },
+  splitLine: { lineStyle: { color: colors.line, opacity: GRID_OPACITY } },
+});
+
+const colorAt = ({ colors }: ChartOptionInput, index: number) =>
+  colors.series[index % colors.series.length];
+
+const formatted = (input: ChartOptionInput, value: unknown): string => {
+  if (Array.isArray(value)) {
+    return value.map(each => formatted(input, each)).join(', ');
+  }
+  return typeof value === 'number' ? input.format(value) : '—';
+};
+
+/** ECharts' default markup escapes names; only the number is ours. */
+const tooltip = (input: ChartOptionInput) => ({
+  trigger: 'item',
+  confine: true,
+  valueFormatter: (value: unknown) => formatted(input, value),
+});
+
+const valueAxis = (input: ChartOptionInput) => ({
+  type: 'value',
+  scale: true,
+  ...axisStyle(input.colors),
+  axisLabel: { color: input.colors.secondaryText, formatter: input.format },
+});
+
+const nameLabel = (input: ChartOptionInput, show: boolean) => ({
+  show,
+  color: input.colors.text,
+  width: LABEL_WIDTH,
+  overflow: 'truncate',
+  formatter: (params: { name: string }) => params.name,
+});
+
+/** Donut and pie: one slice per point, names and leader lines on demand. */
+export const round =
+  (shape: keyof typeof ROUND_RADIUS): Builder =>
+  input => ({
+    legend: {
+      show: input.legend ?? true,
+      type: 'scroll',
+      bottom: 0,
+      textStyle: { color: input.colors.text },
+      pageTextStyle: { color: input.colors.secondaryText },
+      pageIconColor: input.colors.text,
+      pageIconInactiveColor: input.colors.line,
+    },
+    series: [
+      {
+        type: 'pie',
+        radius: ROUND_RADIUS[shape],
+        avoidLabelOverlap: true,
+        data: input.result.points.map((point, pointIndex) => ({
+          name: input.labelOf(point),
+          value: point.value ?? 0,
+          pointIndex,
+          itemStyle: { color: colorAt(input, pointIndex) },
+        })),
+        label: {
+          show: !!input.labels,
+          position: 'outside',
+          color: input.colors.text,
+          formatter: (params: { name: string; value: number }) =>
+            `${params.name}: ${input.format(params.value)}`,
+        },
+        labelLine: {
+          show: !!input.labels,
+          lineStyle: { color: input.colors.secondaryText },
+        },
+        labelLayout: { hideOverlap: true },
+        emphasis: { scaleSize: SLICE_GROWTH },
+      },
+    ],
+  });
+
+/** Which quarter a point falls in, counter-clockwise from the top right. */
+function quarter([x, y]: [number, number]): number {
+  if (y >= 0) return x >= 0 ? TOP_RIGHT : TOP_LEFT;
+  return x < 0 ? BOTTOM_LEFT : BOTTOM_RIGHT;
+}
+
+/** A round bound at least as wide as the farthest value, so ticks stay legible. */
+function niceBound(extent: Range): number {
+  const farthest = Math.max(Math.abs(extent.min), Math.abs(extent.max));
+  if (!Number.isFinite(farthest) || farthest === 0) return 1;
+  const step = DECIMAL ** Math.floor(Math.log10(farthest));
+  return Math.ceil(farthest / step) * step;
+}
+
+/** Symmetric around zero, so the two axes cross at the origin, mid-chart. */
+const crossingAxis = (input: ChartOptionInput) => ({
+  ...valueAxis(input),
+  scale: false,
+  min: (extent: Range) => -niceBound(extent),
+  max: niceBound,
+  axisLine: { onZero: true, lineStyle: { color: input.colors.secondaryText } },
+});
+
+const scatter =
+  (quadrant: boolean): Builder =>
+  input => ({
+    tooltip: tooltip(input),
+    xAxis: quadrant ? crossingAxis(input) : valueAxis(input),
+    yAxis: quadrant ? crossingAxis(input) : valueAxis(input),
+    series: [
+      {
+        type: 'scatter',
+        symbolSize: POINT_SIZE,
+        // A point with no pair is a hole, kept so indices match the points.
+        data: input.result.points.map((point, pointIndex) => ({
+          name: input.labelOf(point),
+          value: point.xy ?? ['-', '-'],
+          pointIndex,
+          itemStyle: {
+            color: colorAt(input, quadrant && point.xy ? quarter(point.xy) : 0),
+          },
+        })),
+        label: { ...nameLabel(input, !!input.labels), position: 'top' },
+        emphasis: { scale: EMPHASIS_SCALE },
+      },
+    ],
+  });
+
+/**
+ * A tooltip formatter's string is HTML: a row title must stay text. Matches
+ * each of '&', '<', '>', '"' and "'" in 'a <b>', leaves 'plain' untouched.
+ * https://regex101.com/?regex=%5B%26%3C%3E%22'%5D&testString=a%20%3Cb%3E%20plain
+ */
+const HTML_SPECIAL = /[&<>"']/g;
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+const escapeHtml = (text: string) =>
+  text.replace(HTML_SPECIAL, char => HTML_ESCAPES[char] ?? char);
+
+const boxplot: Builder = input => {
+  const names = input.result.points.map(input.labelOf);
+  return {
+    tooltip: tooltip(input),
+    xAxis: valueAxis(input),
+    yAxis: {
+      type: 'category',
+      data: names,
+      inverse: true,
+      ...axisStyle(input.colors),
+    },
+    series: [
+      {
+        type: 'boxplot',
+        // A transparent body reads on both themes; the stroke carries the hue.
+        data: input.result.points.map((point, pointIndex) => ({
+          name: names[pointIndex],
+          value: point.box ?? [],
+          pointIndex,
+          itemStyle: {
+            color: 'transparent',
+            borderColor: colorAt(input, pointIndex),
+            borderWidth: BOX_STROKE,
+          },
+        })),
+        // ECharts' own tooltip names the five values in English.
+        tooltip: {
+          formatter: (params: { name: string; value: number[] }) => {
+            const [low, q1, median, q3, high] = params.value.map(input.format);
+            return `${escapeHtml(params.name)}<br>${low} · [${q1} | <b>${median}</b> | ${q3}] · ${high}`;
+          },
+        },
+      },
+      {
+        type: 'scatter',
+        symbolSize: POINT_SIZE,
+        // Only the outlier's value is worth a tooltip, not its row position.
+        encode: { x: 0, y: 1, tooltip: 0 },
+        data: input.result.points.flatMap((point, pointIndex) =>
+          (point.outliers ?? []).map(outlier => ({
+            name: names[pointIndex],
+            value: [outlier.value, pointIndex],
+            pointIndex,
+            itemStyle: { color: colorAt(input, pointIndex) },
+          }))
+        ),
+      },
+    ],
+  };
+};
+
+type LinkItem = { link: NonNullable<ChartPoint['link']>; pointIndex: number };
+
+/**
+ * The points a network draws as edges, in order. A sankey is acyclic, so a
+ * self-loop is left out there; the graph and the chord draw it.
+ */
+export function linkItems(
+  points: readonly ChartPoint[],
+  type: ChartQuery['type']
+): LinkItem[] {
+  return points.flatMap((point, pointIndex) =>
+    point.link && (type !== 'sankey' || point.link.source !== point.link.target)
+      ? [{ link: point.link, pointIndex }]
+      : []
+  );
+}
+
+/** Nodes keyed by their opaque id: two nodes may share a label. */
+function network(input: ChartOptionInput) {
+  const items = linkItems(input.result.points, input.result.type);
+  const nodes = new Map<
+    string,
+    { name: string; degree: number; depth?: number }
+  >();
+  const meet = (id: string, name: string, depth?: number) => {
+    const node = nodes.get(id) ?? { name, degree: 0, depth };
+    node.degree += 1;
+    nodes.set(id, node);
+  };
+  items.forEach(({ link }) => {
+    const arrival = link.arrivalIndex;
+    meet(
+      link.source,
+      link.sourceLabel,
+      arrival === undefined ? undefined : arrival - 1
+    );
+    meet(link.target, link.targetLabel, arrival);
+  });
+  const values = items.map(({ pointIndex }) =>
+    Math.max(0, input.result.points[pointIndex]?.value ?? 1)
+  );
+  const heaviest = Math.max(1, ...values);
+  const busiest = Math.max(1, ...[...nodes.values()].map(node => node.degree));
+  return {
+    nodes: [...nodes].map(([id, node], index) => ({
+      id,
+      name: node.name,
+      ...(node.depth !== undefined ? { depth: node.depth } : {}),
+      weight: node.degree / busiest,
+      itemStyle: { color: colorAt(input, index) },
+    })),
+    edges: items.map(({ link, pointIndex }, index) => ({
+      source: link.source,
+      target: link.target,
+      value: values[index] ?? 0,
+      weight: (values[index] ?? 0) / heaviest,
+      pointIndex,
+    })),
+  };
+}
+
+const between = (range: Range, ratio: number) =>
+  range.min + (range.max - range.min) * ratio;
+
+const edgeLabel = (input: ChartOptionInput) => ({
+  show: !!input.labels,
+  color: input.colors.secondaryText,
+  formatter: (params: { value: unknown }) => formatted(input, params.value),
+});
+
+const adjacency = {
+  focus: 'adjacency',
+  lineStyle: { opacity: EDGE_OPACITY },
+};
+
+const graph: Builder = input => {
+  const { nodes, edges } = network(input);
+  return {
+    tooltip: tooltip(input),
+    series: [
+      {
+        type: 'graph',
+        layout: 'circular',
+        circular: { rotateLabel: true },
+        top: RING_MARGIN,
+        bottom: RING_MARGIN,
+        left: RING_MARGIN,
+        right: RING_MARGIN,
+        roam: false,
+        edgeSymbol: ['none', 'arrow'],
+        edgeSymbolSize: POINT_SIZE,
+        data: nodes.map(({ weight, ...node }) => ({
+          ...node,
+          symbolSize: between(NODE_SIZE, weight),
+        })),
+        edges: edges.map(({ weight, ...edge }) => ({
+          ...edge,
+          lineStyle: { width: between(EDGE_WIDTH, weight) },
+        })),
+        label: { ...nameLabel(input, true), position: 'right' },
+        edgeLabel: edgeLabel(input),
+        lineStyle: {
+          color: 'source',
+          curveness: CURVENESS,
+          opacity: EDGE_OPACITY,
+        },
+        emphasis: { focus: 'adjacency', lineStyle: { opacity: 1 } },
+      },
+    ],
+  };
+};
+
+const chord: Builder = input => {
+  const { nodes, edges } = network(input);
+  return {
+    tooltip: tooltip(input),
+    series: [
+      {
+        type: 'chord',
+        radius: CHORD_RADIUS,
+        padAngle: CHORD_GAP_DEGREES,
+        minAngle: CHORD_GAP_DEGREES,
+        data: nodes.map(({ weight: _, ...node }) => node),
+        links: edges.map(({ weight: _, ...edge }) => edge),
+        label: nameLabel(input, true),
+        lineStyle: { color: 'source', opacity: RIBBON_OPACITY },
+        emphasis: adjacency,
+      },
+    ],
+  };
+};
+
+const sankey: Builder = input => {
+  const { nodes, edges } = network(input);
+  return {
+    tooltip: tooltip(input),
+    series: [
+      {
+        type: 'sankey',
+        top: INSET,
+        bottom: INSET,
+        left: INSET,
+        right: LABEL_WIDTH,
+        nodeAlign: 'justify',
+        nodeGap: INSET,
+        draggable: false,
+        data: nodes.map(({ weight: _, ...node }) => node),
+        links: edges.map(({ weight: _, ...edge }) => edge),
+        label: nameLabel(input, true),
+        edgeLabel: edgeLabel(input),
+        lineStyle: {
+          color: 'gradient',
+          curveness: SANKEY_CURVENESS,
+          opacity: RIBBON_OPACITY,
+        },
+        emphasis: adjacency,
+      },
+    ],
+  };
+};
+
+type TreemapLeaf = { pointIndex: number };
+type TreemapNode =
+  | TreemapLeaf
+  | { parentLabel: string; children: TreemapLeaf[] };
+
+/**
+ * One level, or two when the engine names parents; a point without a parent
+ * stays at the top. Two parents of the same label are one tile: the label is
+ * all the engine gives.
+ */
+export function treemapTree(points: readonly ChartPoint[]): TreemapNode[] {
+  const nodes: TreemapNode[] = [];
+  const groups = new Map<string, TreemapLeaf[]>();
+  points.forEach((point, pointIndex) => {
+    if (point.parentLabel === undefined) {
+      nodes.push({ pointIndex });
+      return;
+    }
+    const children = groups.get(point.parentLabel);
+    if (children) {
+      children.push({ pointIndex });
+      return;
+    }
+    const created = [{ pointIndex }];
+    groups.set(point.parentLabel, created);
+    nodes.push({ parentLabel: point.parentLabel, children: created });
+  });
+  return nodes;
+}
+
+/**
+ * The point behind each tree item in ECharts' depth-first numbering, -1 for
+ * a group. The virtual root is item 0 and is not listed: add one.
+ */
+export function treemapOrder(points: readonly ChartPoint[]): number[] {
+  return treemapTree(points).flatMap(node =>
+    'children' in node
+      ? [-1, ...node.children.map(child => child.pointIndex)]
+      : [node.pointIndex]
+  );
+}
+
+const treemap: Builder = input => {
+  const leaf = ({ pointIndex }: TreemapLeaf) => {
+    const point = input.result.points[pointIndex];
+    return {
+      name: point ? input.labelOf(point) : '',
+      value: Math.max(0, point?.value ?? 0),
+      pointIndex,
+    };
+  };
+  const gap = (width: number, gapWidth: number) => ({
+    borderColor: input.colors.area,
+    borderWidth: width,
+    gapWidth,
+  });
+  return {
+    tooltip: tooltip(input),
+    series: [
+      {
+        type: 'treemap',
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        roam: false,
+        // A click opens the point's rows; zooming would steal it.
+        nodeClick: false,
+        breadcrumb: { show: false },
+        data: treemapTree(input.result.points).map(node =>
+          'children' in node
+            ? { name: node.parentLabel, children: node.children.map(leaf) }
+            : leaf(node)
+        ),
+        label: {
+          show: true,
+          overflow: 'truncate',
+          formatter: (params: { name: string; value: unknown }) =>
+            input.labels
+              ? `${params.name}\n${formatted(input, params.value)}`
+              : params.name,
+        },
+        upperLabel: { show: true, height: UPPER_LABEL_HEIGHT },
+        levels: [
+          { itemStyle: gap(0, GROUP_GAP), upperLabel: { show: false } },
+          { itemStyle: gap(GROUP_GAP, TILE_GAP) },
+          {
+            colorSaturation: [SHADE_LIGHT, SHADE_DARK],
+            upperLabel: { show: false },
+          },
+        ],
+      },
+    ],
+  };
+};
+
+export const EXTENDED: Record<
+  | 'pie'
+  | 'treemap'
+  | 'scatter'
+  | 'quadrant'
+  | 'boxplot'
+  | 'graph'
+  | 'chord'
+  | 'sankey',
+  Builder
+> = {
+  pie: round('pie'),
+  treemap,
+  scatter: scatter(false),
+  quadrant: scatter(true),
+  boxplot,
+  graph,
+  chord,
+  sankey,
+};

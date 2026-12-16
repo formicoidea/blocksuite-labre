@@ -20,3 +20,6 @@ Reading charts can draw one line per record, with editable thresholds.
 The formula and time-series pickers use the editor menus.
 An editor can toggle the exact shared highlight, with a single handle
 for a highlighted group and discussion controls above frame outlines.
+Readings accept direct edits and explicit inclusion of an existing row in
+an earlier period. Charts add pie, treemap, scatter, quadrant, box plot,
+circular network, chord and Sankey views using the editor palette.

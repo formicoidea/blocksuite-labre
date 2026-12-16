@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Banc P3 · Nouveaux graphiques</title>
+  </head>
+  <body>
+    <details style="margin: 8px 24px; font: 14px/1.5 sans-serif">
+      <summary>
+        Parcours de recette (16 projets, 4 relevés, 1 lien sans accès)
+      </summary>
+      <ol>
+        <li>
+          <b>Projets</b> : 16 lignes. « Dépend de » du Centre de services
+          partagés montre une puce sans accès : elle n’apparaît sur aucun
+          graphique.
+        </li>
+        <li>
+          <b>Budget par catégorie</b> (secteurs) : 6&nbsp;445 k€, Infrastructure
+          3&nbsp;570 en tête. Passer en anneau puis revenir : catégorie et
+          mesure restent.
+        </li>
+        <li>
+          <b>Budget par direction et catégorie</b> (treemap) : Opérations
+          2&nbsp;800 dont Infrastructure 2&nbsp;250. Retirer la sous-catégorie
+          dans le menu : quatre tuiles.
+        </li>
+        <li>
+          <b>Durée et budget</b> (nuage) : 16 points, Datacenter secondaire
+          isolé à 60 semaines et 1&nbsp;400 k€.
+        </li>
+        <li>
+          <b>Effort et valeur</b> (quadrant) : 15 points, le Centre de services
+          partagés est exclu (valeur manquante). Saisir une valeur dans le
+          tableau : il apparaît.
+        </li>
+        <li>
+          <b>Dispersion des budgets</b> (boîte à moustaches) : Datacenter
+          secondaire hors moustache en Infrastructure ; son point ouvre la
+          fiche.
+        </li>
+        <li>
+          <b>Réseau</b> et <b>Cordes des dépendances</b> : 18 liens, Migration
+          cloud au centre, aucun nœud pour le projet sans accès. Retirer un lien
+          dans le tableau : il disparaît des deux vues.
+        </li>
+        <li>
+          <b>Budget des directions vers les catégories</b> (Sankey) : 12 flux,
+          Opérations vers Infrastructure 2&nbsp;250 k€ le plus épais. Inverser
+          origine et destination dans le menu.
+        </li>
+        <li>
+          <b>Passages de phase</b> (Sankey temporel, nombre de projets) : 15
+          passages du 30 septembre au 31 octobre (le Centre de services partagés
+          n’entre qu’au 31 octobre), puis 16 et 16. Passer la mesure en somme du
+          Consommé : le poids est celui du relevé d’arrivée.
+        </li>
+        <li>
+          <b>Consommé par projet</b> (courbes multiples) : 16 courbes sur 4
+          relevés, seuil « Revue budgétaire » à 400 ; Migration cloud et
+          Entrepôt le dépassent au 15 décembre. Formation commence par un trou,
+          Centre de services partagés au 31 octobre.
+        </li>
+      </ol>
+    </details>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

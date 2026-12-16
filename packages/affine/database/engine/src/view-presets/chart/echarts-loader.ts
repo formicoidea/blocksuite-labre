@@ -1,12 +1,14 @@
 /**
  * The only door to Apache ECharts (PRD §6, contract 5): fetched on the first
  * chart drawn, never at import, so a document with no chart pays nothing. The
- * modules are the four types' and what they use; a new type adds its chart
+ * modules are the types' and what they use; a new type adds its chart
  * here. Canvas first; SVG is the comparison §6 asks for, not a default.
  *
  * The narrow interface below is all the view calls: the view tests mock this
  * module and never load ECharts.
  */
+import type { ChartEvent } from './echarts-option.js';
+
 export interface ChartInstance {
   setOption(option: Record<string, unknown>, notMerge?: boolean): void;
   getOption(): unknown;
@@ -14,9 +16,10 @@ export interface ChartInstance {
   resize(): void;
   dispose(): void;
   dispatchAction(payload: Record<string, unknown>): void;
+  // ECharts always reports a series item's index; narrower than ChartEvent.
   on(
     event: 'click',
-    handler: (params: { dataIndex: number; seriesIndex?: number }) => void
+    handler: (params: ChartEvent & { dataIndex: number }) => void
   ): void;
 }
 
@@ -40,14 +43,20 @@ async function importChartEngine(): Promise<ChartEngine> {
   ]);
   core.use([
     charts.BarChart,
+    charts.BoxplotChart,
+    charts.ChordChart,
+    charts.GraphChart,
     charts.LineChart,
     charts.PieChart,
+    charts.SankeyChart,
     charts.ScatterChart,
+    charts.TreemapChart,
     components.GridComponent,
     components.LegendComponent,
     components.MarkLineComponent,
     components.AriaComponent,
     components.GeoComponent,
+    components.TooltipComponent,
     renderers.CanvasRenderer,
   ]);
   let worldMap: Promise<ChartWorldMap> | undefined;

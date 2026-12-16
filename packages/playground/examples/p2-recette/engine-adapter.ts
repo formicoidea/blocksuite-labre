@@ -43,7 +43,7 @@ import {
  * « concurrent » simulation. This file is the bench's only door to the engine.
  */
 
-type Navigation = { shownId?: string; compareId?: string; correcting: boolean };
+type Navigation = { shownId?: string; compareId?: string };
 
 export type BenchHost = {
   host: DatabaseSeriesHost;
@@ -98,8 +98,8 @@ export function createBenchHost(): BenchHost {
   const series$ = signal<TimeSeries | null>(null);
   const source$ = signal<SeriesSource>(initialSource());
   const navigation$ = signal<Record<ReaderId, Navigation>>({
-    lea: { correcting: false },
-    sam: { correcting: false },
+    lea: {},
+    sam: {},
   });
   let dropResponse = false;
 
@@ -142,7 +142,6 @@ export function createBenchHost(): BenchHost {
         })) ?? [],
       ...(nav.shownId ? { shownId: nav.shownId } : {}),
       ...(nav.compareId ? { compareId: nav.compareId } : {}),
-      correcting: nav.correcting,
       rights: { configure: writes, createPeriod: writes, correct: writes },
     };
   });
@@ -239,18 +238,16 @@ export function createBenchHost(): BenchHost {
   const DONE: SeriesOutcome = { status: 'done' };
   const handlers: Handlers = {
     show: command => {
-      navigate({ shownId: command.periodId, correcting: false });
+      navigate({ shownId: command.periodId });
       return DONE;
     },
     compare: command => {
       navigate({ compareId: command.periodId });
       return DONE;
     },
-    correct: command => {
-      if (!READERS[reader$.peek()].writes) return { status: 'refused' };
-      navigate({ correcting: command.correcting });
-      return DONE;
-    },
+    // ponytail: the engine has no « add a row to an older reading » and the
+    // bench offers no `availableRows`, so the chrome never sends it.
+    'add-row': () => ({ status: 'refused' }),
     'create-period': command => {
       const outcome = create(reader$.peek(), command);
       if (!dropResponse || outcome.status !== 'created') return outcome;
@@ -368,8 +365,8 @@ export function createBenchHost(): BenchHost {
       source$.value = initialSource();
       series$.value = next;
       navigation$.value = {
-        lea: { correcting: false },
-        sam: { correcting: false },
+        lea: {},
+        sam: {},
       };
     },
     cell: (periodId, rowId, propertyId) => {
@@ -421,8 +418,8 @@ export function createBenchHost(): BenchHost {
       series$.value = null;
       source$.value = initialSource();
       navigation$.value = {
-        lea: { correcting: false },
-        sam: { correcting: false },
+        lea: {},
+        sam: {},
       };
     },
   };

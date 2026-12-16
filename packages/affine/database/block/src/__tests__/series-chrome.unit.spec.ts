@@ -83,7 +83,6 @@ const STATE: SeriesViewState = {
     { id: 'stock', name: 'Stock', temporal: true },
   ],
   periods: PERIODS,
-  correcting: false,
   rights: { configure: true, createPeriod: true, correct: true },
 };
 
@@ -355,8 +354,10 @@ describe('« Track over time »', () => {
  * own. What it would have caught:
  * - a gesture reachable only from « New » (a chart, a locked source or an
  *   inline table has none): every one is in the reading's menu;
- * - « New reading » or « Correct » offered to a viewer without the right;
- * - an older reading not marked read only, or correcting with no way out;
+ * - « New reading » offered to a viewer without the right;
+ * - a mode to enter before editing an older reading (PO, 2026-12-16: any
+ *   reading is edited in place), or a lock on a reading the viewer may edit;
+ * - an older reading not marked read only for a viewer who may not edit it;
  * - the host's menu beside « New » offered « New reading » on a view that
  *   has no series, or to a viewer who may not create one.
  */
@@ -417,9 +418,8 @@ describe('the series capsule', () => {
     expect(item('series-new')).toBeTruthy();
     expect(item('series-compare')).toBeTruthy();
     expect(item('series-period-p1')).toBeTruthy();
-    // The latest is shown: nothing to go back to, nothing to correct.
+    // The latest is shown: nothing to go back to.
     expect(item('series-latest')).toBeFalsy();
-    expect(item('series-correct')).toBeFalsy();
   });
 
   it('opens « New reading » once the menu has closed', async () => {
@@ -434,35 +434,13 @@ describe('the series capsule', () => {
     );
   });
 
-  it('marks an older reading read only and offers Latest and Correct', async () => {
-    const { bar, commands } = await mountCapsule({ ...STATE, shownId: 'p1' });
-    expect(byTestId(bar, 'series-past')?.getAttribute('aria-label')).toBe(
-      'Older reading, read only'
-    );
+  it('edits an older reading in place: no lock, no mode, Latest offered', async () => {
+    const { bar } = await mountCapsule({ ...STATE, shownId: 'p1' });
+    expect(byTestId(bar, 'series-past')).toBeFalsy();
+    expect(byTestId(bar, 'series-bar')?.textContent).not.toMatch(/correct/i);
     const item = await openMenu(bar);
     expect(item('series-latest')).toBeTruthy();
-    item('series-correct')?.click();
-    await vi.waitFor(() => {
-      expect(commands).toEqual([
-        expect.objectContaining({ type: 'correct', correcting: true }),
-      ]);
-    });
-  });
-
-  it('shows correcting with its way out in the capsule', async () => {
-    const { bar, commands } = await mountCapsule({
-      ...STATE,
-      shownId: 'p1',
-      correcting: true,
-    });
-    expect(byTestId(bar, 'series-correcting')).toBeTruthy();
-    expect(byTestId(bar, 'series-past')).toBeFalsy();
-    byTestId(bar, 'series-correct-done')?.click();
-    await vi.waitFor(() => {
-      expect(commands).toEqual([
-        expect.objectContaining({ type: 'correct', correcting: false }),
-      ]);
-    });
+    expect(item('series-correct')).toBeFalsy();
   });
 
   it('offers a read-only viewer navigation and comparison only', async () => {
@@ -471,9 +449,11 @@ describe('the series capsule', () => {
       shownId: 'p1',
       rights: NO_RIGHTS,
     });
+    expect(byTestId(bar, 'series-past')?.getAttribute('aria-label')).toBe(
+      'Older reading, read only'
+    );
     const item = await openMenu(bar);
     expect(item('series-new')).toBeFalsy();
-    expect(item('series-correct')).toBeFalsy();
     expect(item('series-latest')).toBeTruthy();
     expect(item('series-compare')).toBeTruthy();
   });

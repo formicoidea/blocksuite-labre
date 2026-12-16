@@ -1,3 +1,4 @@
+import { addReadingRowMenu } from './add-row-menu.js';
 import {
   menu,
   popMenu,
@@ -10,7 +11,6 @@ import {
   ArrowLeftSmallIcon,
   ArrowRightSmallIcon,
   CloseIcon,
-  EditIcon,
   HistoryIcon,
   LockIcon,
   PlusIcon,
@@ -37,9 +37,6 @@ import {
   DATABASE_SERIES_BAR,
   DATABASE_SERIES_COMPARE_STOP,
   DATABASE_SERIES_COMPARE_WITH,
-  DATABASE_SERIES_CORRECT,
-  DATABASE_SERIES_CORRECT_DONE,
-  DATABASE_SERIES_CORRECTING,
   DATABASE_SERIES_LATEST,
   DATABASE_SERIES_NEW,
   DATABASE_SERIES_NEXT,
@@ -58,11 +55,12 @@ type Distribute<T> = T extends unknown ? Omit<T, 'ref'> : never;
  * view's toolbar row, beside the base's own tools (PO recette of P2: a
  * second row under the toolbar read as part of the base, and a third once
  * the filters showed). The capsule holds what the viewer must always see:
- * Previous, the reading shown (a lock when it is an older one, read only),
- * Next, and the two states that change what a gesture does, comparing and
- * correcting, each with its way out. Everything else is one menu on the
- * reading: « New reading », Latest, « Correct this reading », « Compare
- * with », then every reading. So a view without « New » (a chart, a locked
+ * Previous, the reading shown, Next, and the comparison with its way out.
+ * Any reading, older ones included, is edited in place by a viewer the host
+ * allows (`rights.correct`): there is no mode to enter (PO, 2026-12-16), and
+ * the lock marks an older reading only for a viewer who may not edit it.
+ * Everything else is one menu on the reading: « New reading », Latest,
+ * « Compare with », then every reading. So a view without « New » (a chart, a locked
  * source, an inline table without the host's menu) still reaches all of
  * it; the host's menu beside « New » offers « New reading » too
  * (`DatabaseNewRowMenuRequest.newReading`).
@@ -97,9 +95,6 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
       border: 1px solid var(--affine-border-color);
       border-radius: 8px;
       background: var(--affine-background-secondary-color);
-    }
-    .capsule[data-correcting] {
-      border-color: var(--affine-primary-color);
     }
     button {
       font: inherit;
@@ -313,19 +308,12 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
                   afterClose = () => this.openNewPeriod(anchor, series);
                 },
               }),
+              addReadingRowMenu(t, series, command => this.send(command)),
               menu.action({
                 name: t(DATABASE_SERIES_LATEST),
                 testId: 'series-latest',
                 hide: () => !past,
                 select: () => this.show(undefined),
-              }),
-              menu.action({
-                name: t(DATABASE_SERIES_CORRECT),
-                prefix: EditIcon(),
-                testId: 'series-correct',
-                hide: () => !past || series.correcting || !rights.correct,
-                select: () =>
-                  void this.send({ type: 'correct', correcting: true }),
               }),
               menu.subMenu({
                 name: t(DATABASE_SERIES_COMPARE_WITH),
@@ -372,7 +360,7 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
     const index = shown ? periods.indexOf(shown) : -1;
     const latest = periods.at(-1);
     const past = shown !== undefined && shown !== latest;
-    const correcting = past && series.correcting;
+    const readOnly = past && !rights.correct;
     const compared = periods.find(p => p.id === series.compareId);
     const showAt = (period: SeriesPeriod | undefined) =>
       this.show(period === latest ? undefined : period?.id);
@@ -382,7 +370,6 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
       role="toolbar"
       aria-label=${t(DATABASE_SERIES_BAR)}
       data-testid="series-bar"
-      ?data-correcting=${correcting}
     >
       <button
         class="icon step"
@@ -406,7 +393,7 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
       >
         ${HistoryIcon()}
         ${
-          past && !correcting
+          readOnly
             ? html`<span
               class="lock"
               role="img"
@@ -445,26 +432,6 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
               @click=${() => void this.send({ type: 'compare' })}
             >
               ${CloseIcon()}
-            </button>
-          </span>`
-          : nothing
-      }
-      ${
-        correcting
-          ? html`<span class="segment">
-            <span
-              class="text"
-              role="status"
-              data-testid="series-correcting"
-              title=${t(DATABASE_SERIES_CORRECTING)}
-              >${t(DATABASE_SERIES_CORRECTING)}</span
-            >
-            <button
-              data-testid="series-correct-done"
-              @click=${() =>
-                void this.send({ type: 'correct', correcting: false })}
-            >
-              ${t(DATABASE_SERIES_CORRECT_DONE)}
             </button>
           </span>`
           : nothing

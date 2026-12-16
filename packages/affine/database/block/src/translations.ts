@@ -1,3 +1,4 @@
+import { ADD_ROW_WORDINGS } from './time-series/add-row-wordings.js';
 import type {
   FormulaError,
   FormulaFunction,
@@ -637,6 +638,7 @@ export const DATABASE_WORDINGS: readonly ChromeWording[] = [
   DATABASE_ROLLUP_NO_RELATION,
   DATABASE_ROLLUP_DAYS,
   ...DATABASE_SERIES_WORDINGS,
+  ...Object.values(ADD_ROW_WORDINGS),
   // The statistics declare the words they share with the rollup.
   ...Object.values(DATABASE_ROLLUP_CALCULATION_WORDINGS).filter(([key]) =>
     key.startsWith('com.labre.database.')

@@ -314,6 +314,13 @@ describe('chart view', () => {
           .querySelector('[data-testid="dv-chart-state"]')
           ?.getAttribute('data-state')
       ).toBe(state);
+      if (state === 'loading') {
+        const ring = ui.querySelector<HTMLElement>('.dv-chart-spinner');
+        const box = ring?.parentElement;
+        expect(box?.dataset.type).toBe('number');
+        expect(box?.getAttribute('aria-busy')).toBe('true');
+        expect(box?.getAttribute('role')).toBe('status');
+      }
     }
   );
 
@@ -939,7 +946,15 @@ describe('chart settings', () => {
   ];
 
   it('offers only the types the schema can answer', () => {
-    expect(compatibleTypes(fields)).toEqual(['number', 'bar', 'donut', 'line']);
+    expect(compatibleTypes(fields)).toEqual([
+      'number',
+      'bar',
+      'line',
+      'boxplot',
+      'donut',
+      'pie',
+      'treemap',
+    ]);
     expect(
       compatibleTypes([...fields, { id: 'lon', kind: 'number' }])
     ).toContain('map');

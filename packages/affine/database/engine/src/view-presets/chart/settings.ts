@@ -6,22 +6,41 @@ import { DATA_VIEW_TYPE_NUMBER } from '../../translations.js';
 import type { ChartSettings } from './define.js';
 import {
   CHART_TYPE_BAR,
+  CHART_TYPE_BOXPLOT,
+  CHART_TYPE_CHORD,
   CHART_TYPE_DONUT,
+  CHART_TYPE_GRAPH,
   CHART_TYPE_LINE,
   CHART_TYPE_MAP,
+  CHART_TYPE_PIE,
+  CHART_TYPE_QUADRANT,
+  CHART_TYPE_SANKEY,
+  CHART_TYPE_SCATTER,
+  CHART_TYPE_TREEMAP,
 } from './translations.js';
 
 export type ChartType = ChartQuery['type'];
-export type ChartFieldKind = 'number' | 'date' | 'boolean' | 'tag';
-export type ChartField = { id: string; kind: ChartFieldKind };
+export type ChartFieldKind = 'number' | 'date' | 'boolean' | 'tag' | 'relation';
+/** `temporal`: the source keeps this property's successive readings. */
+export type ChartField = {
+  id: string;
+  kind: ChartFieldKind;
+  temporal?: boolean;
+};
 
-export const CHART_TYPES: readonly ChartType[] = [
-  'number',
-  'bar',
-  'donut',
-  'line',
-  'map',
+/**
+ * The type menu's families, in order, a divider between two: one figure,
+ * values on an axis, parts of a whole, positions, flows and links.
+ */
+export const CHART_TYPE_FAMILIES: readonly (readonly ChartType[])[] = [
+  ['number'],
+  ['bar', 'line', 'boxplot'],
+  ['donut', 'pie', 'treemap'],
+  ['scatter', 'quadrant', 'map'],
+  ['sankey', 'graph', 'chord'],
 ];
+
+export const CHART_TYPES: readonly ChartType[] = CHART_TYPE_FAMILIES.flat();
 
 /** Keyed by the stored `type`, so a new type is a compile error here. */
 export const CHART_TYPE_WORDINGS: Record<ChartType, ChromeWording> = {
@@ -31,20 +50,52 @@ export const CHART_TYPE_WORDINGS: Record<ChartType, ChromeWording> = {
   donut: CHART_TYPE_DONUT,
   line: CHART_TYPE_LINE,
   map: CHART_TYPE_MAP,
+  pie: CHART_TYPE_PIE,
+  treemap: CHART_TYPE_TREEMAP,
+  scatter: CHART_TYPE_SCATTER,
+  quadrant: CHART_TYPE_QUADRANT,
+  boxplot: CHART_TYPE_BOXPLOT,
+  graph: CHART_TYPE_GRAPH,
+  chord: CHART_TYPE_CHORD,
+  sankey: CHART_TYPE_SANKEY,
 };
 
-/** A position needs both components (G). */
-const COORDINATES = 2;
+/** A position needs both components (G), a flow between properties both ends. */
+const PAIR = 2;
 
-const isCategory = (field: ChartField) =>
+export const isCategory = (field: ChartField) =>
   field.kind === 'boolean' || field.kind === 'tag';
-const numbersOf = (fields: readonly ChartField[]) =>
+export const numbersOf = <F extends ChartField>(fields: readonly F[]) =>
   fields.filter(field => field.kind === 'number');
+export const categoriesOf = <F extends ChartField>(fields: readonly F[]) =>
+  fields.filter(isCategory);
+/** A stage is a category whose successive readings the source keeps. */
+export const stagesOf = <F extends ChartField>(fields: readonly F[]) =>
+  fields.filter(field => isCategory(field) && !!field.temporal);
+export const relationsOf = <F extends ChartField>(fields: readonly F[]) =>
+  fields.filter(field => field.kind === 'relation');
+
+/** The measures a type accepts, all of them when absent. */
+export const measureOperations = (
+  type: ChartType
+): readonly ViewMeasure['operation'][] | undefined =>
+  type === 'sankey' ? ['count-all', 'sum'] : undefined;
+
+/** The types whose query carries a `measure`. */
+export const measureApplies = (type: ChartType) =>
+  type === 'number' ||
+  type === 'bar' ||
+  type === 'line' ||
+  type === 'donut' ||
+  type === 'pie' ||
+  type === 'treemap' ||
+  type === 'sankey';
 
 /**
  * The types this schema can answer (D1, D2): a measure always, categories
  * need an exclusive property (single select or checkbox, never a list), a
- * line a date, a map two numbers the user names as coordinates (G).
+ * line a date, positions two numbers the user names (G), links a relation,
+ * a flow two categories or one whose readings the source keeps.
  */
 const TYPE_AVAILABLE: Record<
   ChartType,
@@ -53,9 +104,18 @@ const TYPE_AVAILABLE: Record<
   number: () => true,
   bar: fields => fields.some(isCategory),
   donut: fields => fields.some(isCategory),
+  pie: fields => fields.some(isCategory),
+  treemap: fields => fields.some(isCategory),
   line: (fields, readings) =>
     readings || fields.some(field => field.kind === 'date'),
-  map: fields => numbersOf(fields).length >= COORDINATES,
+  map: fields => numbersOf(fields).length >= PAIR,
+  scatter: fields => numbersOf(fields).length >= PAIR,
+  quadrant: fields => numbersOf(fields).length >= PAIR,
+  boxplot: fields => fields.some(isCategory) && numbersOf(fields).length > 0,
+  graph: fields => relationsOf(fields).length > 0,
+  chord: fields => relationsOf(fields).length > 0,
+  sankey: fields =>
+    categoriesOf(fields).length >= PAIR || stagesOf(fields).length > 0,
 };
 
 /** `readings`: the source keeps successive readings (P2, D5). */
@@ -68,6 +128,12 @@ export function compatibleTypes(
 
 export const thresholdApplies = (type: ChartType) =>
   type === 'bar' || type === 'line';
+
+/** A legend names slices, or the rows of a line per row. */
+export const legendApplies = (settings: ChartSettings) =>
+  settings.type === 'donut' ||
+  settings.type === 'pie' ||
+  (settings.type === 'line' && !!settings.splitByRow);
 
 /**
  * One line per row (P3): a readings line of a numeric measure only, a row
@@ -95,8 +161,14 @@ export function measureOf(settings: ChartSettings | undefined): ViewMeasure {
     : { operation: 'count-all' };
 }
 
+/** A flow weighs its rows, or sums a number at arrival; nothing else. */
+const flowMeasure = (measure: ViewMeasure): ViewMeasure =>
+  measure.operation === 'sum' ? measure : { operation: 'count-all' };
+
+type Base = Pick<ChartSettings, 'version' | 'labels' | 'legend' | 'accent'>;
+
 type Kept = {
-  base: Pick<ChartSettings, 'version' | 'labels' | 'legend' | 'accent'>;
+  base: Base;
   measure: ViewMeasure;
   threshold: { threshold?: ChartThreshold };
   category: ChartField | undefined;
@@ -104,7 +176,68 @@ type Kept = {
   fields: readonly ChartField[];
   timeZone: string;
   readings: boolean;
+  /** The property the previous settings named under `key`, if among `candidates`. */
+  prior: (key: string, candidates: readonly ChartField[]) => string | undefined;
 };
+
+/** The previous choice, else the first candidate (a first fill the user changes next). */
+const pick = (kept: Kept, key: string, candidates: readonly ChartField[]) =>
+  kept.prior(key, candidates) ?? candidates[0]?.id;
+
+/**
+ * Two distinct properties: the first previous pair still valid, else the
+ * first two candidates. A map's coordinates become a scatter's axes, longitude
+ * across, and back.
+ */
+function pair(
+  kept: Kept,
+  keys: readonly (readonly [string, string])[],
+  candidates: readonly ChartField[]
+): [string, string] | undefined {
+  const previous = keys
+    .map(([a, b]) => [kept.prior(a, candidates), kept.prior(b, candidates)])
+    .find(([first, second]) => first && second && first !== second);
+  if (previous) return previous as [string, string];
+  const [first, second] = candidates;
+  return first && second ? [first.id, second.id] : undefined;
+}
+
+const POSITIONS = [
+  ['xId', 'yId'],
+  ['longitudeId', 'latitudeId'],
+] as const;
+const COORDINATES = [
+  ['latitudeId', 'longitudeId'],
+  ['yId', 'xId'],
+] as const;
+
+const positions =
+  (type: 'scatter' | 'quadrant') =>
+  (kept: Kept): ChartSettings | undefined => {
+    const axes = pair(kept, POSITIONS, numbersOf(kept.fields));
+    return axes && { ...kept.base, type, xId: axes[0], yId: axes[1] };
+  };
+
+const links =
+  (type: 'graph' | 'chord') =>
+  (kept: Kept): ChartSettings | undefined => {
+    const relationId = pick(kept, 'relationId', relationsOf(kept.fields));
+    if (!relationId) return;
+    return { ...kept.base, type, relationId };
+  };
+
+function sankeyOf(
+  base: Base,
+  measure: ViewMeasure,
+  stageId: string | undefined,
+  ends: [string, string] | undefined
+): ChartSettings | undefined {
+  if (stageId) return { ...base, type: 'sankey', stageId, measure };
+  if (ends) {
+    return { ...base, type: 'sankey', fromId: ends[0], toId: ends[1], measure };
+  }
+  return;
+}
 
 const BUILD: Record<ChartType, (kept: Kept) => ChartSettings | undefined> = {
   number: ({ base, measure }) => ({ ...base, type: 'number', measure }),
@@ -125,6 +258,30 @@ const BUILD: Record<ChartType, (kept: Kept) => ChartSettings | undefined> = {
       groupBy: category.id,
       ...sort,
     },
+  pie: ({ base, measure, category, sort }) =>
+    category && {
+      ...base,
+      type: 'pie',
+      measure,
+      groupBy: category.id,
+      ...sort,
+    },
+  treemap: kept => {
+    const { base, measure, category, sort, fields } = kept;
+    if (!category) return;
+    const subGroupBy = kept.prior(
+      'subGroupBy',
+      categoriesOf(fields).filter(field => field.id !== category.id)
+    );
+    return {
+      ...base,
+      type: 'treemap',
+      measure,
+      groupBy: category.id,
+      ...(subGroupBy ? { subGroupBy } : {}),
+      ...sort,
+    };
+  },
   // The readings first where the source keeps them: they are the series D5
   // asks for; a date property is the fallback.
   line: ({ base, measure, fields, timeZone, threshold, readings }) => {
@@ -141,26 +298,69 @@ const BUILD: Record<ChartType, (kept: Kept) => ChartSettings | undefined> = {
       ...threshold,
     };
   },
-  map: ({ base, fields }) => {
-    const [latitude, longitude] = numbersOf(fields);
+  map: kept => {
+    const coordinates = pair(kept, COORDINATES, numbersOf(kept.fields));
     return (
-      latitude &&
-      longitude && {
-        ...base,
+      coordinates && {
+        ...kept.base,
         type: 'map',
-        latitudeId: latitude.id,
-        longitudeId: longitude.id,
+        latitudeId: coordinates[0],
+        longitudeId: coordinates[1],
       }
+    );
+  },
+  scatter: positions('scatter'),
+  quadrant: positions('quadrant'),
+  // The number the previous chart measured is the one whose spread is asked.
+  boxplot: kept => {
+    const { base, category, measure } = kept;
+    const numbers = numbersOf(kept.fields);
+    const measured =
+      measure.operation === 'count-all'
+        ? undefined
+        : numbers.find(field => field.id === measure.propertyId)?.id;
+    const propertyId = measured ?? pick(kept, 'propertyId', numbers);
+    if (!category || !propertyId) return;
+    return { ...base, type: 'boxplot', groupBy: category.id, propertyId };
+  },
+  graph: links('graph'),
+  chord: links('chord'),
+  // A kept flow first; on a first fill, a tracked stage is the flow only the
+  // source can tell, two properties the fallback.
+  sankey: kept => {
+    const measure = flowMeasure(kept.measure);
+    const categories = categoriesOf(kept.fields);
+    const stageId = kept.prior('stageId', stagesOf(kept.fields));
+    const from = kept.prior('fromId', categories);
+    const to = kept.prior('toId', categories);
+    if (stageId) return sankeyOf(kept.base, measure, stageId, undefined);
+    if (from && to && from !== to) {
+      return sankeyOf(kept.base, measure, undefined, [from, to]);
+    }
+    return sankeyOf(
+      kept.base,
+      measure,
+      stagesOf(kept.fields)[0]?.id,
+      pair(kept, [], categories)
     );
   },
 };
 
+const baseOf = (settings: ChartSettings | undefined): Base => ({
+  version: 1,
+  ...(settings?.labels === undefined ? {} : { labels: settings.labels }),
+  ...(settings?.legend === undefined ? {} : { legend: settings.legend }),
+  ...(settings?.accent === undefined ? {} : { accent: settings.accent }),
+});
+
 /**
- * Switch type, keeping what still means something: the measure, labels,
- * legend, accent, sort and, between bars and line, the threshold. A first
- * compatible property fills a new axis; the user changes it next. A map takes
- * the first two numbers and names them in the bar, where the user swaps them
- * (G: an explicit assignment, never a silent guess left unseen).
+ * Switch type, keeping what still means something: the measure (a flow keeps
+ * a count or a sum only), labels, legend, accent, sort, between bars and line
+ * the threshold, and every property the new type reads under the same role
+ * (axes, relation, flow ends, a map's coordinates as a scatter's axes). A
+ * first compatible property fills a new role; the user changes it next. Two
+ * numbers are named in the menu, where the user swaps them (G: an explicit
+ * assignment, never a silent guess left unseen).
  */
 export function retarget(
   settings: ChartSettings | undefined,
@@ -173,13 +373,9 @@ export function retarget(
     settings && 'threshold' in settings ? settings.threshold : undefined;
   const applies = thresholdApplies(type);
   const groupBy = settings && 'groupBy' in settings ? settings.groupBy : '';
+  const stored: Record<string, unknown> = { ...settings };
   const next = BUILD[type]({
-    base: {
-      version: 1,
-      ...(settings?.labels === undefined ? {} : { labels: settings.labels }),
-      ...(settings?.legend === undefined ? {} : { legend: settings.legend }),
-      ...(settings?.accent === undefined ? {} : { accent: settings.accent }),
-    },
+    base: baseOf(settings),
     measure: measureOf(settings),
     threshold:
       previousThreshold && applies ? { threshold: previousThreshold } : {},
@@ -193,6 +389,10 @@ export function retarget(
     fields,
     timeZone,
     readings,
+    prior: (key, candidates) => {
+      const id = stored[key];
+      return candidates.find(field => field.id === id)?.id;
+    },
   });
   const split =
     settings?.type === 'line' && settings.splitByRow
@@ -205,6 +405,38 @@ export function retarget(
         : (next ?? settings),
     thresholdDropped: !!next && !!previousThreshold && !applies,
   };
+}
+
+export type FlowMode = 'between' | 'stages';
+
+export const flowModeOf = (settings: ChartSettings): FlowMode =>
+  'stageId' in settings ? 'stages' : 'between';
+
+/**
+ * A Sankey read the other way, measure and display kept: `between` the first
+ * two distinct categories, `stages` the first tracked one. Undefined when the
+ * schema cannot answer it, so the menu keeps the stored flow.
+ */
+export function switchFlow(
+  settings: ChartSettings,
+  mode: FlowMode,
+  fields: readonly ChartField[]
+): ChartSettings | undefined {
+  if (settings.type !== 'sankey') return;
+  const [from, to] = categoriesOf(fields);
+  return mode === 'stages'
+    ? sankeyOf(
+        baseOf(settings),
+        settings.measure,
+        stagesOf(fields)[0]?.id,
+        undefined
+      )
+    : sankeyOf(
+        baseOf(settings),
+        settings.measure,
+        undefined,
+        from && to ? [from.id, to.id] : undefined
+      );
 }
 
 /** The zone the reader sees dates in, written once with a date axis. */

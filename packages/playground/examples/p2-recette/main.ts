@@ -58,12 +58,12 @@ const STEPS: readonly (readonly [string, string])[] = [
     'Le 15 déc. s’affiche, cellules temporelles vides, curseur dans Stock de A',
   ],
   [
-    'Relevé précédent jusqu’au 1er, « Corriger ce relevé », A : 40 → 42',
+    'Relevé précédent jusqu’au 1er, sans cadenas, A : 40 → 42 directement',
     'Le 8 reste à 35 ; « Comparer » avec le 1er : écart −7 au lieu de −5 ; le 0 de B reste visible',
   ],
   [
     'Lire en tant que Sam',
-    'Sa position est la sienne ; il compare mais ne corrige pas, ne crée pas ; H n’apparaît nulle part',
+    'Sa position est la sienne ; cadenas sur un relevé antérieur, il compare mais ne saisit ni ne crée ; H n’apparaît nulle part',
   ],
   [
     '« Perdre la prochaine réponse », créer, puis réessayer',
@@ -287,9 +287,8 @@ export class P2Recette extends LitElement {
     }
     const shown = shownPeriod(series);
     if (!shown) return nothing;
-    const latest = shown === series.periods.at(-1);
-    const writes = READERS[this.bench.reader$.value].writes;
-    const editable = writes && (latest || series.correcting);
+    // Any reading, older ones included: no mode, the host's right alone.
+    const editable = series.rights.correct;
     const temporal = new Set(
       series.properties.filter(p => p.temporal).map(p => p.id)
     );

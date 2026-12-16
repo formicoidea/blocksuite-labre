@@ -1,8 +1,8 @@
+import { DATA_VIEW_STATS_MEDIAN } from '../../translations.js';
 import type {
   MenuConfig,
   PopupTarget,
 } from '@labre/affine-components/context-menu';
-import { LoadingIcon } from '@labre/affine-components/icons';
 import { ICON_COLORS } from '@labre/affine-components/icon-picker';
 import type {
   ChromeWording,
@@ -27,6 +27,7 @@ import type {
   ChartResult,
 } from '../../core/chart/types.js';
 import { t } from '../../core/logical/type-presets.js';
+import type { ViewMeasure } from '../../core/statistics/view-calculation.js';
 import { type Wording, wordingOf } from '../../core/utils/wording.js';
 import { createUniComponentFromWebComponent } from '../../core/utils/uni-component/uni-component.js';
 import {
@@ -34,7 +35,41 @@ import {
   FlatViewUI,
   FlatViewUILogic,
 } from '../flat/flat-view-ui.js';
+import { chartPalette } from './chart-palette.js';
 import { chartSettingsEntry } from './chart-config.js';
+import {
+  CHART_BOX_POINT,
+  CHART_EXCLUDED_INVALID_VALUE,
+  CHART_FLOW_LABEL,
+  CHART_HELP_BOXPLOT,
+  CHART_HELP_CHORD,
+  CHART_HELP_FLOW_COUNT,
+  CHART_HELP_FLOW_SUM,
+  CHART_HELP_GRAPH,
+  CHART_HELP_PIE,
+  CHART_HELP_SANKEY,
+  CHART_HELP_SANKEY_STAGES,
+  CHART_HELP_STAGES_SUM,
+  CHART_HELP_TREEMAP,
+  CHART_HELP_XY,
+  CHART_LINK_LABEL,
+  CHART_NESTED_LABEL,
+  CHART_OUTLIER,
+  CHART_STATE_POSITIVE_TOTAL,
+  CHART_TABLE_FIRST_QUARTILE,
+  CHART_TABLE_LOWER_WHISKER,
+  CHART_TABLE_OUTLIERS,
+  CHART_TABLE_PARENT,
+  CHART_TABLE_ROW,
+  CHART_TABLE_THIRD_QUARTILE,
+  CHART_TABLE_UPPER_WHISKER,
+  CHART_XY_POINT,
+} from './chart-details.js';
+import {
+  chartLoadingOverlay,
+  chartLoadingState,
+  chartLoadingStyles,
+} from './chart-loading.js';
 import type { ChartSettings, ChartSingleView } from './define.js';
 import {
   type ChartEngine,
@@ -44,8 +79,8 @@ import {
 import {
   type ChartColors,
   chartOption,
-  chartPointIndex,
-  chartPointPosition,
+  chartEventPointIndex,
+  chartPointTarget,
   navigateMap,
 } from './echarts-option.js';
 import { attachMapZoom } from './map-navigation.js';
@@ -79,6 +114,10 @@ import {
   CHART_MAP_ZOOM_IN,
   CHART_MAP_ZOOM_OUT,
   CHART_NO,
+  CHART_FLOW_FROM,
+  CHART_FLOW_TO,
+  CHART_X,
+  CHART_Y,
   CHART_NO_VALUE,
   CHART_OPEN_ROW,
   CHART_OPEN_ROWS,
@@ -125,9 +164,16 @@ const ROWS_PAGE = 50;
 const FRACTION_DIGITS = 2;
 /** A stored coordinate read back whole: 10 decimals is ~0.01 mm (P4 recette). */
 const COORDINATE_DIGITS = 10;
-/** Label, value, rows; plus the empty-values column when a point has any. */
-const COLUMNS = 3;
-const COLUMNS_WITH_MISSING = 4;
+/** The last column: the button that opens a point's rows. */
+const OPEN_COLUMN = 1;
+
+/** One column of the chart's text equivalent; `numeric` aligns it on the end. */
+type TableColumn = {
+  header: string;
+  cell: (point: ChartPoint) => string;
+  numeric?: boolean;
+};
+type TableColumns = { heads: TableColumn[]; values: TableColumn[] };
 
 function unawaitedDraw(ui: { drawOrReport(): Promise<void> }) {
   // Settled inside: drawOrReport never rejects.
@@ -137,6 +183,8 @@ function unawaitedDraw(ui: { drawOrReport(): Promise<void> }) {
 /** What the renderer is asked to draw at most, past which D3 asks for a broader grouping. */
 
 const EXCLUSION_WORDINGS: Record<ChartExclusion['reason'], ChromeWording> = {
+  'missing-value': CHART_NO_VALUE,
+  'invalid-value': CHART_EXCLUDED_INVALID_VALUE,
   'missing-date': CHART_EXCLUDED_MISSING_DATE,
   'invalid-date': CHART_EXCLUDED_INVALID_DATE,
   'missing-latitude': CHART_EXCLUDED_MISSING_LATITUDE,
@@ -146,7 +194,9 @@ const EXCLUSION_WORDINGS: Record<ChartExclusion['reason'], ChromeWording> = {
 };
 
 function kindOf(view: ChartSingleView, id: string): ChartFieldKind | undefined {
-  const type = view.propertyGetOrCreate(id).dataType$.value;
+  const property = view.propertyGetOrCreate(id);
+  if (property.type$.value === 'relation') return 'relation';
+  const type = property.dataType$.value;
   if (!type) return;
   if (t.number.is(type)) return 'number';
   if (t.date.is(type)) return 'date';
@@ -172,14 +222,25 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
   readonly notice$ = signal<ChromeWording | undefined>(undefined);
 
   /** Every property a chart can read, hidden ones included. */
-  readonly fields$ = computed((): (ChartField & { name: string })[] =>
-    this.view.propertiesRaw$.value.flatMap(property => {
+  readonly fields$ = computed((): (ChartField & { name: string })[] => {
+    const readings = this.view.readingsSource.chartReadings?.();
+    const tracked = new Set(
+      readings?.status === 'ready' ? readings.temporalPropertyIds : undefined
+    );
+    return this.view.propertiesRaw$.value.flatMap(property => {
       const kind = kindOf(this.view, property.id);
       return kind
-        ? [{ id: property.id, kind, name: property.name$.value }]
+        ? [
+            {
+              id: property.id,
+              kind,
+              name: property.name$.value,
+              temporal: tracked.has(property.id),
+            },
+          ]
         : [];
-    })
-  );
+    });
+  });
 
   /**
    * Read by the view settings (`PresetViewSettings`): the chart's
@@ -285,18 +346,6 @@ export function resolveColor(element: Element, value: string): string {
     : '';
   if (resolved) return resolved;
   return fallback ? resolveColor(element, fallback) : value;
-}
-
-/** The icon palette from `accent`, grey left out: it reads as disabled. */
-function seriesColors(element: Element, accent: string | undefined) {
-  const palette = ICON_COLORS.filter(color => color.name !== 'grey');
-  const start = Math.max(
-    0,
-    palette.findIndex(color => color.name === (accent ?? 'blue'))
-  );
-  return [...palette.slice(start), ...palette.slice(0, start)].map(color =>
-    resolveColor(element, color.value)
-  );
 }
 
 const paletteValue = (name: string | undefined) =>
@@ -406,16 +455,27 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         color: var(--affine-text-secondary-color);
       }
 
+      /* A wait holds the footprint of what it waits for (chart-loading.ts). */
+      .dv-chart-canvas,
+      .dv-chart-loading {
+        height: 320px;
+      }
+
       .dv-chart-canvas {
         width: 100%;
-        height: 320px;
         border-radius: 8px;
       }
 
       /* A world needs room (P4 recette): the outline keeps its proportions,
          the plate grows with the window between a phone and a wide screen. */
-      .dv-chart-canvas[data-type='map'] {
+      .dv-chart-canvas[data-type='map'],
+      .dv-chart-loading[data-type='map'] {
         height: clamp(400px, 60vh, 720px);
+      }
+
+      /* The number block's own height: 16 + 48 + 4 + a 20px note + 16. */
+      .dv-chart-loading[data-type='number'] {
+        height: 104px;
       }
 
       .dv-chart-number {
@@ -510,8 +570,14 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         text-align: start;
       }
 
-      .dv-chart-table td.dv-chart-num {
+      /* A box plot's seven columns scroll in place on a phone, never the page. */
+      .dv-chart-table-scroll {
+        overflow-x: auto;
+      }
+
+      .dv-chart-table .dv-chart-num {
         text-align: end;
+        white-space: nowrap;
       }
 
       .dv-chart-live {
@@ -560,6 +626,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       }
     `,
     thresholdFormStyles,
+    chartLoadingStyles,
   ];
 
   private instance: ChartInstance | undefined;
@@ -571,6 +638,8 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   private names: { result: Ready; labels: Map<string, string> } | undefined;
   private resizeObserver: ResizeObserver | undefined;
   private readonly renderFailed$ = signal(false);
+  /** The canvas on screen holds a drawn chart, not an engine still loading. */
+  private readonly painted$ = signal(false);
   private readonly mapCredit$ = signal<string | undefined>(undefined);
 
   override connectedCallback() {
@@ -611,15 +680,55 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     return (x: number) => date.format(x);
   }
 
+  /** A property's name, never its id: an unnamed one reads as `fallback`. */
+  private propertyName(id: string | undefined, fallback: ChromeWording) {
+    const name = id
+      ? this.view.propertiesRaw$.value
+          .find(property => property.id === id)
+          ?.name$.value.trim()
+      : undefined;
+    return name || this.say(fallback);
+  }
+
+  /** A flow between two properties names both, so twin categories read apart. */
+  private flowEnds() {
+    const settings = this.view.settings$.value;
+    if (settings?.type !== 'sankey' || !('fromId' in settings)) return;
+    return {
+      from: this.propertyName(settings.fromId, CHART_FLOW_FROM),
+      to: this.propertyName(settings.toId, CHART_FLOW_TO),
+    };
+  }
+
+  private axisNames() {
+    const settings = this.view.settings$.value;
+    const axes = settings && 'xId' in settings ? settings : undefined;
+    return {
+      x: this.propertyName(axes?.xId, CHART_X),
+      y: this.propertyName(axes?.yId, CHART_Y),
+    };
+  }
+
   private labelOf(result: Ready) {
     const formatX = this.formatX(result);
+    const flow = this.flowEnds();
     return (point: ChartPoint): string => {
+      // Start and end always explicit: a label alone may hide the direction.
+      if (point.link) {
+        const ends = {
+          source: point.link.sourceLabel,
+          target: point.link.targetLabel,
+        };
+        return flow
+          ? this.say(CHART_FLOW_LABEL, { ...ends, ...flow })
+          : this.say(CHART_LINK_LABEL, ends);
+      }
       if (point.label != null) return point.label;
       if (point.category === true) return this.say(CHART_YES);
       if (point.category === false) return this.say(CHART_NO);
       if (point.x !== undefined) return formatX(point.x);
       const [only] = point.rowIds;
-      if (point.coordinates && only) {
+      if ((point.coordinates || point.xy) && only) {
         return this.logic.rowTitle(only) ?? this.say(CHART_UNTITLED);
       }
       return this.say(CHART_NO_VALUE);
@@ -670,6 +779,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     this.instance = undefined;
     this.instanceHost = undefined;
     this.drawn = [];
+    this.painted$.value = false;
   }
 
   override updated() {
@@ -680,6 +790,8 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   async drawOrReport() {
     try {
       await this.draw();
+      // Read after the await: a draw superseded meanwhile leaves the newer one's host.
+      this.painted$.value = !!this.instanceHost?.isConnected;
     } catch {
       this.renderFailed$.value = true;
     }
@@ -694,7 +806,10 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         ? settings.threshold?.accent
         : undefined;
     return {
-      series: seriesColors(host, settings?.accent),
+      series: chartPalette(
+        value => resolveColor(host, value),
+        settings?.accent
+      ),
       threshold: resolveColor(host, paletteValue(threshold)),
       text: resolveColor(host, 'var(--affine-text-primary-color, #121212)'),
       secondaryText: resolveColor(
@@ -749,10 +864,10 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       this.drawn = inputs;
       const instance = engine.init(host);
       // A line per row draws one series each: a point is (series, index).
-      instance.on('click', ({ seriesIndex, dataIndex }) => {
+      instance.on('click', event => {
         const shown = this.shown;
         if (!shown) return;
-        const index = chartPointIndex(shown, seriesIndex ?? 0, dataIndex);
+        const index = chartEventPointIndex(shown.points, event, shown.type);
         const key = shown.points[index]?.key;
         if (key) this.logic.openPoint(key);
       });
@@ -812,15 +927,13 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       if (next === undefined) return;
       // The same (series, index) a click reports: a line per row is a series each.
       if (current !== undefined) {
-        this.instance?.dispatchAction({
-          type: 'downplay',
-          ...chartPointPosition(result, current),
-        });
+        const previous = chartPointTarget(result.points, current, result.type);
+        if (previous)
+          this.instance?.dispatchAction({ type: 'downplay', ...previous });
       }
-      this.instance?.dispatchAction({
-        type: 'highlight',
-        ...chartPointPosition(result, next),
-      });
+      const target = chartPointTarget(result.points, next, result.type);
+      if (target)
+        this.instance?.dispatchAction({ type: 'highlight', ...target });
       this.logic.activeIndex$.value = next;
       return;
     }
@@ -842,17 +955,42 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   };
 
   private pointText(result: Ready, point: ChartPoint) {
+    const label = this.labelOf(result)(point);
+    if (point.xy) {
+      const axes = this.axisNames();
+      return this.say(CHART_XY_POINT, {
+        label,
+        xName: axes.x,
+        x: this.format(point.xy[0]),
+        yName: axes.y,
+        y: this.format(point.xy[1]),
+      });
+    }
+    if (point.box) {
+      const [low, q1, median, q3, high] = point.box;
+      return this.say(CHART_BOX_POINT, {
+        label,
+        low: this.format(low),
+        q1: this.format(q1),
+        median: this.format(median),
+        q3: this.format(q3),
+        high: this.format(high),
+        outliers: point.outliers?.length ?? 0,
+      });
+    }
     if (point.seriesId !== undefined) {
       return this.say(CHART_SERIES_POINT, {
         series: this.seriesLabelOf(result)(point.seriesId),
-        label: this.labelOf(result)(point),
+        label,
         value: this.valueText(point.value),
       });
     }
     return this.say(
       point.rowIds.length === 1 ? CHART_SINGLE_ROW_POINT : CHART_POINT,
       {
-        label: this.labelOf(result)(point),
+        label: point.parentLabel
+          ? this.say(CHART_NESTED_LABEL, { parent: point.parentLabel, label })
+          : label,
         value: this.valueText(point.value),
         count: point.rowIds.length,
       }
@@ -880,6 +1018,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       count: result.points.length,
       series,
     });
+    const waiting = !this.painted$.value && !this.renderFailed$.value;
     return html`<div class="dv-chart-figure"><div
         class="dv-chart-canvas"
         data-testid="dv-chart-canvas"
@@ -887,8 +1026,9 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         role="img"
         tabindex="0"
         aria-label="${summary}"
+        aria-busy="${waiting}"
         @keydown="${this.onCanvasKeydown}"
-      ></div>${result.type === 'map' && this.mapCredit$.value ? this.renderZoom() : nothing}</div>
+      ></div>${waiting ? chartLoadingOverlay() : nothing}${result.type === 'map' && this.mapCredit$.value ? this.renderZoom() : nothing}</div>
       <div class="dv-chart-live" aria-live="polite" data-testid="dv-chart-live">
         ${point ? this.pointText(result, point) : ''}
       </div>
@@ -914,13 +1054,18 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     state: string,
     action?: TemplateResult
   ) {
+    if (state === 'loading') {
+      return chartLoadingState(
+        this.say(wording),
+        this.view.settings$.value?.type
+      );
+    }
     return html`<div
       class="dv-chart-state"
       role="status"
       data-testid="dv-chart-state"
       data-state="${state}"
     >
-      ${state === 'loading' ? LoadingIcon() : nothing}
       <span>${this.say(wording)}</span>
       ${action ?? nothing}
     </div>`;
@@ -951,20 +1096,21 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
 
   private renderInvalid(result: Failed) {
     const reason = 'reason' in result ? result.reason : 'configuration';
+    // Shares of a total that is not positive: bars read the same values.
+    const useBars = this.view.readonly$.value
+      ? undefined
+      : html`<button
+          class="dv-chart-chip"
+          data-testid="dv-chart-use-bars"
+          @click="${() => this.logic.retype('bar')}"
+        >
+          ${this.say(CHART_USE_BARS)}
+        </button>`;
     if (reason === 'donut') {
-      return this.renderState(
-        CHART_STATE_DONUT,
-        'invalid',
-        this.view.readonly$.value
-          ? undefined
-          : html`<button
-              class="dv-chart-chip"
-              data-testid="dv-chart-use-bars"
-              @click="${() => this.logic.retype('bar')}"
-            >
-              ${this.say(CHART_USE_BARS)}
-            </button>`
-      );
+      return this.renderState(CHART_STATE_DONUT, 'invalid', useBars);
+    }
+    if (reason === 'positive-total') {
+      return this.renderState(CHART_STATE_POSITIVE_TOTAL, 'invalid', useBars);
     }
     if (reason === 'too-many-groups') {
       return this.renderState(CHART_STATE_TOO_MANY, 'invalid');
@@ -1054,42 +1200,158 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     </details>`;
   }
 
+  /**
+   * The table's columns for a chart type: `heads` name a point (the first is
+   * the row header), `values` read it. Every head is a title or a label.
+   */
+  private tableColumns(result: Ready): TableColumns {
+    const labelOf = this.labelOf(result);
+    const number = (
+      header: ChromeWording | string,
+      read: (point: ChartPoint) => number | null | undefined,
+      format: (value: number) => string = this.format
+    ): TableColumn => ({
+      header: typeof header === 'string' ? header : this.say(header),
+      numeric: true,
+      cell: point => {
+        const value = read(point);
+        return value == null ? '—' : format(value);
+      },
+    });
+    const category: TableColumn = {
+      header: this.say(CHART_TABLE_CATEGORY),
+      cell: labelOf,
+    };
+    const value = number(CHART_TABLE_VALUE, point => point.value);
+    const xy = (): TableColumns => {
+      const axes = this.axisNames();
+      return {
+        heads: [{ header: this.say(CHART_TABLE_ROW), cell: labelOf }],
+        values: [
+          number(axes.x, p => p.xy?.[0]),
+          number(axes.y, p => p.xy?.[1]),
+        ],
+      };
+    };
+    const links = (): TableColumns => {
+      // Between two properties, each end is headed by its property's name.
+      const flow = this.flowEnds();
+      return {
+        heads: [
+          {
+            header: flow?.from ?? this.say(CHART_FLOW_FROM),
+            cell: point => point.link?.sourceLabel ?? labelOf(point),
+          },
+          {
+            header: flow?.to ?? this.say(CHART_FLOW_TO),
+            cell: point => point.link?.targetLabel ?? '—',
+          },
+        ],
+        values: [value],
+      };
+    };
+    const byType: Partial<Record<Ready['type'], () => TableColumns>> = {
+      map: () => ({
+        heads: [category],
+        values: [
+          number(
+            CHART_LATITUDE,
+            p => p.coordinates?.[1],
+            this.formatCoordinate
+          ),
+          number(
+            CHART_LONGITUDE,
+            p => p.coordinates?.[0],
+            this.formatCoordinate
+          ),
+        ],
+      }),
+      treemap: () => {
+        const nested = result.points.some(point => point.parentLabel);
+        const parent: TableColumn = {
+          header: this.say(CHART_TABLE_PARENT),
+          cell: point => point.parentLabel ?? '—',
+        };
+        return {
+          heads: nested ? [parent, category] : [category],
+          values: [value],
+        };
+      },
+      scatter: xy,
+      quadrant: xy,
+      boxplot: () => {
+        const list = new Intl.ListFormat(this.locale, { type: 'unit' });
+        const outliers: TableColumn = {
+          header: this.say(CHART_TABLE_OUTLIERS),
+          cell: point =>
+            point.outliers?.length
+              ? list.format(
+                  point.outliers.map(outlier =>
+                    this.say(CHART_OUTLIER, {
+                      title:
+                        this.logic.rowTitle(outlier.rowId) ??
+                        this.say(CHART_UNTITLED),
+                      value: this.format(outlier.value),
+                    })
+                  )
+                )
+              : '—',
+        };
+        return {
+          heads: [category],
+          values: [
+            number(CHART_TABLE_LOWER_WHISKER, p => p.box?.[0]),
+            number(CHART_TABLE_FIRST_QUARTILE, p => p.box?.[1]),
+            number(DATA_VIEW_STATS_MEDIAN, p => p.box?.[2]),
+            number(CHART_TABLE_THIRD_QUARTILE, p => p.box?.[3]),
+            number(CHART_TABLE_UPPER_WHISKER, p => p.box?.[4]),
+            outliers,
+          ],
+        };
+      },
+      graph: links,
+      chord: links,
+      sankey: links,
+    };
+    const build = byType[result.type];
+    if (build) return build();
+    // A line per row: the row's line heads each table row, its reading follows.
+    const seriesOf = this.seriesLabelOf(result);
+    const series: TableColumn = {
+      header: this.say(CHART_TABLE_SERIES),
+      cell: point =>
+        point.seriesId === undefined ? '—' : seriesOf(point.seriesId),
+    };
+    const split = this.seriesLabels(result).size > 0;
+    return { heads: split ? [series, category] : [category], values: [value] };
+  }
+
   private renderTable(result: Ready) {
     if (!this.logic.showData$.value) return nothing;
-    const labelOf = this.labelOf(result);
-    const isMap = result.type === 'map';
     const missing = result.points.some(point => point.missing > 0);
     const threshold = result.threshold;
-    // A line per row: the row's line heads each table row, its reading follows.
     const split = this.seriesLabels(result).size > 0;
-    const seriesOf = this.seriesLabelOf(result);
+    const { heads, values } = this.tableColumns(result);
     const columns =
-      (missing ? COLUMNS_WITH_MISSING : COLUMNS) + (split ? 1 : 0);
-    const head = (point: ChartPoint) =>
-      split && point.seriesId !== undefined
-        ? html`<th scope="row">${seriesOf(point.seriesId)}</th>
-            <td>${labelOf(point)}</td>`
-        : html`<th scope="row">${labelOf(point)}</th>`;
+      heads.length + values.length + (missing ? 1 : 0) + OPEN_COLUMN;
     const open = (point: ChartPoint) =>
       split || point.rowIds.length === 1
         ? this.say(CHART_OPEN_ROW)
         : this.say(CHART_OPEN_ROWS, { count: point.rowIds.length });
-    return html`<table class="dv-chart-table" data-testid="dv-chart-table">
+    const headerClass = (column: TableColumn) =>
+      column.numeric ? 'dv-chart-num' : nothing;
+    return html`<div class="dv-chart-table-scroll"><table class="dv-chart-table" data-testid="dv-chart-table">
       <caption>
         ${this.say(CHART_TYPE_WORDINGS[result.type])} ·
         ${this.say(result.rowIds.length === 1 ? CHART_ONE_ROW : CHART_ROWS_COUNT, { count: result.rowIds.length })}
       </caption>
       <thead>
         <tr>
-          ${split ? html`<th scope="col">${this.say(CHART_TABLE_SERIES)}</th>` : nothing}
-          <th scope="col">${this.say(CHART_TABLE_CATEGORY)}</th>
-          ${
-            isMap
-              ? html`<th scope="col">${this.say(CHART_LATITUDE)}</th>
-                  <th scope="col">${this.say(CHART_LONGITUDE)}</th>`
-              : html`<th scope="col">${this.say(CHART_TABLE_VALUE)}</th>`
-          }
-          ${missing ? html`<th scope="col">${this.say(CHART_TABLE_MISSING)}</th>` : nothing}
+          ${[...heads, ...values].map(
+            column =>
+              html`<th scope="col" class="${headerClass(column)}">${column.header}</th>`
+          )}
+          ${missing ? html`<th scope="col" class="dv-chart-num">${this.say(CHART_TABLE_MISSING)}</th>` : nothing}
           <th scope="col">${this.say(CHART_TABLE_ROWS)}</th>
         </tr>
       </thead>
@@ -1098,13 +1360,15 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
           result.points,
           point => point.key,
           point => html`<tr data-key="${point.key}">
-            ${head(point)}
-            ${
-              isMap && point.coordinates
-                ? html`<td class="dv-chart-num">${this.formatCoordinate(point.coordinates[1])}</td>
-                    <td class="dv-chart-num">${this.formatCoordinate(point.coordinates[0])}</td>`
-                : html`<td class="dv-chart-num">${this.valueText(point.value)}</td>`
-            }
+            ${heads.map((column, index) =>
+              index === 0
+                ? html`<th scope="row">${column.cell(point)}</th>`
+                : html`<td>${column.cell(point)}</td>`
+            )}
+            ${values.map(
+              column =>
+                html`<td class="${headerClass(column)}">${column.cell(point)}</td>`
+            )}
             ${missing ? html`<td class="dv-chart-num">${point.missing}</td>` : nothing}
             <td>
               <button
@@ -1138,7 +1402,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
             </tfoot>`
           : nothing
       }
-    </table>`;
+    </table></div>`;
   }
 
   /**
@@ -1176,11 +1440,73 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     </div>`;
   }
 
+  /** How a chart past bars and lines reads, in its own properties' names. */
+  private typeHelp(settings: ChartSettings | undefined): string {
+    if (!settings) return '';
+    const name = (id: string) => this.propertyName(id, CHART_UNTITLED);
+    const flowWidth = (measure: ViewMeasure, sum: ChromeWording) =>
+      measure.operation === 'sum'
+        ? this.say(sum, { property: name(measure.propertyId) })
+        : this.say(CHART_HELP_FLOW_COUNT);
+    const xy = (axes: { xId: string; yId: string }) =>
+      this.say(CHART_HELP_XY, { x: name(axes.xId), y: name(axes.yId) });
+    const byType: Partial<Record<ChartSettings['type'], () => string[]>> = {
+      pie: () => [this.say(CHART_HELP_PIE)],
+      treemap: () => [this.say(CHART_HELP_TREEMAP)],
+      scatter: () => ('xId' in settings ? [xy(settings)] : []),
+      quadrant: () => ('xId' in settings ? [xy(settings)] : []),
+      boxplot: () =>
+        settings.type === 'boxplot'
+          ? [
+              this.say(CHART_HELP_BOXPLOT, {
+                property: name(settings.propertyId),
+              }),
+            ]
+          : [],
+      graph: () =>
+        'relationId' in settings
+          ? [
+              this.say(CHART_HELP_GRAPH, {
+                relation: name(settings.relationId),
+              }),
+            ]
+          : [],
+      chord: () =>
+        'relationId' in settings
+          ? [
+              this.say(CHART_HELP_CHORD, {
+                relation: name(settings.relationId),
+              }),
+            ]
+          : [],
+      sankey: () => {
+        if (settings.type !== 'sankey') return [];
+        if ('stageId' in settings) {
+          return [
+            this.say(CHART_HELP_SANKEY_STAGES, {
+              stage: name(settings.stageId),
+            }),
+            flowWidth(settings.measure, CHART_HELP_STAGES_SUM),
+          ];
+        }
+        return [
+          this.say(CHART_HELP_SANKEY, {
+            from: name(settings.fromId),
+            to: name(settings.toId),
+          }),
+          flowWidth(settings.measure, CHART_HELP_FLOW_SUM),
+        ];
+      },
+    };
+    return (byType[settings.type]?.() ?? []).join(' ');
+  }
+
   private renderHelp() {
     if (!this.logic.showHelp$.value) return nothing;
-    const map = this.view.settings$.value?.type === 'map';
+    const settings = this.view.settings$.value;
+    const map = settings?.type === 'map';
     return html`<p class="dv-chart-note" id="dv-chart-help" data-testid="dv-chart-help">
-      ${InfoIcon()} ${this.say(CHART_HELP_BODY)}
+      ${InfoIcon()} ${this.say(CHART_HELP_BODY)} ${this.typeHelp(settings)}
       ${map ? this.say(CHART_MAP_HINT) : nothing}
       ${map && this.mapCredit$.value ? this.say(CHART_MAP_CREDIT, { credit: this.mapCredit$.value }) : nothing}
     </p>`;

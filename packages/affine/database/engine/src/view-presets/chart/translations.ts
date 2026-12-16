@@ -41,6 +41,39 @@ export const CHART_TYPE_MAP: ChromeWording = [
   'Point map',
 ];
 
+export const CHART_TYPE_PIE: ChromeWording = [
+  'com.labre.data-view.chart.type.pie',
+  'Pie',
+];
+export const CHART_TYPE_TREEMAP: ChromeWording = [
+  'com.labre.data-view.chart.type.treemap',
+  'Treemap',
+];
+export const CHART_TYPE_SCATTER: ChromeWording = [
+  'com.labre.data-view.chart.type.scatter',
+  'Scatter plot',
+];
+export const CHART_TYPE_QUADRANT: ChromeWording = [
+  'com.labre.data-view.chart.type.quadrant',
+  'Quadrant matrix',
+];
+export const CHART_TYPE_BOXPLOT: ChromeWording = [
+  'com.labre.data-view.chart.type.boxplot',
+  'Box plot',
+];
+export const CHART_TYPE_GRAPH: ChromeWording = [
+  'com.labre.data-view.chart.type.graph',
+  'Network graph',
+];
+export const CHART_TYPE_CHORD: ChromeWording = [
+  'com.labre.data-view.chart.type.chord',
+  'Chord diagram',
+];
+export const CHART_TYPE_SANKEY: ChromeWording = [
+  'com.labre.data-view.chart.type.sankey',
+  'Sankey flow',
+];
+
 /* ── Measure ───────────────────────────────────────────────────────────── */
 
 export const CHART_MEASURE: ChromeWording = [
@@ -140,6 +173,62 @@ export const CHART_SWAP_COORDINATES: ChromeWording = [
 export const CHART_MAP_CREDIT: ChromeWording = [
   'com.labre.data-view.chart.map-credit',
   'Basemap: {{credit}}',
+];
+export const CHART_SUB_GROUP_BY: ChromeWording = [
+  'com.labre.data-view.chart.sub-group-by',
+  'Then group by',
+];
+export const CHART_NONE: ChromeWording = [
+  'com.labre.data-view.chart.none',
+  'None',
+];
+export const CHART_X: ChromeWording = [
+  'com.labre.data-view.chart.x',
+  'Horizontal axis',
+];
+export const CHART_Y: ChromeWording = [
+  'com.labre.data-view.chart.y',
+  'Vertical axis',
+];
+export const CHART_SWAP_AXES: ChromeWording = [
+  'com.labre.data-view.chart.swap-axes',
+  'Swap axes',
+];
+export const CHART_DISTRIBUTION: ChromeWording = [
+  'com.labre.data-view.chart.distribution',
+  'Distribution of',
+];
+export const CHART_RELATION: ChromeWording = [
+  'com.labre.data-view.chart.relation',
+  'Linked through',
+];
+export const CHART_FLOW: ChromeWording = [
+  'com.labre.data-view.chart.flow',
+  'Flow',
+];
+export const CHART_FLOW_BETWEEN: ChromeWording = [
+  'com.labre.data-view.chart.flow.between',
+  'Between two properties',
+];
+export const CHART_FLOW_STAGES: ChromeWording = [
+  'com.labre.data-view.chart.flow.stages',
+  'Changes between readings',
+];
+export const CHART_FLOW_FROM: ChromeWording = [
+  'com.labre.data-view.chart.flow.from',
+  'From',
+];
+export const CHART_FLOW_TO: ChromeWording = [
+  'com.labre.data-view.chart.flow.to',
+  'To',
+];
+export const CHART_FLOW_STAGE: ChromeWording = [
+  'com.labre.data-view.chart.flow.stage',
+  'Stage',
+];
+export const CHART_SWAP_FLOW: ChromeWording = [
+  'com.labre.data-view.chart.swap-flow',
+  'Swap from and to',
 ];
 export const CHART_NOT_SET: ChromeWording = [
   'com.labre.data-view.chart.not-set',
@@ -415,6 +504,14 @@ export const CHART_VIEW_WORDINGS: readonly ChromeWording[] = [
   CHART_TYPE_DONUT,
   CHART_TYPE_LINE,
   CHART_TYPE_MAP,
+  CHART_TYPE_PIE,
+  CHART_TYPE_TREEMAP,
+  CHART_TYPE_SCATTER,
+  CHART_TYPE_QUADRANT,
+  CHART_TYPE_BOXPLOT,
+  CHART_TYPE_GRAPH,
+  CHART_TYPE_CHORD,
+  CHART_TYPE_SANKEY,
   CHART_MEASURE,
   CHART_MEASURE_COUNT,
   CHART_MEASURE_SUM,
@@ -438,6 +535,20 @@ export const CHART_VIEW_WORDINGS: readonly ChromeWording[] = [
   CHART_MAP_ZOOM_OUT,
   CHART_MAP_RECENTER,
   CHART_SWAP_COORDINATES,
+  CHART_SUB_GROUP_BY,
+  CHART_NONE,
+  CHART_X,
+  CHART_Y,
+  CHART_SWAP_AXES,
+  CHART_DISTRIBUTION,
+  CHART_RELATION,
+  CHART_FLOW,
+  CHART_FLOW_BETWEEN,
+  CHART_FLOW_STAGES,
+  CHART_FLOW_FROM,
+  CHART_FLOW_TO,
+  CHART_FLOW_STAGE,
+  CHART_SWAP_FLOW,
   CHART_NOT_SET,
   CHART_OPTIONS,
   CHART_SORT_SOURCE,

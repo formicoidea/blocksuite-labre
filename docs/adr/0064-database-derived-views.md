@@ -106,3 +106,19 @@ Read and write compatibility, import and duplication, permission changes and
 rollback are release checks before enabling these writers in production.
 The library exposes pure evaluation separately from browser rendering so
 non-DOM consumers can share the language without mounting an editor.
+
+## Follow-up from the December 16 acceptance session
+
+An authorized editor can change a measurement in any displayed period.
+The host lists readable candidates in availableRows for an older period
+and handles add-row against that period and the current revision. A newly
+included row has no measurements until someone enters them. Source rights,
+row rights and locks still apply at write time.
+
+The chart query also supports pie and treemap shares, scatter and quadrant
+coordinates, Tukey distributions, circular graphs, chords and Sankey flows.
+The graph and chord builders intersect links with readable targets before
+counting. Temporal flows join adjacent readings by row identity. Missing
+rows interrupt the flow. A weighted transition uses the destination reading.
+The renderer resolves the editor icon palette in the active theme and
+reserves the plot footprint while waiting for data or the drawing engine.

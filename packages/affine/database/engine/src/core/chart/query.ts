@@ -28,7 +28,8 @@ const categories = {
   groupBy: id,
   sort: z.enum(['source', 'ascending', 'descending']).optional(),
 };
-const schema = z.discriminatedUnion('type', [
+const axes = { xId: id, yId: id };
+const charts = z.discriminatedUnion('type', [
   z.object({ ...common, type: z.literal('number'), measure }),
   z.object({
     ...common,
@@ -39,6 +40,24 @@ const schema = z.discriminatedUnion('type', [
     orientation: z.enum(['horizontal', 'vertical']).optional(),
   }),
   z.object({ ...common, type: z.literal('donut'), measure, ...categories }),
+  z.object({ ...common, type: z.literal('pie'), measure, ...categories }),
+  z.object({
+    ...common,
+    type: z.literal('treemap'),
+    measure,
+    ...categories,
+    subGroupBy: id.optional(),
+  }),
+  z.object({ ...common, type: z.literal('scatter'), ...axes }),
+  z.object({ ...common, type: z.literal('quadrant'), ...axes }),
+  z.object({
+    ...common,
+    type: z.literal('boxplot'),
+    groupBy: id,
+    propertyId: id,
+  }),
+  z.object({ ...common, type: z.literal('graph'), relationId: id }),
+  z.object({ ...common, type: z.literal('chord'), relationId: id }),
   z.object({
     ...common,
     type: z.literal('line'),
@@ -63,6 +82,31 @@ const schema = z.discriminatedUnion('type', [
   }),
 ]);
 
+// A transition uses either two current categories or one tracked category.
+// Reject a mixture instead of silently drawing a different flow.
+const flow = {
+  ...common,
+  type: z.literal('sankey'),
+  measure: z.discriminatedUnion('operation', [
+    z.object({ operation: z.literal('count-all') }),
+    z.object({ operation: z.literal('sum'), propertyId: id }),
+  ]),
+};
+const schema = z.union([
+  charts,
+  z
+    .object({ ...flow, fromId: id, toId: id, stageId: z.never().optional() })
+    .transform(({ stageId: _stage, ...query }) => query),
+  z
+    .object({
+      ...flow,
+      stageId: id,
+      fromId: z.never().optional(),
+      toId: z.never().optional(),
+    })
+    .transform(({ fromId: _from, toId: _to, ...query }) => query),
+]);
+
 /**
  * Return a new object containing just the serializable intent. Never write a
  * failed parse over the original: it may belong to a newer reader.
@@ -71,6 +115,18 @@ export function parseChartQuery(input: unknown): ChartQuery | undefined {
   const result = schema.safeParse(input);
   if (!result.success) return;
   const query = result.data;
+  if (
+    (query.type === 'scatter' || query.type === 'quadrant') &&
+    query.xId === query.yId
+  )
+    return;
+  if (query.type === 'treemap' && query.groupBy === query.subGroupBy) return;
+  if (
+    query.type === 'sankey' &&
+    'fromId' in query &&
+    query.fromId === query.toId
+  )
+    return;
   if (query.type === 'map' && query.latitudeId === query.longitudeId) return;
   if (
     query.type === 'line' &&

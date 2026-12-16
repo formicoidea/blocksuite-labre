@@ -56,8 +56,8 @@ export type SeriesViewState = {
   readonly shownId?: string;
   /** The period compared with the shown one, in this viewer's view only. */
   readonly compareId?: string;
-  /** This viewer is correcting the shown, older period. */
-  readonly correcting: boolean;
+  /** Readable rows of this source that can be added to this older reading. */
+  readonly availableRows?: readonly { id: string; title: string }[];
   readonly rights: SeriesRights;
 };
 
@@ -107,9 +107,11 @@ export type SeriesCommand =
       readonly periodId?: string;
     }
   | {
-      readonly type: 'correct';
+      readonly type: 'add-row';
       readonly ref: SeriesViewRef;
-      readonly correcting: boolean;
+      readonly periodId: string;
+      readonly rowId: string;
+      readonly requestId: string;
     }
   | {
       readonly type: 'create-period';

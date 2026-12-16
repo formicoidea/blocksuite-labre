@@ -1,3 +1,4 @@
+import { CHART_DETAIL_WORDINGS } from './view-presets/chart/chart-details.js';
 import { FEED_WORDINGS } from './view-presets/feed/translations.js';
 import type { ChromeWording } from '@labre/affine-shared/services';
 
@@ -1229,4 +1230,5 @@ export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   DATA_VIEW_SORT_ASC,
   DATA_VIEW_SORT_DESC,
   ...CHART_VIEW_WORDINGS,
+  ...CHART_DETAIL_WORDINGS,
 ];

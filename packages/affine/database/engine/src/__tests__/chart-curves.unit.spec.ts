@@ -64,6 +64,7 @@ it('draws one distinct line per row and maps its local positions back to authori
   };
   const option = chartOption(input);
   assert(option);
+  expect(option.xAxis).toMatchObject({ axisLabel: { hideOverlap: true } });
   expect(
     chartOption({
       ...input,
