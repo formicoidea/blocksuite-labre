@@ -11,6 +11,7 @@ import {
   translateKey,
 } from '@labre/affine-shared/services';
 import {
+  getDragHandleLeftPadding,
   getViewportElement,
   isInsideEdgelessEditor,
   requestThrottledConnectedFrame,
@@ -31,9 +32,11 @@ export const AFFINE_FEATURED_MARKS_WIDGET = 'affine-featured-marks-widget';
  * Where a featured passage is marked, relative to the widget's origin (PO
  * choice, labre P6, 2026-12-16):
  *
- * - `bar`: blocks, a thin bar in the left margin from the first block's top
- *   to the last one's bottom, its badge in the right gutter right after the
- *   thread mark's slot;
+ * - `bar`: blocks, a bar in the left margin from the first block's top to
+ *   the last one's bottom, exactly where the drag handle's grabber stands:
+ *   the passage's handle, locked in blue (the drag handle takes the same
+ *   blue over it, so one stroke shows, never two side by side, recette P6).
+ *   Its badge sits in the right gutter right after the thread mark's slot;
  * - `frame`: a canvas frame, an outline on its edge, its badge outside it,
  *   left of its top-left corner (its title sits above that corner, its thread
  *   mark on the top-right one).
@@ -58,8 +61,8 @@ export interface PlacedFeaturedMark {
   place: FeaturedMarkPlace;
 }
 
-/** Gap between a passage's text and its bar, in pixels. */
-const BAR_GAP = 8;
+/** Outer edge of a 4px grabber centred in the 16px handle container. */
+const GRABBER_INSET = (16 + 4) / 2;
 /**
  * Least offset of the badge from a block's right edge: past a one-digit
  * thread mark (a pill at `right + 8`, about 38px wide). A wider counter
@@ -112,6 +115,43 @@ export function placeFeaturedMarks(
 }
 
 /**
+ * Two badges never share a spot: a line featured on its own inside a
+ * featured group, or as the group's first line, keeps a flag of its own,
+ * pushed down a thread row below the one it would cover (recette P6). The
+ * outer passage keeps the top spot. Frames keep theirs: two frames have two
+ * corners. Pure, so the rule is held by a test.
+ */
+export function stackFeaturedBadges(
+  placed: readonly PlacedFeaturedMark[]
+): PlacedFeaturedMark[] {
+  const bars = placed
+    .flatMap(({ place }, index) =>
+      place.shape === 'bar'
+        ? [{ place, index, top: place.badgeTop ?? place.top }]
+        : []
+    )
+    .sort((a, b) => a.top - b.top || b.place.height - a.place.height);
+  const result = [...placed];
+  bars.reduce<{ x: number; top: number }[]>((taken, { place, index, top }) => {
+    const free = taken
+      .filter(spot => Math.abs(spot.x - place.badgeX) < BADGE_SIZE)
+      .reduce(
+        (lowest, spot) =>
+          Math.abs(spot.top - lowest) < THREAD_ROW
+            ? spot.top + THREAD_ROW
+            : lowest,
+        top
+      );
+    const mark = result[index];
+    if (free !== top && mark) {
+      result[index] = { ...mark, place: { ...place, badgeTop: free } };
+    }
+    return [...taken, { x: place.badgeX, top: free }];
+  }, []);
+  return result;
+}
+
+/**
  * The "Mise en avant" marks (labre lot C2), one widget for both views,
  * mounted on the root beside the thread marks. A passage keeps its own layout:
  * no fill, only a thin bar in the margin, or an outline on a frame, under a
@@ -158,8 +198,8 @@ export class FeaturedMarksWidget extends WidgetComponent {
 
     /* The halo is the bar's and the outline's alone, never the badge's. */
     .featured-bar {
-      width: 2px;
-      border-radius: 1px;
+      width: 4px;
+      border-radius: 2px;
       background: var(--featured-accent);
       box-shadow: 0 0 6px var(--featured-halo);
       pointer-events: none;
@@ -239,7 +279,7 @@ export class FeaturedMarksWidget extends WidgetComponent {
 
     /* The badge comes first, so its state reaches its own bar or outline. */
     .featured-badge:is(:hover, :focus-visible) + .featured-bar {
-      width: 4px;
+      width: 6px;
       /* Grows away from the text. */
       margin-left: -2px;
     }
@@ -315,8 +355,10 @@ export class FeaturedMarksWidget extends WidgetComponent {
     origin: DOMRect
   ): FeaturedMarkPlace | null {
     const blocks = blockIds.flatMap(id => {
-      const rect = this.std.view.getBlock(id)?.getBoundingClientRect();
-      return rect && (rect.width > 0 || rect.height > 0) ? [{ id, rect }] : [];
+      const block = this.std.view.getBlock(id);
+      if (!block) return [];
+      const rect = block.getBoundingClientRect();
+      return rect.width > 0 || rect.height > 0 ? [{ id, rect, block }] : [];
     });
     if (blocks.length === 0) return null;
     const rects = blocks.map(({ rect }) => rect);
@@ -326,7 +368,11 @@ export class FeaturedMarksWidget extends WidgetComponent {
     const bottom = Math.max(...rects.map(rect => rect.bottom));
     const bar = {
       shape: 'bar',
-      x: left - origin.left - BAR_GAP,
+      x:
+        left -
+        origin.left -
+        GRABBER_INSET -
+        getDragHandleLeftPadding(blocks.map(({ block }) => block)),
       top: top - origin.top,
       height: bottom - top,
     } as const;
@@ -469,8 +515,8 @@ export class FeaturedMarksWidget extends WidgetComponent {
     if (entries.length === 0) return nothing;
 
     const origin = this.getBoundingClientRect();
-    const placed = placeFeaturedMarks(entries, target =>
-      this._locate(target, origin)
+    const placed = stackFeaturedBadges(
+      placeFeaturedMarks(entries, target => this._locate(target, origin))
     );
     if (placed.length === 0) return nothing;
     const label = translateKey(this.std, ...FEATURED_MARK);

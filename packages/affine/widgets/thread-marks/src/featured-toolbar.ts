@@ -1,13 +1,17 @@
-import { FlagPanelIcon } from '@blocksuite/icons/lit';
+import { DoneIcon, FlagPanelIcon } from '@blocksuite/icons/lit';
 import {
   ActionPlacement,
   FEATURED_FEATURE,
+  FEATURED_UNFEATURE,
   FeaturedProvider,
   featuredTargetOf,
   featureSelection,
+  removableFeaturedEntryOfSelection,
+  type ToolbarContext,
   ToolbarModuleExtension,
   type ToolbarModuleConfig,
   toolbarModuleKey,
+  translateKey,
 } from '@labre/affine-shared/services';
 import {
   type AnyCommandDescriptor,
@@ -16,6 +20,7 @@ import {
   type CommandDescriptor,
 } from '@labre/std';
 import type { ExtensionType } from '@labre/store';
+import { html, nothing } from 'lit';
 
 /** The seam is there, the document writable, the selection a passage. */
 export function canFeature(std: BlockStdScope): boolean {
@@ -46,6 +51,9 @@ export const featureCommand: CommandDescriptor = {
   defaultKeys: { mac: ['Mod-Alt-f'], other: ['Mod-Alt-f'] },
   availability: 'editable',
   when: canFeature,
+  // On when exactly this target is featured and the reader may remove it:
+  // the same gesture then removes it, for everyone (`featureSelection`).
+  checked: std => removableFeaturedEntryOfSelection(std) !== null,
   run: std => {
     // `runCommand` consults neither `availability` nor `when`: the palette
     // reaches `run` directly, and `featureSelection` re-checks everything.
@@ -58,9 +66,40 @@ export const featuredCommands: AnyCommandDescriptor[] = [featureCommand];
 export const FEATURE_ACTION_ID = 'g.featured-feature';
 
 /**
+ * The menu row, drawn here rather than by the toolbar widget: its generic
+ * menu row passes `active` to `editor-menu-action`, which draws nothing for
+ * it. A row in force is a toggle option as the tag rows are (`data-option`,
+ * tick, primary colour), `data-toggle` so the click that removes is not
+ * swallowed, and its name says what the click does: no `aria-pressed`, whose
+ * name must not change with the state.
+ */
+function renderFeatureMenuRow(ctx: ToolbarContext) {
+  const on = removableFeaturedEntryOfSelection(ctx.std) !== null;
+  const label = translateKey(
+    ctx.std,
+    ...(on ? FEATURED_UNFEATURE : FEATURED_FEATURE)
+  );
+  return html`<editor-menu-action
+    data-testid="featured-feature"
+    data-toolbar-action-id=${FEATURE_ACTION_ID}
+    data-option
+    data-toggle
+    data-selected=${on ? 'true' : nothing}
+    aria-label=${label}
+    @click=${() => featureSelection(ctx.std)}
+  >
+    ${FlagPanelIcon()}
+    <span class="label" style="flex: 1">${label}</span>
+    ${on ? DoneIcon() : nothing}
+  </editor-menu-action>`;
+}
+
+/**
  * "Feature in workspace" in the "more" menu of a selection's toolbar: selected
- * blocks, a text selection, one canvas frame (lot C1). Shown only with the
- * seam, on a writable document, when the row speaks for a passage.
+ * blocks, a text selection, one canvas frame (lot C1); "Stop featuring" and
+ * checked when that exact target is featured and the reader may remove it.
+ * Shown only with the seam, on a writable document, when the row speaks for a
+ * passage.
  */
 export const featureToolbarConfig = {
   when: ctx => canFeature(ctx.std),
@@ -68,12 +107,7 @@ export const featureToolbarConfig = {
     {
       id: FEATURE_ACTION_ID,
       placement: ActionPlacement.More,
-      icon: FlagPanelIcon(),
-      labelWording: FEATURED_FEATURE,
-      tooltipWording: FEATURED_FEATURE,
-      run: ctx => {
-        featureSelection(ctx.std);
-      },
+      content: renderFeatureMenuRow,
     },
   ],
 } as const satisfies ToolbarModuleConfig;

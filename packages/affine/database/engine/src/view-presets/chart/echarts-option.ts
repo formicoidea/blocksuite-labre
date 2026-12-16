@@ -1,6 +1,8 @@
 import type { ChartPoint, ChartResult } from '../../core/chart/types.js';
 
-import type { ChartInstance } from './echarts-loader.js';
+import { equalEarth } from './equal-earth.js';
+import { MAP_ID, ZOOM_LIMITS } from './map-navigation.js';
+export { navigateMap } from './map-navigation.js';
 
 type ReadyResult = Extract<ChartResult, { status: 'ready' | 'empty' }>;
 
@@ -23,6 +25,7 @@ export type ChartOptionInput = {
   legend?: boolean;
   colors: ChartColors;
   reducedMotion: boolean;
+  seriesLabelOf?: (rowId: string) => string;
   labelOf: (point: ChartPoint) => string;
   format: (value: number) => string;
   formatX: (x: number) => string;
@@ -32,40 +35,11 @@ export type ChartOptionInput = {
 
 type Option = Record<string, unknown>;
 
-/** Equirectangular bounds of WGS 84 (PRD §G). */
+/** Geodetic bounds of the input before projection. */
 const LONGITUDE = 180;
 const LATITUDE = 90;
 const DONUT_RADIUS = ['48%', '72%'];
 const POINT_SIZE = 8;
-const MAP_ID = 'labre-geo';
-const ZOOM_LIMITS = { min: 1, max: 256 };
-const ZOOM_STEP = 2;
-
-/** Pan by dragging. Keep the wheel available to the page. Zoom around
- * the centre of the current view, even after panning. Navigation is local
- * to this chart instance and never changes the stored coordinates. */
-export function navigateMap(
-  instance: Pick<ChartInstance, 'setOption' | 'getOption'>,
-  action: 'in' | 'out' | 'reset'
-): void {
-  if (action === 'reset') {
-    instance.setOption({ geo: { id: MAP_ID, center: [0, 0], zoom: 1 } });
-    return;
-  }
-  // Pointer roaming transforms the land before dispatching geoRoam.
-  // Dispatch alone from a button moves only the scatter points. A merged
-  // option redraws both layers and retains the centre chosen by dragging.
-  const current = instance.getOption() as { geo?: { zoom?: number }[] };
-  const zoom = current.geo?.[0]?.zoom ?? 1;
-  const next = action === 'in' ? zoom * ZOOM_STEP : zoom / ZOOM_STEP;
-  instance.setOption({
-    geo: {
-      id: MAP_ID,
-      zoom: Math.min(ZOOM_LIMITS.max, Math.max(ZOOM_LIMITS.min, next)),
-    },
-  });
-}
-
 /** The whole WGS 84 extent, north-west then south-east corner. */
 const WORLD: [[number, number], [number, number]] = [
   [-LONGITUDE, LATITUDE],
@@ -99,11 +73,31 @@ const markThreshold = (
     },
     label: {
       color: input.colors.text,
-      formatter: `${threshold.label} ${input.format(threshold.value)}`,
+      // Outside-end labels are clipped by the chart's canvas.
+      position: axis === 'yAxis' ? 'insideEndTop' : 'insideStartTop',
+      formatter: () =>
+        [threshold.label, input.format(threshold.value)]
+          .filter(Boolean)
+          .join(' '),
     },
     data: [{ [axis]: threshold.value }],
   };
 };
+
+/** Include targets outside the observed range in the numeric axis. */
+function thresholdExtent({ result }: ChartOptionInput) {
+  const target = result.threshold?.value;
+  if (target === undefined) return {};
+  const measured = result.points.map(point => point.value ?? 0);
+  return {
+    ...(measured.every(value => value < target) && target > 0
+      ? { max: target }
+      : {}),
+    ...(measured.every(value => value > target) && target < 0
+      ? { min: target }
+      : {}),
+  };
+}
 
 const valueLabel = (input: ChartOptionInput, position: string) => ({
   show: !!input.labels,
@@ -114,6 +108,91 @@ const valueLabel = (input: ChartOptionInput, position: string) => ({
     return typeof value === 'number' ? input.format(value) : '';
   },
 });
+
+/** The engine emits a rectangular series-major matrix with explicit gaps. */
+function seriesLength(result: ReadyResult): number {
+  const id = result.points[0]?.seriesId;
+  if (id === undefined) return result.points.length;
+  const boundary = result.points.findIndex(point => point.seriesId !== id);
+  return boundary < 0 ? result.points.length : boundary;
+}
+
+export function chartPointIndex(
+  result: ReadyResult,
+  seriesIndex: number,
+  dataIndex: number
+): number {
+  const size = seriesLength(result);
+  const index = seriesIndex * size + dataIndex;
+  return Number.isInteger(seriesIndex) &&
+    Number.isInteger(dataIndex) &&
+    seriesIndex >= 0 &&
+    dataIndex >= 0 &&
+    dataIndex < size &&
+    index < result.points.length
+    ? index
+    : -1;
+}
+
+export function chartPointPosition(result: ReadyResult, index: number) {
+  const size = seriesLength(result) || 1;
+  return { seriesIndex: Math.floor(index / size), dataIndex: index % size };
+}
+
+const LEGEND_SPACE = 40;
+const LINE_SYMBOLS = ['circle', 'rect', 'triangle', 'diamond', 'roundRect'];
+function lineSeries(input: ChartOptionInput) {
+  const { result, colors } = input;
+  const split = result.points[0]?.seriesId !== undefined;
+  const size = seriesLength(result) || 1;
+  const series: Option[] = [];
+  const names = new Set<string>();
+  for (let start = 0; start < result.points.length; start += size) {
+    const rowId = result.points[start]?.seriesId;
+    const index = series.length;
+    const color = colors.series[index % colors.series.length];
+    const label =
+      rowId === undefined
+        ? undefined
+        : input.seriesLabelOf?.(rowId)?.trim() || String(index + 1);
+    // ECharts toggles series by name. Two records can have the same title.
+    let name = label;
+    let suffix = 2;
+    while (name && names.has(name)) name = `${label} (${suffix++})`;
+    if (name) names.add(name);
+    series.push({
+      type: 'line',
+      ...(split
+        ? { name, symbol: LINE_SYMBOLS[index % LINE_SYMBOLS.length] }
+        : {}),
+      smooth: false,
+      connectNulls: false,
+      showSymbol: true,
+      symbolSize: POINT_SIZE,
+      data: result.points
+        .slice(start, start + size)
+        .map(point => [point.x, point.value ?? '-']),
+      itemStyle: { color },
+      lineStyle: { color },
+      label: valueLabel(input, 'top'),
+      markLine: index === 0 ? markThreshold(input, 'yAxis') : undefined,
+    });
+  }
+  if (!split || input.legend === false) return { series };
+  return {
+    series,
+    grid: { ...GRID, bottom: LEGEND_SPACE },
+    legend: {
+      type: 'scroll',
+      bottom: 0,
+      selectedMode: false,
+      textStyle: { color: colors.text, width: 160, overflow: 'truncate' },
+      pageTextStyle: { color: colors.secondaryText },
+      pageIconColor: colors.text,
+      pageIconInactiveColor: colors.line,
+    },
+  };
+}
 
 const BUILD: Record<
   Exclude<ReadyResult['type'], 'number'>,
@@ -127,6 +206,7 @@ const BUILD: Record<
       ...axisStyle(input.colors),
     };
     const value = {
+      ...thresholdExtent(input),
       type: 'value',
       ...axisStyle(input.colors),
       axisLabel: {
@@ -186,26 +266,12 @@ const BUILD: Record<
       },
     },
     yAxis: {
+      ...thresholdExtent(input),
       type: 'value',
       ...axisStyle(input.colors),
       axisLabel: { color: input.colors.secondaryText, formatter: input.format },
     },
-    series: [
-      {
-        type: 'line',
-        // Real gaps between instants, a break where a measure is missing, no
-        // smoothing: §6 contract 3.
-        smooth: false,
-        connectNulls: false,
-        showSymbol: true,
-        symbolSize: POINT_SIZE,
-        data: input.result.points.map(point => [point.x, point.value ?? '-']),
-        itemStyle: { color: input.colors.series[0] },
-        lineStyle: { color: input.colors.series[0] },
-        label: valueLabel(input, 'top'),
-        markLine: markThreshold(input, 'yAxis'),
-      },
-    ],
+    ...lineSeries(input),
   }),
   map: input =>
     input.worldMap ? onWorldMap(input, input.worldMap) : onGraticule(input),
@@ -219,7 +285,7 @@ const onWorldMap = (input: ChartOptionInput, map: string): Option => ({
     map,
     boundingCoords: WORLD,
     center: [0, 0],
-    aspectScale: 1,
+    projection: equalEarth,
     silent: true,
     roam: 'move',
     scaleLimit: ZOOM_LIMITS,

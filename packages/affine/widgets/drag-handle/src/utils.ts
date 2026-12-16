@@ -4,12 +4,7 @@ import {
   EdgelessNoteBackground,
   EdgelessNoteBlockComponent,
 } from '@labre/affine-block-note';
-import { ParagraphBlockComponent } from '@labre/affine-block-paragraph';
-import {
-  DatabaseBlockModel,
-  ListBlockModel,
-  ParagraphBlockModel,
-} from '@labre/affine-model';
+import { DatabaseBlockModel, ParagraphBlockModel } from '@labre/affine-model';
 import { DocModeProvider } from '@labre/affine-shared/services';
 import {
   calcDropTarget,
@@ -30,8 +25,6 @@ import type {
 
 import {
   DRAG_HANDLE_CONTAINER_HEIGHT,
-  DRAG_HANDLE_CONTAINER_OFFSET_LEFT,
-  DRAG_HANDLE_CONTAINER_OFFSET_LEFT_LIST,
   EDGELESS_NOTE_EXTRA_PADDING,
   NOTE_CONTAINER_PADDING,
 } from './config.js';
@@ -243,20 +236,7 @@ export const getDropResult = (
   return dropIndicator;
 };
 
-export function getDragHandleLeftPadding(blocks: BlockComponent[]) {
-  const hasToggleList = blocks.some(
-    block =>
-      (matchModels(block.model, [ListBlockModel]) &&
-        block.model.children.length > 0) ||
-      (block instanceof ParagraphBlockComponent &&
-        block.model.props.type.startsWith('h') &&
-        block.collapsedSiblings.length > 0)
-  );
-  const offsetLeft = hasToggleList
-    ? DRAG_HANDLE_CONTAINER_OFFSET_LEFT_LIST
-    : DRAG_HANDLE_CONTAINER_OFFSET_LEFT;
-  return offsetLeft;
-}
+export { getDragHandleLeftPadding } from '@labre/affine-shared/utils';
 
 let previousEle: BlockComponent[] = [];
 export function updateDragHandleClassName(blocks: BlockComponent[] = []) {

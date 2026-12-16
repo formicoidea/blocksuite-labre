@@ -43,7 +43,8 @@ export type ChartQuery = Pick<
         Categories &
         NumericAxis)
     | ({ type: 'donut' } & Measure & Categories)
-    | ({ type: 'line'; axis: ChartAxis } & Measure & NumericAxis)
+    | ({ type: 'line'; axis: ChartAxis; splitByRow?: boolean } & Measure &
+        NumericAxis)
     | { type: 'map'; latitudeId: string; longitudeId: string }
   );
 
@@ -59,6 +60,8 @@ export type ChartPoint = {
   /** Date bucket start or absolute/relative reading position, in milliseconds. */
   x?: number;
   readingId?: string;
+  /** Row identity for a split reading line, even at gaps in membership. */
+  seriesId?: string;
   coordinates?: [longitude: number, latitude: number];
 };
 

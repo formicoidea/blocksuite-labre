@@ -1,3 +1,7 @@
+import {
+  CANCEL_LABEL,
+  SAVE_LABEL,
+} from '@labre/affine-components/translations';
 import type { ChromeWording } from '@labre/affine-shared/services';
 
 /**
@@ -74,6 +78,19 @@ export const CHART_X_AXIS: ChromeWording = [
 export const CHART_AXIS_READINGS: ChromeWording = [
   'com.labre.data-view.chart.axis.readings',
   'By reading',
+];
+/** A readings line: the rows' values combined, or one line per row (P3). */
+export const CHART_SERIES: ChromeWording = [
+  'com.labre.data-view.chart.series',
+  'Lines drawn',
+];
+export const CHART_SERIES_COMBINED: ChromeWording = [
+  'com.labre.data-view.chart.series.combined',
+  'One combined line',
+];
+export const CHART_SERIES_PER_ROW: ChromeWording = [
+  'com.labre.data-view.chart.series.per-row',
+  'One line per row',
 ];
 export const CHART_PERIOD_DAY: ChromeWording = [
   'com.labre.data-view.chart.period.day',
@@ -179,6 +196,14 @@ export const CHART_THRESHOLD_LABEL: ChromeWording = [
   'com.labre.data-view.chart.threshold.label',
   'Label',
 ];
+/** The shared verbs, listed by `@labre/affine-components`, not here. */
+export const CHART_THRESHOLD_SAVE = SAVE_LABEL;
+export const CHART_THRESHOLD_CANCEL = CANCEL_LABEL;
+/** The decimal comma is accepted too: the example stays neutral. */
+export const CHART_THRESHOLD_INVALID: ChromeWording = [
+  'com.labre.data-view.chart.threshold.invalid',
+  'Enter a number, such as 12.5 or -3. Leave it empty to remove the threshold.',
+];
 export const CHART_THRESHOLD_REMOVE: ChromeWording = [
   'com.labre.data-view.chart.threshold.remove',
   'Remove threshold',
@@ -213,6 +238,8 @@ export const CHART_TABLE_CATEGORY: ChromeWording = [
   'com.labre.data-view.chart.table.category',
   'Category',
 ];
+/** The data table's column of a line per row: each row's line. */
+export const CHART_TABLE_SERIES = CHART_TYPE_LINE;
 export const CHART_TABLE_VALUE: ChromeWording = [
   'com.labre.data-view.chart.table.value',
   'Value',
@@ -265,6 +292,20 @@ export const CHART_SINGLE_POINT_SUMMARY: ChromeWording = [
 export const CHART_SUMMARY: ChromeWording = [
   'com.labre.data-view.chart.summary',
   '{{type}} chart, {{count}} points. Use the arrow keys to move between points, Enter to open their rows.',
+];
+export const CHART_SPLIT_SUMMARY: ChromeWording = [
+  'com.labre.data-view.chart.split-summary',
+  '{{type}} chart, one line per row, {{series}} lines, {{count}} points. Use the arrow keys to move between points, Enter to open the row.',
+];
+/** A second row of the same title, numbered so two lines never share a name. */
+export const CHART_SERIES_TWIN: ChromeWording = [
+  'com.labre.data-view.chart.series-twin',
+  '{{title}} ({{count}})',
+];
+/** One row's point on a line per row: `series` is the row's title. */
+export const CHART_SERIES_POINT: ChromeWording = [
+  'com.labre.data-view.chart.series-point',
+  '{{series}}, {{label}}: {{value}}',
 ];
 export const CHART_SINGLE_ROW_POINT: ChromeWording = [
   'com.labre.data-view.chart.single-row-point',
@@ -382,6 +423,9 @@ export const CHART_VIEW_WORDINGS: readonly ChromeWording[] = [
   CHART_MEASURE_MAX,
   CHART_X_AXIS,
   CHART_AXIS_READINGS,
+  CHART_SERIES,
+  CHART_SERIES_COMBINED,
+  CHART_SERIES_PER_ROW,
   CHART_PERIOD_DAY,
   CHART_PERIOD_WEEK,
   CHART_PERIOD_MONTH,
@@ -407,6 +451,7 @@ export const CHART_VIEW_WORDINGS: readonly ChromeWording[] = [
   CHART_THRESHOLD,
   CHART_THRESHOLD_VALUE,
   CHART_THRESHOLD_LABEL,
+  CHART_THRESHOLD_INVALID,
   CHART_THRESHOLD_REMOVE,
   CHART_THRESHOLD_DROPPED,
   CHART_HELP,
@@ -428,6 +473,9 @@ export const CHART_VIEW_WORDINGS: readonly ChromeWording[] = [
   CHART_UNTITLED,
   CHART_SINGLE_POINT_SUMMARY,
   CHART_SUMMARY,
+  CHART_SPLIT_SUMMARY,
+  CHART_SERIES_TWIN,
+  CHART_SERIES_POINT,
   CHART_SINGLE_ROW_POINT,
   CHART_POINT,
   CHART_UNNAMED_THRESHOLD,

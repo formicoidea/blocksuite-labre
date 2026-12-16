@@ -18,6 +18,8 @@
  *   jumped on a search or an error), a function row three lines tall (the
  *   template's whitespace kept by `pre-wrap`), or a key typed in the
  *   formula reaching the view under the popup;
+ * - the preview row picked in a native select instead of the base's menu,
+ *   or the search's Escape closing the editor over a text it should clear;
  * - the column missing from the inline database's type list;
  * - a relation link the reader cannot see (no right, host still loading,
  *   no host) entering a formula, even as a count;
@@ -25,6 +27,7 @@
  *   loaded yet, reading as definitive.
  */
 import {
+  effects as contextMenuEffects,
   popMenu,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
@@ -40,6 +43,7 @@ import {
   t,
   type TypeInstance,
 } from '@labre/affine-database-engine';
+import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import { propertyPresets } from '@labre/affine-database-engine/property-presets';
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -82,6 +86,9 @@ beforeAll(() => {
   if (!customElements.get(EDITOR_TAG)) {
     customElements.define(EDITOR_TAG, FormulaEditor);
   }
+  // The row picker is the base's button and menu: drawn, not just named.
+  if (!customElements.get('data-view-component-button')) dataViewEffects();
+  if (!customElements.get('affine-menu')) contextMenuEffects();
 });
 
 afterEach(() => {
@@ -650,14 +657,60 @@ describe('the formula editor panel', () => {
     document.body.removeEventListener('keydown', heard);
   });
 
-  it('names an untitled row by its place, never by its id', async () => {
+  it('picks the row in the base menu, by its place, never by its id', async () => {
     const { editor } = mount(new FormulaSource());
     await editor.updateComplete;
-    const options = [
-      ...editor.querySelectorAll<HTMLOptionElement>(
-        '[data-testid="formula-editor-row"] option'
-      ),
-    ].map(option => option.textContent?.trim());
-    expect(options).toEqual(['Row 1', 'Row 2']);
+    const rowText = () =>
+      byTestId(editor, 'formula-editor-row')?.textContent?.trim();
+    await vi.waitFor(() => expect(rowText()).toBe('Row 1'));
+    byTestId(editor, 'formula-editor-row')?.click();
+    const options = await vi.waitUntil(() => {
+      const found = [
+        ...document.querySelectorAll<HTMLElement>(
+          '[data-testid="formula-editor-row-option"]'
+        ),
+      ];
+      return found.length ? found : undefined;
+    });
+    expect(options.map(option => option.textContent?.trim())).toEqual([
+      'Row 1',
+      'Row 2',
+    ]);
+    options[1]?.click();
+    await vi.waitFor(() => expect(rowText()).toBe('Row 2'));
+    expect(document.querySelector('affine-menu')).toBeNull();
+    expect(editor.isConnected).toBe(true);
+  });
+
+  it('clears its search with the cross, then Escape, keeping the focus', async () => {
+    const { editor } = mount(new FormulaSource());
+    await editor.updateComplete;
+    const search = byTestId(
+      editor,
+      'formula-editor-search'
+    ) as HTMLInputElement;
+    const searchFor = async (text: string) => {
+      search.value = text;
+      search.dispatchEvent(new Event('input'));
+      await editor.updateComplete;
+    };
+    await searchFor('zzz');
+    expect(byTestId(editor, 'formula-editor-function')).toBeNull();
+    byTestId(editor, 'formula-editor-search-clear')?.click();
+    await editor.updateComplete;
+    expect(search.value).toBe('');
+    expect(document.activeElement).toBe(search);
+    expect(byTestId(editor, 'formula-editor-function')).not.toBeNull();
+    await searchFor('zzz');
+    const escape = new KeyboardEvent('keydown', {
+      key: 'Escape',
+      bubbles: true,
+      cancelable: true,
+    });
+    search.dispatchEvent(escape);
+    await editor.updateComplete;
+    // Handled: the popup's own Escape, at the document, skips it.
+    expect(escape.defaultPrevented).toBe(true);
+    expect(search.value).toBe('');
   });
 });

@@ -47,7 +47,7 @@ export class RectHelper {
       return blocks;
     }
 
-    return [hoverBlock];
+    return this.widget.featuredPassage.value ?? [hoverBlock];
   };
 
   getDraggingAreaRect = (): Rect | null => {

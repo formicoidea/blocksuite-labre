@@ -9,13 +9,18 @@ import { signal } from '@preact/signals-core';
 import { userEvent } from 'vitest/browser';
 import { afterEach, assert, expect, test, vi } from 'vitest';
 
+import { wait } from '../utils/common.js';
 import { addNote, getDocRootBlock, getSurface } from '../utils/edgeless.js';
+import { pointerMoveTo } from '../utils/pointer.js';
 import { setupEditor } from '../utils/setup.js';
 
 /**
  * P6. The unit specs stub geometry. Only a mounted editor can show whether a
  * flag covers a discussion, moves on keyboard focus, or ignores the host's
- * blue across the widget's shadow boundary.
+ * blue across the widget's shadow boundary; and, from the second recette,
+ * whether the hover handle hides the blue bar beside it, whether two nested
+ * passages keep two reachable flags, and whether the canvas selection covers
+ * a frame's discussion bubble.
  */
 let cleanup: (() => void) | undefined;
 afterEach(() => {
@@ -187,4 +192,215 @@ test('the frame flag sits outside the upper left corner, opposite the discussion
     2
   );
   await checkAppearance(flag, edge, 'borderTopColor');
+});
+
+const BLUE = 'rgb(37, 99, 235)';
+
+/** A page whose passages are featured as given, its paragraphs by text. */
+async function mountPassages(
+  texts: string[],
+  passages: (ids: string[]) => FeaturedEntry[],
+  first: 'text' | 'h1' | 'list' = 'text'
+) {
+  const featured$ = signal<readonly FeaturedEntry[]>([]);
+  const open = vi.fn<(id: string) => void>();
+  cleanup = await setupEditor('page', [
+    FeaturedExtension({ featured$, feature: () => {}, open }),
+  ]);
+  window.editor.style.setProperty('--labre-featured-color', BLUE);
+  const note = addNote(window.doc);
+  const ids = texts.map((text, index) => {
+    const props = { text: new Text(text) };
+    if (index === 0 && first === 'list') {
+      const list = window.doc.addBlock('affine:list', props, note);
+      window.doc.addBlock(
+        'affine:paragraph',
+        { text: new Text('Detail') },
+        list
+      );
+      return list;
+    }
+    return window.doc.addBlock(
+      'affine:paragraph',
+      {
+        ...props,
+        type: index === 0 && first === 'h1' ? 'h1' : 'text',
+      },
+      note
+    );
+  });
+  featured$.value = passages(ids);
+  const root = getDocRootBlock(window.doc, window.editor, 'page');
+  const shadow = (widget: string) => {
+    const host = root.widgetComponents[widget] as HTMLElement | undefined;
+    assert(host?.shadowRoot, widget);
+    return host.shadowRoot;
+  };
+  return { ids, open, shadow, root };
+}
+
+/** Hover a block until the drag handle anchors it (it follows a frame late). */
+async function hoverBlock(
+  handle: HTMLElement & { anchorBlockId: { peek(): string | null } },
+  id: string
+) {
+  for (let tries = 0; tries < 10; tries++) {
+    await pointerMoveTo(`[data-block-id="${id}"]`, 0.3 + tries * 0.02, 0.5, 3);
+    await wait(100);
+    if (handle.anchorBlockId.peek() === id) return;
+  }
+  expect(handle.anchorBlockId.peek(), 'the handle anchors the block').toBe(id);
+}
+
+test.each(['text', 'h1', 'list'] as const)(
+  'a featured group starting with %s has one handle on its blue bar',
+  async first => {
+    const { ids, shadow, root } = await mountPassages(
+      ['Decision: ship on the 15th', 'Owner: Léa', 'Not featured'],
+      ([a, b]) => [
+        { id: 'group', target: { kind: 'blocks', blockIds: [a!, b!] } },
+      ],
+      first
+    );
+    const featured = shadow('affine-featured-marks-widget');
+    const bar = await vi.waitFor(
+      () => {
+        const element = featured.querySelector<HTMLElement>('.featured-bar');
+        assert(element);
+        return element;
+      },
+      { timeout: 5000 }
+    );
+    const handle = root.widgetComponents['affine-drag-handle-widget'] as
+      | (HTMLElement & { anchorBlockId: { peek(): string | null } })
+      | undefined;
+    assert(handle?.shadowRoot);
+    const container = handle.shadowRoot.querySelector<HTMLElement>(
+      '.affine-drag-handle-container'
+    );
+    const grabber = handle.shadowRoot.querySelector<HTMLElement>(
+      '.affine-drag-handle-grabber'
+    );
+    assert(container && grabber);
+
+    // Hovering the group's second line: one stroke over the whole group, the
+    // bar's, in its blue. Never a grey stroke beside it (the recette capture).
+    const sameStroke = () => {
+      const a = grabber.getBoundingClientRect();
+      const b = bar.getBoundingClientRect();
+      expect(Math.abs(a.left - b.left)).toBeLessThan(1.5);
+      expect(Math.abs(a.width - b.width)).toBeLessThan(1.5);
+      expect(Math.abs(a.top - b.top)).toBeLessThan(1.5);
+      expect(Math.abs(a.bottom - b.bottom)).toBeLessThan(1.5);
+    };
+    await hoverBlock(handle, ids[1]!);
+    await vi.waitFor(
+      () => {
+        expect(container.hasAttribute('data-featured')).toBe(true);
+        expect(getComputedStyle(grabber).backgroundColor).toBe(BLUE);
+        sameStroke();
+      },
+      { timeout: 5000 }
+    );
+    const restHalo = getComputedStyle(grabber).boxShadow;
+
+    // On the handle itself: same stroke, a stronger halo, still draggable.
+    await pointerMoveTo('.affine-drag-handle-grabber', 0.5, 0.5, 3);
+    await vi.waitFor(
+      () => {
+        expect(getComputedStyle(grabber).boxShadow).not.toBe('none');
+        expect(getComputedStyle(grabber).boxShadow).not.toBe(restHalo);
+        sameStroke();
+      },
+      { timeout: 5000 }
+    );
+    expect(getComputedStyle(container).cursor).toBe('grab');
+
+    // An ordinary line keeps the ordinary handle.
+    await hoverBlock(handle, ids[2]!);
+    await vi.waitFor(
+      () => {
+        expect(container.hasAttribute('data-featured')).toBe(false);
+        expect(getComputedStyle(grabber).backgroundColor).not.toBe(BLUE);
+      },
+      { timeout: 5000 }
+    );
+  }
+);
+
+test('a line featured inside a featured group keeps a flag of its own', async () => {
+  const { open, shadow } = await mountPassages(
+    ['Decision: ship on the 15th', 'Owner: Léa'],
+    ([a, b]) => [
+      { id: 'line', target: { kind: 'blocks', blockIds: [a!] } },
+      { id: 'group', target: { kind: 'blocks', blockIds: [a!, b!] } },
+    ]
+  );
+  const featured = shadow('affine-featured-marks-widget');
+  const flags = await vi.waitFor(
+    () => {
+      const found = [
+        ...featured.querySelectorAll<HTMLElement>(
+          '[data-testid="featured-mark"]'
+        ),
+      ];
+      expect(found).toHaveLength(2);
+      return found;
+    },
+    { timeout: 5000 }
+  );
+  const [first, second] = flags.map(flag => flag.getBoundingClientRect());
+  assert(first && second);
+  const apart =
+    first.bottom <= second.top ||
+    second.bottom <= first.top ||
+    first.right <= second.left ||
+    second.right <= first.left;
+  expect(apart, 'the two flags do not overlap').toBe(true);
+  expect(featured.querySelectorAll('.featured-bar')).toHaveLength(2);
+  // Each is reachable by a real click (nothing covers it) and opens its own.
+  for (const flag of flags) {
+    await userEvent.click(flag);
+  }
+  expect(open.mock.calls.map(([id]) => id).sort()).toEqual(['group', 'line']);
+});
+
+test('the discussion bubble of a featured frame stays above its selection', async () => {
+  const mark = await mount('edgeless');
+  const root = getDocRootBlock(window.doc, window.editor, 'edgeless');
+  const id = window.doc.addBlock(
+    'affine:frame',
+    { title: new Text('Release'), xywh: '[0,0,320,180]' },
+    getSurface(window.doc, window.editor).model.id
+  );
+  root.gfx.viewport.setCenter(160, 90);
+  const { thread } = await mark(id);
+  root.gfx.selection.set({ elements: [id], editing: false });
+  await root.updateComplete;
+  await vi.waitFor(
+    () => {
+      const selected = root.widgetComponents['edgeless-selected-rect'] as
+        | HTMLElement
+        | undefined;
+      assert(
+        selected?.shadowRoot?.querySelector('.affine-edgeless-selected-rect')
+      );
+      // Every widget layer is absolutely placed: the first of the two hosts
+      // under the bubble's centre is the one painted on top.
+      const rect = thread.getBoundingClientRect();
+      const stack = document
+        .elementsFromPoint(
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2
+        )
+        .map(element => element.tagName.toLowerCase());
+      const bubble = stack.indexOf('affine-thread-marks-widget');
+      expect(bubble).toBeGreaterThanOrEqual(0);
+      expect(stack.indexOf('edgeless-selected-rect')).toBeGreaterThan(bubble);
+      const outline = stack.indexOf('affine-featured-marks-widget');
+      if (outline >= 0) expect(outline).toBeGreaterThan(bubble);
+    },
+    { timeout: 5000 }
+  );
+  await userEvent.click(thread);
 });

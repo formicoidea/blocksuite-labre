@@ -10,10 +10,14 @@
 export interface ChartInstance {
   setOption(option: Record<string, unknown>, notMerge?: boolean): void;
   getOption(): unknown;
+  convertToPixel(finder: { geoIndex: number }, coordinate: number[]): number[];
   resize(): void;
   dispose(): void;
   dispatchAction(payload: Record<string, unknown>): void;
-  on(event: 'click', handler: (params: { dataIndex: number }) => void): void;
+  on(
+    event: 'click',
+    handler: (params: { dataIndex: number; seriesIndex?: number }) => void
+  ): void;
 }
 
 export type ChartEngine = {

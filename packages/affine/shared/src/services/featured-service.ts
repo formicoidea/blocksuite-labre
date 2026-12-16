@@ -29,6 +29,13 @@ export interface FeaturedEntry {
   /** The host's id for the object; handed back by `open`. */
   id: string;
   target: FeaturedTarget;
+  /**
+   * This reader may remove the entry, for everyone: a featured passage is one
+   * shared object, its author a mere detail. `true`: the gesture on exactly
+   * this target removes it and the menus show it on. Absent or `false`: the
+   * gesture features again, which the host's idempotency key makes a no-op.
+   */
+  canRemove?: boolean;
 }
 
 /**
@@ -66,6 +73,12 @@ export interface FeaturedService {
   feature(request: FeatureRequest): void;
   /** A mark was activated: show the entry (its event in the thread). */
   open?(entryId: string): void;
+  /**
+   * Remove an entry, for everyone. Called only for an entry that says
+   * `canRemove`, on a writable document. Absent: the gesture only ever
+   * features.
+   */
+  unfeature?(entryId: string): void;
 }
 
 export const FeaturedProvider =
@@ -89,6 +102,12 @@ export function FeaturedExtension(
 export const FEATURED_FEATURE: ChromeWording = [
   'com.labre.featured.feature',
   'Feature in workspace',
+];
+
+/** The same entry when the exact target is featured and may be removed. */
+export const FEATURED_UNFEATURE: ChromeWording = [
+  'com.labre.featured.unfeature',
+  'Stop featuring in workspace',
 ];
 
 /** The accessible name of a mark, shown beside it on hover and focus. */
@@ -228,14 +247,71 @@ export function featuredTargetOf(std: BlockStdScope): FeaturedTarget | null {
 }
 
 /**
- * Hand the current selection to the host, if the seam is there, the document
- * writable and the selection a passage. Returns whether it was handed over.
+ * The same target: the same frame, or the same SET of blocks, order ignored.
+ * Not `featuredKey`: the host matches a selection as a sorted id set, so an
+ * entry stored in another order, or an id holding a comma, must still match.
+ */
+export function sameFeaturedTarget(
+  a: FeaturedTarget,
+  b: FeaturedTarget
+): boolean {
+  if (a.kind === 'frame') {
+    return b.kind === 'frame' && a.frameId === b.frameId;
+  }
+  if (b.kind === 'frame') return false;
+  const ids = new Set(a.blockIds);
+  const other = new Set(b.blockIds);
+  return ids.size === other.size && [...ids].every(id => other.has(id));
+}
+
+/**
+ * The entry of EXACTLY this target that the reader may remove, if the host
+ * can remove one. A line inside a featured group, or a group around a
+ * featured line, is another target, so toggling one never touches the other.
+ * Reads `featured$`, so a caller in an effect follows it.
+ */
+export function removableFeaturedEntry(
+  service: FeaturedService,
+  target: FeaturedTarget
+): FeaturedEntry | null {
+  if (!service.unfeature) return null;
+  return (
+    service.featured$.value.find(
+      entry =>
+        entry.canRemove === true && sameFeaturedTarget(entry.target, target)
+    ) ?? null
+  );
+}
+
+/**
+ * The entry the next gesture on the current selection would remove, or
+ * `null` when it would feature: the menus' checked state. Never one on a
+ * read-only document.
+ */
+export function removableFeaturedEntryOfSelection(
+  std: BlockStdScope
+): FeaturedEntry | null {
+  const service = std.getOptional(FeaturedProvider);
+  if (!service || std.store.readonly) return null;
+  const target = featuredTargetOf(std);
+  return target ? removableFeaturedEntry(service, target) : null;
+}
+
+/**
+ * Toggle the current selection, if the seam is there, the document writable
+ * and the selection a passage: remove its entry, for everyone, when the
+ * reader may; feature it otherwise. Returns whether the host was called.
  */
 export function featureSelection(std: BlockStdScope): boolean {
   const service = std.getOptional(FeaturedProvider);
   if (!service || std.store.readonly) return false;
   const target = featuredTargetOf(std);
   if (!target) return false;
+  const removable = removableFeaturedEntry(service, target);
+  if (removable) {
+    service.unfeature?.(removable.id);
+    return true;
+  }
   const docId = std.store.id;
   service.feature({ docId, key: featuredKey(docId, target), target });
   return true;

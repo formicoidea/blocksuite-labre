@@ -62,7 +62,18 @@ configuration replaces the new-record action. The map uses two independent
 numeric property identifiers and permits swapping the axes. Pan and zoom
 belong to the reader. A zoom command updates the geographic layer and its
 points together. The offline land outline is generalised for a world view.
-Show the source in the method details and rejected rows in the data table.
+Project both the Natural Earth land and the original WGS 84 point coordinates
+using spherical Equal Earth. Drag and pinch are local to the map. A plain
+wheel gesture continues to scroll the document. Show the source in the
+method details and rejected rows in the data table.
+
+A numeric reading chart can opt into `splitByRow`. The default remains one
+aggregate line, preserving existing views. Read each period once for all
+allowed, filtered records. Emit a sequence per record with explicit gaps
+for absent observations. Resolve titles at display time and use stable
+record and period identifiers for drill-down. Refuse more than 100 lines
+or 10,000 points before allocation. Filtering reduces this cost without
+silently discarding data. Threshold changes require explicit confirmation.
 
 ## Featured passages and surface links
 
@@ -73,6 +84,11 @@ block or frame ids, never an excerpt snapshot. Re-read the live document
 before rendering. Missing targets have no fallback text. An activated link
 in a surface preview delegates navigation to its own host and must leave the
 canvas in reading mode.
+
+One exact set of blocks or one frame is a shared highlight. The author is
+creation metadata. A host supplying `unfeature(id)` and `canRemove` on an
+entry allows a second gesture to remove that highlight for all readers.
+A single block and its containing group remain independent targets.
 
 A page marks a passage with a left bar and a flag after the discussion count
 in the right gutter. A canvas places the flag outside the frame at the top

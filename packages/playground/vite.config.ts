@@ -112,6 +112,10 @@ export default defineConfig(async ({ mode }) => {
             import.meta.dirname,
             'examples/p2-recette/index.html'
           ),
+          'examples/p3-courbes': resolve(
+            import.meta.dirname,
+            'examples/p3-courbes/index.html'
+          ),
           'examples/p6-recette': resolve(
             import.meta.dirname,
             'examples/p6-recette/index.html'

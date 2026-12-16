@@ -44,6 +44,7 @@ const schema = z.discriminatedUnion('type', [
     type: z.literal('line'),
     measure,
     threshold,
+    splitByRow: z.boolean().optional(),
     axis: z.discriminatedUnion('kind', [
       z.object({ kind: z.literal('readings') }),
       z.object({
@@ -71,6 +72,12 @@ export function parseChartQuery(input: unknown): ChartQuery | undefined {
   if (!result.success) return;
   const query = result.data;
   if (query.type === 'map' && query.latitudeId === query.longitudeId) return;
+  if (
+    query.type === 'line' &&
+    query.splitByRow &&
+    (query.axis.kind !== 'readings' || query.measure.operation === 'count-all')
+  )
+    return;
   if (
     query.type === 'line' &&
     query.axis.kind === 'date' &&

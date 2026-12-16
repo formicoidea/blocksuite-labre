@@ -127,13 +127,23 @@ const seeded = seed();
 
 /** The host stand-in: one entry per key, ids of its own. */
 const entries = signal<readonly FeaturedEntry[]>([
-  { id: 'entry-1', target: { kind: 'blocks', blockIds: seeded.decision } },
-  { id: 'entry-2', target: { kind: 'blocks', blockIds: seeded.owner } },
-  { id: 'entry-3', target: { kind: 'frame', frameId: seeded.frameId } },
+  {
+    id: 'entry-1',
+    canRemove: true,
+    target: { kind: 'blocks', blockIds: seeded.decision },
+  },
+  {
+    id: 'entry-2',
+    canRemove: true,
+    target: { kind: 'blocks', blockIds: seeded.owner },
+  },
+  {
+    id: 'entry-3',
+    canRemove: true,
+    target: { kind: 'frame', frameId: seeded.frameId },
+  },
 ]);
-const keys = new Set(
-  entries.value.map(entry => featuredKey(seeded.store.id, entry.target))
-);
+let lastEntry = entries.value.length;
 const requests = signal<readonly string[]>([]);
 
 const log = (line: string) => {
@@ -143,16 +153,24 @@ const log = (line: string) => {
 const featuredExtension = FeaturedExtension({
   featured$: entries,
   feature: ({ key, target }: FeatureRequest) => {
-    if (keys.has(key)) {
+    if (
+      entries.value.some(
+        entry => featuredKey(seeded.store.id, entry.target) === key
+      )
+    ) {
       log(`feature · ${key} · déjà connue, aucune nouvelle entrée`);
       return;
     }
-    keys.add(key);
+    lastEntry++;
     entries.value = [
       ...entries.value,
-      { id: `entry-${entries.value.length + 1}`, target },
+      { id: `entry-${lastEntry}`, canRemove: true, target },
     ];
     log(`feature · ${key} · nouvelle entrée`);
+  },
+  unfeature: id => {
+    entries.value = entries.value.filter(entry => entry.id !== id);
+    log('unfeature · ' + id);
   },
   open: entryId => log(`open · ${entryId}`),
 });

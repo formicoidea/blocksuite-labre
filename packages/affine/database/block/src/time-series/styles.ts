@@ -1,9 +1,13 @@
+import { unsafeCSSVar, unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import { css } from 'lit';
 
 /**
- * The series chrome's panels and controls, in the upstream tokens only
- * (DESIGN.md: menu panel, input, Overlay shadow, the focus ring's own
- * variable). Shadow DOM, like the rest of the toolbar chrome.
+ * The series panels in the editor's popup chrome (PO recette of the
+ * settings: they must read as « View settings »): the panel, title, rows,
+ * fields and dividers of `affine-menu` and its items (`menu-renderer.ts`,
+ * `button.ts`, `input.ts`), the same tokens, never a native select. Text
+ * sits 4px in, where a menu row puts its own; fields and rows run to the
+ * panel's padding. Shadow DOM, like the rest of the toolbar chrome.
  */
 export const seriesPanelStyles = css`
   :host {
@@ -11,12 +15,12 @@ export const seriesPanelStyles = css`
     box-sizing: border-box;
     width: 320px;
     max-width: calc(100vw - 16px);
-    padding: 12px;
-    border-radius: 12px;
-    border: 1px solid var(--affine-border-color);
-    background: var(--affine-background-overlay-panel-color);
-    box-shadow: var(--affine-overlay-shadow);
-    color: var(--affine-text-primary-color);
+    padding: 8px;
+    border-radius: 4px;
+    border: 0.5px solid ${unsafeCSSVarV2('layer/insideBorder/border')};
+    background: ${unsafeCSSVarV2('layer/background/overlayPanel')};
+    box-shadow: ${unsafeCSSVar('overlayPanelShadow')};
+    color: ${unsafeCSSVarV2('text/primary')};
     font-family: var(--affine-font-family);
     font-size: 14px;
     line-height: 22px;
@@ -25,59 +29,159 @@ export const seriesPanelStyles = css`
   * {
     box-sizing: border-box;
   }
+  form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
   h2 {
-    margin: 0 0 8px;
+    margin: 0;
+    padding: 3px 4px 3px 2px;
     font-size: 14px;
-    font-weight: 600;
+    line-height: 22px;
+    font-weight: 500;
+  }
+  hr {
+    width: 100%;
+    height: 1px;
+    margin: 0;
+    border: 0;
+    background: var(--affine-border-color);
   }
   .field {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    margin-bottom: 12px;
+    min-width: 0;
   }
   label,
   .label {
+    padding: 0 4px;
     font-size: 12px;
+    line-height: 20px;
     color: var(--affine-text-secondary-color);
   }
-  input,
-  select {
+  input {
     font: inherit;
     width: 100%;
-    min-height: 32px;
+    min-width: 0;
+    height: 32px;
     padding: 4px 6px;
     border-radius: 4px;
     border: 1px solid var(--affine-border-color);
-    background: var(--affine-white);
+    background: transparent;
     color: inherit;
+    outline: none;
   }
   input:focus,
-  select:focus {
+  .picker:focus-visible,
+  .picker[aria-expanded='true'] {
+    border-color: ${unsafeCSSVarV2('layer/insideBorder/primaryBorder')};
+    box-shadow: 0 0 0 2px
+      color-mix(in srgb, var(--affine-focus-ring-color, var(--affine-primary-color)) 30%, transparent);
     outline: none;
-    border-color: var(--affine-primary-color);
-    box-shadow: 0 0 0 2px var(--affine-focus-ring-color, rgba(30, 150, 235, 0.3));
   }
-  input[type='checkbox'],
-  input[type='radio'] {
-    width: auto;
-    min-height: 0;
+  input:disabled {
+    color: var(--affine-text-disable-color);
+  }
+  input.narrow {
+    flex: none;
+    width: 72px;
+  }
+  .row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  /* A select drawn as a menu field: its options open in the editor menu. */
+  .picker {
+    font: inherit;
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    height: 32px;
+    padding: 4px 4px 4px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--affine-border-color);
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .picker:hover {
+    background: var(--affine-hover-color);
+  }
+  .picker .text,
+  .item .text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .picker svg,
+  .item svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    color: var(--affine-icon-color);
+  }
+  /* A menu row (affine-menu-button): 4px in, 8px gap, the hover wash. */
+  .choices {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 160px;
+    overflow: auto;
+  }
+  .item {
+    font: inherit;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 4px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .item:hover {
+    background: var(--affine-hover-color);
+  }
+  .item[aria-checked='true'] svg {
+    color: var(--affine-primary-color);
+  }
+  .item:focus-visible {
+    outline: 1px solid
+      var(
+        --affine-focus-ring-color,
+        ${unsafeCSSVarV2('layer/insideBorder/primaryBorder')}
+      );
+    outline-offset: -1px;
   }
   .hint {
     margin: 0;
+    padding: 0 4px;
     font-size: 12px;
-    line-height: 18px;
+    line-height: 20px;
     color: var(--affine-text-secondary-color);
   }
   .error {
-    margin: 0 0 8px;
+    margin: 0;
+    padding: 0 4px;
     font-size: 12px;
+    line-height: 20px;
     color: var(--affine-error-color);
   }
   .summary {
-    margin: 0 0 12px;
+    margin: 0;
     padding: 8px;
-    border-radius: 8px;
+    border-radius: 4px;
     background: var(--affine-hover-color);
     display: flex;
     flex-direction: column;
@@ -85,6 +189,10 @@ export const seriesPanelStyles = css`
   }
   .summary p {
     margin: 0;
+  }
+  .summary .hint,
+  .summary .label {
+    padding: 0;
   }
   .chips {
     display: flex;
@@ -95,7 +203,7 @@ export const seriesPanelStyles = css`
     padding: 0 6px;
     border-radius: 4px;
     border: 1px solid var(--affine-border-color);
-    background: var(--affine-background-primary-color);
+    background: ${unsafeCSSVarV2('layer/background/primary')};
     font-size: 12px;
   }
   .actions {
@@ -103,64 +211,50 @@ export const seriesPanelStyles = css`
     justify-content: flex-end;
     gap: 8px;
   }
-  button {
+  .actions button {
     font: inherit;
+    font-weight: 500;
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    min-height: 32px;
+    height: 28px;
     padding: 0 12px;
     border-radius: 4px;
-    border: 1px solid var(--affine-border-color);
-    background: var(--affine-white);
+    border: 1px solid ${unsafeCSSVarV2('layer/insideBorder/border')};
+    background: ${unsafeCSSVarV2('button/secondary')};
     color: inherit;
     cursor: pointer;
   }
-  button.primary {
-    border-color: transparent;
-    background: var(--affine-primary-color);
-    color: var(--affine-white);
+  .actions button:not(.primary):hover:not(:disabled) {
+    background: var(--affine-hover-color);
   }
-  button:disabled {
+  .actions button.primary {
+    border-color: transparent;
+    background: ${unsafeCSSVarV2('button/primary')};
+    color: ${unsafeCSSVarV2('button/pureWhiteText')};
+  }
+  .actions button:disabled {
     cursor: default;
     opacity: 0.5;
   }
-  button:focus-visible {
-    outline: 2px solid var(--affine-focus-ring-color, var(--affine-primary-color));
+  .actions button:focus-visible {
+    outline: 2px solid
+      var(--affine-focus-ring-color, var(--affine-primary-color));
     outline-offset: 1px;
   }
-  fieldset {
-    border: 0;
-    padding: 0;
-    margin: 0 0 12px;
-  }
-  input.narrow {
-    width: 88px;
-  }
-  .scope {
-    margin-bottom: 12px;
-  }
-  .row {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-  }
-  .choices {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    max-height: 160px;
-    overflow: auto;
-  }
-  .choices label {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    font-size: 14px;
-    color: inherit;
+  /* A finger needs 44px: the host's touch-target floor (P7). */
+  @media (pointer: coarse) {
+    input,
+    .picker,
+    .item,
+    .actions button {
+      min-height: 44px;
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
-    button {
+    .actions button,
+    .picker,
+    .item {
       transition: background-color 150ms;
     }
   }

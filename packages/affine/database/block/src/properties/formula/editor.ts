@@ -1,9 +1,21 @@
-import { foldForSearch } from '@labre/affine-components/context-menu';
+import {
+  ArrowDownSmallIcon,
+  CloseIcon,
+  SearchIcon,
+} from '@blocksuite/icons/lit';
+import {
+  foldForSearch,
+  menu,
+  popMenu,
+} from '@labre/affine-components/context-menu';
 import {
   CANCEL_LABEL,
+  DATE_PICKER_CLEAR,
+  FILTERABLE_LIST_SEARCH_PLACEHOLDER,
   SAVE_LABEL,
 } from '@labre/affine-components/translations';
 import {
+  activateOnEnterOrSpace,
   compileFormula,
   type FormulaCompileResult,
   type FormulaDefinition,
@@ -12,6 +24,8 @@ import {
   FORMULA_FUNCTIONS,
   formatFormula,
   type FormulaResult,
+  keyboardOpener,
+  popupTargetReturningFocus,
   type Property,
   type Wording,
 } from '@labre/affine-database-engine';
@@ -66,6 +80,10 @@ const EXCERPT_RADIUS = 16;
 
 /** The id the formula field names its status line by. */
 const STATUS_ID = 'formula-editor-status';
+
+/** The ids the row button is named by: « Preview on » and the row. */
+const PREVIEW_LABEL_ID = 'formula-editor-preview-label';
+const ROW_ID = 'formula-editor-row';
 
 /**
  * The identifier ending the text, spaces after it allowed: `"1 + round "`
@@ -213,8 +231,7 @@ export class FormulaEditor extends SignalWatcher(
       line-height: 20px;
       resize: none;
     }
-    .formula-editor-input:focus,
-    .formula-editor-search:focus {
+    .formula-editor-input:focus {
       border-color: var(--affine-primary-color);
       outline: 2px solid var(--affine-focus-ring-color, var(--affine-primary-color));
       outline-offset: -1px;
@@ -272,18 +289,61 @@ export class FormulaEditor extends SignalWatcher(
       flex-direction: column;
       gap: 4px;
     }
-    .formula-editor-search,
-    .formula-editor-row {
+    /* The base's row search, open (data-view-header-tools-search): a
+       magnifier, a filled field, a cross that clears it. */
+    .formula-editor-search-box {
       flex: none;
+      display: flex;
+      align-items: center;
+      gap: 4px;
       height: 28px;
       min-width: 0;
-      padding: 0 8px;
+      padding: 0 4px;
       border-radius: 4px;
-      border: 1px solid var(--affine-border-color);
+      background: var(--affine-hover-color);
+    }
+    .formula-editor-search-box:focus-within {
+      outline: 2px solid var(--affine-focus-ring-color, var(--affine-primary-color));
+      outline-offset: -1px;
+    }
+    .formula-editor-search-icon,
+    .formula-editor-search-clear {
+      flex: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--affine-icon-color);
+    }
+    .formula-editor-search-icon {
+      font-size: 20px;
+    }
+    .formula-editor-search-clear {
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    .formula-editor-search-clear:hover {
+      background: var(--affine-hover-color);
+    }
+    .formula-editor-search {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      padding: 0 2px;
+      border: none;
+      outline: none;
       background: transparent;
       color: inherit;
       font: inherit;
       font-size: 13px;
+    }
+    .formula-editor-search::placeholder {
+      color: var(--affine-placeholder-color);
     }
     .formula-editor-items {
       flex: 1;
@@ -362,8 +422,15 @@ export class FormulaEditor extends SignalWatcher(
       align-items: center;
       gap: 8px;
     }
-    .formula-editor-preview-row select {
+    .formula-editor-row {
       flex: 1;
+      min-width: 0;
+    }
+    .formula-editor-row-text {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .formula-editor-result {
       display: flex;
@@ -433,7 +500,6 @@ export class FormulaEditor extends SignalWatcher(
     }
     .formula-editor-button:focus-visible,
     .formula-editor-error-excerpt:focus-visible,
-    .formula-editor-row:focus-visible,
     .formula-editor-toggle input:focus-visible {
       outline: 2px solid var(--affine-focus-ring-color, var(--affine-primary-color));
       outline-offset: 1px;
@@ -569,7 +635,19 @@ export class FormulaEditor extends SignalWatcher(
     }
   };
 
+  private readonly clearSearch = () => {
+    this.search$.value = '';
+    this.search?.focus();
+  };
+
   private readonly onSearchKeydown = (event: KeyboardEvent) => {
+    // As in the base's search: Escape clears the text first, and only an
+    // empty field lets it close the editor (the popup skips a handled key).
+    if (event.key === 'Escape' && this.search$.value) {
+      event.preventDefault();
+      this.clearSearch();
+      return;
+    }
     if (event.key === 'ArrowDown') {
       event.preventDefault();
       this.items()[0]?.focus();
@@ -644,19 +722,36 @@ export class FormulaEditor extends SignalWatcher(
       }))
       .filter(({ functions }) => functions.length);
     const empty = !properties.length && !families.length;
+    const clear = this.wording(DATE_PICKER_CLEAR);
     return html`<div class="formula-editor-list">
-      <input
-        class="formula-editor-search"
-        data-testid="formula-editor-search"
-        type="search"
-        .value="${this.search$.value}"
-        placeholder="${this.wording(DATABASE_FORMULA_SEARCH)}"
-        aria-label="${this.wording(DATABASE_FORMULA_SEARCH)}"
-        @input="${(event: Event) => {
-          this.search$.value = (event.target as HTMLInputElement).value;
-        }}"
-        @keydown="${this.onSearchKeydown}"
-      />
+      <div class="formula-editor-search-box">
+        <span class="formula-editor-search-icon" aria-hidden="true"
+          >${SearchIcon()}</span
+        >
+        <input
+          class="formula-editor-search"
+          data-testid="formula-editor-search"
+          type="text"
+          .value="${this.search$.value}"
+          placeholder="${this.wording(DATABASE_FORMULA_SEARCH)}"
+          aria-label="${this.wording(DATABASE_FORMULA_SEARCH)}"
+          @input="${(event: Event) => {
+            this.search$.value = (event.target as HTMLInputElement).value;
+          }}"
+          @keydown="${this.onSearchKeydown}"
+        />
+        <button
+          class="formula-editor-search-clear"
+          data-testid="formula-editor-search-clear"
+          tabindex="-1"
+          aria-label="${clear}"
+          title="${clear}"
+          @mousedown="${(event: MouseEvent) => event.preventDefault()}"
+          @click="${this.clearSearch}"
+        >
+          ${CloseIcon()}
+        </button>
+      </div>
       <div
         class="formula-editor-items"
         @keydown="${this.onListKeydown}"
@@ -809,30 +904,63 @@ export class FormulaEditor extends SignalWatcher(
         ${this.wording(DATABASE_FORMULA_NO_ROWS)}
       </div>`;
     }
-    return html`<label class="formula-editor-preview-row formula-editor-muted">
-        ${this.wording(DATABASE_FORMULA_PREVIEW)}
-        <select
+    const current = this.previewRowId$.value;
+    const index = Math.max(
+      0,
+      rows.findIndex(id => id === current)
+    );
+    return html`<div class="formula-editor-preview-row formula-editor-muted">
+        <span id="${PREVIEW_LABEL_ID}">
+          ${this.wording(DATABASE_FORMULA_PREVIEW)}
+        </span>
+        <data-view-component-button
+          id="${ROW_ID}"
           class="formula-editor-row"
           data-testid="formula-editor-row"
-          @change="${(event: Event) => {
-            this.previewRow$.value = (event.target as HTMLSelectElement).value;
-          }}"
-        >
-          ${repeat(
-            rows,
-            id => id,
-            (id, index) =>
-              html`<option
-                value="${id}"
-                ?selected="${id === this.previewRowId$.value}"
-              >
-                ${this.rowLabel(id, index)}
-              </option>`
-          )}
-        </select>
-      </label>
+          hoverType="border"
+          role="button"
+          tabindex="0"
+          aria-haspopup="menu"
+          aria-expanded="false"
+          aria-labelledby="${PREVIEW_LABEL_ID} ${ROW_ID}"
+          .text="${html`<span class="formula-editor-row-text"
+            >${current ? this.rowLabel(current, index) : ''}</span
+          >`}"
+          .postfix="${ArrowDownSmallIcon()}"
+          @click="${this.openRows}"
+          @keydown="${activateOnEnterOrSpace}"
+        ></data-view-component-button>
+      </div>
       ${this.renderResult()}`;
   }
+
+  /**
+   * The rows to preview on, in the base's own menu (its search, the tick on
+   * the row shown) over the editor: Escape or a click outside closes the
+   * menu alone, and a keyboard opener gets the focus back.
+   */
+  private readonly openRows = (event: MouseEvent) => {
+    const anchor = event.currentTarget as HTMLElement;
+    const current = this.previewRowId$.value;
+    popMenu(popupTargetReturningFocus(anchor, keyboardOpener(event)), {
+      options: {
+        search: {
+          placeholder: this.wording(FILTERABLE_LIST_SEARCH_PLACEHOLDER),
+        },
+        testId: 'formula-editor-row-menu',
+        items: this.rows$.value.map((id, index) =>
+          menu.action({
+            name: this.rowLabel(id, index),
+            isSelected: id === current,
+            testId: 'formula-editor-row-option',
+            select: () => {
+              this.previewRow$.value = id;
+            },
+          })
+        ),
+      },
+    });
+  };
 
   private renderDebug() {
     const compiled = this.compiled$.value;

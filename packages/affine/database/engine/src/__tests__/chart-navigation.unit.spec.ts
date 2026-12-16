@@ -1,6 +1,6 @@
 import { init, use } from 'echarts/core';
 import { SVGRenderer } from 'echarts/renderers';
-import { assert, expect, it } from 'vitest';
+import { assert, expect, it, vi } from 'vitest';
 
 import { calculateChartRows } from '../core/chart/calculate.js';
 import { loadChartEngine } from '../view-presets/chart/echarts-loader.js';
@@ -8,6 +8,29 @@ import {
   chartOption,
   navigateMap,
 } from '../view-presets/chart/echarts-option.js';
+
+import { equalEarth } from '../view-presets/chart/equal-earth.js';
+import { attachMapZoom } from '../view-presets/chart/map-navigation.js';
+
+it('matches the PROJ spherical Equal Earth reference and reverses the transformation', () => {
+  // https://proj.org/en/stable/operations/projections/eqearth.html
+  const [x, y] = equalEarth.project([122, 47]);
+  expect(x).toBeCloseTo(1.55, 2);
+  expect(y).toBeCloseTo(-0.89, 2);
+  const samples: [number, number][] = [
+    [0, 0],
+    [180, 0],
+    [-180, 89.999],
+    [49, -71],
+    [2.352212345, 48.856612345],
+  ];
+  for (const point of samples) {
+    const [lon, lat] = equalEarth.unproject(equalEarth.project(point));
+    expect(lon).toBeCloseTo(point[0], 8);
+    expect(lat).toBeCloseTo(point[1], 8);
+  }
+  expect(equalEarth.unproject([0, 5])[1]).toBeCloseTo(-90, 4);
+});
 
 it('keeps named coordinates precise and pans, zooms and recentres a real map locally', async () => {
   const values: Record<string, number> = {
@@ -82,6 +105,43 @@ it('keeps named coordinates precise and pans, zooms and recentres a real map loc
     };
     const original = land();
     const start = x(0);
+    const oldStep = x(10) - start;
+    const north = instance.convertToPixel(
+      { geoIndex: 0 },
+      [10, 60]
+    ) as number[];
+    expect(Number(north[1])).toBeLessThan(Number(at(0)[1]));
+    expect(Number(north[0]) - start).toBeLessThan(x(10) - start);
+    const point = [values.easting, values.northing];
+    const pixel = () =>
+      instance.convertToPixel({ geoIndex: 0 }, point) as number[];
+    const [px, py] = pixel();
+    const host = document.createElement('div');
+    Object.defineProperties(host, {
+      clientWidth: { value: 800 },
+      clientHeight: { value: 400 },
+    });
+    vi.spyOn(host, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, 800, 400)
+    );
+    const detach = attachMapZoom(host, instance);
+    const wheel = (ctrlKey: boolean) =>
+      host.dispatchEvent(
+        Object.assign(
+          new WheelEvent('wheel', { deltaY: -100, cancelable: true }),
+          { clientX: px, clientY: py, ctrlKey }
+        )
+      );
+    expect(wheel(false)).toBe(true);
+    expect(wheel(true)).toBe(false);
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    expect(pixel()[0]).toBeCloseTo(Number(px), 1);
+    expect(pixel()[1]).toBeCloseTo(Number(py), 1);
+    expect(land()).not.toEqual(original);
+    expect(x(10) - x(0)).toBeCloseTo(2 * oldStep);
+    detach();
+    expect(wheel(true)).toBe(true);
+    navigateMap(instance, 'reset');
     const step = x(10) - start;
     expect(step).toBeGreaterThan(0);
     navigateMap(instance, 'in');

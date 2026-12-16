@@ -20,7 +20,12 @@ import {
 } from '../view-presets/chart/define.js';
 import { chartEffects } from '../view-presets/chart/effect.js';
 import { chartOption } from '../view-presets/chart/echarts-option.js';
-import { compatibleTypes, retarget } from '../view-presets/chart/settings.js';
+import {
+  compatibleTypes,
+  keepSplit,
+  retarget,
+} from '../view-presets/chart/settings.js';
+import { parseThresholdValue } from '../view-presets/chart/threshold-form.js';
 import { viewPresets } from '../view-presets/index.js';
 import { popChartConfig } from '../view-presets/chart/chart-config.js';
 import { popViewOptions } from '../widget-presets/tools/presets/view-options/view-options.js';
@@ -49,7 +54,18 @@ import { popViewOptions } from '../widget-presets/tools/presets/view-options/vie
  * - two coordinate pickers that move each other, a map that zooms only with
  *   the wheel, a coordinate rounded in the data table, the method, the
  *   basemap or the exclusions left at rest under the chart (P4 recette).
+ * - a threshold that cannot be saved: the label field taking the focus, a
+ *   label refused after a first value (each field saved alone against the
+ *   threshold the menu opened with), no explicit Save, a French decimal or a
+ *   zero refused (P3 recette 2026-12-16);
+ * - one line per row named by raw ids, a click or a key on its Nth line
+ *   opening the first line's row, or a count left split (an invalid query).
  */
+
+type ClickHandler = (params: {
+  dataIndex: number;
+  seriesIndex?: number;
+}) => void;
 
 const instance = {
   setOption: vi.fn(),
@@ -57,8 +73,8 @@ const instance = {
   resize: vi.fn(),
   dispose: vi.fn(),
   dispatchAction: vi.fn(),
-  click: undefined as ((params: { dataIndex: number }) => void) | undefined,
-  on(_event: 'click', handler: (params: { dataIndex: number }) => void) {
+  click: undefined as ClickHandler | undefined,
+  on(_event: 'click', handler: ClickHandler) {
     this.click = handler;
   },
 };
@@ -134,6 +150,8 @@ const ORIGIN_INDEX = 1;
 const THRESHOLD = 30;
 /** Lit update, the engine's dynamic import, the draw: a few turns of the loop. */
 const SETTLE_ROUNDS = 4;
+/** One press of "zoom in" from the whole world. */
+const ZOOMED_ONCE = 2;
 
 type DrawnOption = {
   animation: boolean;
@@ -236,6 +254,33 @@ const bars: ChartSettings = {
   measure: { operation: 'count-all' },
 };
 const floor = { value: THRESHOLD, label: 'Floor', accent: 'red' };
+
+const perRow = {
+  version: 1,
+  type: 'line',
+  axis: { kind: 'readings' },
+  measure: { operation: 'sum', propertyId: 'qty' },
+  splitByRow: true,
+} as ChartSettings;
+const TITLES = Object.values(VALUES).map(row => row.title);
+const WEEK = 7;
+const ORIGIN_QTY = 10;
+/** Paris and Origin measured in the first reading, Paris alone in the second. */
+const PARIS_ORIGIN = { r1: PARIS_QTY, r2: ORIGIN_QTY };
+const PARIS_ALONE = { r1: CAPE_TOWN_QTY };
+
+/** A source keeping two weekly readings (P2): `values` per reading, per row. */
+const readings = (values: Record<string, Record<string, number | null>>) => ({
+  status: 'ready' as const,
+  sourceId: 'stock',
+  revision: 1,
+  axis: { kind: 'relative' as const },
+  periods: [
+    { id: 'first', position: 0, label: 'Dec 1' },
+    { id: 'second', position: WEEK, label: 'Dec 8' },
+  ],
+  value: (readingId: string, rowId: string) => values[readingId]?.[rowId],
+});
 
 describe('chart view', () => {
   it('draws the engine’s complete result and writes nothing on mount', async () => {
@@ -439,8 +484,9 @@ describe('chart view', () => {
     });
   });
 
-  it('keeps help and data under the chart, never a configuration, even writable', async () => {
-    for (const readonly of [false, true]) {
+  it.each([false, true])(
+    'keeps help and data under the chart, never a configuration (read-only: %s)',
+    async readonly => {
       const { ui } = await mount(setup(bars, { readonly }));
       expect(ui.querySelector('[data-testid="dv-chart-type"]')).toBeNull();
       expect(ui.querySelector('[data-testid="dv-chart-config"]')).toBeNull();
@@ -450,9 +496,8 @@ describe('chart view', () => {
       expect(
         ui.querySelector('[data-testid="dv-chart-data-toggle"]')
       ).not.toBeNull();
-      document.body.innerHTML = '';
     }
-  });
+  );
 
   it('draws the filtered, sorted and searched rows, and stores filter and sort', async () => {
     const context = setup({ ...bars, type: 'number' } as ChartSettings);
@@ -500,6 +545,78 @@ describe('chart view', () => {
     expect(lastOption()?.xAxis.data[0]).not.toBe('Todo');
   });
 
+  it('draws one line per row, named by title, each point opening its row at its reading', async () => {
+    const openChartReading = vi.fn();
+    const context = setup(perRow, {
+      source: {
+        openChartReading,
+        chartReadings: () =>
+          readings({ first: PARIS_ORIGIN, second: PARIS_ALONE }),
+      },
+    });
+    const { ui } = await mount(context);
+    // One series per readable row, in the view's order, never a raw id.
+    expect(lastOption()?.series.map(series => series.name)).toEqual(TITLES);
+    // Origin (second series), first reading.
+    instance.click?.({ seriesIndex: 1, dataIndex: 0 });
+    expect(openChartReading).toHaveBeenCalledWith('first', 'r2');
+    // Origin is not in the second reading: a gap opens nothing.
+    instance.click?.({ seriesIndex: 1, dataIndex: 1 });
+    expect(openChartReading).toHaveBeenCalledOnce();
+
+    const canvas = ui.querySelector<HTMLElement>(
+      '[data-testid="dv-chart-canvas"]'
+    );
+    expect(canvas?.getAttribute('aria-label')).toContain(
+      `one line per row, ${TITLES.length} lines`
+    );
+    canvas?.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+    expect(instance.dispatchAction).toHaveBeenLastCalledWith({
+      type: 'highlight',
+      seriesIndex: TITLES.length - 1,
+      dataIndex: 1,
+    });
+    canvas?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    await settle(ui);
+    expect(
+      ui.querySelector('[data-testid="dv-chart-live"]')?.textContent?.trim()
+    ).toBe(`Paris, Dec 1: ${PARIS_QTY}`);
+    canvas?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(openChartReading).toHaveBeenLastCalledWith('first', 'r1');
+
+    ui.querySelector<HTMLElement>(
+      '[data-testid="dv-chart-data-toggle"]'
+    )?.click();
+    await settle(ui);
+    const table = ui.querySelector('[data-testid="dv-chart-table"]');
+    expect(table?.querySelector('thead th')?.textContent?.trim()).toBe('Line');
+    const [first] = table?.querySelectorAll('tbody tr') ?? [];
+    expect(
+      [...(first?.children ?? [])]
+        .slice(0, 3)
+        .map(cell => cell.textContent?.trim())
+    ).toEqual(['Paris', 'Dec 1', String(PARIS_QTY)]);
+  });
+
+  it('numbers two rows of the same title, so their lines never share a name', async () => {
+    const context = setup(perRow, {
+      source: {
+        chartReadings: () =>
+          readings({ first: PARIS_ORIGIN, second: PARIS_ALONE }),
+        cellValueGet: (rowId: string, id: string) =>
+          id === 'title' && rowId === 'r2'
+            ? 'Paris'
+            : (VALUES[rowId]?.[id] ?? null),
+      },
+    });
+    await mount(context);
+    expect(
+      lastOption()
+        ?.series.map(series => series.name)
+        .slice(0, 2)
+    ).toEqual(['Paris', 'Paris (2)']);
+  });
+
   it('zooms and recentres the map by buttons, coordinates whole in the table', async () => {
     const context = setup({
       version: 1,
@@ -516,7 +633,7 @@ describe('chart view', () => {
     expect(zoom('in')?.getAttribute('aria-label')).toBe('Zoom in on the map');
     zoom('in')?.click();
     expect(instance.setOption).toHaveBeenLastCalledWith({
-      geo: { id: 'labre-geo', zoom: 2 },
+      geo: { id: 'labre-geo', zoom: ZOOMED_ONCE },
     });
     const draws = instance.setOption.mock.calls.length;
     zoom('reset')?.click();
@@ -540,9 +657,16 @@ const frame = () =>
   new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 const menuEntry = (testId: string) =>
   document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+/**
+ * A run of whitespace, folded to one space: matches the gap in "a \n b",
+ * nothing in "ab".
+ * https://regex101.com/?regex=%5Cs%2B&testString=a%20%0A%20b
+ */
+const WHITESPACE = /\s+/g;
 const menuText = () =>
-  document.querySelector('affine-menu')?.textContent?.replace(/\s+/g, ' ') ??
-  '';
+  document
+    .querySelector('affine-menu')
+    ?.textContent?.replace(WHITESPACE, ' ') ?? '';
 
 describe('chart configuration', () => {
   it('opens from the toolbar where a table has New, never read-only', async () => {
@@ -560,14 +684,13 @@ describe('chart configuration', () => {
     button?.click();
     await frame();
     expect(menuEntry('dv-chart-config')).not.toBeNull();
-    for (const id of [
+    const entries = [
       'dv-chart-type',
       'dv-chart-measure',
       'dv-chart-group-by',
       'dv-chart-options',
-    ]) {
-      expect(menuEntry(id)).not.toBeNull();
-    }
+    ];
+    expect(entries.filter(id => !menuEntry(id))).toEqual([]);
     context.readonly$.value = true;
     tool.requestUpdate();
     await tool.updateComplete;
@@ -662,6 +785,152 @@ describe('chart configuration', () => {
   });
 });
 
+/** The entry named `text` in the newest menu (the sub-menu last opened). */
+const lastMenuEntry = (text: string) => {
+  const menus = document.querySelectorAll('affine-menu');
+  return [
+    ...(menus[menus.length - 1]?.querySelectorAll<HTMLElement>(
+      'affine-menu-button'
+    ) ?? []),
+  ].find(button => button.textContent?.trim() === text);
+};
+
+async function openConfig(logic: ChartViewUILogic) {
+  const anchor = document.createElement('div');
+  document.body.append(anchor);
+  popChartConfig(popupTargetFromElement(anchor), logic, englishWording);
+  await frame();
+}
+
+describe('chart lines per row', () => {
+  const withReadings = {
+    source: {
+      chartReadings: () =>
+        readings({ first: PARIS_ORIGIN, second: PARIS_ALONE }),
+    },
+  };
+
+  it('switches a readings line to one line per row, and back when counting', async () => {
+    const context = setup(
+      { ...perRow, splitByRow: undefined } as ChartSettings,
+      withReadings
+    );
+    const { logic } = await mount(context);
+    await openConfig(logic);
+    expect(menuEntry('dv-chart-series')?.textContent).toContain(
+      'One combined line'
+    );
+    menuEntry('dv-chart-series')?.click();
+    await frame();
+    menuEntry('dv-chart-series-per-row')?.click();
+    expect(context.viewData.value.chart).toMatchObject({ splitByRow: true });
+    expect(context.view.result$.value.status).toBe('ready');
+    // A row has no count of its own: counting drops the split, never stores an invalid query.
+    await openConfig(logic);
+    menuEntry('dv-chart-measure')?.click();
+    await frame();
+    lastMenuEntry('Count rows')?.click();
+    expect(context.viewData.value.chart).not.toHaveProperty('splitByRow');
+    expect(context.view.result$.value.status).toBe('ready');
+    await openConfig(logic);
+    expect(menuEntry('dv-chart-series')).toBeNull();
+  });
+});
+
+describe('chart threshold', () => {
+  async function openThreshold(logic: ChartViewUILogic) {
+    await openConfig(logic);
+    menuEntry('dv-chart-options')?.click();
+    await frame();
+    await reopenThreshold();
+  }
+  async function reopenThreshold() {
+    menuEntry('dv-chart-threshold')?.click();
+    // The menu focuses its search field, then the form its value (two frames).
+    await frame();
+    await frame();
+    await frame();
+  }
+  const field = (name: string) =>
+    document.querySelector<HTMLInputElement>(
+      `[data-testid="dv-chart-threshold-${name}"]`
+    );
+  const type = (name: string, text: string) => {
+    const input = field(name);
+    if (!input) return;
+    input.value = text;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const press = (key: string) =>
+    field('value')?.dispatchEvent(
+      new KeyboardEvent('keydown', { key, bubbles: true })
+    );
+  const stored = (context: ReturnType<typeof setup>) => {
+    const chart = context.viewData.value.chart;
+    return chart && 'threshold' in chart ? chart.threshold : undefined;
+  };
+  const SUM = { operation: 'sum', propertyId: 'qty' } as const;
+  const DECIMAL = 12.5;
+
+  it('saves value and label together with Save, French decimals, value field first', async () => {
+    const context = setup({ ...bars, measure: SUM } as ChartSettings);
+    const { logic } = await mount(context);
+    await openThreshold(logic);
+    // The value takes the focus, never the label (P3 recette).
+    expect(document.activeElement).toBe(field('value'));
+    type('value', '12,5');
+    type('label', 'Floor');
+    field('save')?.click();
+    expect(stored(context)).toEqual({
+      value: DECIMAL,
+      label: 'Floor',
+      accent: 'red',
+    });
+    expect(field('value')).toBeNull();
+    // Reopened in the same menu, it reads what was just saved.
+    await reopenThreshold();
+    expect(field('value')?.value).toBe('12.5');
+    expect(field('label')?.value).toBe('Floor');
+  });
+
+  it('refuses a non-number aloud, keeps zero, cancels, removes when emptied', async () => {
+    const context = setup({
+      ...bars,
+      measure: SUM,
+      threshold: floor,
+    } as ChartSettings);
+    const { logic } = await mount(context);
+    await openThreshold(logic);
+    type('value', 'abc');
+    press('Enter');
+    await frame();
+    expect(stored(context)).toEqual(floor);
+    expect(field('value')?.getAttribute('aria-invalid')).toBe('true');
+    expect(field('error')?.getAttribute('role')).toBe('alert');
+    // Zero is a threshold, not an absence.
+    type('value', '0');
+    await frame();
+    expect(field('error')).toBeNull();
+    press('Enter');
+    expect(stored(context)).toEqual({ ...floor, value: 0 });
+    // Cancel and Escape leave the chart as it was.
+    await reopenThreshold();
+    type('value', '-1 250,75');
+    field('cancel')?.click();
+    expect(field('value')).toBeNull();
+    await reopenThreshold();
+    type('value', '7');
+    press('Escape');
+    expect(field('value')).toBeNull();
+    expect(stored(context)).toEqual({ ...floor, value: 0 });
+    // Emptied, the threshold goes.
+    await reopenThreshold();
+    type('value', '');
+    field('save')?.click();
+    expect(stored(context)).toBeUndefined();
+  });
+});
+
 describe('chart settings', () => {
   const fields = [
     { id: 'status', kind: 'tag' as const },
@@ -702,6 +971,58 @@ describe('chart settings', () => {
     expect(donut.thresholdDropped).toBe(true);
     expect(donut.settings).not.toHaveProperty('threshold');
   });
+
+  it('keeps one line per row across a numeric change, drops it where it cannot apply', () => {
+    const average = {
+      ...perRow,
+      measure: { operation: 'average', propertyId: 'lat' },
+    } as ChartSettings;
+    expect(keepSplit(average)).toMatchObject({ splitByRow: true });
+    const count = {
+      ...perRow,
+      measure: { operation: 'count-all' },
+    } as ChartSettings;
+    expect(keepSplit(count)).not.toHaveProperty('splitByRow');
+    const dated = {
+      ...perRow,
+      axis: {
+        kind: 'date',
+        propertyId: 'when',
+        period: 'month',
+        timeZone: 'UTC',
+      },
+    } as ChartSettings;
+    expect(keepSplit(dated)).not.toHaveProperty('splitByRow');
+    expect(
+      keepSplit({ ...perRow, splitByRow: false } as ChartSettings)
+    ).not.toHaveProperty('splitByRow');
+    expect(
+      retarget(perRow, 'bar', fields, 'UTC', true).settings
+    ).not.toHaveProperty('splitByRow');
+    expect(
+      retarget(perRow, 'line', fields, 'UTC', true).settings
+    ).toMatchObject({ splitByRow: true });
+  });
+
+  it.each([
+    ['12,5', 12.5],
+    ['-1 250,75', -1250.75],
+    ['1 000,5', 1000.5],
+    ['−3', -3],
+    ['0', 0],
+    ['-0', 0],
+    ['1.5', 1.5],
+    [',5', 0.5],
+  ])('reads the threshold %s as %d', (text, value) => {
+    expect(parseThresholdValue(text)).toBe(value);
+  });
+
+  it.each(['', 'abc', '1e3', '0x10', '1,2,3', 'Infinity', '12,5 €'])(
+    'refuses the threshold %j',
+    text => {
+      expect(parseThresholdValue(text)).toBeUndefined();
+    }
+  );
 
   it('breaks a line where a measure is missing, never smooths or bridges it', () => {
     // Irregular positions on purpose: 1 then 9, a measured 3 then a blank.

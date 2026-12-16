@@ -6,14 +6,17 @@ import {
 } from '@labre/affine-components/context-menu';
 import { ICON_COLORS } from '@labre/affine-components/icon-picker';
 import { COLOR_NAME_WORDINGS } from '@labre/affine-components/translations';
-import type { ChromeWording } from '@labre/affine-shared/services';
+import {
+  type ChromeWording,
+  formatLocale,
+} from '@labre/affine-shared/services';
 import { ArrowRightSmallIcon, ChartPanelIcon } from '@blocksuite/icons/lit';
 import { html } from 'lit';
 import { styleMap } from '@labre/global/lit';
 
 import type { ChartThreshold } from '../../core/chart/types.js';
 import type { ViewMeasure } from '../../core/statistics/view-calculation.js';
-import type { Wording } from '../../core/utils/wording.js';
+import { stdAround, type Wording } from '../../core/utils/wording.js';
 import {
   DATA_VIEW_GROUP_BY,
   DATA_VIEW_STATS_AVERAGE,
@@ -29,8 +32,10 @@ import {
   compatibleTypes,
   measureOf,
   readerTimeZone,
+  splitApplies,
   thresholdApplies,
 } from './settings.js';
+import { thresholdForm } from './threshold-form.js';
 import {
   CHART_ACCENT,
   CHART_AXIS_READINGS,
@@ -52,14 +57,15 @@ import {
   CHART_PERIOD_DAY,
   CHART_PERIOD_MONTH,
   CHART_PERIOD_WEEK,
+  CHART_SERIES,
+  CHART_SERIES_COMBINED,
+  CHART_SERIES_PER_ROW,
   CHART_SORT_ASCENDING,
   CHART_SORT_DESCENDING,
   CHART_SORT_SOURCE,
   CHART_SWAP_COORDINATES,
   CHART_THRESHOLD,
-  CHART_THRESHOLD_LABEL,
   CHART_THRESHOLD_REMOVE,
-  CHART_THRESHOLD_VALUE,
   CHART_TYPE,
   CHART_X_AXIS,
 } from './translations.js';
@@ -156,7 +162,12 @@ export function popChartConfig(
   wording: Wording,
   onBack?: () => void
 ) {
-  const items = chartConfigItems(logic, wording);
+  const std = stdAround(target.element);
+  const items = chartConfigItems(
+    logic,
+    wording,
+    std ? formatLocale(std) : undefined
+  );
   if (!items.length) return;
   popMenu(target, {
     options: {
@@ -167,9 +178,11 @@ export function popChartConfig(
   });
 }
 
+/** `locale` writes a stored threshold back as the reader types numbers. */
 export function chartConfigItems(
   logic: ChartViewUILogic,
-  wording: Wording
+  wording: Wording,
+  locale = 'en-US'
 ): MenuConfig[] {
   const view = logic.view;
   const settings = view.settings$.peek();
@@ -200,9 +213,46 @@ export function chartConfigItems(
     items.push(measureEntry(settings, fields, wording, apply));
   }
   items.push(...axisEntries(settings, fields, wording, apply, readings));
-  const options = optionsEntry(settings, wording, apply);
+  const series = seriesEntry(settings, wording, apply);
+  if (series) items.push(series);
+  const options = optionsEntry(
+    settings,
+    wording,
+    locale,
+    () => view.settings$.peek(),
+    apply
+  );
   if (options) items.push(options);
   return items;
+}
+
+/** A readings line of a numeric measure: the rows combined, or one line each. */
+function seriesEntry(
+  settings: ChartSettings,
+  wording: Wording,
+  apply: (patch: Partial<ChartSettings>) => void
+): MenuConfig | undefined {
+  if (settings.type !== 'line' || !splitApplies(settings)) return;
+  const split = !!settings.splitByRow;
+  return entry(
+    'dv-chart-series',
+    wording(CHART_SERIES),
+    wording(split ? CHART_SERIES_PER_ROW : CHART_SERIES_COMBINED),
+    [
+      menu.action({
+        name: wording(CHART_SERIES_COMBINED),
+        testId: 'dv-chart-series-combined',
+        isSelected: !split,
+        select: () => apply({ splitByRow: false }),
+      }),
+      menu.action({
+        name: wording(CHART_SERIES_PER_ROW),
+        testId: 'dv-chart-series-per-row',
+        isSelected: split,
+        select: () => apply({ splitByRow: true }),
+      }),
+    ]
+  );
 }
 
 function measureText(
@@ -432,58 +482,50 @@ function accentItems(
   );
 }
 
+/** Built at each render: a sub-menu reopened in the same menu reads the stored threshold. */
+const lazy =
+  (build: () => MenuConfig): MenuConfig =>
+  (m, index) =>
+    build()(m, index);
+
 function thresholdItems(
-  threshold: ChartThreshold | undefined,
+  current: () => ChartThreshold | undefined,
   wording: Wording,
+  locale: string,
   apply: (patch: Partial<ChartSettings>) => void
 ): MenuConfig[] {
-  const set = (patch: Partial<ChartThreshold>) => {
-    const next = {
-      value: threshold?.value ?? 0,
-      label: threshold?.label ?? '',
-      accent: threshold?.accent ?? THRESHOLD_ACCENT,
-      ...patch,
-    };
-    apply({ threshold: next } as Partial<ChartSettings>);
-  };
+  const save = (threshold: ChartThreshold | undefined) =>
+    apply({ threshold } as Partial<ChartSettings>);
   return [
-    menu.input({
-      placeholder: wording(CHART_THRESHOLD_VALUE),
-      initialValue: threshold ? String(threshold.value) : '',
-      testId: 'dv-chart-threshold-value',
-      // Refused, the field stays open: a threshold is a finite number.
-      onEnter: value => {
-        const number = Number(value.trim().replace(',', '.'));
-        if (!value.trim() || !Number.isFinite(number)) return false;
-        set({ value: number });
-        return;
-      },
+    thresholdForm({
+      current,
+      save,
+      accent: THRESHOLD_ACCENT,
+      locale,
+      wording,
     }),
-    menu.input({
-      placeholder: wording(CHART_THRESHOLD_LABEL),
-      initialValue: threshold?.label ?? '',
-      testId: 'dv-chart-threshold-label',
-      onEnter: value => {
-        if (!threshold) return false;
-        set({ label: value.trim() });
-        return;
-      },
-    }),
-    menu.subMenu({
-      name: wording(CHART_ACCENT),
-      hide: () => !threshold,
-      options: {
-        items: accentItems(
-          threshold?.accent,
-          accent => set({ accent }),
-          wording
-        ),
-      },
-    }),
+    lazy(() =>
+      menu.subMenu({
+        name: wording(CHART_ACCENT),
+        hide: () => !current(),
+        options: {
+          items: accentItems(
+            current()?.accent,
+            accent => {
+              const threshold = current();
+              if (threshold) save({ ...threshold, accent });
+            },
+            wording
+          ),
+        },
+      })
+    ),
     menu.action({
       name: wording(CHART_THRESHOLD_REMOVE),
-      hide: () => !threshold,
-      select: () => apply({ threshold: undefined } as Partial<ChartSettings>),
+      testId: 'dv-chart-threshold-remove',
+      class: { 'delete-item': true },
+      hide: () => !current(),
+      select: () => save(undefined),
     }),
   ];
 }
@@ -491,17 +533,26 @@ function thresholdItems(
 function optionsEntry(
   settings: ChartSettings,
   wording: Wording,
+  locale: string,
+  current: () => ChartSettings | undefined,
   apply: (patch: Partial<ChartSettings>) => void
 ): MenuConfig | undefined {
   if (settings.type === 'number') return;
-  const threshold = 'threshold' in settings ? settings.threshold : undefined;
+  const threshold = () => {
+    const stored = current();
+    return stored && 'threshold' in stored ? stored.threshold : undefined;
+  };
+  // A legend names the slices of a donut, the rows of a line per row.
+  const legend =
+    settings.type === 'donut' ||
+    (settings.type === 'line' && !!settings.splitByRow);
   return entry('dv-chart-options', wording(CHART_OPTIONS), '', [
     menu.toggleSwitch({
       name: wording(CHART_LABELS),
       on: !!settings.labels,
       onChange: labels => apply({ labels }),
     }),
-    ...(settings.type === 'donut'
+    ...(legend
       ? [
           menu.toggleSwitch({
             name: wording(CHART_LEGEND),
@@ -526,7 +577,9 @@ function optionsEntry(
           menu.subMenu({
             name: wording(CHART_THRESHOLD),
             testId: 'dv-chart-threshold',
-            options: { items: thresholdItems(threshold, wording, apply) },
+            options: {
+              items: thresholdItems(threshold, wording, locale, apply),
+            },
           }),
         ]
       : []),

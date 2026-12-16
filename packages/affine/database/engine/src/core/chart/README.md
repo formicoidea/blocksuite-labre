@@ -16,4 +16,8 @@ A non-editor consumer can call `calculateChartRows(rows, query, readings?)` on a
 
 ## Temporal integration
 
+The default line aggregates one point per reading. For a numeric property on a readings axis, set `splitByRow: true` to plot each filtered row separately. This option is incompatible with a date axis or a row count. The numeric operation remains available when switching back to the aggregate. Each individual point uses the measured property directly.
+
+Split points follow the view's row order, then increasing time within each row. Each series has one point per period, with the live row id in `seriesId`. Resolve its title from the current view. An absent row has a null value and no contributor. A member awaiting a measurement has a null value, one contributor and `missing: 1`. Both leave gaps. Zero remains a measured point. A split chart supports up to 100 rows and 10,000 points including gaps. A lower `maxGroups` further limits the point count. Exceeding either limit returns `too-many-groups` before reading historical cells.
+
 For a source configured with P2 use `chartReadingsFor(state, reader)` inside the calculation and again at activation. Its source revision and axis travel with the result. Membership belongs to a reading. A blank member yields null and a row outside the reading yields undefined. A denied cell invalidates the historical result. No value is taken from the present-day cell. Project only reader-authorized data outside the authoritative host. The private state, receipts and edits are never a renderer payload.

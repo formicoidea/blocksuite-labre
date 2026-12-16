@@ -69,6 +69,26 @@ export function compatibleTypes(
 export const thresholdApplies = (type: ChartType) =>
   type === 'bar' || type === 'line';
 
+/**
+ * One line per row (P3): a readings line of a numeric measure only, a row
+ * having no count of its own. The engine refuses `splitByRow` elsewhere.
+ */
+export const splitApplies = (settings: ChartSettings | undefined) =>
+  settings?.type === 'line' &&
+  settings.axis.kind === 'readings' &&
+  settings.measure.operation !== 'count-all';
+
+/**
+ * `splitByRow` kept across a compatible change (another numeric property,
+ * another operation) and dropped by count, a date axis or another type, so a
+ * stored query never turns invalid behind the reader's back.
+ */
+export function keepSplit(settings: ChartSettings): ChartSettings {
+  if (settings.type !== 'line' || !('splitByRow' in settings)) return settings;
+  const { splitByRow, ...rest } = settings;
+  return splitByRow && splitApplies(settings) ? settings : rest;
+}
+
 export function measureOf(settings: ChartSettings | undefined): ViewMeasure {
   return settings && 'measure' in settings
     ? settings.measure
@@ -174,8 +194,15 @@ export function retarget(
     timeZone,
     readings,
   });
+  const split =
+    settings?.type === 'line' && settings.splitByRow
+      ? { splitByRow: true }
+      : {};
   return {
-    settings: next ?? settings,
+    settings:
+      next?.type === 'line'
+        ? keepSplit({ ...next, ...split })
+        : (next ?? settings),
     thresholdDropped: !!next && !!previousThreshold && !applies,
   };
 }

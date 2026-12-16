@@ -44,15 +44,20 @@ import {
 import {
   type ChartColors,
   chartOption,
+  chartPointIndex,
+  chartPointPosition,
   navigateMap,
 } from './echarts-option.js';
+import { attachMapZoom } from './map-navigation.js';
 import {
   type ChartField,
   type ChartFieldKind,
   CHART_TYPE_WORDINGS,
+  keepSplit,
   readerTimeZone,
   retarget,
 } from './settings.js';
+import { thresholdFormStyles } from './threshold-form.js';
 import {
   CHART_CLOSE_ROWS,
   CHART_EXCLUDED,
@@ -94,11 +99,15 @@ import {
   CHART_STATE_RENDER,
   CHART_STATE_TOO_MANY,
   CHART_STATE_UNAVAILABLE,
+  CHART_SERIES_POINT,
+  CHART_SERIES_TWIN,
   CHART_SINGLE_POINT_SUMMARY,
+  CHART_SPLIT_SUMMARY,
   CHART_SUMMARY,
   CHART_TABLE_CATEGORY,
   CHART_TABLE_MISSING,
   CHART_TABLE_ROWS,
+  CHART_TABLE_SERIES,
   CHART_TABLE_VALUE,
   CHART_THRESHOLD_DROPPED,
   CHART_UNNAMED_THRESHOLD,
@@ -198,7 +207,7 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
 
   apply(settings: ChartSettings) {
     this.notice$.value = undefined;
-    this.view.settingsSet(settings);
+    this.view.settingsSet(keepSplit(settings));
   }
 
   retype(type: ChartSettings['type']) {
@@ -319,21 +328,33 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       }
 
       .dv-chart-chip,
-      .dv-chart-link {
+      .dv-chart-link,
+      .dv-chart-icon {
         display: inline-flex;
         align-items: center;
         gap: 4px;
-        min-height: 28px;
-        padding: 0 8px;
-        border: 1px solid ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
         border-radius: 4px;
         background: transparent;
-        color: inherit;
         font: inherit;
         cursor: pointer;
       }
 
+      /* An action of a state (retry, show as bars): a bordered button. */
+      .dv-chart-chip {
+        min-height: 28px;
+        padding: 0 8px;
+        border: 1px solid ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
+        color: inherit;
+      }
+
+      /* A reading aid, as the editor's toolbar texts: quiet, borderless,
+         24px, the hover wash only (P4 recette 2026-12-16). */
       .dv-chart-link {
+        min-height: 24px;
+        padding: 0 6px;
+        border: none;
+        font-size: var(--affine-font-xs, 12px);
+        line-height: 20px;
         color: var(--affine-text-secondary-color);
       }
 
@@ -341,6 +362,8 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         position: relative;
       }
 
+      /* Floating chrome over the map: the editor's zoom toolbar (panel,
+         hairline, shadow, 28px icon buttons). */
       .dv-chart-zoom {
         position: absolute;
         top: 8px;
@@ -348,19 +371,34 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         display: flex;
         flex-direction: column;
         gap: 4px;
+        padding: 4px;
+        border: 1px solid ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
+        border-radius: 8px;
+        background: var(
+          --affine-background-overlay-panel-color,
+          var(--affine-background-primary-color)
+        );
+        box-shadow: var(--affine-shadow-1);
       }
 
-      .dv-chart-zoom .dv-chart-chip {
+      .dv-chart-icon {
         justify-content: center;
-        min-width: 28px;
+        width: 28px;
+        height: 28px;
         padding: 0;
-        background: var(--affine-background-primary-color);
+        border: none;
+        color: var(--affine-icon-color);
       }
 
       .dv-chart-chip svg,
       .dv-chart-link svg {
         width: 16px;
         height: 16px;
+      }
+
+      .dv-chart-icon svg {
+        width: 20px;
+        height: 20px;
       }
 
       .dv-chart-note {
@@ -372,6 +410,12 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         width: 100%;
         height: 320px;
         border-radius: 8px;
+      }
+
+      /* A world needs room (P4 recette): the outline keeps its proportions,
+         the plate grows with the window between a phone and a wide screen. */
+      .dv-chart-canvas[data-type='map'] {
+        height: clamp(400px, 60vh, 720px);
       }
 
       .dv-chart-number {
@@ -484,11 +528,21 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         outline-offset: 2px;
       }
 
+      .dv-chart button:disabled {
+        cursor: default;
+        opacity: 0.5;
+      }
+
       @media (hover: hover) {
         .dv-chart-chip:hover,
-        .dv-chart-link:hover,
+        .dv-chart-link:not(:disabled):hover,
+        .dv-chart-icon:hover,
         .dv-chart-row:hover {
           background-color: var(--affine-hover-color);
+        }
+
+        .dv-chart-link:not(:disabled):hover {
+          color: var(--affine-text-primary-color);
         }
       }
 
@@ -499,17 +553,22 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
           min-height: 44px;
         }
 
-        .dv-chart-zoom .dv-chart-chip {
-          min-width: 44px;
+        .dv-chart-icon {
+          width: 44px;
+          height: 44px;
         }
       }
     `,
+    thresholdFormStyles,
   ];
 
   private instance: ChartInstance | undefined;
+  private detachMapZoom?: () => void;
   private instanceHost: HTMLElement | undefined;
   private drawn: unknown[] = [];
-  private keys: string[] = [];
+  /** What the canvas shows: a click's series and index are read against it. */
+  private shown: Ready | undefined;
+  private names: { result: Ready; labels: Map<string, string> } | undefined;
   private resizeObserver: ResizeObserver | undefined;
   private readonly renderFailed$ = signal(false);
   private readonly mapCredit$ = signal<string | undefined>(undefined);
@@ -567,6 +626,37 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     };
   }
 
+  /**
+   * A line per row named by its row's title, never its id; two rows of the
+   * same title numbered, so the legend, the table and the announcements
+   * tell them apart alike.
+   */
+  private seriesLabels(result: Ready): Map<string, string> {
+    if (this.names?.result === result) return this.names.labels;
+    const ids = new Set(result.points.flatMap(point => point.seriesId ?? []));
+    const seen = new Map<string, number>();
+    const labels = new Map(
+      [...ids].map(id => {
+        const title = this.logic.rowTitle(id) ?? this.say(CHART_UNTITLED);
+        const count = (seen.get(title) ?? 0) + 1;
+        seen.set(title, count);
+        const name =
+          count === 1 ? title : this.say(CHART_SERIES_TWIN, { title, count });
+        return [id, name] as const;
+      })
+    );
+    this.names = { result, labels };
+    return labels;
+  }
+
+  private seriesLabelOf(result: Ready) {
+    const labels = this.seriesLabels(result);
+    return (rowId: string) =>
+      labels.get(rowId) ??
+      this.logic.rowTitle(rowId) ??
+      this.say(CHART_UNTITLED);
+  }
+
   private valueText(value: number | null) {
     return value == null ? '—' : this.format(value);
   }
@@ -574,6 +664,8 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   private disposeChart() {
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
+    this.detachMapZoom?.();
+    this.detachMapZoom = undefined;
     this.instance?.dispose();
     this.instance = undefined;
     this.instanceHost = undefined;
@@ -645,6 +737,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       colors: this.colors(host, settings),
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
       labelOf: this.labelOf(result),
+      seriesLabelOf: this.seriesLabelOf(result),
       format: this.format,
       formatX: this.formatX(result),
     });
@@ -655,8 +748,12 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       this.disposeChart();
       this.drawn = inputs;
       const instance = engine.init(host);
-      instance.on('click', ({ dataIndex }) => {
-        const key = this.keys[dataIndex];
+      // A line per row draws one series each: a point is (series, index).
+      instance.on('click', ({ seriesIndex, dataIndex }) => {
+        const shown = this.shown;
+        if (!shown) return;
+        const index = chartPointIndex(shown, seriesIndex ?? 0, dataIndex);
+        const key = shown.points[index]?.key;
         if (key) this.logic.openPoint(key);
       });
       this.resizeObserver = new ResizeObserver(() => instance.resize());
@@ -664,8 +761,13 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       this.instance = instance;
       this.instanceHost = host;
     }
-    this.keys = result.points.map(point => point.key);
+    this.shown = result;
+    this.detachMapZoom?.();
+    this.detachMapZoom = undefined;
     this.instance?.setOption(option, true);
+    if (worldMap && this.instance) {
+      this.detachMapZoom = attachMapZoom(host, this.instance);
+    }
     this.renderFailed$.value = false;
   }
 
@@ -708,11 +810,16 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       event.preventDefault();
       const next = step();
       if (next === undefined) return;
-      this.instance?.dispatchAction({ type: 'downplay', seriesIndex: 0 });
+      // The same (series, index) a click reports: a line per row is a series each.
+      if (current !== undefined) {
+        this.instance?.dispatchAction({
+          type: 'downplay',
+          ...chartPointPosition(result, current),
+        });
+      }
       this.instance?.dispatchAction({
         type: 'highlight',
-        seriesIndex: 0,
-        dataIndex: next,
+        ...chartPointPosition(result, next),
       });
       this.logic.activeIndex$.value = next;
       return;
@@ -735,6 +842,13 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   };
 
   private pointText(result: Ready, point: ChartPoint) {
+    if (point.seriesId !== undefined) {
+      return this.say(CHART_SERIES_POINT, {
+        series: this.seriesLabelOf(result)(point.seriesId),
+        label: this.labelOf(result)(point),
+        value: this.valueText(point.value),
+      });
+    }
     return this.say(
       point.rowIds.length === 1 ? CHART_SINGLE_ROW_POINT : CHART_POINT,
       {
@@ -758,16 +872,18 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   private renderCanvas(result: Ready) {
     const active = this.logic.activeIndex$.value;
     const point = active === undefined ? undefined : result.points[active];
-    const summary = this.say(
-      result.points.length === 1 ? CHART_SINGLE_POINT_SUMMARY : CHART_SUMMARY,
-      {
-        type: this.say(CHART_TYPE_WORDINGS[result.type]),
-        count: result.points.length,
-      }
-    );
+    const series = this.seriesLabels(result).size;
+    const single =
+      result.points.length === 1 ? CHART_SINGLE_POINT_SUMMARY : CHART_SUMMARY;
+    const summary = this.say(series ? CHART_SPLIT_SUMMARY : single, {
+      type: this.say(CHART_TYPE_WORDINGS[result.type]),
+      count: result.points.length,
+      series,
+    });
     return html`<div class="dv-chart-figure"><div
         class="dv-chart-canvas"
         data-testid="dv-chart-canvas"
+        data-type="${result.type}"
         role="img"
         tabindex="0"
         aria-label="${summary}"
@@ -944,6 +1060,20 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     const isMap = result.type === 'map';
     const missing = result.points.some(point => point.missing > 0);
     const threshold = result.threshold;
+    // A line per row: the row's line heads each table row, its reading follows.
+    const split = this.seriesLabels(result).size > 0;
+    const seriesOf = this.seriesLabelOf(result);
+    const columns =
+      (missing ? COLUMNS_WITH_MISSING : COLUMNS) + (split ? 1 : 0);
+    const head = (point: ChartPoint) =>
+      split && point.seriesId !== undefined
+        ? html`<th scope="row">${seriesOf(point.seriesId)}</th>
+            <td>${labelOf(point)}</td>`
+        : html`<th scope="row">${labelOf(point)}</th>`;
+    const open = (point: ChartPoint) =>
+      split || point.rowIds.length === 1
+        ? this.say(CHART_OPEN_ROW)
+        : this.say(CHART_OPEN_ROWS, { count: point.rowIds.length });
     return html`<table class="dv-chart-table" data-testid="dv-chart-table">
       <caption>
         ${this.say(CHART_TYPE_WORDINGS[result.type])} ·
@@ -951,6 +1081,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       </caption>
       <thead>
         <tr>
+          ${split ? html`<th scope="col">${this.say(CHART_TABLE_SERIES)}</th>` : nothing}
           <th scope="col">${this.say(CHART_TABLE_CATEGORY)}</th>
           ${
             isMap
@@ -967,7 +1098,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
           result.points,
           point => point.key,
           point => html`<tr data-key="${point.key}">
-            <th scope="row">${labelOf(point)}</th>
+            ${head(point)}
             ${
               isMap && point.coordinates
                 ? html`<td class="dv-chart-num">${this.formatCoordinate(point.coordinates[1])}</td>
@@ -982,7 +1113,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
                 ?disabled="${!point.rowIds.length}"
                 @click="${() => this.logic.openPoint(point.key)}"
               >
-                ${this.say(point.rowIds.length === 1 ? CHART_OPEN_ROW : CHART_OPEN_ROWS, { count: point.rowIds.length })}
+                ${open(point)}
               </button>
             </td>
           </tr>`
@@ -992,7 +1123,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         threshold
           ? html`<tfoot>
               <tr>
-                <th scope="row" colspan="${missing ? COLUMNS_WITH_MISSING : COLUMNS}">
+                <th scope="row" colspan="${columns}">
                   ${this.say(
                     threshold.label
                       ? CHART_THRESHOLD_ROW
@@ -1025,7 +1156,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     ) => {
       const label = this.say(wording);
       return html`<button
-        class="dv-chart-chip"
+        class="dv-chart-icon"
         data-testid="dv-chart-zoom-${action}"
         aria-label="${label}"
         title="${label}"

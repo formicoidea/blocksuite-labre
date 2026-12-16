@@ -14,6 +14,11 @@
  * - A passage drawn twice because two people featured it, or drawn for a
  *   target that is gone; one that lost a block no longer drawn at all (C5).
  * - An excerpt read from a copy rather than from the document (C3, C5).
+ * - A second gesture that features again instead of removing the shared
+ *   entry, one that removes what the reader may not, one on a read-only
+ *   document, or one that hits the group around a featured line (or the line
+ *   inside a featured group) instead of the exact target, which is a set of
+ *   ids, order ignored; a menu row that does not say it is on.
  *
  * Geometry is not exercised (happy-dom lays nothing out): `placeFeaturedMarks`
  * is the rule, `_locate` is stubbed.
@@ -26,6 +31,7 @@ import {
   featureSelection,
   orderFeaturedBlocks,
   resolveFeaturedTarget,
+  sameFeaturedTarget,
   THREAD_EXCERPT_MAX,
   type ToolbarContext,
 } from '@labre/affine-shared/services';
@@ -97,7 +103,12 @@ function fakeStore(over: { readonly?: boolean } = {}) {
 }
 
 function fakeService(entries: FeaturedEntry[] = []): FeaturedService {
-  return { featured$: signal(entries), feature: vi.fn(), open: vi.fn() };
+  return {
+    featured$: signal(entries),
+    feature: vi.fn(),
+    open: vi.fn(),
+    unfeature: vi.fn(),
+  };
 }
 
 function fakeStd(
@@ -179,6 +190,111 @@ describe('the gesture', () => {
     expect(
       featureCommand.when?.(asStd(fakeStd(null, { blocks: ['p1'] })))
     ).toBe(false);
+  });
+});
+
+describe('the toggle', () => {
+  const featured = (
+    id: string,
+    blockIds: string[],
+    canRemove = true
+  ): FeaturedEntry => ({ id, target: { kind: 'blocks', blockIds }, canRemove });
+
+  it('removes only the exact target: a line and the group around it are two', () => {
+    const service = fakeService([
+      featured('line', ['p1']),
+      featured('group', ['p1', 'p3']),
+    ]);
+    featureSelection(asStd(fakeStd(service, { blocks: ['p1'] })));
+    featureSelection(asStd(fakeStd(service, { blocks: ['p3', 'p1'] })));
+    expect(vi.mocked(service.unfeature!).mock.calls).toEqual([
+      ['line'],
+      ['group'],
+    ]);
+    featureSelection(asStd(fakeStd(service, { blocks: ['p3'] })));
+    expect(vi.mocked(service.feature).mock.calls[0]![0].key).toBe(
+      'doc-1:blocks:p3'
+    );
+  });
+
+  it('matches a group as a set: stored in another order, ids holding a comma', () => {
+    const service = fakeService([
+      featured('reordered', ['p3', 'p1']),
+      featured('comma', ['a,b']),
+    ]);
+    featureSelection(asStd(fakeStd(service, { blocks: ['p1', 'p3'] })));
+    expect(service.unfeature).toHaveBeenCalledWith('reordered');
+    expect(
+      sameFeaturedTarget(
+        { kind: 'blocks', blockIds: ['a,b'] },
+        { kind: 'blocks', blockIds: ['a', 'b'] }
+      )
+    ).toBe(false);
+    expect(
+      sameFeaturedTarget(
+        { kind: 'frame', frameId: 'f1' },
+        { kind: 'blocks', blockIds: ['f1'] }
+      )
+    ).toBe(false);
+  });
+
+  it('never removes an entry the reader may not remove', () => {
+    const service = fakeService([featured('locked', ['p1'], false)]);
+    const std = asStd(fakeStd(service, { blocks: ['p1'] }));
+    featureSelection(std);
+    expect(service.unfeature).not.toHaveBeenCalled();
+    expect(service.feature).toHaveBeenCalledTimes(1);
+    expect(featureCommand.checked?.(std)).toBe(false);
+  });
+
+  it('neither removes nor shows it on on a read-only document', () => {
+    const service = fakeService([featured('line', ['p1'])]);
+    const std = asStd(fakeStd(service, { blocks: ['p1'], readonly: true }));
+    expect(featureSelection(std)).toBe(false);
+    expect(service.unfeature).not.toHaveBeenCalled();
+    expect(featureCommand.checked?.(std)).toBe(false);
+  });
+
+  it('only features when the host cannot remove', () => {
+    const service = fakeService([featured('line', ['p1'])]);
+    delete service.unfeature;
+    const std = asStd(fakeStd(service, { blocks: ['p1'] }));
+    featureSelection(std);
+    expect(service.feature).toHaveBeenCalledTimes(1);
+    expect(featureCommand.checked?.(std)).toBe(false);
+  });
+
+  it('checks the command and the menu row, which say and do the removal', () => {
+    const service = fakeService([featured('line', ['p1'])]);
+    const row = (blocks: string[]) => {
+      const std = fakeStd(service, { blocks });
+      const action = featureToolbarConfig.actions[0];
+      const container = document.createElement('div');
+      render(action.content({ std } as unknown as ToolbarContext), container);
+      return {
+        std: asStd(std),
+        el: container.querySelector<HTMLElement>(
+          '[data-testid="featured-feature"]'
+        )!,
+      };
+    };
+
+    const on = row(['p1']);
+    expect(featureCommand.checked?.(on.std)).toBe(true);
+    expect(on.el.hasAttribute('data-selected')).toBe(true);
+    expect(on.el.hasAttribute('data-toggle')).toBe(true);
+    expect(on.el.getAttribute('aria-label')).toBe(
+      'Stop featuring in workspace'
+    );
+    on.el.click();
+    expect(service.unfeature).toHaveBeenCalledWith('line');
+
+    const off = row(['p1', 'p3']);
+    expect(featureCommand.checked?.(off.std)).toBe(false);
+    expect(off.el.hasAttribute('data-selected')).toBe(false);
+    expect(off.el.getAttribute('aria-label')).toBe('Feature in workspace');
+    off.el.click();
+    expect(service.feature).toHaveBeenCalledTimes(1);
   });
 });
 

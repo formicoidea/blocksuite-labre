@@ -24,6 +24,10 @@ import type {
 } from '../time-series/new-period-panel.js';
 import type { DatabaseSeriesBar } from '../time-series/series-bar.js';
 import { seriesEffects } from '../time-series/effects.js';
+import {
+  type DatabaseSeriesSettings,
+  popSeriesSettings,
+} from '../time-series/settings-panel.js';
 
 /**
  * The time series chrome (labre PRD lot J, plan « Dashboard V3 » P2).
@@ -228,6 +232,121 @@ describe('« New reading »', () => {
       expect.objectContaining({ type: 'show', periodId: 'p2' }),
     ]);
     expect(done).toHaveBeenCalledWith(PERIODS[1]);
+  });
+});
+
+/**
+ * « Track over time » drawn as the editor's popups (PO recette: like « View
+ * settings »). What it would have caught:
+ * - a native select back in the panel (axis, unit or reading);
+ * - a choice made in the editor menu not reaching the configure command,
+ *   or the focus lost once the menu closed;
+ * - Escape on an open choice menu closing the whole panel with it;
+ * - a property row that no longer toggles, or Cancel writing anything.
+ */
+describe('« Track over time »', () => {
+  async function openSettings(state: SeriesViewState = STATE) {
+    const fake = fakeHost([{ status: 'done' }], undefined, state);
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+    const done = vi.fn();
+    popSeriesSettings(anchor, chromeOf(fake.host), state, done);
+    const panel = document.querySelector(
+      'affine-series-settings'
+    ) as DatabaseSeriesSettings;
+    await panel.updateComplete;
+    return { panel, done, ...fake };
+  }
+
+  async function openChoices(panel: HTMLElement, field: string) {
+    byTestId(panel, field)?.click();
+    await vi.waitUntil(() =>
+      document.querySelector(`[data-testid="${field}-menu"]`)
+    );
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  }
+
+  async function choose(
+    panel: DatabaseSeriesSettings,
+    field: string,
+    item: string
+  ) {
+    await openChoices(panel, field);
+    document.querySelector<HTMLElement>(`[data-testid="${item}"]`)?.click();
+    await vi.waitFor(() => {
+      expect(
+        document.querySelector(`[data-testid="${field}-menu"]`)
+      ).toBeNull();
+    });
+    await panel.updateComplete;
+  }
+
+  it.each([
+    ['an enabled series', STATE],
+    ['a new series', { ...STATE, enabled: false }],
+  ])('draws no native select on %s', async (_, state) => {
+    const { panel } = await openSettings(state);
+    expect(panel.shadowRoot?.querySelector('select')).toBeNull();
+  });
+
+  it('focuses the first property, a menu checkbox row', async () => {
+    const { panel } = await openSettings();
+    const row = byTestId(panel, 'series-settings-property-name');
+    expect(panel.shadowRoot?.activeElement).toBe(row);
+    expect(row?.getAttribute('aria-checked')).toBe('false');
+    row?.click();
+    await panel.updateComplete;
+    expect(row?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('picks the unit and the reading from the editor menu, then saves them', async () => {
+    const { panel, commands, done } = await openSettings();
+    await choose(
+      panel,
+      'series-settings-step-unit',
+      'series-settings-unit-day'
+    );
+    expect(panel.shadowRoot?.activeElement).toBe(
+      byTestId(panel, 'series-settings-step-unit')
+    );
+    await choose(panel, 'series-settings-first', 'series-settings-first-p1');
+    byTestId(panel, 'series-settings-save')?.click();
+    await vi.waitFor(() => {
+      expect(done).toHaveBeenCalledOnce();
+    });
+    expect(commands[0]).toMatchObject({
+      type: 'configure',
+      step: { amount: 1, unit: 'day' },
+      propertyIds: ['stock'],
+      first: { position: DEC_1 },
+    });
+  });
+
+  it('closes an open choice menu alone on Escape', async () => {
+    const { panel } = await openSettings();
+    await openChoices(panel, 'series-settings-step-unit');
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(
+      document.querySelector('[data-testid="series-settings-step-unit-menu"]')
+    ).toBeNull();
+    expect(panel.isConnected).toBe(true);
+  });
+
+  it('switches a new series to a relative axis from the menu', async () => {
+    const { panel } = await openSettings({ ...STATE, enabled: false });
+    await choose(panel, 'series-settings-axis', 'series-settings-relative');
+    const first = byTestId(panel, 'series-settings-first') as HTMLInputElement;
+    expect(first.type).toBe('number');
+    expect(byTestId(panel, 'series-settings-step-unit')?.textContent).toContain(
+      'millisecond'
+    );
+  });
+
+  it('writes nothing on Cancel', async () => {
+    const { panel, commands } = await openSettings();
+    byTestId(panel, 'series-settings-cancel')?.click();
+    expect(commands).toEqual([]);
+    expect(panel.isConnected).toBe(false);
   });
 });
 

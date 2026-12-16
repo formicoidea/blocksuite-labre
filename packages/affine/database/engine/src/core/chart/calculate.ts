@@ -25,6 +25,10 @@ type Line = Extract<ChartQuery, { type: 'line' }>;
 type Bars = Extract<ChartQuery, { type: 'bar' | 'donut' }>;
 type MapQuery = Extract<ChartQuery, { type: 'map' }>;
 
+/** Split curves materialize the full row × reading product, including gaps. */
+const MAX_SPLIT_POINTS = 10_000;
+const MAX_SPLIT_SERIES = 100;
+
 function addRow(
   rows: Rows,
   measure: ViewMeasure,
@@ -121,16 +125,36 @@ function periods(
       return { status: 'invalid', reason: 'configuration' };
     result.timeZone = readings.axis.timeZone;
   }
+  const periodCount = readings.periods.length;
+  if (query.splitByRow) {
+    if (!periodCount || !rows.rowIds.length) return;
+    const pointLimit = Math.min(
+      query.maxGroups ?? MAX_SPLIT_POINTS,
+      MAX_SPLIT_POINTS
+    );
+    if (
+      rows.rowIds.length > MAX_SPLIT_SERIES ||
+      periodCount * rows.rowIds.length > pointLimit
+    )
+      return { status: 'invalid', reason: 'too-many-groups' };
+  }
   const ids = new Set<string>();
   const positions = new Set<number>();
-  for (const { id, position, label } of readings.periods) {
+  for (const { id, position } of readings.periods) {
     if (!id || ids.has(id) || positions.has(position))
       return { status: 'incomplete' };
     checkSeriesPosition(position, readings.axis);
     ids.add(id);
     positions.add(position);
-    const metric = new Measure(measure.operation);
-    for (const rowId of rows.rowIds) {
+  }
+  // Read one period at a time so the host can reuse its active snapshot.
+  // Emit each series contiguously, in view order, with time increasing.
+  const sorted = [...readings.periods].sort((a, b) => a.position - b.position);
+  for (const [periodIndex, { id, position, label }] of sorted.entries()) {
+    const metric = query.splitByRow
+      ? undefined
+      : new Measure(measure.operation);
+    for (const [rowIndex, rowId] of rows.rowIds.entries()) {
       // A host can fail while reading a single historical cell. Never
       // publish a partial series or leave the computed signal in a thrown state.
       let value: number | null | undefined;
@@ -144,15 +168,28 @@ function periods(
         if (error instanceof SeriesError) throw error;
         return { status: 'error' };
       }
-      if (value === undefined) continue;
-      if (value !== null && !Number.isFinite(value)) return { status: 'error' };
-      metric.add(rowId, value);
+      if (value != null && !Number.isFinite(value)) return { status: 'error' };
+      if (metric) {
+        if (value !== undefined) metric.add(rowId, value);
+      } else {
+        result.points[rowIndex * periodCount + periodIndex] = {
+          key: 'reading-row:' + JSON.stringify([id, rowId]),
+          seriesId: rowId,
+          readingId: id,
+          x: position,
+          label: label ?? null,
+          rowIds: value === undefined ? [] : [rowId],
+          missing: value === null ? 1 : 0,
+          value: value ?? null,
+        };
+      }
     }
-    result.points.push({
-      ...point('reading:' + id, label ?? null, metric),
-      x: position,
-      readingId: id,
-    });
+    if (metric)
+      result.points.push({
+        ...point('reading:' + id, label ?? null, metric),
+        x: position,
+        readingId: id,
+      });
   }
   return;
 }
@@ -164,36 +201,32 @@ function curve(
   readings?: ChartReadings
 ): Failure | undefined {
   const { axis, measure } = query;
-  if (axis.kind === 'readings') {
-    const failure = periods(rows, query, result, readings);
-    if (failure) return failure;
-  } else {
-    if (rows.kind(axis.propertyId) !== 'date')
-      return { status: 'invalid', reason: 'incompatible-property' };
-    result.axisKind = 'absolute';
-    result.timeZone = axis.timeZone;
-    const groups = new Map<number, Measure>();
-    for (const rowId of rows.rowIds) {
-      const timestamp = rows.cell(rowId, axis.propertyId);
-      if (
-        typeof timestamp !== 'number' ||
-        !Number.isSafeInteger(timestamp) ||
-        !Number.isFinite(new Date(timestamp).getTime())
-      ) {
-        result.excluded.push({
-          rowId,
-          reason: timestamp == null ? 'missing-date' : 'invalid-date',
-        });
-        continue;
-      }
-      const x = startOfSeriesBucket(timestamp, axis.period, axis.timeZone);
-      const metric = groups.get(x) ?? new Measure(measure.operation);
-      if (!addRow(rows, measure, metric, rowId)) return { status: 'error' };
-      groups.set(x, metric);
+  if (axis.kind === 'readings') return periods(rows, query, result, readings);
+  if (rows.kind(axis.propertyId) !== 'date')
+    return { status: 'invalid', reason: 'incompatible-property' };
+  result.axisKind = 'absolute';
+  result.timeZone = axis.timeZone;
+  const groups = new Map<number, Measure>();
+  for (const rowId of rows.rowIds) {
+    const timestamp = rows.cell(rowId, axis.propertyId);
+    if (
+      typeof timestamp !== 'number' ||
+      !Number.isSafeInteger(timestamp) ||
+      !Number.isFinite(new Date(timestamp).getTime())
+    ) {
+      result.excluded.push({
+        rowId,
+        reason: timestamp == null ? 'missing-date' : 'invalid-date',
+      });
+      continue;
     }
-    for (const [x, metric] of groups)
-      result.points.push({ ...point('date:' + x, null, metric), x });
+    const x = startOfSeriesBucket(timestamp, axis.period, axis.timeZone);
+    const metric = groups.get(x) ?? new Measure(measure.operation);
+    if (!addRow(rows, measure, metric, rowId)) return { status: 'error' };
+    groups.set(x, metric);
   }
+  for (const [x, metric] of groups)
+    result.points.push({ ...point('date:' + x, null, metric), x });
   result.points.sort((a, b) => (a.x ?? 0) - (b.x ?? 0));
   return;
 }

@@ -31,6 +31,48 @@ const bars: ChartQuery = {
 };
 
 describe('live chart membership', () => {
+  it('resolves a split point by row and reading after reordering, dropping filtered or revoked rows', () => {
+    const { view, rows$, closed, status } = fixture(6);
+    const line: ChartQuery = {
+      ...query,
+      version: 1,
+      type: 'line',
+      axis: { kind: 'readings' },
+      measure: { operation: 'sum', propertyId: 'qty' },
+      splitByRow: true,
+    };
+    const readings = {
+      status: 'ready',
+      sourceId: 'stock',
+      revision: 1,
+      axis: { kind: 'relative' },
+      periods: [
+        { id: 'first', position: 0 },
+        { id: 'next', position: 250 },
+      ],
+      value: (id: string, rowId: string) =>
+        Number(rowId) + (id === 'first' ? 0 : 10),
+    } as const;
+    const result = calculateChart(view, line, readings);
+    if (result.status !== 'ready') throw Error('Expected series');
+    expect(result.points.map(p => p.seriesId)).toEqual(['0', '0', '5', '5']);
+    expect(new Set(result.points.map(p => p.key)).size).toBe(4);
+    const key = result.points[1]?.key;
+    if (!key) throw Error('Missing point');
+    rows$.value = [...rows$.value].reverse();
+    const resolve = () => resolveChartPoint(view, line, key, readings);
+    expect(resolve()).toMatchObject({
+      rowIds: ['0'],
+      readingId: 'next',
+      value: 10,
+    });
+    closed.value = true;
+    expect(resolve()).toBeUndefined();
+    closed.value = false;
+    status.value = 'unavailable';
+    expect(resolve()).toBeUndefined();
+  });
+
   it.each([
     [1200, 240],
     [900, 180],

@@ -84,8 +84,21 @@ test.each([SHORT_HEIGHT, FULL_HEIGHT])(
       await userEvent.keyboard('zzz');
       await expect.element(firstFunction).not.toBeInTheDocument();
       await staysPut();
-      await userEvent.keyboard(SELECT_ALL + '{Backspace}');
+      await page.getByTestId('formula-editor-search-clear').click();
       await expect.element(firstFunction).toBeVisible();
+      await expect
+        .element(page.getByTestId('formula-editor-search'))
+        .toHaveFocus();
+      await staysPut();
+
+      // The row picker is the base's menu over the editor: Escape closes
+      // the menu alone, and the editor stays where it was.
+      await page.getByTestId('formula-editor-row').click();
+      const rowOption = page.getByTestId('formula-editor-row-option').first();
+      await expect.element(rowOption).toBeVisible();
+      await userEvent.keyboard('{Escape}');
+      await expect.element(rowOption).not.toBeInTheDocument();
+      await expect.element(input).toBeInTheDocument();
       await staysPut();
 
       await input.click();

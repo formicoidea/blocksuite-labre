@@ -3,11 +3,12 @@
  * projection path so a correction cannot drift from the accessible table.
  */
 import { computed, signal } from '@preact/signals-core';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   calculateChartRows,
   chartReadingsFor,
+  parseChartQuery,
   type ChartQuery,
   type ChartRows,
 } from '../core/chart/index.js';
@@ -76,6 +77,162 @@ function correction(state: TimeSeries, periodId: string, value: number) {
     writer(state.revision)
   );
 }
+
+describe('one line per visible row', () => {
+  const split = { ...line, splitByRow: true };
+  const current = { ...rows, rowIds: ['other', 'item'] };
+
+  it('stores the split choice only for numeric readings and keeps aggregation by default', () => {
+    expect(
+      parseChartQuery({ ...split, seriesId: 'item', rowIds: ['other'] })
+    ).toEqual(split);
+    expect(parseChartQuery({ ...split, splitByRow: 1 })).toBeUndefined();
+    expect(
+      parseChartQuery({ ...split, measure: { operation: 'count-all' } })
+    ).toBeUndefined();
+    expect(
+      parseChartQuery({
+        ...split,
+        axis: {
+          kind: 'date',
+          propertyId: 'date',
+          period: 'day',
+          timeZone: 'UTC',
+        },
+      })
+    ).toBeUndefined();
+    const readings = chartReadingsFor(initial, reader);
+    const aggregate = calculateChartRows(current, line, readings);
+    expect(aggregate).toMatchObject({
+      points: [{ value: 140, rowIds: ['other', 'item'] }],
+    });
+    expect(
+      calculateChartRows(current, { ...split, splitByRow: false }, readings)
+    ).toEqual(aggregate);
+  });
+
+  it('keeps time order, gaps, blank members and zero in separate series while reading each snapshot once', () => {
+    const next = addSeriesPeriod(
+      initial,
+      {
+        ...source,
+        rows: [...source.rows, { rowId: 'late', values: { qty: 2 } }],
+      },
+      { id: 'next', requestId: 'create' },
+      writer(initial.revision)
+    );
+    const state = correction(next.state, 'next', 0);
+    const readings = chartReadingsFor(state, reader);
+    if (readings.status !== 'ready') throw Error('Expected readings');
+    const value = vi.fn(readings.value);
+    const result = calculateChartRows(
+      { ...rows, rowIds: ['late', 'item'] },
+      split,
+      { ...readings, periods: [...readings.periods].reverse(), value }
+    );
+    expect(result).toMatchObject({
+      status: 'ready',
+      revision: state.revision,
+      threshold: line.threshold,
+      points: [
+        {
+          seriesId: 'late',
+          readingId: 'first',
+          x: 0,
+          value: null,
+          missing: 0,
+          rowIds: [],
+        },
+        {
+          seriesId: 'late',
+          readingId: 'next',
+          x: 250,
+          value: null,
+          missing: 1,
+          rowIds: ['late'],
+        },
+        {
+          seriesId: 'item',
+          readingId: 'first',
+          x: 0,
+          value: 40,
+          missing: 0,
+          rowIds: ['item'],
+        },
+        {
+          seriesId: 'item',
+          readingId: 'next',
+          x: 250,
+          value: 0,
+          missing: 0,
+          rowIds: ['item'],
+        },
+      ],
+    });
+    expect(value.mock.calls).toEqual([
+      ['first', 'late', 'qty'],
+      ['first', 'item', 'qty'],
+      ['next', 'late', 'qty'],
+      ['next', 'item', 'qty'],
+    ]);
+  });
+
+  it('discards all points on a denied or malformed historical value', () => {
+    const readings = chartReadingsFor(initial, {
+      canRead: (rowId, propertyId) => rowId !== 'item' || !propertyId,
+    });
+    if (readings.status !== 'ready') throw Error('Expected readings');
+    expect(calculateChartRows(current, split, readings)).toEqual({
+      status: 'unavailable',
+    });
+    expect(
+      calculateChartRows(current, split, {
+        ...readings,
+        value: (_, rowId) => (rowId === 'item' ? NaN : 20),
+      })
+    ).toEqual({ status: 'error' });
+  });
+
+  it('refuses oversized plots without reading or truncating any row', () => {
+    const readings = chartReadingsFor(initial, reader);
+    if (readings.status !== 'ready') throw Error('Expected readings');
+    const value = vi.fn(() => 0);
+    const rowIds = Array.from({ length: 101 }, (_, i) => String(i));
+    const periods = Array.from({ length: 101 }, (_, i) => ({
+      id: String(i),
+      position: i,
+    }));
+    const failure = { status: 'invalid', reason: 'too-many-groups' };
+    expect(
+      calculateChartRows({ ...rows, rowIds }, split, { ...readings, value })
+    ).toEqual(failure);
+    expect(
+      calculateChartRows({ ...rows, rowIds: rowIds.slice(1) }, split, {
+        ...readings,
+        periods,
+        value,
+      })
+    ).toEqual(failure);
+    expect(
+      calculateChartRows(
+        current,
+        { ...split, maxGroups: 1 },
+        { ...readings, value }
+      )
+    ).toEqual(failure);
+    expect(value).not.toHaveBeenCalled();
+    expect(
+      calculateChartRows(
+        current,
+        { ...split, maxGroups: 2 },
+        { ...readings, value }
+      ).status
+    ).toBe('ready');
+    expect(
+      calculateChartRows({ ...rows, rowIds: [] }, split, readings)
+    ).toMatchObject({ status: 'empty', points: [] });
+  });
+});
 
 describe('reading axes', () => {
   it('discards partial results on a host failure and recovers when data returns', () => {
