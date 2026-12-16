@@ -9,6 +9,7 @@
  */
 export interface ChartInstance {
   setOption(option: Record<string, unknown>, notMerge?: boolean): void;
+  getOption(): unknown;
   resize(): void;
   dispose(): void;
   dispatchAction(payload: Record<string, unknown>): void;

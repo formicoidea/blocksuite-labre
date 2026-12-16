@@ -1,3 +1,7 @@
+import type {
+  MenuConfig,
+  PopupTarget,
+} from '@labre/affine-components/context-menu';
 import { LoadingIcon } from '@labre/affine-components/icons';
 import { ICON_COLORS } from '@labre/affine-components/icon-picker';
 import type {
@@ -5,7 +9,12 @@ import type {
   TranslationParams,
 } from '@labre/affine-shared/services';
 import { formatLocale } from '@labre/affine-shared/services';
-import { InfoIcon } from '@blocksuite/icons/lit';
+import {
+  InfoIcon,
+  LocateIcon,
+  MinusIcon,
+  PlusIcon,
+} from '@blocksuite/icons/lit';
 import { computed, signal } from '@preact/signals-core';
 import { cssVarV2 } from '@toeverything/theme/v2';
 import { css, html, nothing, type TemplateResult, unsafeCSS } from 'lit';
@@ -18,21 +27,25 @@ import type {
   ChartResult,
 } from '../../core/chart/types.js';
 import { t } from '../../core/logical/type-presets.js';
-import { wordingOf } from '../../core/utils/wording.js';
+import { type Wording, wordingOf } from '../../core/utils/wording.js';
 import { createUniComponentFromWebComponent } from '../../core/utils/uni-component/uni-component.js';
 import {
   flatOpenButtonStyles,
   FlatViewUI,
   FlatViewUILogic,
 } from '../flat/flat-view-ui.js';
-import { renderChartConfig } from './chart-config.js';
+import { chartSettingsEntry } from './chart-config.js';
 import type { ChartSettings, ChartSingleView } from './define.js';
 import {
   type ChartEngine,
   type ChartInstance,
   loadChartEngine,
 } from './echarts-loader.js';
-import { type ChartColors, chartOption } from './echarts-option.js';
+import {
+  type ChartColors,
+  chartOption,
+  navigateMap,
+} from './echarts-option.js';
 import {
   type ChartField,
   type ChartFieldKind,
@@ -49,10 +62,17 @@ import {
   CHART_EXCLUDED_MISSING_DATE,
   CHART_EXCLUDED_MISSING_LATITUDE,
   CHART_EXCLUDED_MISSING_LONGITUDE,
+  CHART_HELP,
   CHART_HELP_BODY,
+  CHART_HIDE_DATA,
   CHART_LATITUDE,
   CHART_LONGITUDE,
   CHART_MAP_CREDIT,
+  CHART_MAP_HINT,
+  CHART_MAP_NAVIGATION,
+  CHART_MAP_RECENTER,
+  CHART_MAP_ZOOM_IN,
+  CHART_MAP_ZOOM_OUT,
   CHART_NO,
   CHART_NO_VALUE,
   CHART_OPEN_ROW,
@@ -63,6 +83,7 @@ import {
   CHART_ONE_ROW,
   CHART_ROWS_COUNT,
   CHART_ROWS_OF,
+  CHART_SHOW_DATA,
   CHART_SHOW_MORE,
   CHART_STATE_CONFIGURATION,
   CHART_STATE_DONUT,
@@ -93,6 +114,8 @@ type Failed = Exclude<ChartResult, Ready>;
 /** Rows listed at once under a point; "Show more" adds as many. */
 const ROWS_PAGE = 50;
 const FRACTION_DIGITS = 2;
+/** A stored coordinate read back whole: 10 decimals is ~0.01 mm (P4 recette). */
+const COORDINATE_DIGITS = 10;
 /** Label, value, rows; plus the empty-values column when a point has any. */
 const COLUMNS = 3;
 const COLUMNS_WITH_MISSING = 4;
@@ -148,6 +171,22 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
         : [];
     })
   );
+
+  /**
+   * Read by the view settings (`PresetViewSettings`): the chart's
+   * configuration beside "Layout", and no grouping nor row colours, which a
+   * chart draws nothing with.
+   */
+  readonly unusedSettings = ['group', 'color-rules'] as const;
+
+  viewSettingItems(
+    target: PopupTarget,
+    reopen: () => void,
+    wording: Wording
+  ): MenuConfig[] {
+    if (this.view.readonly$.peek()) return [];
+    return [chartSettingsEntry(target, this, reopen, wording)];
+  }
 
   toggleHelp = () => {
     this.showHelp$.value = !this.showHelp$.peek();
@@ -272,7 +311,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         color: var(--affine-text-primary-color);
       }
 
-      .dv-chart-config {
+      .dv-chart-reading {
         display: flex;
         flex-wrap: wrap;
         align-items: center;
@@ -295,22 +334,33 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       }
 
       .dv-chart-link {
-        border-color: transparent;
         color: var(--affine-text-secondary-color);
       }
 
-      .dv-chart-chip-name {
-        color: var(--affine-text-secondary-color);
+      .dv-chart-figure {
+        position: relative;
+      }
+
+      .dv-chart-zoom {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+      }
+
+      .dv-chart-zoom .dv-chart-chip {
+        justify-content: center;
+        min-width: 28px;
+        padding: 0;
+        background: var(--affine-background-primary-color);
       }
 
       .dv-chart-chip svg,
       .dv-chart-link svg {
         width: 16px;
         height: 16px;
-      }
-
-      .dv-chart-spacer {
-        flex: 1;
       }
 
       .dv-chart-note {
@@ -448,6 +498,10 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         .dv-chart-row {
           min-height: 44px;
         }
+
+        .dv-chart-zoom .dv-chart-chip {
+          min-width: 44px;
+        }
       }
     `,
   ];
@@ -482,6 +536,11 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   private format = (value: number) =>
     new Intl.NumberFormat(this.locale, {
       maximumFractionDigits: FRACTION_DIGITS,
+    }).format(value);
+
+  private formatCoordinate = (value: number) =>
+    new Intl.NumberFormat(this.locale, {
+      maximumFractionDigits: COORDINATE_DIGITS,
     }).format(value);
 
   private formatX(result: Ready) {
@@ -706,24 +765,17 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         count: result.points.length,
       }
     );
-    return html`<div
+    return html`<div class="dv-chart-figure"><div
         class="dv-chart-canvas"
         data-testid="dv-chart-canvas"
         role="img"
         tabindex="0"
         aria-label="${summary}"
         @keydown="${this.onCanvasKeydown}"
-      ></div>
+      ></div>${result.type === 'map' && this.mapCredit$.value ? this.renderZoom() : nothing}</div>
       <div class="dv-chart-live" aria-live="polite" data-testid="dv-chart-live">
         ${point ? this.pointText(result, point) : ''}
       </div>
-      ${
-        result.type === 'map' && this.mapCredit$.value
-          ? html`<p class="dv-chart-note">
-              ${this.say(CHART_MAP_CREDIT, { credit: this.mapCredit$.value })}
-            </p>`
-          : nothing
-      }
       ${
         this.renderFailed$.value
           ? html`<p class="dv-chart-note" role="status">
@@ -918,8 +970,8 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
             <th scope="row">${labelOf(point)}</th>
             ${
               isMap && point.coordinates
-                ? html`<td class="dv-chart-num">${this.format(point.coordinates[1])}</td>
-                    <td class="dv-chart-num">${this.format(point.coordinates[0])}</td>`
+                ? html`<td class="dv-chart-num">${this.formatCoordinate(point.coordinates[1])}</td>
+                    <td class="dv-chart-num">${this.formatCoordinate(point.coordinates[0])}</td>`
                 : html`<td class="dv-chart-num">${this.valueText(point.value)}</td>`
             }
             ${missing ? html`<td class="dv-chart-num">${point.missing}</td>` : nothing}
@@ -958,11 +1010,81 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     </table>`;
   }
 
+  /**
+   * Zoom and recentre by button (P4 recette): the pointer pans natively, the
+   * wheel keeps scrolling the page, so a map never traps the reader's scroll.
+   */
+  private renderZoom() {
+    const go = (action: 'in' | 'out' | 'reset') => () => {
+      if (this.instance) navigateMap(this.instance, action);
+    };
+    const button = (
+      action: 'in' | 'out' | 'reset',
+      wording: ChromeWording,
+      icon: () => TemplateResult
+    ) => {
+      const label = this.say(wording);
+      return html`<button
+        class="dv-chart-chip"
+        data-testid="dv-chart-zoom-${action}"
+        aria-label="${label}"
+        title="${label}"
+        @click="${go(action)}"
+      >
+        ${icon()}
+      </button>`;
+    };
+    return html`<div
+      class="dv-chart-zoom"
+      role="group"
+      aria-label="${this.say(CHART_MAP_NAVIGATION)}"
+    >
+      ${button('in', CHART_MAP_ZOOM_IN, PlusIcon)}
+      ${button('out', CHART_MAP_ZOOM_OUT, MinusIcon)}
+      ${button('reset', CHART_MAP_RECENTER, LocateIcon)}
+    </div>`;
+  }
+
   private renderHelp() {
     if (!this.logic.showHelp$.value) return nothing;
+    const map = this.view.settings$.value?.type === 'map';
     return html`<p class="dv-chart-note" id="dv-chart-help" data-testid="dv-chart-help">
       ${InfoIcon()} ${this.say(CHART_HELP_BODY)}
+      ${map ? this.say(CHART_MAP_HINT) : nothing}
+      ${map && this.mapCredit$.value ? this.say(CHART_MAP_CREDIT, { credit: this.mapCredit$.value }) : nothing}
     </p>`;
+  }
+
+  /**
+   * Reading aids, not settings: the configuration is the toolbar's and the
+   * view settings' (`chart-config.ts`), these stay with the chart for every
+   * reader, read-only included, the table being the chart's text equivalent.
+   */
+  private renderReading(canShowData: boolean) {
+    const showData = this.logic.showData$.value;
+    return html`<div class="dv-chart-reading">
+      <button
+        class="dv-chart-link"
+        data-testid="dv-chart-help-toggle"
+        aria-expanded="${this.logic.showHelp$.value}"
+        aria-controls="dv-chart-help"
+        @click="${this.logic.toggleHelp}"
+      >
+        ${InfoIcon()}${this.say(CHART_HELP)}
+      </button>
+      ${
+        canShowData
+          ? html`<button
+              class="dv-chart-link"
+              data-testid="dv-chart-data-toggle"
+              aria-expanded="${showData}"
+              @click="${this.logic.toggleData}"
+            >
+              ${this.say(showData ? CHART_HIDE_DATA : CHART_SHOW_DATA)}
+            </button>`
+          : nothing
+      }
+    </div>`;
   }
 
   override render() {
@@ -974,13 +1096,13 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     const notice = this.logic.notice$.value;
     return html`${this.renderHeaderWidget()}
       <section class="dv-chart">
-        ${renderChartConfig(this.logic, (pair, params) => this.say(pair, params), !!ready && ready.type !== 'number')}
         ${notice ? html`<p class="dv-chart-note" role="status">${this.say(notice)}</p>` : nothing}
-        ${this.renderHelp()}
         ${ready ? this.renderReady(ready) : this.renderFailure(result as Failed)}
+        ${this.renderReading(!!ready && ready.type !== 'number')}
+        ${this.renderHelp()}
         ${ready ? this.renderContributors(ready) : nothing}
-        ${ready ? this.renderExclusions(ready) : nothing}
         ${ready ? this.renderTable(ready) : nothing}
+        ${ready && this.logic.showData$.value ? this.renderExclusions(ready) : nothing}
       </section>`;
   }
 }

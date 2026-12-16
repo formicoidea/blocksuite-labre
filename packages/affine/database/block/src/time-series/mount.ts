@@ -8,8 +8,13 @@ import type { BlockStdScope } from '@labre/std';
 import { html, nothing } from 'lit';
 
 import { HostedDataSourceBase } from '../external-data-source.js';
-import { DatabaseSeriesHostProvider, type SeriesViewRef } from './host.js';
-import type { SeriesChrome } from './new-period-panel.js';
+import {
+  DatabaseSeriesHostProvider,
+  type SeriesViewRef,
+  temporalPropertyIds,
+} from './host.js';
+import { popNewPeriodPanel, type SeriesChrome } from './new-period-panel.js';
+import { DATABASE_SERIES_NEW } from './translations.js';
 
 /** `Intl`'s choice when the host names no locale. */
 const DEFAULT_LOCALE = 'en';
@@ -91,7 +96,44 @@ export function focusSeriesCell(
   });
 }
 
-/** The header's series bar; nothing without the host seam. */
+/**
+ * « New reading » for the host's menu beside « New »
+ * (`DatabaseNewRowMenuRequest.newReading`): the panel opens under that
+ * menu's anchor and, once the reading is shown, enters the view the menu
+ * came from. `undefined` when the view has no series the viewer may add a
+ * reading to; the capsule's menu offers it in every case.
+ */
+export function seriesNewReading(
+  std: BlockStdScope,
+  dataSource: DataSource,
+  blockId: string,
+  viewId: string,
+  anchor: HTMLElement,
+  logic: () => DataViewUILogicBase | undefined
+): { label: string; open: () => void } | undefined {
+  const chrome = seriesChromeOf(std, dataSource, blockId, viewId);
+  const series = chrome?.host.state(chrome.ref).peek();
+  if (!chrome || !series?.enabled || !series.rights.createPeriod) {
+    return undefined;
+  }
+  return {
+    label: chrome.t(DATABASE_SERIES_NEW),
+    open: () => {
+      if (!anchor.isConnected) return;
+      popNewPeriodPanel(anchor, chrome, series, () => {
+        const current = logic();
+        if (current?.view.id === viewId) {
+          focusSeriesCell(current, temporalPropertyIds(series));
+        }
+      });
+    },
+  };
+}
+
+/**
+ * The series capsule, an item of the view's toolbar row; nothing without
+ * the host seam.
+ */
 export function renderSeriesBar(
   std: BlockStdScope,
   dataSource: DataSource,

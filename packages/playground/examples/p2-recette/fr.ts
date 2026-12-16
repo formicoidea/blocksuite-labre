@@ -18,7 +18,6 @@ export const FR: Record<string, string> = {
   'com.labre.database.series.next': 'Relevé suivant',
   'com.labre.database.series.latest': 'Dernier',
   'com.labre.database.series.pick': 'Choisir un relevé',
-  'com.labre.database.series.compare': 'Comparer',
   'com.labre.database.series.compare-with': 'Comparer avec',
   'com.labre.database.series.compare-stop': 'Arrêter la comparaison',
   'com.labre.database.series.past-read-only': 'Relevé antérieur, en lecture',

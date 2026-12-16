@@ -1,5 +1,6 @@
 import { createUniComponentFromWebComponent } from '../../core/index.js';
 import { uniMap } from '../../core/utils/uni-component/operation.js';
+import { DataViewHeaderToolsChart } from '../../view-presets/chart/chart-tool.js';
 import type {
   DataViewWidget,
   DataViewWidgetProps,
@@ -19,6 +20,8 @@ export const toolsWidgetPresets = {
     DataViewHeaderToolsViewOptions
   ),
   tableAddRow: createUniComponentFromWebComponent(DataViewHeaderToolsAddRow),
+  /** A chart view's "New": its configuration (`chart-tool.ts`). */
+  chartConfig: createUniComponentFromWebComponent(DataViewHeaderToolsChart),
 };
 export const createWidgetTools = (
   toolsMap: Record<string, DataViewWidget[]>

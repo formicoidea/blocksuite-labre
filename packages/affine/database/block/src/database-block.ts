@@ -80,7 +80,7 @@ import { DatabaseCreationMenuIdentifier } from './creation-menu.js';
 import { EditorHostKey } from './context/host-context.js';
 import { DatabaseBlockDataSource } from './data-source.js';
 import { HostedDataSourceBase } from './external-data-source.js';
-import { renderSeriesBar } from './time-series/mount.js';
+import { renderSeriesBar, seriesNewReading } from './time-series/mount.js';
 import {
   databaseBlockStyles,
   databaseContentStyles,
@@ -277,6 +277,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       }
       // With a host menu beside "New" (its templates), the header draws a
       // chevron that opens it; the main part still adds a row (`rowAdd`).
+      // A view tracked over time hands it « New reading » to list too.
       const newRowMenu = this.std.getOptional(DatabaseNewRowMenuProvider);
       if (newRowMenu) {
         dataSource.serviceSet(NewRowMenuOpenerKey, {
@@ -284,7 +285,20 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
           canOpen: viewId =>
             newRowMenu.canOpen?.({ blockId: this.model.id, viewId }) ?? true,
           open: (anchor, viewId) => {
-            newRowMenu.open({ anchor, blockId: this.model.id, viewId });
+            const newReading = seriesNewReading(
+              this.std,
+              dataSource,
+              this.model.id,
+              viewId,
+              anchor,
+              () => this._dataViewRootLogic?.currentView$.peek()
+            );
+            newRowMenu.open({
+              anchor,
+              blockId: this.model.id,
+              viewId,
+              ...(newReading ? { newReading } : {}),
+            });
           },
         });
       }
@@ -494,6 +508,12 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
           </div>
           <div class="${databaseToolbarRowStyles} ${databaseHeaderBarStyles}">
             ${this.renderViewBar(props)}
+            ${renderSeriesBar(
+              this.std,
+              this.dataSource,
+              this.blockId,
+              props.dataViewLogic
+            )}
             ${renderUniLit(this.toolsWidget, props)}
           </div>
           ${renderUniLit(widgetPresets.quickSettingBar, props)}
@@ -503,12 +523,6 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
             .std="${this.std}"
             .trace="${this.traceDatabaseEvent}"
           ></affine-database-values-banner>
-          ${renderSeriesBar(
-            this.std,
-            this.dataSource,
-            this.blockId,
-            props.dataViewLogic
-          )}
         </div>
       `;
     }
@@ -573,6 +587,13 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
   };
 
   private readonly toolsWidget: DataViewWidget = widgetPresets.createTools({
+    chart: [
+      widgetPresets.tools.filter,
+      widgetPresets.tools.sort,
+      widgetPresets.tools.search,
+      widgetPresets.tools.viewOptions,
+      widgetPresets.tools.chartConfig,
+    ],
     table: [
       widgetPresets.tools.filter,
       widgetPresets.tools.sort,

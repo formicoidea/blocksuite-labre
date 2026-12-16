@@ -60,10 +60,6 @@ export const DATABASE_SERIES_PICK: ChromeWording = [
   'com.labre.database.series.pick',
   'Choose a reading',
 ];
-export const DATABASE_SERIES_COMPARE: ChromeWording = [
-  'com.labre.database.series.compare',
-  'Compare',
-];
 export const DATABASE_SERIES_COMPARE_WITH: ChromeWording = [
   'com.labre.database.series.compare-with',
   'Compare with',
@@ -246,7 +242,6 @@ export const DATABASE_SERIES_WORDINGS: readonly ChromeWording[] = [
   DATABASE_SERIES_NEXT,
   DATABASE_SERIES_LATEST,
   DATABASE_SERIES_PICK,
-  DATABASE_SERIES_COMPARE,
   DATABASE_SERIES_COMPARE_WITH,
   DATABASE_SERIES_COMPARE_STOP,
   DATABASE_SERIES_PAST_READ_ONLY,

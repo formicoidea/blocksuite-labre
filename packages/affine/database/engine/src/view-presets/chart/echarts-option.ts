@@ -1,5 +1,7 @@
 import type { ChartPoint, ChartResult } from '../../core/chart/types.js';
 
+import type { ChartInstance } from './echarts-loader.js';
+
 type ReadyResult = Extract<ChartResult, { status: 'ready' | 'empty' }>;
 
 /** Resolved colours: a canvas reads no CSS variable. */
@@ -35,6 +37,35 @@ const LONGITUDE = 180;
 const LATITUDE = 90;
 const DONUT_RADIUS = ['48%', '72%'];
 const POINT_SIZE = 8;
+const MAP_ID = 'labre-geo';
+const ZOOM_LIMITS = { min: 1, max: 256 };
+const ZOOM_STEP = 2;
+
+/** Pan by dragging. Keep the wheel available to the page. Zoom around
+ * the centre of the current view, even after panning. Navigation is local
+ * to this chart instance and never changes the stored coordinates. */
+export function navigateMap(
+  instance: Pick<ChartInstance, 'setOption' | 'getOption'>,
+  action: 'in' | 'out' | 'reset'
+): void {
+  if (action === 'reset') {
+    instance.setOption({ geo: { id: MAP_ID, center: [0, 0], zoom: 1 } });
+    return;
+  }
+  // Pointer roaming transforms the land before dispatching geoRoam.
+  // Dispatch alone from a button moves only the scatter points. A merged
+  // option redraws both layers and retains the centre chosen by dragging.
+  const current = instance.getOption() as { geo?: { zoom?: number }[] };
+  const zoom = current.geo?.[0]?.zoom ?? 1;
+  const next = action === 'in' ? zoom * ZOOM_STEP : zoom / ZOOM_STEP;
+  instance.setOption({
+    geo: {
+      id: MAP_ID,
+      zoom: Math.min(ZOOM_LIMITS.max, Math.max(ZOOM_LIMITS.min, next)),
+    },
+  });
+}
+
 /** The whole WGS 84 extent, north-west then south-east corner. */
 const WORLD: [[number, number], [number, number]] = [
   [-LONGITUDE, LATITUDE],
@@ -180,13 +211,20 @@ const BUILD: Record<
     input.worldMap ? onWorldMap(input, input.worldMap) : onGraticule(input),
 };
 
-/** Points on the offline outline (P4): no roaming, the outline itself inert. */
+/** Points on the offline outline (P4): drag to pan, click points only. */
 const onWorldMap = (input: ChartOptionInput, map: string): Option => ({
+  animation: false,
   geo: {
+    id: MAP_ID,
     map,
     boundingCoords: WORLD,
+    center: [0, 0],
+    aspectScale: 1,
     silent: true,
-    roam: false,
+    roam: 'move',
+    scaleLimit: ZOOM_LIMITS,
+    selectedMode: false,
+    emphasis: { disabled: true },
     itemStyle: { areaColor: input.colors.area, borderColor: input.colors.line },
   },
   series: [

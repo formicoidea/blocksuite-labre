@@ -12,6 +12,10 @@ export const VIEW_NAME_CHART: ChromeWording = [
 
 /* ── Types ─────────────────────────────────────────────────────────────── */
 
+export const CHART_CONFIGURE: ChromeWording = [
+  'com.labre.data-view.chart.configure',
+  'Configure chart',
+];
 export const CHART_TYPE: ChromeWording = [
   'com.labre.data-view.chart.type',
   'Chart type',
@@ -96,6 +100,26 @@ export const CHART_MAP_HINT: ChromeWording = [
   'WGS 84 decimal degrees. Latitude from −90 to 90, longitude from −180 to 180. No coordinates are sent to an external map service.',
 ];
 /** A map's credit line: `credit` is the outline's source, a proper name. */
+export const CHART_MAP_NAVIGATION: ChromeWording = [
+  'com.labre.data-view.chart.map-navigation',
+  'Map navigation',
+];
+export const CHART_MAP_ZOOM_IN: ChromeWording = [
+  'com.labre.data-view.chart.map-zoom-in',
+  'Zoom in on the map',
+];
+export const CHART_MAP_ZOOM_OUT: ChromeWording = [
+  'com.labre.data-view.chart.map-zoom-out',
+  'Zoom out of the map',
+];
+export const CHART_MAP_RECENTER: ChromeWording = [
+  'com.labre.data-view.chart.map-recenter',
+  'Recenter map',
+];
+export const CHART_SWAP_COORDINATES: ChromeWording = [
+  'com.labre.data-view.chart.swap-coordinates',
+  'Swap latitude and longitude',
+];
 export const CHART_MAP_CREDIT: ChromeWording = [
   'com.labre.data-view.chart.map-credit',
   'Basemap: {{credit}}',
@@ -344,6 +368,7 @@ export const CHART_EXCLUDED_INVALID_LONGITUDE: ChromeWording = [
 
 export const CHART_VIEW_WORDINGS: readonly ChromeWording[] = [
   VIEW_NAME_CHART,
+  CHART_CONFIGURE,
   CHART_TYPE,
   CHART_TYPE_BAR,
   CHART_TYPE_DONUT,
@@ -364,6 +389,11 @@ export const CHART_VIEW_WORDINGS: readonly ChromeWording[] = [
   CHART_LONGITUDE,
   CHART_MAP_HINT,
   CHART_MAP_CREDIT,
+  CHART_MAP_NAVIGATION,
+  CHART_MAP_ZOOM_IN,
+  CHART_MAP_ZOOM_OUT,
+  CHART_MAP_RECENTER,
+  CHART_SWAP_COORDINATES,
   CHART_NOT_SET,
   CHART_OPTIONS,
   CHART_SORT_SOURCE,

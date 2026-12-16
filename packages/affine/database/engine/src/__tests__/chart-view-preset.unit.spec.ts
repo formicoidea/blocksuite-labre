@@ -1,8 +1,15 @@
+import {
+  effects as menuEffects,
+  popupTargetFromElement,
+} from '@labre/affine-components/context-menu';
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { CalculationStatus } from '../core/data-source/hydration.js';
 import { coreEffects } from '../core/effect.js';
+import { filterTraitKey } from '../core/filter/trait.js';
+import { sortTraitKey } from '../core/sort/manager.js';
+import { englishWording } from '../core/utils/wording.js';
 import type { ViewManager } from '../core/view-manager/view-manager.js';
 import { propertyModelPresets } from '../property-presets/pure-index.js';
 import { ChartViewUILogic } from '../view-presets/chart/chart-view.js';
@@ -15,6 +22,8 @@ import { chartEffects } from '../view-presets/chart/effect.js';
 import { chartOption } from '../view-presets/chart/echarts-option.js';
 import { compatibleTypes, retarget } from '../view-presets/chart/settings.js';
 import { viewPresets } from '../view-presets/index.js';
+import { popChartConfig } from '../view-presets/chart/chart-config.js';
+import { popViewOptions } from '../widget-presets/tools/presets/view-options/view-options.js';
 
 /**
  * The chart preset (Dashboard V3, P3 and P4) over the real engine
@@ -31,11 +40,20 @@ import { viewPresets } from '../view-presets/index.js';
  * - a data table that says less than the chart, a threshold lost from it (D3, D6);
  * - a map drawing an out-of-range latitude or a missing longitude, dropping
  *   the origin 0°, 0°, swapping GeoJSON's longitude-first order (G);
- * - an editing chip left in a read-only view.
+ * - an editing control left in a read-only view, or a configuration bar
+ *   back in the chart's body (PO recette 2026-12-16: it is the toolbar's,
+ *   where a table has "New", and the view settings');
+ * - grouping or row colours offered on a chart, which draws neither;
+ * - a filter, sort or search that leaves the chart unchanged or is not
+ *   stored, or a search matching a value the view hides;
+ * - two coordinate pickers that move each other, a map that zooms only with
+ *   the wheel, a coordinate rounded in the data table, the method, the
+ *   basemap or the exclusions left at rest under the chart (P4 recette).
  */
 
 const instance = {
   setOption: vi.fn(),
+  getOption: () => ({ geo: [{ zoom: 1 }] }),
   resize: vi.fn(),
   dispose: vi.fn(),
   dispatchAction: vi.fn(),
@@ -56,6 +74,7 @@ vi.mock('../view-presets/chart/echarts-loader.js', () => ({
 beforeAll(() => {
   if (!customElements.get('uni-lit')) coreEffects();
   if (!customElements.get('dv-chart-view-ui')) chartEffects();
+  if (!customElements.get('affine-menu')) menuEffects();
   globalThis.ResizeObserver ??= class {
     observe() {}
     disconnect() {}
@@ -170,13 +189,22 @@ function setup(
   const manager = {
     dataSource,
     readonly$,
+    viewMetas: [viewPresets.chartViewMeta],
     currentViewId$: signal('v'),
     viewDataGet: () => viewData.value,
   } as unknown as ViewManager;
   const view = new ChartSingleView(manager, 'v');
   const openDetailPanel = vi.fn();
   const root = { config: { headerWidget: undefined }, openDetailPanel };
-  return { view, root, status, viewData, viewDataUpdate, openDetailPanel };
+  return {
+    view,
+    root,
+    status,
+    readonly$,
+    viewData,
+    viewDataUpdate,
+    openDetailPanel,
+  };
 }
 
 async function settle(
@@ -309,7 +337,7 @@ describe('chart view', () => {
     const { ui } = await mount(context);
     const option = lastOption();
     expect(loadWorldMap).toHaveBeenCalledOnce();
-    expect(option?.geo).toMatchObject({ map: 'labre-world', roam: false });
+    expect(option?.geo).toMatchObject({ map: 'labre-world', roam: 'move' });
     expect(option?.series[0]).toMatchObject({ coordinateSystem: 'geo' });
     // GeoJSON order, longitude first (RFC 7946 §3.1.1).
     expect(option?.series[0]?.data).toEqual([
@@ -317,7 +345,20 @@ describe('chart view', () => {
       [0, 0],
       [CAPE_TOWN.lon, CAPE_TOWN.lat],
     ]);
-    expect(ui.textContent).toContain('Basemap: Natural Earth');
+    // At rest, only the map: method, basemap and exclusions on demand.
+    expect(ui.textContent).not.toContain('Basemap: Natural Earth');
+    expect(ui.textContent).not.toContain('WGS 84');
+    expect(ui.querySelector('[data-testid="dv-chart-excluded"]')).toBeNull();
+    ui.querySelector<HTMLElement>(
+      '[data-testid="dv-chart-help-toggle"]'
+    )?.click();
+    ui.querySelector<HTMLElement>(
+      '[data-testid="dv-chart-data-toggle"]'
+    )?.click();
+    await settle(ui);
+    const help = ui.querySelector('[data-testid="dv-chart-help"]');
+    expect(help?.textContent).toContain('Basemap: Natural Earth');
+    expect(help?.textContent).toContain('WGS 84');
     const excluded = ui.querySelector('[data-testid="dv-chart-excluded"]');
     expect(excluded?.textContent).toContain('2 rows not drawn');
     expect(excluded?.textContent).toContain('Latitude outside −90 to 90');
@@ -398,15 +439,226 @@ describe('chart view', () => {
     });
   });
 
-  it('keeps help and data, never the editing chips, in a read-only view', async () => {
-    const { ui } = await mount(setup(bars, { readonly: true }));
-    expect(ui.querySelector('[data-testid="dv-chart-type"]')).toBeNull();
+  it('keeps help and data under the chart, never a configuration, even writable', async () => {
+    for (const readonly of [false, true]) {
+      const { ui } = await mount(setup(bars, { readonly }));
+      expect(ui.querySelector('[data-testid="dv-chart-type"]')).toBeNull();
+      expect(ui.querySelector('[data-testid="dv-chart-config"]')).toBeNull();
+      expect(
+        ui.querySelector('[data-testid="dv-chart-help-toggle"]')
+      ).not.toBeNull();
+      expect(
+        ui.querySelector('[data-testid="dv-chart-data-toggle"]')
+      ).not.toBeNull();
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('draws the filtered, sorted and searched rows, and stores filter and sort', async () => {
+    const context = setup({ ...bars, type: 'number' } as ChartSettings);
+    const { ui } = await mount(context);
+    const count = () =>
+      ui.querySelector('.dv-chart-number-value')?.textContent?.trim();
+    expect(count()).toBe(String(ROW_COUNT));
+    context.view.traitGet(filterTraitKey)?.filterSet({
+      type: 'group',
+      op: 'and',
+      conditions: [
+        {
+          type: 'filter',
+          left: { type: 'ref', name: 'qty' },
+          function: 'greatThan',
+          args: [{ type: 'literal', value: THRESHOLD }],
+        },
+      ],
+    });
+    await settle(ui);
+    // Paris (40) and Cape Town (35).
+    expect(count()).toBe('2');
+    expect(context.viewData.value.filter.conditions).toHaveLength(1);
+    // Search reads the shown properties only: the title, never the hidden qty.
+    context.view.setSearch('Cape');
+    await settle(ui);
+    expect(count()).toBe('1');
+    context.view.setSearch(String(QTY.capeTown));
+    await settle(ui);
+    expect(count()).toBe('0');
+  });
+
+  it('orders the categories by the view’s sort and stores it', async () => {
+    const context = setup(bars);
+    await mount(context);
+    expect(lastOption()?.xAxis.data).toEqual(['Todo', 'Done', 'No value']);
+    context.view
+      .traitGet(sortTraitKey)
+      ?.setSortList([{ ref: { type: 'ref', name: 'qty' }, desc: false }]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(context.viewData.value.sort?.sortBy).toHaveLength(1);
+    const { ui } = await mount(context);
+    await settle(ui);
+    // Nowhere (-5) now reads before every Todo row.
+    expect(lastOption()?.xAxis.data[0]).not.toBe('Todo');
+  });
+
+  it('zooms and recentres the map by buttons, coordinates whole in the table', async () => {
+    const context = setup({
+      version: 1,
+      type: 'map',
+      latitudeId: 'lat',
+      longitudeId: 'lon',
+    });
+    const { ui } = await mount(context);
+    const zoom = (action: string) =>
+      ui.querySelector<HTMLButtonElement>(
+        `[data-testid="dv-chart-zoom-${action}"]`
+      );
+    expect(zoom('in')?.tagName).toBe('BUTTON');
+    expect(zoom('in')?.getAttribute('aria-label')).toBe('Zoom in on the map');
+    zoom('in')?.click();
+    expect(instance.setOption).toHaveBeenLastCalledWith({
+      geo: { id: 'labre-geo', zoom: 2 },
+    });
+    const draws = instance.setOption.mock.calls.length;
+    zoom('reset')?.click();
+    expect(instance.setOption).toHaveBeenCalledTimes(draws + 1);
+    // A Lit update (a menu, a focus) redraws nothing: the zoom stays.
+    ui.requestUpdate();
+    await settle(ui);
+    expect(instance.setOption).toHaveBeenCalledTimes(draws + 1);
+    ui.querySelector<HTMLElement>(
+      '[data-testid="dv-chart-data-toggle"]'
+    )?.click();
+    await settle(ui);
     expect(
-      ui.querySelector('[data-testid="dv-chart-help-toggle"]')
-    ).not.toBeNull();
+      ui.querySelector('[data-testid="dv-chart-table"] tbody')?.textContent
+    ).toContain('48.8566');
+    expect(zoom('in')).not.toBeNull();
+  });
+});
+
+const frame = () =>
+  new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+const menuEntry = (testId: string) =>
+  document.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+const menuText = () =>
+  document.querySelector('affine-menu')?.textContent?.replace(/\s+/g, ' ') ??
+  '';
+
+describe('chart configuration', () => {
+  it('opens from the toolbar where a table has New, never read-only', async () => {
+    const context = setup(bars);
+    const { logic } = await mount(context);
+    const tool = document.createElement('data-view-header-tools-chart');
+    tool.dataViewLogic = logic;
+    document.body.append(tool);
+    await tool.updateComplete;
+    const button = tool.querySelector<HTMLElement>(
+      '[data-testid="dv-tools-chart-config"]'
+    );
+    expect(button?.getAttribute('aria-haspopup')).toBe('menu');
+    expect(button?.textContent).toContain('Configure chart');
+    button?.click();
+    await frame();
+    expect(menuEntry('dv-chart-config')).not.toBeNull();
+    for (const id of [
+      'dv-chart-type',
+      'dv-chart-measure',
+      'dv-chart-group-by',
+      'dv-chart-options',
+    ]) {
+      expect(menuEntry(id)).not.toBeNull();
+    }
+    context.readonly$.value = true;
+    tool.requestUpdate();
+    await tool.updateComplete;
     expect(
-      ui.querySelector('[data-testid="dv-chart-data-toggle"]')
-    ).not.toBeNull();
+      tool.querySelector('[data-testid="dv-tools-chart-config"]')
+    ).toBeNull();
+  });
+
+  it('is an entry of the view settings, which offer no grouping nor row colours', async () => {
+    const context = setup(bars);
+    const { logic } = await mount(context);
+    const anchor = document.createElement('div');
+    document.body.append(anchor);
+    popViewOptions(
+      popupTargetFromElement(anchor),
+      logic as never,
+      undefined,
+      englishWording
+    );
+    await frame();
+    expect(menuEntry('dv-view-setting-chart')?.textContent).toContain(
+      'Configure chart'
+    );
+    expect(menuText()).toContain('Filter');
+    expect(menuText()).toContain('Sort');
+    expect(menuText()).not.toContain('Group');
+    expect(menuEntry('dv-view-setting-color-rules')).toBeNull();
+    menuEntry('dv-view-setting-chart')?.click();
+    await frame();
+    expect(menuEntry('dv-chart-config')).not.toBeNull();
+  });
+
+  it('assigns latitude and longitude independently, even to an incomplete map', async () => {
+    const context = setup({
+      version: 1,
+      type: 'map',
+      latitudeId: 'lat',
+      longitudeId: 'lon',
+    });
+    const { logic } = await mount(context);
+    const anchor = document.createElement('div');
+    document.body.append(anchor);
+    popChartConfig(popupTargetFromElement(anchor), logic, englishWording);
+    await frame();
+    expect(menuEntry('dv-chart-latitude')).not.toBeNull();
+    expect(menuEntry('dv-chart-longitude')).not.toBeNull();
+    // The same column for both: the other stays, the chart asks to be fixed.
+    menuEntry('dv-chart-latitude')?.click();
+    await frame();
+    const menus = document.querySelectorAll('affine-menu');
+    const lon = [
+      ...(menus[menus.length - 1]?.querySelectorAll<HTMLElement>(
+        'affine-menu-button'
+      ) ?? []),
+    ].find(button => button.textContent?.trim() === 'lon');
+    lon?.click();
+    expect(context.viewData.value.chart).toMatchObject({
+      latitudeId: 'lon',
+      longitudeId: 'lon',
+    });
+    expect(context.view.result$.value.status).toBe('invalid');
+    document.body.innerHTML = '';
+    document.body.append(anchor);
+    popChartConfig(popupTargetFromElement(anchor), logic, englishWording);
+    await frame();
+    expect(menuEntry('dv-chart-latitude')).not.toBeNull();
+    expect(menuEntry('dv-chart-longitude')).not.toBeNull();
+  });
+
+  it('swaps the two coordinates in one action, both still configurable', async () => {
+    const context = setup({
+      version: 1,
+      type: 'map',
+      latitudeId: 'lat',
+      longitudeId: 'lon',
+    });
+    const { logic } = await mount(context);
+    const anchor = document.createElement('div');
+    document.body.append(anchor);
+    popChartConfig(popupTargetFromElement(anchor), logic, englishWording);
+    await frame();
+    menuEntry('dv-chart-swap-coordinates')?.click();
+    expect(context.viewData.value.chart).toMatchObject({
+      latitudeId: 'lon',
+      longitudeId: 'lat',
+    });
+    expect(context.viewDataUpdate).toHaveBeenCalledOnce();
+    popChartConfig(popupTargetFromElement(anchor), logic, englishWording);
+    await frame();
+    expect(menuEntry('dv-chart-latitude')?.textContent).toContain('lon');
+    expect(menuEntry('dv-chart-longitude')?.textContent).toContain('lat');
   });
 });
 

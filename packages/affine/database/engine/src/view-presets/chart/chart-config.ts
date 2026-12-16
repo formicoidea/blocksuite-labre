@@ -2,13 +2,13 @@ import {
   menu,
   type MenuConfig,
   popMenu,
-  popupTargetFromElement,
+  type PopupTarget,
 } from '@labre/affine-components/context-menu';
 import { ICON_COLORS } from '@labre/affine-components/icon-picker';
 import { COLOR_NAME_WORDINGS } from '@labre/affine-components/translations';
 import type { ChromeWording } from '@labre/affine-shared/services';
-import { ArrowDownSmallIcon, InfoIcon } from '@blocksuite/icons/lit';
-import { html, nothing } from 'lit';
+import { ArrowRightSmallIcon, ChartPanelIcon } from '@blocksuite/icons/lit';
+import { html } from 'lit';
 import { styleMap } from '@labre/global/lit';
 
 import type { ChartThreshold } from '../../core/chart/types.js';
@@ -34,13 +34,11 @@ import {
 import {
   CHART_ACCENT,
   CHART_AXIS_READINGS,
-  CHART_HELP,
-  CHART_HIDE_DATA,
+  CHART_CONFIGURE,
   CHART_LABELS,
   CHART_LATITUDE,
   CHART_LEGEND,
   CHART_LONGITUDE,
-  CHART_MAP_HINT,
   CHART_MEASURE,
   CHART_MEASURE_AVERAGE,
   CHART_MEASURE_COUNT,
@@ -54,10 +52,10 @@ import {
   CHART_PERIOD_DAY,
   CHART_PERIOD_MONTH,
   CHART_PERIOD_WEEK,
-  CHART_SHOW_DATA,
   CHART_SORT_ASCENDING,
   CHART_SORT_DESCENDING,
   CHART_SORT_SOURCE,
+  CHART_SWAP_COORDINATES,
   CHART_THRESHOLD,
   CHART_THRESHOLD_LABEL,
   CHART_THRESHOLD_REMOVE,
@@ -106,104 +104,105 @@ const swatch = (value: string) =>
     })}
   ></span>`;
 
-function chip(
+/** One question of the chart: its current answer, its choices one level down. */
+function entry(
   testId: string,
   name: string,
   value: string,
-  items: () => MenuConfig[]
-) {
-  return html`<button
-    class="dv-chart-chip"
-    data-testid="${testId}"
-    aria-haspopup="menu"
-    @click="${(event: MouseEvent) => {
-      popMenu(popupTargetFromElement(event.currentTarget as HTMLElement), {
-        options: { items: items() },
-      });
-    }}"
-  >
-    <span class="dv-chart-chip-name">${name}</span>
-    <span>${value}</span>${ArrowDownSmallIcon()}
-  </button>`;
+  items: MenuConfig[]
+): MenuConfig {
+  return menu.subMenu({
+    name,
+    testId,
+    postfix: html`<div style=${styleMap({ fontSize: '14px' })}>${value}</div>`,
+    options: { items },
+  });
 }
 
 const fieldName = (fields: readonly Field[], id: string | undefined) =>
   fields.find(field => field.id === id)?.name;
 
-/**
- * The chart's editing bar (D1, D3, G): one chip per question, each opening a
- * menu of the choices this schema allows, the chart redrawing on each pick
- * (the preview IS the view). Filters and sort are the header's, as in every
- * view. Read-only, only the help and the data table remain.
- */
-export function renderChartConfig(
+/** The chart's own entry of its view settings, beside "Layout". */
+export function chartSettingsEntry(
+  target: PopupTarget,
   logic: ChartViewUILogic,
-  wording: Wording,
-  canShowData: boolean
-) {
-  const view = logic.view;
-  const settings = view.settings$.value;
-  const fields = logic.fields$.value;
-  const readonly = view.readonly$.value;
-  const showData = logic.showData$.value;
-  const showHelp = logic.showHelp$.value;
-  return html`<div class="dv-chart-config" data-testid="dv-chart-config">
-      ${readonly || !settings ? nothing : renderChips(logic, settings, fields, wording)}
-      <span class="dv-chart-spacer"></span>
-      <button
-        class="dv-chart-link"
-        data-testid="dv-chart-help-toggle"
-        aria-expanded="${showHelp}"
-        aria-controls="dv-chart-help"
-        @click="${logic.toggleHelp}"
-      >
-        ${InfoIcon()}${wording(CHART_HELP)}
-      </button>
-      ${
-        canShowData
-          ? html`<button
-              class="dv-chart-link"
-              data-testid="dv-chart-data-toggle"
-              aria-expanded="${showData}"
-              @click="${logic.toggleData}"
-            >
-              ${wording(showData ? CHART_HIDE_DATA : CHART_SHOW_DATA)}
-            </button>`
-          : nothing
-      }
-    </div>
-    ${
-      !readonly && settings?.type === 'map'
-        ? html`<p class="dv-chart-note">${wording(CHART_MAP_HINT)}</p>`
-        : nothing
-    }`;
+  reopen: () => void,
+  wording: Wording
+): MenuConfig {
+  const settings = logic.view.settings$.peek();
+  return menu.action({
+    name: wording(CHART_CONFIGURE),
+    prefix: ChartPanelIcon(),
+    testId: 'dv-view-setting-chart',
+    postfix: html`<div style=${styleMap({ fontSize: '14px' })}>
+        ${settings ? wording(CHART_TYPE_WORDINGS[settings.type]) : ''}
+      </div>
+      ${ArrowRightSmallIcon()}`,
+    select: () => popChartConfig(target, logic, wording, reopen),
+  });
 }
 
-function renderChips(
+/**
+ * The chart's configuration (D1, D3, G), in the toolbar where a table has
+ * "New" and in the view settings (PO, recette 2026-12-16: no editing bar in
+ * the chart's body): one entry per question, each listing the choices this
+ * schema allows, the chart redrawing on each pick (the preview IS the view).
+ * Filter, sort and search are the toolbar's, as in every view. Nothing in a
+ * read-only view: showing the data and the help stay under the chart.
+ */
+export function popChartConfig(
+  target: PopupTarget,
   logic: ChartViewUILogic,
-  settings: ChartSettings,
-  fields: readonly Field[],
-  wording: Wording
+  wording: Wording,
+  onBack?: () => void
 ) {
-  const apply = (patch: Partial<ChartSettings>) =>
-    logic.apply({ ...settings, ...patch } as ChartSettings);
-  const typeChip = chip(
-    'dv-chart-type',
-    wording(CHART_TYPE),
-    wording(CHART_TYPE_WORDINGS[settings.type]),
-    () =>
-      compatibleTypes(fields, logic.view.hasReadings$.value).map(type =>
+  const items = chartConfigItems(logic, wording);
+  if (!items.length) return;
+  popMenu(target, {
+    options: {
+      title: { text: wording(CHART_CONFIGURE), onBack },
+      testId: 'dv-chart-config',
+      items,
+    },
+  });
+}
+
+export function chartConfigItems(
+  logic: ChartViewUILogic,
+  wording: Wording
+): MenuConfig[] {
+  const view = logic.view;
+  const settings = view.settings$.peek();
+  if (view.readonly$.peek() || !settings) return [];
+  const fields = logic.fields$.peek();
+  const readings = view.hasReadings$.peek();
+  // Read at the pick, not at the opening: a switch keeps the menu open, and a
+  // second one must not write back what the first changed.
+  const apply = (patch: Partial<ChartSettings>) => {
+    const current = view.settings$.peek();
+    if (current) logic.apply({ ...current, ...patch } as ChartSettings);
+  };
+  const items = [
+    entry(
+      'dv-chart-type',
+      wording(CHART_TYPE),
+      wording(CHART_TYPE_WORDINGS[settings.type]),
+      compatibleTypes(fields, readings).map(type =>
         menu.action({
           name: wording(CHART_TYPE_WORDINGS[type]),
           isSelected: type === settings.type,
           select: () => logic.retype(type),
         })
       )
-  );
-  return html`${typeChip}
-  ${settings.type === 'map' ? nothing : measureChip(settings, fields, wording, apply)}
-  ${axisChips(settings, fields, wording, apply, logic.view.hasReadings$.value)}
-  ${optionsChip(settings, wording, apply)}`;
+    ),
+  ];
+  if (settings.type !== 'map') {
+    items.push(measureEntry(settings, fields, wording, apply));
+  }
+  items.push(...axisEntries(settings, fields, wording, apply, readings));
+  const options = optionsEntry(settings, wording, apply);
+  if (options) items.push(options);
+  return items;
 }
 
 function measureText(
@@ -217,7 +216,7 @@ function measureText(
   });
 }
 
-function measureChip(
+function measureEntry(
   settings: ChartSettings,
   fields: readonly Field[],
   wording: Wording,
@@ -225,11 +224,11 @@ function measureChip(
 ) {
   const measure = measureOf(settings);
   const numbers = fields.filter(field => field.kind === 'number');
-  return chip(
+  return entry(
     'dv-chart-measure',
     wording(CHART_MEASURE),
     measureText(measure, fields, wording),
-    () => [
+    [
       menu.action({
         name: wording(CHART_MEASURE_COUNT),
         isSelected: measure.operation === 'count-all',
@@ -272,55 +271,58 @@ function fieldItems(
   );
 }
 
-function axisChips(
+function axisEntries(
   settings: ChartSettings,
   fields: readonly Field[],
   wording: Wording,
   apply: (patch: Partial<ChartSettings>) => void,
   readings: boolean
-) {
+): MenuConfig[] {
   if (settings.type === 'bar' || settings.type === 'donut') {
     const categories = fields.filter(
       f => f.kind === 'tag' || f.kind === 'boolean'
     );
     const sort = settings.sort ?? 'source';
-    return chip(
-      'dv-chart-group-by',
-      wording(DATA_VIEW_GROUP_BY),
-      fieldName(fields, settings.groupBy) ?? wording(CHART_NOT_SET),
-      () => [
-        ...fieldItems(categories, settings.groupBy, groupBy =>
-          apply({ groupBy })
-        ),
-        menu.group({
-          items: (Object.keys(SORTS) as Sort[]).map(key =>
-            menu.action({
-              name: wording(SORTS[key]),
-              isSelected: key === sort,
-              select: () => apply({ sort: key }),
-            })
+    return [
+      entry(
+        'dv-chart-group-by',
+        wording(DATA_VIEW_GROUP_BY),
+        fieldName(fields, settings.groupBy) ?? wording(CHART_NOT_SET),
+        [
+          ...fieldItems(categories, settings.groupBy, groupBy =>
+            apply({ groupBy })
           ),
-        }),
-        ...(settings.type === 'bar'
-          ? [
-              menu.group({
-                items: (['vertical', 'horizontal'] as const).map(orientation =>
-                  menu.action({
-                    name: wording(
-                      orientation === 'vertical'
-                        ? CHART_ORIENTATION_VERTICAL
-                        : CHART_ORIENTATION_HORIZONTAL
-                    ),
-                    isSelected:
-                      (settings.orientation ?? 'vertical') === orientation,
-                    select: () => apply({ orientation }),
-                  })
-                ),
-              }),
-            ]
-          : []),
-      ]
-    );
+          menu.group({
+            items: (Object.keys(SORTS) as Sort[]).map(key =>
+              menu.action({
+                name: wording(SORTS[key]),
+                isSelected: key === sort,
+                select: () => apply({ sort: key }),
+              })
+            ),
+          }),
+          ...(settings.type === 'bar'
+            ? [
+                menu.group({
+                  items: (['vertical', 'horizontal'] as const).map(
+                    orientation =>
+                      menu.action({
+                        name: wording(
+                          orientation === 'vertical'
+                            ? CHART_ORIENTATION_VERTICAL
+                            : CHART_ORIENTATION_HORIZONTAL
+                        ),
+                        isSelected:
+                          (settings.orientation ?? 'vertical') === orientation,
+                        select: () => apply({ orientation }),
+                      })
+                  ),
+                }),
+              ]
+            : []),
+        ]
+      ),
+    ];
   }
   if (settings.type === 'line') {
     const axis = settings.axis;
@@ -329,78 +331,85 @@ function axisChips(
       axis.kind === 'readings'
         ? wording(CHART_AXIS_READINGS)
         : `${fieldName(fields, axis.propertyId) ?? wording(CHART_NOT_SET)} · ${wording(PERIODS[axis.period])}`;
-    return chip('dv-chart-x-axis', wording(CHART_X_AXIS), value, () => [
-      // D5: the source's own readings, offered only where it keeps them.
-      ...(readings
-        ? [
-            menu.action({
-              name: wording(CHART_AXIS_READINGS),
-              isSelected: axis.kind === 'readings',
-              select: () => apply({ axis: { kind: 'readings' } }),
-            }),
-          ]
-        : []),
-      ...fieldItems(
-        dates,
-        axis.kind === 'date' ? axis.propertyId : undefined,
-        propertyId =>
-          apply({
-            axis:
-              axis.kind === 'date'
-                ? { ...axis, propertyId }
-                : {
-                    kind: 'date',
-                    propertyId,
-                    period: 'month',
-                    timeZone: readerTimeZone(),
-                  },
-          })
-      ),
-      ...(axis.kind === 'date'
-        ? [
-            menu.group({
-              items: (Object.keys(PERIODS) as Period[]).map(period =>
-                menu.action({
-                  name: wording(PERIODS[period]),
-                  isSelected: period === axis.period,
-                  select: () => apply({ axis: { ...axis, period } }),
-                })
-              ),
-            }),
-          ]
-        : []),
-    ]);
+    return [
+      entry('dv-chart-x-axis', wording(CHART_X_AXIS), value, [
+        // D5: the source's own readings, offered only where it keeps them.
+        ...(readings
+          ? [
+              menu.action({
+                name: wording(CHART_AXIS_READINGS),
+                isSelected: axis.kind === 'readings',
+                select: () => apply({ axis: { kind: 'readings' } }),
+              }),
+            ]
+          : []),
+        ...fieldItems(
+          dates,
+          axis.kind === 'date' ? axis.propertyId : undefined,
+          propertyId =>
+            apply({
+              axis:
+                axis.kind === 'date'
+                  ? { ...axis, propertyId }
+                  : {
+                      kind: 'date',
+                      propertyId,
+                      period: 'month',
+                      timeZone: readerTimeZone(),
+                    },
+            })
+        ),
+        ...(axis.kind === 'date'
+          ? [
+              menu.group({
+                items: (Object.keys(PERIODS) as Period[]).map(period =>
+                  menu.action({
+                    name: wording(PERIODS[period]),
+                    isSelected: period === axis.period,
+                    select: () => apply({ axis: { ...axis, period } }),
+                  })
+                ),
+              }),
+            ]
+          : []),
+      ]),
+    ];
   }
   if (settings.type === 'map') {
     const numbers = fields.filter(field => field.kind === 'number');
-    // A pick equal to the other coordinate swaps them: never one column for
-    // both (the engine refuses it, G asks for two components).
-    const assign = (role: 'latitudeId' | 'longitudeId', id: string) => {
-      const other = role === 'latitudeId' ? 'longitudeId' : 'latitudeId';
-      apply(
-        id === settings[other]
-          ? { [role]: id, [other]: settings[role] }
-          : { [role]: id }
-      );
-    };
-    return html`${chip(
-      'dv-chart-latitude',
-      wording(CHART_LATITUDE),
-      fieldName(fields, settings.latitudeId) ?? wording(CHART_NOT_SET),
-      () =>
+    // Two independent questions (P4 recette): a pick never moves the other
+    // coordinate. The same column for both is refused by the engine (G), the
+    // chart then asks to be configured and both entries stay here to fix it.
+    const assign = (role: 'latitudeId' | 'longitudeId', id: string) =>
+      apply({ [role]: id });
+    return [
+      entry(
+        'dv-chart-latitude',
+        wording(CHART_LATITUDE),
+        fieldName(fields, settings.latitudeId) ?? wording(CHART_NOT_SET),
         fieldItems(numbers, settings.latitudeId, id => assign('latitudeId', id))
-    )}
-    ${chip(
-      'dv-chart-longitude',
-      wording(CHART_LONGITUDE),
-      fieldName(fields, settings.longitudeId) ?? wording(CHART_NOT_SET),
-      () =>
+      ),
+      entry(
+        'dv-chart-longitude',
+        wording(CHART_LONGITUDE),
+        fieldName(fields, settings.longitudeId) ?? wording(CHART_NOT_SET),
         fieldItems(numbers, settings.longitudeId, id =>
           assign('longitudeId', id)
         )
-    )}`;
+      ),
+      // Swapping the two in one gesture, never through an invalid half-step.
+      menu.action({
+        name: wording(CHART_SWAP_COORDINATES),
+        testId: 'dv-chart-swap-coordinates',
+        select: () =>
+          apply({
+            latitudeId: settings.longitudeId,
+            longitudeId: settings.latitudeId,
+          }),
+      }),
+    ];
   }
-  return nothing;
+  return [];
 }
 
 function colorName(wording: Wording, name: string) {
@@ -479,14 +488,14 @@ function thresholdItems(
   ];
 }
 
-function optionsChip(
+function optionsEntry(
   settings: ChartSettings,
   wording: Wording,
   apply: (patch: Partial<ChartSettings>) => void
-) {
-  if (settings.type === 'number') return nothing;
+): MenuConfig | undefined {
+  if (settings.type === 'number') return;
   const threshold = 'threshold' in settings ? settings.threshold : undefined;
-  return chip('dv-chart-options', wording(CHART_OPTIONS), '', () => [
+  return entry('dv-chart-options', wording(CHART_OPTIONS), '', [
     menu.toggleSwitch({
       name: wording(CHART_LABELS),
       on: !!settings.labels,

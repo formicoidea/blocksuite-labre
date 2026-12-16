@@ -46,6 +46,24 @@ and commit conditionally against the current revision. Never publish the
 authoritative series state as a reader response. No new Yjs storage for
 the series is introduced by this decision.
 
+## Authoring and navigation
+
+The formula editor uses the property menu's original anchor, which survives
+the dismissal of the menu. Its height depends on available space. Filtering
+suggestions or reporting a syntax error must leave the input in place.
+
+A reading picker shares the toolbar with the view controls. A host that
+draws the new-record menu may offer the optional new-reading callback for
+the current view. The primary action still adds a row. Views without that
+menu keep the action in the reading picker.
+
+Charts use the standard filter, sort, search and view settings. The chart
+configuration replaces the new-record action. The map uses two independent
+numeric property identifiers and permits swapping the axes. Pan and zoom
+belong to the reader. A zoom command updates the geographic layer and its
+points together. The offline land outline is generalised for a world view.
+Show the source in the method details and rejected rows in the data table.
+
 ## Featured passages and surface links
 
 Following ADR 0038, the optional `FeaturedExtension` registers a selection

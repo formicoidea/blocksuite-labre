@@ -12,3 +12,6 @@ Add calculated properties and chart and feed views for databases. Expose
 formula and time-series calculations to hosts without loading an editor.
 Support authorized features on blocks and frames, reading controls for time
 series, and linked page activation from a read-only surface preview.
+Hosts can expose a reading action in the new-record menu and set the
+featured marker colour. Charts share the view toolbar and maps support
+local zoom, panning and explicit coordinate selection.

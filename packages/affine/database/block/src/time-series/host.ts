@@ -162,6 +162,10 @@ export function DatabaseSeriesHostExtension(
   };
 }
 
+/** The variable properties a new reading asks to enter. */
+export const temporalPropertyIds = (state: SeriesViewState) =>
+  state.properties.filter(p => p.temporal).map(p => p.id);
+
 /** The period a view shows: the asked one, else the latest. */
 export function shownPeriod(state: SeriesViewState): SeriesPeriod | undefined {
   return (

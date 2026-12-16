@@ -1,3 +1,4 @@
+import { effects as contextMenuEffects } from '@labre/affine-components/context-menu';
 import type { SeriesPeriod } from '@labre/affine-database-engine';
 import type { BlockStdScope } from '@labre/std';
 import { signal } from '@preact/signals-core';
@@ -8,14 +9,15 @@ import {
   positionInput,
   toInputValue,
 } from '../time-series/format.js';
-import type {
-  DatabaseSeriesHost,
-  SeriesCommand,
-  SeriesDraft,
-  SeriesOutcome,
-  SeriesViewState,
+import {
+  type DatabaseSeriesHost,
+  DatabaseSeriesHostProvider,
+  type SeriesCommand,
+  type SeriesDraft,
+  type SeriesOutcome,
+  type SeriesViewState,
 } from '../time-series/host.js';
-import { renderSeriesBar } from '../time-series/mount.js';
+import { renderSeriesBar, seriesNewReading } from '../time-series/mount.js';
 import type {
   DatabaseSeriesNewPeriod,
   SeriesChrome,
@@ -41,6 +43,7 @@ import { seriesEffects } from '../time-series/effects.js';
 
 beforeAll(() => {
   if (!customElements.get('affine-database-series-bar')) seriesEffects();
+  if (!customElements.get('affine-menu')) contextMenuEffects();
 });
 
 afterEach(() => {
@@ -48,7 +51,8 @@ afterEach(() => {
 });
 
 const DAY = 86_400_000;
-const WEEK = 7 * DAY;
+const DAYS_PER_WEEK = 7;
+const WEEK = DAYS_PER_WEEK * DAY;
 const YEAR = 2026;
 const DECEMBER = 11;
 const MARCH = 2;
@@ -86,11 +90,12 @@ function fakeHost(
     previous: PERIODS[1],
     rows: KEPT_ROWS,
     ...(position === DEC_8 ? { existing: PERIODS[1] } : {}),
-  })
+  }),
+  state: SeriesViewState = STATE
 ) {
   const commands: SeriesCommand[] = [];
   const host: DatabaseSeriesHost = {
-    state: () => signal(STATE),
+    state: () => signal(state),
     draft: async (_ref, position) => draft(position),
     compare: async () => null,
     run: async command => {
@@ -226,7 +231,40 @@ describe('« New reading »', () => {
   });
 });
 
-describe('the series bar', () => {
+/**
+ * The capsule (PO recette of P2): one item of the toolbar row, no row of its
+ * own. What it would have caught:
+ * - a gesture reachable only from « New » (a chart, a locked source or an
+ *   inline table has none): every one is in the reading's menu;
+ * - « New reading » or « Correct » offered to a viewer without the right;
+ * - an older reading not marked read only, or correcting with no way out;
+ * - the host's menu beside « New » offered « New reading » on a view that
+ *   has no series, or to a viewer who may not create one.
+ */
+describe('the series capsule', () => {
+  const NO_RIGHTS = { configure: false, createPeriod: false, correct: false };
+
+  async function mountCapsule(state: SeriesViewState = STATE) {
+    const fake = fakeHost([], undefined, state);
+    const bar = document.createElement(
+      'affine-database-series-bar'
+    ) as DatabaseSeriesBar;
+    bar.chrome = chromeOf(fake.host);
+    document.body.append(bar);
+    await bar.updateComplete;
+    return { bar, ...fake };
+  }
+
+  async function openMenu(bar: DatabaseSeriesBar) {
+    byTestId(bar, 'series-period')?.click();
+    await vi.waitUntil(() =>
+      document.querySelector('[data-testid="series-period-menu"]')
+    );
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    return (id: string) =>
+      document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+  }
+
   it('draws nothing without the host seam', () => {
     const std = {
       getOptional: () => null,
@@ -238,23 +276,140 @@ describe('the series bar', () => {
     );
   });
 
+  it('draws nothing while the series is off', async () => {
+    const { bar } = await mountCapsule({ ...STATE, enabled: false });
+    expect(byTestId(bar, 'series-bar')).toBeFalsy();
+  });
+
   it('sends navigation as commands and keeps no period of its own', async () => {
-    const { host, commands } = fakeHost([]);
-    const bar = document.createElement(
-      'affine-database-series-bar'
-    ) as DatabaseSeriesBar;
-    bar.chrome = chromeOf(host);
-    document.body.append(bar);
-    await bar.updateComplete;
+    const { bar, commands } = await mountCapsule();
+    expect(byTestId(bar, 'series-past')).toBeFalsy();
     byTestId(bar, 'series-previous')?.click();
     await vi.waitFor(() => {
       expect(commands).toEqual([
         expect.objectContaining({ type: 'show', periodId: 'p1' }),
       ]);
     });
-    expect((byTestId(bar, 'series-latest') as HTMLButtonElement).disabled).toBe(
-      true
+  });
+
+  it('holds every gesture in the reading menu, « New reading » first', async () => {
+    const { bar } = await mountCapsule();
+    const item = await openMenu(bar);
+    expect(item('series-new')).toBeTruthy();
+    expect(item('series-compare')).toBeTruthy();
+    expect(item('series-period-p1')).toBeTruthy();
+    // The latest is shown: nothing to go back to, nothing to correct.
+    expect(item('series-latest')).toBeFalsy();
+    expect(item('series-correct')).toBeFalsy();
+  });
+
+  it('opens « New reading » once the menu has closed', async () => {
+    const { bar } = await mountCapsule();
+    const item = await openMenu(bar);
+    item('series-new')?.click();
+    await vi.waitUntil(() =>
+      document.querySelector('affine-series-new-period')
     );
+    expect(document.querySelector('[data-testid="series-period-menu"]')).toBe(
+      null
+    );
+  });
+
+  it('marks an older reading read only and offers Latest and Correct', async () => {
+    const { bar, commands } = await mountCapsule({ ...STATE, shownId: 'p1' });
+    expect(byTestId(bar, 'series-past')?.getAttribute('aria-label')).toBe(
+      'Older reading, read only'
+    );
+    const item = await openMenu(bar);
+    expect(item('series-latest')).toBeTruthy();
+    item('series-correct')?.click();
+    await vi.waitFor(() => {
+      expect(commands).toEqual([
+        expect.objectContaining({ type: 'correct', correcting: true }),
+      ]);
+    });
+  });
+
+  it('shows correcting with its way out in the capsule', async () => {
+    const { bar, commands } = await mountCapsule({
+      ...STATE,
+      shownId: 'p1',
+      correcting: true,
+    });
+    expect(byTestId(bar, 'series-correcting')).toBeTruthy();
+    expect(byTestId(bar, 'series-past')).toBeFalsy();
+    byTestId(bar, 'series-correct-done')?.click();
+    await vi.waitFor(() => {
+      expect(commands).toEqual([
+        expect.objectContaining({ type: 'correct', correcting: false }),
+      ]);
+    });
+  });
+
+  it('offers a read-only viewer navigation and comparison only', async () => {
+    const { bar } = await mountCapsule({
+      ...STATE,
+      shownId: 'p1',
+      rights: NO_RIGHTS,
+    });
+    const item = await openMenu(bar);
+    expect(item('series-new')).toBeFalsy();
+    expect(item('series-correct')).toBeFalsy();
+    expect(item('series-latest')).toBeTruthy();
+    expect(item('series-compare')).toBeTruthy();
+  });
+
+  it('cannot open an empty menu: no reading and no right to create one', async () => {
+    const { bar } = await mountCapsule({
+      ...STATE,
+      periods: [],
+      rights: NO_RIGHTS,
+    });
+    const period = byTestId(bar, 'series-period') as HTMLButtonElement;
+    expect(period.disabled).toBe(true);
+  });
+
+  describe('« New reading » in the host menu beside « New »', () => {
+    const stdWith = (host: DatabaseSeriesHost) =>
+      ({
+        getOptional: (id: unknown) =>
+          id === DatabaseSeriesHostProvider ? host : null,
+        store: { id: 'doc' },
+      }) as unknown as BlockStdScope;
+
+    it('is offered to a viewer who may create a reading, and opens the panel', () => {
+      const { host } = fakeHost([]);
+      const anchor = document.createElement('button');
+      document.body.append(anchor);
+      const entry = seriesNewReading(
+        stdWith(host),
+        {} as never,
+        'block',
+        'view',
+        anchor,
+        () => undefined
+      );
+      expect(entry?.label).toBe('New reading');
+      entry?.open();
+      expect(document.querySelector('affine-series-new-period')).toBeTruthy();
+    });
+
+    it.each([
+      ['without the right', { ...STATE, rights: NO_RIGHTS }],
+      ['without a series', { ...STATE, enabled: false }],
+    ])('is absent %s', (_, state) => {
+      const { host } = fakeHost([], undefined, state);
+      expect(
+        seriesNewReading(
+          stdWith(host),
+          {} as never,
+          'block',
+          'view',
+          document.createElement('button'),
+          () => undefined
+        )
+      ).toBeUndefined();
+    });
   });
 });
 
