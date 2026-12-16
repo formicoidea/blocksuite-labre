@@ -1,0 +1,67 @@
+# ADR 0064 — Calculated properties, chart and feed views
+
+- Status: **proposed** (2026-12-16)
+- Scope: database engine, block and editor. Additive stored format, under human review.
+- Related: ADR 0035 (bundle boundary), ADR 0062 (derived values), P0 (complete readable views).
+
+## Context
+
+An author can reference a property after it has been renamed. A reader can
+lose access to a row after a calculation. Persisting a formatted result, the
+body of a feed card or a chart option tree in the document would put one
+reader's data into another reader's session. Resolving names at every read
+would also silently rebind a calculation to an unrelated column.
+
+## Decision
+
+Use the existing string discriminators of columns and views. Add the column
+kind `formula` and the view kinds `chart` and `feed`. Existing documents
+need no rewrite. An absent configuration means unconfigured. Opening a view
+must never repair it by writing defaults. Keep identifiers stable on rename.
+
+A formula definition v1 holds the expression bound by property id and its
+direct dependencies. Resolve the expression against the current schema
+before accepting an edit. Detect cycles, including indirect ones. The host
+provides values under the current reader's permissions. A missing dependency
+is an error. Empty input and numeric zero remain distinct. Formula cells
+are derived and read-only. The schema contains the definition and no computed
+cell value. The expression language uses its own interpreter.
+
+A chart stores presentation and a versioned query referencing the current
+view and source. No series, contributing row ids, hidden labels, generated
+HTML, callbacks or ECharts option objects are persisted. Apply the same
+membership, filter and hydration checks as the table. The chart renderer is
+loaded on demand. A map requires explicit latitude and longitude assignments,
+uses longitude first in its geometry, and never sends coordinates off device.
+
+A feed displays the current view's rows. The host may authorize and resolve
+a page excerpt or open its existing thread. A preview is ephemeral. Reading
+position and expansion are personal and do not write to the source.
+
+Time-series calculations operate on a host-owned revision. A position is
+an instant or an elapsed duration in milliseconds. Each reading references
+stable rows. A personal choice of reading is independent of the shared view.
+A host must check rights, scope idempotency keys to an actor and source,
+and commit conditionally against the current revision. Never publish the
+authoritative series state as a reader response. No new Yjs storage for
+the series is introduced by this decision.
+
+## Featured passages and surface links
+
+Following ADR 0038, the optional `FeaturedExtension` registers a selection
+gesture and markers. The host resolves current access, contributors and the
+event distributed to existing conversations. A feature references stable
+block or frame ids, never an excerpt snapshot. Re-read the live document
+before rendering. Missing targets have no fallback text. An activated link
+in a surface preview delegates navigation to its own host and must leave the
+canvas in reading mode.
+
+## Compatibility and release
+
+Older hosts must preserve unrecognized descriptors and decline edits they
+cannot represent. A missing renderer, unavailable source or unsupported
+version must never replace a saved configuration or display a stale result.
+Read and write compatibility, import and duplication, permission changes and
+rollback are release checks before enabling these writers in production.
+The library exposes pure evaluation separately from browser rendering so
+non-DOM consumers can share the language without mounting an editor.

@@ -14,6 +14,8 @@ export interface RemapDropped {
   group: boolean;
   properties: number;
   colorRules: number;
+  /** A known chart lost a required axis or measure and must be configured again. */
+  chart?: boolean;
 }
 
 export interface RemappedView {
@@ -47,11 +49,55 @@ function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** Rebind only the property references of chart v1 on the private copy.
+ * A missing reference must not accidentally match a same-id column in
+ * the destination. Never turn a broken measure into a row count. */
+function remapChart(
+  chart: Json,
+  target: (id: unknown) => string | null
+): boolean {
+  const bind = (object: Json, key: string): boolean => {
+    const mapped = target(object[key]);
+    if (!mapped) return false;
+    object[key] = mapped;
+    return true;
+  };
+  if (chart.type === 'map') {
+    return (
+      bind(chart, 'latitudeId') &&
+      bind(chart, 'longitudeId') &&
+      chart.latitudeId !== chart.longitudeId
+    );
+  }
+  if (
+    chart.type !== 'number' &&
+    chart.type !== 'line' &&
+    chart.type !== 'bar' &&
+    chart.type !== 'donut'
+  )
+    return true;
+  if (!isRecord(chart.measure)) return false;
+  if (
+    chart.measure.operation !== 'count-all' &&
+    !bind(chart.measure, 'propertyId')
+  )
+    return false;
+  if (chart.type === 'bar' || chart.type === 'donut')
+    return bind(chart, 'groupBy');
+  if (
+    chart.type === 'line' &&
+    isRecord(chart.axis) &&
+    chart.axis.kind === 'date'
+  )
+    return bind(chart.axis, 'propertyId');
+  return true;
+}
+
 /**
  * The copy of a stored view (`props.views[i]` of another database, or a view
  * template) for a source whose properties are `to` (ADR 0035 amendment of
  * 2026-10-14, labre PRD REQ-DB-2). Pure: it reads the view's data as the
- * presets store it (table, kanban, gallery, list: `columns`, `filter`,
+ * presets store it (table, kanban, gallery, list, chart, feed: `columns`, `filter`,
  * `sort`, `groupBy`, `groupProperties`, `header`, `openIn`) and rewrites
  * every property id through `mapping`:
  *
@@ -69,6 +115,9 @@ function isRecord(value: unknown): value is Json {
  *   but a rule that loses any condition is removed whole and counted: a
  *   rule with fewer conditions would colour rows its author never meant;
  *   its colour is the shared palette's and is kept as is;
+ * - a v1 chart must resolve every axis, grouping and measure. Without a
+ *   complete binding its configuration is removed and the new view asks
+ *   for configuration. Unknown versions stay opaque;
  * - `id`, `name`, `sourceId` and `databaseId` (the database of a source of
  *   another database, ADR 0035 amendment of 2026-10-30) are left to the
  *   caller: a copy names the source it reads where it lands; any other key
@@ -101,6 +150,24 @@ export function remapView(
     const mapped = mapping[id];
     return typeof mapped === 'string' && toById.has(mapped) ? mapped : null;
   };
+
+  if (
+    data.mode === 'chart' &&
+    isRecord(data.chart) &&
+    data.chart.version === 1
+  ) {
+    const bound = remapChart(data.chart, id => {
+      const source = typeof id === 'string' ? fromById.get(id) : undefined;
+      const mapped = target(id);
+      return source && mapped && source.type === toById.get(mapped)?.type
+        ? mapped
+        : null;
+    });
+    if (!bound) {
+      delete data.chart;
+      dropped.chart = true;
+    }
+  }
 
   if (Array.isArray(data.columns)) {
     const seen = new Set<string>();

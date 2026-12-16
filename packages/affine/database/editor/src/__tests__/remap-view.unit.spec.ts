@@ -109,6 +109,129 @@ const mapping = {
   's-owner': null,
 };
 
+describe('remapView chart references', () => {
+  const origin = [
+    ...from,
+    { id: 's-date', name: 'Day', type: 'date' },
+    { id: 's-other', name: 'Other', type: 'number' },
+  ];
+  const destination = [
+    ...to,
+    { id: 't-date', name: 'Day', type: 'date' },
+    { id: 't-other', name: 'Other', type: 'number' },
+  ];
+  const bindings = { ...mapping, 's-date': 't-date', 's-other': 't-other' };
+  const sum = { operation: 'sum', propertyId: 's-cost' };
+  const boundSum = { operation: 'sum', propertyId: 't-cost' };
+  const copy = (
+    chart: Record<string, unknown>,
+    map: Record<string, string | null> = bindings
+  ) => remapView({ mode: 'chart', chart }, origin, destination, map);
+
+  test.each(['bar', 'donut'])(
+    'a copied %s rebinds both the measure and category without mutating the source',
+    type => {
+      const chart = {
+        version: 1,
+        type,
+        measure: sum,
+        groupBy: 's-status',
+        legend: true,
+      };
+      const { data, dropped } = copy(chart);
+      expect(data.chart).toEqual({
+        ...chart,
+        measure: boundSum,
+        groupBy: 't-state',
+      });
+      expect(chart.groupBy).toBe('s-status');
+      expect(chart.measure.propertyId).toBe('s-cost');
+      expect(dropped.chart).toBeUndefined();
+    }
+  );
+
+  test('remaps dates and coordinates but leaves a reading axis and a count intact', () => {
+    const line = {
+      version: 1,
+      type: 'line',
+      measure: sum,
+      axis: {
+        kind: 'date',
+        propertyId: 's-date',
+        timeZone: 'UTC',
+        period: 'day',
+      },
+    };
+    expect(copy(line).data.chart).toEqual({
+      ...line,
+      measure: boundSum,
+      axis: { ...line.axis, propertyId: 't-date' },
+    });
+    const reading = { ...line, axis: { kind: 'readings' } };
+    expect(copy(reading).data.chart).toEqual({ ...reading, measure: boundSum });
+    const chart = {
+      version: 1,
+      type: 'map',
+      latitudeId: 's-cost',
+      longitudeId: 's-other',
+    };
+    expect(copy(chart).data.chart).toEqual({
+      ...chart,
+      latitudeId: 't-cost',
+      longitudeId: 't-other',
+    });
+    const count = {
+      version: 1,
+      type: 'number',
+      measure: { operation: 'count-all' },
+    };
+    expect(copy(count, {}).data.chart).toEqual(count);
+  });
+
+  test('an unresolved, mistyped or collapsed axis invalidates the settings and reports it', () => {
+    const point = {
+      version: 1,
+      type: 'map',
+      latitudeId: 's-cost',
+      longitudeId: 's-other',
+    };
+    for (const result of [
+      copy(point, { ...bindings, 's-other': 't-cost' }),
+      copy(point, { ...bindings, 's-other': 'unknown' }),
+      copy(
+        { version: 1, type: 'number', measure: sum },
+        { ...bindings, 's-cost': 't-state' }
+      ),
+      copy(
+        { version: 1, type: 'bar', measure: sum, groupBy: 's-status' },
+        { ...bindings, 's-status': null }
+      ),
+      copy(
+        {
+          version: 1,
+          type: 'line',
+          measure: sum,
+          axis: { kind: 'date', propertyId: 's-date' },
+        },
+        { ...bindings, 's-date': null }
+      ),
+    ]) {
+      expect(result.data).toEqual({ mode: 'chart' });
+      expect(result.dropped.chart).toBe(true);
+    }
+  });
+
+  test('unrecognized chart versions remain intact', () => {
+    const future = {
+      version: 2,
+      type: 'bar',
+      groupBy: 's-status',
+      future: true,
+    };
+    expect(copy(future, {}).data.chart).toEqual(future);
+  });
+});
+
 describe('remapView', () => {
   const { data, dropped } = remapView(stored, from, to, mapping);
 

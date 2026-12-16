@@ -1,3 +1,7 @@
+import type {
+  FormulaError,
+  FormulaFunction,
+} from '@labre/affine-database-engine';
 import type { ChromeWording } from '@labre/affine-shared/services';
 
 import {
@@ -18,9 +22,13 @@ import {
   DATA_VIEW_STATS_RANGE,
   DATA_VIEW_STATS_SUM,
   DATA_VIEW_STATS_UNCHECKED,
+  DATA_VIEW_TYPE_CHECKBOX,
+  DATA_VIEW_TYPE_NUMBER,
 } from '@labre/affine-database-engine/translations';
 
+import type { FormulaValueKind } from './properties/formula/values.js';
 import type { RollupCalculation } from './properties/rollup/calculations.js';
+import { DATABASE_SERIES_WORDINGS } from './time-series/translations.js';
 
 /* ── A hosted source (ADR 0035 §7, issue B1) ───────────────────────────── */
 
@@ -228,6 +236,161 @@ export const DATABASE_TYPE_ROLLUP: ChromeWording = [
   'Rollup',
 ];
 
+export const DATABASE_TYPE_FORMULA: ChromeWording = [
+  'com.labre.database.property-type.formula',
+  'Formula',
+];
+
+/* ── The formula column (dashboard V3, lot F) ──────────────────────────── */
+
+export const DATABASE_FORMULA_EDIT: ChromeWording = [
+  'com.labre.database.formula.edit',
+  'Edit formula',
+];
+
+export const DATABASE_FORMULA_PLACEHOLDER: ChromeWording = [
+  'com.labre.database.formula.placeholder',
+  "Type a formula, for example prop('Quantity') * prop('Price')",
+];
+
+export const DATABASE_FORMULA_PREVIEW: ChromeWording = [
+  'com.labre.database.formula.preview',
+  'Preview on',
+];
+
+export const DATABASE_FORMULA_NO_ROWS: ChromeWording = [
+  'com.labre.database.formula.no-rows',
+  'No row to preview',
+];
+
+export const DATABASE_FORMULA_RESULT_TYPE: ChromeWording = [
+  'com.labre.database.formula.result-type',
+  'Result type: {{type}}',
+];
+
+/** One input of the formula and the value it read on the previewed row. */
+export const DATABASE_FORMULA_DEBUG_VALUE: ChromeWording = [
+  'com.labre.database.formula.debug-value',
+  '{{name}}: {{value}}',
+];
+
+export const DATABASE_FORMULA_DEBUG: ChromeWording = [
+  'com.labre.database.formula.debug',
+  'Debug',
+];
+
+export const DATABASE_FORMULA_DEBUG_EXPRESSION: ChromeWording = [
+  'com.labre.database.formula.debug-expression',
+  'Stored expression',
+];
+
+export const DATABASE_FORMULA_DEBUG_VALUES: ChromeWording = [
+  'com.labre.database.formula.debug-values',
+  'Values read on this row',
+];
+
+export const DATABASE_FORMULA_UNREADABLE: ChromeWording = [
+  'com.labre.database.formula.unreadable',
+  'Unavailable',
+];
+
+/** One word per family of `FORMULA_FUNCTIONS`. */
+export const DATABASE_FORMULA_FAMILY_WORDINGS: Record<
+  FormulaFunction['family'],
+  ChromeWording
+> = {
+  logic: [
+    'com.labre.database.formula.family.logic',
+    'Conditions and variables',
+  ],
+  text: ['com.labre.database.formula.family.text', 'Text'],
+  number: ['com.labre.database.formula.family.number', 'Numbers'],
+  date: ['com.labre.database.formula.family.date', 'Dates'],
+  identity: ['com.labre.database.formula.family.identity', 'People and IDs'],
+  list: ['com.labre.database.formula.family.list', 'Lists'],
+};
+
+/** What the editor's preview says a result is. */
+export const DATABASE_FORMULA_KIND_WORDINGS: Record<
+  FormulaValueKind,
+  ChromeWording
+> = {
+  empty: ['com.labre.database.formula.kind.empty', 'Empty'],
+  boolean: DATA_VIEW_TYPE_CHECKBOX,
+  number: DATA_VIEW_TYPE_NUMBER,
+  text: ['com.labre.database.formula.kind.text', 'Text'],
+  date: ['com.labre.database.formula.kind.date', 'Date'],
+  person: ['com.labre.database.formula.kind.person', 'Person'],
+  page: ['com.labre.database.formula.kind.page', 'Page'],
+  list: ['com.labre.database.formula.kind.list', 'List of values'],
+};
+
+/** One sentence per engine error code, in the cell and the editor. */
+export const DATABASE_FORMULA_ERROR_WORDINGS: Record<
+  FormulaError['code'],
+  ChromeWording
+> = {
+  syntax: ['com.labre.database.formula.error.syntax', 'Syntax error'],
+  'unknown-function': [
+    'com.labre.database.formula.error.unknown-function',
+    'Unknown function',
+  ],
+  'unknown-variable': [
+    'com.labre.database.formula.error.unknown-variable',
+    'Unknown variable',
+  ],
+  'missing-property': [
+    'com.labre.database.formula.error.missing-property',
+    'Property not found',
+  ],
+  'ambiguous-property': [
+    'com.labre.database.formula.error.ambiguous-property',
+    'Several properties have this name',
+  ],
+  unavailable: [
+    'com.labre.database.formula.error.unavailable',
+    'A value cannot be read',
+  ],
+  cycle: [
+    'com.labre.database.formula.error.cycle',
+    'This formula depends on itself',
+  ],
+  'division-by-zero': [
+    'com.labre.database.formula.error.division-by-zero',
+    'Division by zero',
+  ],
+  'invalid-number': [
+    'com.labre.database.formula.error.invalid-number',
+    'Invalid number',
+  ],
+  'invalid-date': [
+    'com.labre.database.formula.error.invalid-date',
+    'Invalid date',
+  ],
+  'invalid-pattern': [
+    'com.labre.database.formula.error.invalid-pattern',
+    'Invalid pattern',
+  ],
+  'invalid-link': [
+    'com.labre.database.formula.error.invalid-link',
+    'Invalid web address',
+  ],
+  'invalid-style': [
+    'com.labre.database.formula.error.invalid-style',
+    'Invalid style',
+  ],
+  arity: [
+    'com.labre.database.formula.error.arity',
+    'Wrong number of arguments',
+  ],
+  type: ['com.labre.database.formula.error.type', 'Wrong type of value'],
+  limit: ['com.labre.database.formula.error.limit', 'Result too large'],
+  version: [
+    'com.labre.database.formula.error.version',
+    'Formula written by a newer version',
+  ],
+};
+
 /** A linked page the reader cannot read, or whose title the host does not know. */
 export const DATABASE_RELATION_NO_ACCESS: ChromeWording = [
   'com.labre.database.relation.no-access',
@@ -394,6 +557,23 @@ export const DATABASE_WORDINGS: readonly ChromeWording[] = [
   DATABASE_SLASH_TODO,
   DATABASE_TYPE_RELATION,
   DATABASE_TYPE_ROLLUP,
+  DATABASE_TYPE_FORMULA,
+  DATABASE_FORMULA_EDIT,
+  DATABASE_FORMULA_PLACEHOLDER,
+  DATABASE_FORMULA_PREVIEW,
+  DATABASE_FORMULA_NO_ROWS,
+  DATABASE_FORMULA_RESULT_TYPE,
+  DATABASE_FORMULA_DEBUG,
+  DATABASE_FORMULA_DEBUG_EXPRESSION,
+  DATABASE_FORMULA_DEBUG_VALUES,
+  DATABASE_FORMULA_DEBUG_VALUE,
+  DATABASE_FORMULA_UNREADABLE,
+  ...Object.values(DATABASE_FORMULA_FAMILY_WORDINGS),
+  // The kinds the property types already name keep the types' keys.
+  ...Object.values(DATABASE_FORMULA_KIND_WORDINGS).filter(([key]) =>
+    key.startsWith('com.labre.database.')
+  ),
+  ...Object.values(DATABASE_FORMULA_ERROR_WORDINGS),
   DATABASE_RELATION_NO_ACCESS,
   DATABASE_RELATION_SEARCH,
   DATABASE_RELATION_LOADING,
@@ -410,6 +590,7 @@ export const DATABASE_WORDINGS: readonly ChromeWording[] = [
   DATABASE_ROLLUP_PROPERTY,
   DATABASE_ROLLUP_NO_RELATION,
   DATABASE_ROLLUP_DAYS,
+  ...DATABASE_SERIES_WORDINGS,
   // The statistics declare the words they share with the rollup.
   ...Object.values(DATABASE_ROLLUP_CALCULATION_WORDINGS).filter(([key]) =>
     key.startsWith('com.labre.database.')

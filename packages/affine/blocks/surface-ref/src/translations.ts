@@ -180,6 +180,24 @@ export const SURFACE_REF_TYPE_SENTENCE_WORDINGS: Readonly<
 };
 
 /**
+ * A drawing element linked to a page, inside a frame preview, is a button
+ * that opens that page through the host (`surface-ref-block.ts`). Its name
+ * is the element's own label, never the target page's title, which a reader
+ * without access to that page must not learn.
+ */
+// The canvas hover arrow's own words (`@labre/affine-widget-edgeless-selected-rect`,
+// which lists it): one gesture, one key. Restated, not listed again.
+export const SURFACE_REF_OPEN_LINKED_PAGE: ChromeWording = [
+  'com.labre.edgeless-element-link.open-doc',
+  'Open linked page',
+];
+
+export const SURFACE_REF_OPEN_LINKED_PAGE_NAMED: ChromeWording = [
+  'com.labre.surface-ref.open-linked-page-named',
+  'Open the page linked to {{name}}',
+];
+
+/**
  * This package's CHROME contribution to the translation-key manifest,
  * listed in `PACKAGE_WORDINGS` under source `chrome`
  * (`packages/affine/all/src/translations.ts`) — separate from
@@ -203,4 +221,5 @@ export const SURFACE_REF_CHROME_WORDINGS: readonly ChromeWording[] = [
   SURFACE_REF_PLACEHOLDER_CANNOT_DISPLAY_GROUP,
   SURFACE_REF_PLACEHOLDER_CANNOT_DISPLAY_MINDMAP,
   SURFACE_REF_PLACEHOLDER_CANNOT_DISPLAY_EDGELESS,
+  SURFACE_REF_OPEN_LINKED_PAGE_NAMED,
 ];

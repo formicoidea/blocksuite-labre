@@ -19,6 +19,7 @@ export * from './invisible-characters';
 export * from './embed-iframe';
 export * from './embed-option-service';
 export * from './feature-flag-service';
+export * from './featured-service';
 export * from './file-size-limit-service';
 export * from './font-loader';
 export * from './frame-template-service';

@@ -108,6 +108,14 @@ export default defineConfig(async ({ mode }) => {
             import.meta.dirname,
             'examples/p0-recette/index.html'
           ),
+          'examples/p2-recette': resolve(
+            import.meta.dirname,
+            'examples/p2-recette/index.html'
+          ),
+          'examples/p6-recette': resolve(
+            import.meta.dirname,
+            'examples/p6-recette/index.html'
+          ),
         },
         treeshake: true,
         output: {

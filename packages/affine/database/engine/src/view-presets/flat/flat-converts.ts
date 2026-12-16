@@ -3,6 +3,8 @@ import type { FilterGroup } from '../../core/filter/types.js';
 import type { Sort } from '../../core/sort/types.js';
 import type { ViewConvertConfig } from '../../core/view/convert.js';
 import type { DataViewDataType } from '../../core/view/data-view.js';
+import { chartViewModel } from '../chart/define.js';
+import { feedViewModel } from '../feed/define.js';
 import { galleryViewModel } from '../gallery/define.js';
 import { kanbanViewModel } from '../kanban/define.js';
 import { listViewModel } from '../list/define.js';
@@ -31,7 +33,12 @@ const keepFilterSortAndGroup = (
   } as Partial<DataViewDataType>;
 };
 
-const flatModels = [galleryViewModel, listViewModel];
+const flatModels = [
+  galleryViewModel,
+  listViewModel,
+  feedViewModel,
+  chartViewModel,
+];
 
 const convert = (from: string, to: string): ViewConvertConfig => ({
   from,

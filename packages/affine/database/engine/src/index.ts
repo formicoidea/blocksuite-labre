@@ -1,4 +1,5 @@
 export * from './core/index.js';
+export * from './view-presets/feed/content.js';
 // The keyboard contract of the view's controls, for a control drawn outside
 // the engine (the host's actions under an unreadable view, issue #758): one
 // click handler for the mouse, Enter and Space, and a menu that gives the

@@ -46,6 +46,7 @@ import {
   type DataViewWidgetProps,
   defineUniComponent,
   ExternalGroupByConfigProvider,
+  FeedRowContentProvider,
   HostOpensRowsKey,
   keyboardOpener,
   NewRowMenuOpenerKey,
@@ -79,6 +80,7 @@ import { DatabaseCreationMenuIdentifier } from './creation-menu.js';
 import { EditorHostKey } from './context/host-context.js';
 import { DatabaseBlockDataSource } from './data-source.js';
 import { HostedDataSourceBase } from './external-data-source.js';
+import { renderSeriesBar } from './time-series/mount.js';
 import {
   databaseBlockStyles,
   databaseContentStyles,
@@ -249,6 +251,14 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       dataSource.serviceSet(EditorHostKey, this.host);
       dataSource.serviceSet(DataViewEventTraceKey, this.traceDatabaseEvent);
       dataSource.serviceSet(PageLayoutKey, this.standalone$);
+      // A local block id must never be treated as a page id by the host.
+      if (
+        dataSource instanceof HostedDataSourceBase &&
+        dataSource.rowsAreDocuments
+      ) {
+        const reader = this.std.getOptional(FeedRowContentProvider);
+        if (reader) dataSource.serviceSet(FeedRowContentProvider, reader);
+      }
       // With a host opener, a read-only view still opens rows that are
       // pages (`opensRowsWhenReadonly`); `null` reads as no opener.
       if (this.std.getOptional(DatabaseOpenRowProvider)) {
@@ -493,6 +503,12 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
             .std="${this.std}"
             .trace="${this.traceDatabaseEvent}"
           ></affine-database-values-banner>
+          ${renderSeriesBar(
+            this.std,
+            this.dataSource,
+            this.blockId,
+            props.dataViewLogic
+          )}
         </div>
       `;
     }

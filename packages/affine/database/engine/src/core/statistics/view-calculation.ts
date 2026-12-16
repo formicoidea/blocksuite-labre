@@ -3,6 +3,8 @@ import type { ViewBasicDataType } from '@labre/affine-model';
 import type { CalculationStatus } from '../data-source/hydration.js';
 import { t } from '../logical/type-presets.js';
 import type { SingleView } from '../view-manager/single-view.js';
+import { isCurrentView } from './current-view.js';
+import { Measure } from './measure.js';
 import { viewCalculationStatus } from './view-status.js';
 
 /** Same operation ids as table statistics. A count includes empty cells. */
@@ -38,38 +40,6 @@ export type ViewCalculationResult =
       groups: ViewCalculationGroup[];
     };
 
-class Measure {
-  readonly rowIds: string[] = [];
-  private count = 0;
-  private value: number | null = null;
-
-  constructor(private readonly operation: ViewMeasure['operation']) {}
-
-  add(rowId: string, value: number | null | undefined): void {
-    this.rowIds.push(rowId);
-    if (value == null) return;
-    this.count++;
-    switch (this.operation) {
-      case 'min':
-        this.value = Math.min(this.value ?? value, value);
-        break;
-      case 'max':
-        this.value = Math.max(this.value ?? value, value);
-        break;
-      case 'sum':
-      case 'average':
-        this.value = (this.value ?? 0) + value;
-        break;
-    }
-  }
-
-  result(): number | null {
-    if (this.operation === 'count-all') return this.rowIds.length;
-    if (this.value == null) return null;
-    return this.operation === 'average' ? this.value / this.count : this.value;
-  }
-}
-
 /**
  * Read from a computed signal. The host resolves access before handing rows
  * to the current view. Its rows$ applies the ordinary filters and search
@@ -80,20 +50,7 @@ export function calculateView(
   query: ViewCalculation
 ): ViewCalculationResult {
   const { measure, groupBy } = query;
-  const { manager } = view;
-  // A hosted data source follows the CURRENT view. A retained instance must
-  // never measure another tab or silently follow a view to a new source.
-  if (view.id !== query.viewId || view.id !== manager.currentViewId$.value) {
-    return { status: 'unavailable' };
-  }
-  const stored: ViewBasicDataType | undefined = manager.viewDataGet(view.id);
-  if (
-    !stored ||
-    stored.sourceId !== query.sourceId ||
-    stored.databaseId !== query.databaseId
-  ) {
-    return { status: 'unavailable' };
-  }
+  if (!isCurrentView(view, query)) return { status: 'unavailable' };
   const dependencies: string[] = [];
   if (measure.operation !== 'count-all') dependencies.push(measure.propertyId);
   if (groupBy != null) dependencies.push(groupBy);

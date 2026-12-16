@@ -477,6 +477,14 @@ describe('a new gallery or list view', () => {
       ['gallery', 'list'],
       ['list', 'table'],
       ['gallery', 'kanban'],
+      ['table', 'chart'],
+      ['table', 'feed'],
+      ['feed', 'chart'],
+      ['chart', 'feed'],
+      ['feed', 'table'],
+      ['chart', 'table'],
+      ['feed', 'kanban'],
+      ['chart', 'kanban'],
     ]) {
       const convert = viewConverts.find(c => c.from === from && c.to === to);
       expect(convert, `${from} → ${to}`).toBeDefined();
@@ -495,6 +503,8 @@ describe('a new gallery or list view', () => {
   it('is a preset of this package, under its stored mode', () => {
     expect(viewPresets.galleryViewMeta.type).toBe('gallery');
     expect(viewPresets.listViewMeta.type).toBe('list');
+    expect(viewPresets.chartViewMeta.type).toBe('chart');
+    expect(viewPresets.feedViewMeta.type).toBe('feed');
     expect(galleryViewModel.model.dataViewManager).toBe(GallerySingleView);
     expect(listViewModel.model.dataViewManager).toBe(ListSingleView);
   });

@@ -27,3 +27,4 @@ export * from './turn-into-source.js';
 // the wording core declares for its "Connect a source" button.
 export { DATABASE_CREATION_TITLE } from './translations.js';
 export * from './view-placement.js';
+export * from './time-series/index.js';

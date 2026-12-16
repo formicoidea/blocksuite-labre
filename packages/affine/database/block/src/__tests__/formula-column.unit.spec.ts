@@ -1,0 +1,503 @@
+/**
+ * The `formula` column (dashboard V3, lot F): a definition stored in the
+ * column's data, a value computed at read by the data source, and the
+ * editor that writes the definition from the property menu.
+ *
+ * What it would have caught:
+ * - a formula cell writable through any view path, or stored;
+ * - quantity 3 × price 12 not reading 36, or a change of quantity not
+ *   recomputing (the cell read a cached value);
+ * - a select read as its option id instead of the name the reader typed;
+ * - a cycle stored by a concurrent edit recursing instead of reading as an
+ *   error;
+ * - an error read as `0` by the filters and statistics (it is `null`);
+ * - the editor writing on Cancel, saving a definition that does not
+ *   compile, or reopening on ids instead of names;
+ * - the column missing from the inline database's type list;
+ * - a relation link the reader cannot see (no right, host still loading,
+ *   no host) entering a formula, even as a count;
+ * - a statistic or a chart over a failing formula, or over a relation not
+ *   loaded yet, reading as definitive.
+ */
+import type { DatabaseBlockModel } from '@labre/affine-model';
+import { fillPlaceholders } from '@labre/affine-shared/services';
+import type { InsertToPosition } from '@labre/affine-shared/utils';
+import {
+  compileFormula,
+  type FormulaDefinition,
+  type FormulaResult,
+  type Property,
+  type PropertyMetaConfig,
+  t,
+  type TypeInstance,
+} from '@labre/affine-database-engine';
+import { propertyPresets } from '@labre/affine-database-engine/property-presets';
+import { signal } from '@preact/signals-core';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { HostedDataSourceBase } from '../external-data-source.js';
+import { FormulaEditor } from '../properties/formula/editor.js';
+import {
+  callAt,
+  draftOf,
+  insertAt,
+  propertyReference,
+} from '../properties/formula/editor.js';
+import {
+  formulaResultJson,
+  formulaResultText,
+} from '../properties/formula/values.js';
+import {
+  databaseBlockProperties,
+  evaluateFormulaCell,
+  formulaCalculationStatus,
+  formulaInputsOf,
+  formulaColumnConfig,
+  hostedTextColumnConfig,
+  readFormulaDefinition,
+  type RelationHost,
+  type RelationHostItem,
+} from '../properties/index.js';
+
+const EDITOR_TAG = 'affine-database-formula-editor';
+
+beforeAll(() => {
+  if (!customElements.get(EDITOR_TAG)) {
+    customElements.define(EDITOR_TAG, FormulaEditor);
+  }
+});
+
+afterEach(() => {
+  document.body.innerHTML = '';
+});
+
+type Column = { name: string; type: string; data: Record<string, unknown> };
+
+const QUANTITY = 3;
+const PRICE = 12;
+const NEW_QUANTITY = 4;
+/** A definition version this build does not know. */
+const NEWER_VERSION = 2;
+
+class FormulaSource extends HostedDataSourceBase {
+  readonly columns = signal<Record<string, Column>>({
+    name: { name: 'Name', type: 'text', data: {} },
+    qty: { name: 'Quantity', type: 'number', data: {} },
+    price: { name: 'Price', type: 'number', data: {} },
+    status: {
+      name: 'Status',
+      type: 'select',
+      data: { options: [{ id: 'o1', value: 'Done', color: '' }] },
+    },
+    total: { name: 'Total', type: 'formula', data: {} },
+    rel: { name: 'Projects', type: 'relation', data: { sourceId: 'projects' } },
+  });
+  readonly cells = signal<Record<string, Record<string, unknown>>>({
+    r1: {
+      name: 'First',
+      qty: QUANTITY,
+      price: PRICE,
+      status: 'o1',
+      // p2 is a row this reader may not see.
+      rel: { links: [{ docId: 'p1' }, { docId: 'p2' }] },
+    },
+    r2: { name: 'Second', qty: null, price: PRICE },
+  });
+
+  constructor() {
+    super({
+      props: { views$: signal([]), views: [] },
+    } as unknown as DatabaseBlockModel);
+  }
+
+  define(propertyId: string, expression: string) {
+    const compiled = compileFormula(
+      expression,
+      this.properties$.value.map(id => ({
+        id,
+        name: this.propertyNameGet(id),
+      })),
+      propertyId
+    );
+    if (compiled.status !== 'ready') throw new Error(compiled.error.code);
+    this.propertyDataSet(propertyId, { definition: compiled.definition });
+    return compiled.definition;
+  }
+
+  protected getRows(): string[] {
+    return Object.keys(this.cells.value);
+  }
+  protected getProperties(): string[] {
+    return Object.keys(this.columns.value);
+  }
+  protected getCellValue(rowId: string, propertyId: string): unknown {
+    return this.cells.value[rowId]?.[propertyId] ?? null;
+  }
+  protected getPropertyType(propertyId: string): string | undefined {
+    return this.columns.value[propertyId]?.type;
+  }
+  protected getPropertyName(propertyId: string): string {
+    return this.columns.value[propertyId]?.name ?? '';
+  }
+  protected getPropertyData(propertyId: string): Record<string, unknown> {
+    return this.columns.value[propertyId]?.data ?? {};
+  }
+  protected getPropertyDataType(propertyId: string): TypeInstance | undefined {
+    const type = this.getPropertyType(propertyId);
+    const meta = type ? this.propertyMetaGet(type) : undefined;
+    return meta?.config.jsonValue.type({
+      data: this.getPropertyData(propertyId),
+      dataSource: this,
+    });
+  }
+  protected getPropertyMetas(): PropertyMetaConfig[] {
+    return [formulaColumnConfig];
+  }
+  cellValueChange(rowId: string, propertyId: string, value: unknown): void {
+    const cells = this.cells.value;
+    this.cells.value = {
+      ...cells,
+      [rowId]: { ...cells[rowId], [propertyId]: value },
+    };
+  }
+  rowAdd(_position: InsertToPosition | number): string {
+    return '';
+  }
+  rowDelete(): void {}
+  rowMove(): void {}
+  propertyAdd(): string | undefined {
+    return undefined;
+  }
+  propertyDelete(): void {}
+  propertyDuplicate(): string | undefined {
+    return undefined;
+  }
+  propertyDataSet(propertyId: string, data: Record<string, unknown>): void {
+    const columns = this.columns.value;
+    const column = columns[propertyId];
+    if (!column) return;
+    this.columns.value = { ...columns, [propertyId]: { ...column, data } };
+  }
+  propertyMetaGet(type: string): PropertyMetaConfig | undefined {
+    const metas: Record<string, PropertyMetaConfig> = {
+      text: hostedTextColumnConfig,
+      number:
+        propertyPresets.numberPropertyConfig as unknown as PropertyMetaConfig,
+      select:
+        propertyPresets.selectPropertyConfig as unknown as PropertyMetaConfig,
+      formula: formulaColumnConfig,
+    };
+    return metas[type];
+  }
+  propertyNameSet(): void {}
+  propertyTypeSet(): void {}
+  protected getNormalPropertyAndIndex() {
+    return undefined;
+  }
+}
+
+/** A relation host listing `rows` for every source; `undefined` is loading. */
+function withHost(source: FormulaSource, rows: RelationHostItem[] | undefined) {
+  const rows$ = signal(rows);
+  const host: RelationHost = {
+    sources$: signal([{ id: 'projects', title: 'Projects' }]),
+    currentSourceId: 'tasks',
+    rows$: () => rows$,
+    title$: () => signal(undefined),
+    properties$: () => signal([]),
+    openRow: () => {},
+  };
+  source.relationHost = host;
+  return rows$;
+}
+
+const valueOf = (result: unknown) =>
+  (result as FormulaResult | undefined)?.status === 'ready'
+    ? (result as { value: unknown }).value
+    : result;
+
+describe('the formula column', () => {
+  it('is listed by the inline database and named `formula`', () => {
+    expect(formulaColumnConfig.type).toBe('formula');
+    expect(Object.values(databaseBlockProperties)).toContain(
+      formulaColumnConfig
+    );
+    expect(formulaColumnConfig.config.propertyData.default()).toEqual({});
+  });
+
+  it('computes 36, then 48 once the quantity changes', () => {
+    const source = new FormulaSource();
+    source.define('total', 'prop("Quantity") * prop("Price")');
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(QUANTITY * PRICE);
+    source.cellValueChange('r1', 'qty', NEW_QUANTITY);
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(
+      NEW_QUANTITY * PRICE
+    );
+    // The filters, sorts and statistics read a number.
+    expect(source.propertyDataTypeGet('total')?.name).toBe(
+      t.number.instance().name
+    );
+  });
+
+  it('is read-only on every view path', () => {
+    const source = new FormulaSource();
+    expect(source.propertyReadonlyGet('total')).toBe(true);
+    expect(source.propertyReadonlyGet('qty')).toBe(false);
+  });
+
+  it('reads a select as its option name', () => {
+    const source = new FormulaSource();
+    source.define('total', 'prop("Status") == "Done"');
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(true);
+    expect(valueOf(source.cellValueGet('r2', 'total'))).toBe(false);
+  });
+
+  it('is empty until a definition is written', () => {
+    const source = new FormulaSource();
+    expect(source.cellValueGet('r1', 'total')).toBeUndefined();
+    expect(formulaResultJson(undefined)).toBeNull();
+  });
+
+  it('reads a stored cycle as an error, never recursing', () => {
+    const source = new FormulaSource();
+    const columns = source.columns.value;
+    source.columns.value = {
+      ...columns,
+      other: { name: 'Other', type: 'formula', data: {} },
+    };
+    const other = source.define('other', 'prop("Quantity") + 1');
+    source.define('total', 'prop("Other") + 1');
+    // A concurrent edit points `other` back at `total`.
+    const looped: FormulaDefinition = {
+      ...other,
+      expression: "propId('total') + 1",
+      dependencies: ['total'],
+    };
+    source.propertyDataSet('other', { definition: looped });
+    const result = evaluateFormulaCell(source, 'total', 'r1');
+    expect(result?.status).toBe('error');
+  });
+
+  it('keeps an error out of the values a filter or a sum reads', () => {
+    const error: FormulaResult = {
+      status: 'error',
+      error: { code: 'division-by-zero', start: 0, end: 1 },
+    };
+    expect(formulaResultJson(error)).toBeNull();
+    expect(formulaResultText(error)).toBe('');
+    expect(
+      formulaResultJson({
+        status: 'ready',
+        value: { kind: 'date', start: 1 },
+      })
+    ).toBe(1);
+  });
+
+  it('reads a stored definition and refuses what is not one', () => {
+    expect(readFormulaDefinition({})).toBeUndefined();
+    expect(
+      readFormulaDefinition({ definition: { version: 1, expression: 1 } })
+    ).toBeUndefined();
+    expect(
+      readFormulaDefinition({
+        definition: {
+          version: NEWER_VERSION,
+          expression: 'x',
+          dependencies: 'nope',
+        },
+      })
+    ).toEqual({ version: NEWER_VERSION, expression: 'x', dependencies: [] });
+  });
+});
+
+describe('a formula over a relation', () => {
+  it('counts only the rows the host lists to this reader', () => {
+    const source = new FormulaSource();
+    withHost(source, [{ id: 'p1', title: 'Alpha' }]);
+    source.define('total', 'length(prop("Projects"))');
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(1);
+    // An empty relation is an empty list, not an error.
+    expect(valueOf(source.cellValueGet('r2', 'total'))).toBe(0);
+  });
+
+  it('never reads the stored ids while the host loads', () => {
+    const source = new FormulaSource();
+    const rows$ = withHost(source, undefined);
+    source.define('total', 'length(prop("Projects"))');
+    expect(evaluateFormulaCell(source, 'total', 'r1')?.status).toBe('error');
+    expect(formulaCalculationStatus(source, ['total'])).toBe('loading');
+    rows$.value = [{ id: 'p1', title: 'Alpha' }];
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(1);
+    expect(formulaCalculationStatus(source, ['total'])).toBe('ready');
+  });
+
+  it('never reads the stored ids without a host', () => {
+    const source = new FormulaSource();
+    source.define('total', 'length(prop("Projects"))');
+    expect(evaluateFormulaCell(source, 'total', 'r1')?.status).toBe('error');
+    expect(formulaCalculationStatus(source, ['total'])).toBe('unavailable');
+  });
+});
+
+describe('a measure over a formula', () => {
+  it('is not definitive while a row fails', () => {
+    const source = new FormulaSource();
+    source.define('total', '1 / (prop("Price") - prop("Price"))');
+    expect(formulaCalculationStatus(source, ['total'])).toBe('error');
+    source.define('total', 'prop("Price") * 2');
+    expect(formulaCalculationStatus(source, ['total'])).toBe('ready');
+    // A column that is no formula says nothing here: its host answers.
+    expect(formulaCalculationStatus(source, ['qty'])).toBe('ready');
+  });
+
+  it('names every input a formula reads, transitively', () => {
+    const source = new FormulaSource();
+    const columns = source.columns.value;
+    source.columns.value = {
+      ...columns,
+      other: { name: 'Other', type: 'formula', data: {} },
+    };
+    source.define('other', 'prop("Quantity") + 1');
+    source.define('total', 'prop("Other") * prop("Price")');
+    expect(formulaInputsOf(source, ['total']).sort()).toEqual(
+      ['other', 'price', 'qty', 'total'].sort()
+    );
+  });
+});
+
+describe('the formula editor helpers', () => {
+  it('finds the call the caret sits in', () => {
+    expect(callAt('round(1 + ', 'round(1 + '.length)).toBe('round');
+    expect(callAt('if(a, max(b, c), ', 'if(a, max(b, c), '.length)).toBe('if');
+    expect(callAt('1 + 2', 'x'.length)).toBeUndefined();
+  });
+
+  it('inserts over the selection and puts the caret after', () => {
+    const b = 'a + '.length;
+    expect(insertAt('a + b', b, b + 1, 'prop("Price")')).toEqual({
+      expression: 'a + prop("Price")',
+      caret: 'a + prop("Price")'.length,
+    });
+    expect(propertyReference('Say "hi"')).toBe('prop("Say \\"hi\\"")');
+  });
+});
+
+function mount(source: FormulaSource, propertyId = 'total') {
+  const data$ = signal(source.propertyDataGet(propertyId));
+  const dataUpdate = vi.fn(
+    (updater: (data: Record<string, unknown>) => Record<string, unknown>) => {
+      source.propertyDataSet(propertyId, {
+        ...data$.value,
+        ...updater(data$.value),
+      });
+      data$.value = source.propertyDataGet(propertyId);
+    }
+  );
+  const property = {
+    id: propertyId,
+    view: { manager: { dataSource: source } },
+    data$,
+    dataUpdate,
+  } as unknown as Property;
+  const editor = new FormulaEditor();
+  editor.property = property;
+  editor.wording = (wording, params) => fillPlaceholders(wording[1], params);
+  const onClose = vi.fn();
+  editor.onClose = onClose;
+  document.body.append(editor);
+  return { editor, dataUpdate, onClose, property };
+}
+
+const byTestId = (root: HTMLElement, id: string) =>
+  root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+async function type(editor: FormulaEditor, text: string) {
+  await editor.updateComplete;
+  const input = byTestId(editor, 'formula-editor-input') as HTMLTextAreaElement;
+  input.value = text;
+  input.setSelectionRange(text.length, text.length);
+  input.dispatchEvent(new Event('input'));
+  await editor.updateComplete;
+}
+
+describe('the formula editor', () => {
+  it('reopens on names, never on ids', async () => {
+    const source = new FormulaSource();
+    source.define('total', 'prop("Quantity") * prop("Price")');
+    const { editor, property } = mount(source);
+    await editor.updateComplete;
+    expect(draftOf(property)).not.toContain('propId');
+    expect(
+      (byTestId(editor, 'formula-editor-input') as HTMLTextAreaElement).value
+    ).toBe(draftOf(property));
+  });
+
+  it('previews the result and its type on the first row', async () => {
+    const source = new FormulaSource();
+    const { editor } = mount(source);
+    await type(editor, 'prop("Quantity") * prop("Price")');
+    expect(byTestId(editor, 'formula-editor-preview')?.textContent).toContain(
+      String(QUANTITY * PRICE)
+    );
+    expect(
+      byTestId(editor, 'formula-editor-result-type')?.textContent
+    ).toContain('Number');
+  });
+
+  it('marks a syntax error and refuses to save it', async () => {
+    const source = new FormulaSource();
+    const { editor, dataUpdate } = mount(source);
+    await type(editor, 'prop("Quantity") *');
+    expect(byTestId(editor, 'formula-editor-error')).not.toBeNull();
+    const save = byTestId(editor, 'formula-editor-save') as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    save.click();
+    expect(dataUpdate).not.toHaveBeenCalled();
+  });
+
+  it('refuses a formula that reads itself', async () => {
+    const source = new FormulaSource();
+    const { editor } = mount(source);
+    await type(editor, 'prop("Total") + 1');
+    expect(byTestId(editor, 'formula-editor-error')?.textContent).toContain(
+      'depends on itself'
+    );
+  });
+
+  it('writes nothing on Cancel', async () => {
+    const source = new FormulaSource();
+    const { editor, dataUpdate, onClose } = mount(source);
+    await type(editor, 'prop("Quantity") + 1');
+    byTestId(editor, 'formula-editor-cancel')?.click();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(dataUpdate).not.toHaveBeenCalled();
+    expect(source.cellValueGet('r1', 'total')).toBeUndefined();
+  });
+
+  it('saves the definition once and the cell follows', async () => {
+    const source = new FormulaSource();
+    const { editor, dataUpdate, onClose } = mount(source);
+    await type(editor, 'prop("Quantity") * prop("Price")');
+    byTestId(editor, 'formula-editor-save')?.click();
+    expect(dataUpdate).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(QUANTITY * PRICE);
+  });
+
+  it('inserts a property at the caret and shows the help of the call', async () => {
+    const source = new FormulaSource();
+    const { editor } = mount(source);
+    await type(editor, 'round(');
+    const quantity = [
+      ...editor.querySelectorAll<HTMLElement>(
+        '[data-testid="formula-editor-property"]'
+      ),
+    ].find(item => item.textContent?.trim() === 'Quantity');
+    quantity?.click();
+    await editor.updateComplete;
+    expect(editor.draft$.value).toBe('round(prop("Quantity")');
+    expect(byTestId(editor, 'formula-editor-help')?.textContent).toContain(
+      'round('
+    );
+  });
+});
