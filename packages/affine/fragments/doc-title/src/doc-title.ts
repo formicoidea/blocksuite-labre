@@ -24,6 +24,12 @@ import { DOC_TITLE_PLACEHOLDER } from './translations';
 
 const DOC_BLOCK_CHILD_PADDING = 24;
 
+/** What a host draws in one of the title's slots; `nothing` draws none. */
+export type TitleSlot = (
+  docId: string,
+  readonly: boolean
+) => TemplateResult | typeof nothing;
+
 export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
   static override styles = css`
     /*
@@ -75,7 +81,9 @@ export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
       padding-bottom: 8px;
     }
 
-    .doc-title-band {
+    .doc-title-actions,
+    .doc-title-band,
+    .doc-title-footer {
       box-sizing: border-box;
       width: 100%;
       max-width: var(--affine-editor-width);
@@ -86,7 +94,9 @@ export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
     }
 
     @container viewport (width <= 640px) {
-      .doc-title-band {
+      .doc-title-actions,
+      .doc-title-band,
+      .doc-title-footer {
         padding-left: ${DOC_BLOCK_CHILD_PADDING}px;
         padding-right: ${DOC_BLOCK_CHILD_PADDING}px;
       }
@@ -138,8 +148,54 @@ export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
       cursor: pointer;
     }
 
-    .doc-title-icon > button:hover {
-      background: var(--affine-hover-color);
+    /*
+     * The host's actions take the top of the title's padding: on one row the
+     * text sits where it sits without them (6 + 28 + 4 = 38px), a second row
+     * on a narrow screen pushes the text down instead of covering it. Shown
+     * by opacity alone (on hover of the title or of the row, on focus, and
+     * always where nothing hovers), so revealing them moves nothing.
+     */
+    .doc-title-actions {
+      min-height: 34px;
+      padding-top: 6px;
+      padding-bottom: 0;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      font-family: var(--affine-font-family);
+      font-size: var(--affine-font-sm);
+      font-weight: 400;
+      line-height: 22px;
+      opacity: 0;
+      transition: opacity 150ms ease-out;
+    }
+
+    /* The footer's spacing is its content's: the band's 24px stay the band's. */
+    .doc-title-footer {
+      padding-bottom: 0;
+    }
+
+    .doc-title-actions + .doc-title-container {
+      padding-top: 4px;
+    }
+
+    .doc-title-actions:hover,
+    .doc-title-actions:focus-within,
+    .doc-title-actions:has(+ .doc-title-container:hover) {
+      opacity: 1;
+    }
+
+    @media (hover: none), (pointer: coarse) {
+      .doc-title-actions {
+        opacity: 1;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .doc-title-actions {
+        transition: none;
+      }
     }
 
     .doc-title-container:disabled {
@@ -177,7 +233,14 @@ export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
   }
 
   private readonly _onTitleKeyDown = (event: KeyboardEvent) => {
-    if ((event.target as Element).closest('.doc-title-icon')) return;
+    // The host's controls beside the text keep their own keys: Enter on an
+    // action, or in a field under the title, never splits the title.
+    if (
+      (event.target as Element).closest(
+        '.doc-title-icon, .doc-title-actions, .doc-title-footer'
+      )
+    )
+      return;
     if (event.isComposing || this.doc.readonly) return;
     if (!this._std) return;
 
@@ -238,6 +301,8 @@ export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
       // page of one block (`bodyBlockId`, a base's full page) lets it go to
       // that block's controls, its view toolbar first (#678).
       if (this.bodyBlockId !== undefined) return;
+      // Shift+Tab can return to the host's actions when the row is rendered.
+      if (event.shiftKey && this.querySelector('.doc-title-actions')) return;
       event.preventDefault();
       event.stopPropagation();
     }
@@ -345,23 +410,32 @@ export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
   override render() {
     const isEmpty = !this._rootModel?.props.title.length && !this._isComposing;
     const bandStd = this._bandStd;
+    const { id, readonly } = this.doc;
+    const icon = this.titleIcon?.(id, readonly) ?? nothing;
+    const actions = this.titleActions?.(id, readonly) ?? nothing;
+    const footer = this.titleFooter?.(id, readonly) ?? nothing;
 
     return html`
+      ${
+        actions === nothing
+          ? nothing
+          : html`<div class="doc-title-actions">${actions}</div>`
+      }
       <div
         class="doc-title-container ${
           isEmpty ? 'doc-title-container-empty' : ''
         } ${bandStd ? 'doc-title-container-with-band' : ''} ${
-          this.titleIcon ? 'doc-title-container-with-icon' : ''
+          icon === nothing ? '' : 'doc-title-container-with-icon'
         }"
         data-block-is-title="true"
         data-placeholder=${this._placeholder}
       >
         ${
-          this.titleIcon
-            ? html`<span class="doc-title-icon" contenteditable="false"
-              >${this.titleIcon(this.doc.id, this.doc.readonly)}</span
+          icon === nothing
+            ? nothing
+            : html`<span class="doc-title-icon" contenteditable="false"
+              >${icon}</span
             >`
-            : nothing
         }
         <rich-text
           .yText=${this._rootModel?.props.title.yText}
@@ -372,6 +446,11 @@ export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
           .wrapText=${this.wrapText}
         ></rich-text>
       </div>
+      ${
+        footer === nothing
+          ? nothing
+          : html`<div class="doc-title-footer">${footer}</div>`
+      }
       ${
         bandStd
           ? html`<div class="doc-title-band">
@@ -399,11 +478,27 @@ export class DocTitle extends SignalWatcher(WithDisposable(ShadowlessElement)) {
   accessor doc!: Store;
 
   /** Optional host metadata, outside the editable title and its undo history.
-   * A host can read a signal here without remounting the rich text on change. */
+   * A host can read a signal here without remounting the rich text on change.
+   * `nothing` draws no cell: the text starts where the content does. */
   @property({ attribute: false })
-  accessor titleIcon:
-    | ((docId: string, readonly: boolean) => TemplateResult)
-    | undefined = undefined;
+  accessor titleIcon: TitleSlot | undefined = undefined;
+
+  /**
+   * Optional host controls drawn in the title's top padding (« Add an icon »),
+   * shown on hover, on focus and always under a coarse pointer, so revealing
+   * them never moves the title. Their keys are their own. `nothing` draws
+   * nothing.
+   */
+  @property({ attribute: false })
+  accessor titleActions: TitleSlot | undefined = undefined;
+
+  /**
+   * Optional host content right under the title, before the band, in the
+   * title's column (a base's description). Its keys are its own: Enter there
+   * never leaves the title. `nothing` draws nothing.
+   */
+  @property({ attribute: false })
+  accessor titleFooter: TitleSlot | undefined = undefined;
 
   @property({ attribute: false })
   accessor wrapText = true;

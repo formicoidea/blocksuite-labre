@@ -69,13 +69,24 @@ export const panelStyles = css`
   }
 
   .picker-popup {
+    flex: 1;
     display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
     gap: 2px;
     padding: 4px;
     border-radius: 4px;
     border: 1px solid ${unsafeCSSVarV2('layer/insideBorder/border')};
     background: ${unsafeCSSVarV2('layer/background/overlayPanel')};
     box-shadow: var(--affine-shadow-2);
+  }
+
+  /* Below 348px of usable space the ten colours fit in two balanced rows. */
+  @media (width < 390px) {
+    .picker-popup {
+      display: grid;
+      grid-template-columns: repeat(5, 32px);
+    }
   }
 
   .picker-scroll {

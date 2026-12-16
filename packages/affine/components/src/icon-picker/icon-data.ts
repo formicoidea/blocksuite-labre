@@ -1,6 +1,7 @@
 import * as allIcons from '@blocksuite/icons/lit';
 import { nothing, type TemplateResult } from 'lit';
 
+import { frameworkIcons } from './framework-icons.js';
 import { labreIcon } from './labre-icon.js';
 
 export type IconFactory = (options?: {
@@ -43,12 +44,32 @@ const iconIds = {
   tinted: 'LabreColor',
 } as const;
 
-// Keep existing documents readable without offering the former brand again.
-const legacyIcon: PickerIcon = {
-  name: iconIds.legacy,
-  keywords: [],
-  render: allIcons.AfFiNeIcon,
+/**
+ * Still painted for the documents that hold them, no longer offered: the
+ * former brand, and the AFFiNE logo variants the PO struck from the list
+ * (2026-12-15: the plain triangles and the three on a square; the two
+ * sketched triangles and the plain blue square stay).
+ */
+const RETIRED = new Set([
+  iconIds.legacy,
+  'Logo2',
+  'Logo2Duotone',
+  'Logo3',
+  'Logo3Duotone',
+  'Logo4Duotone',
+]);
+
+/**
+ * The glyphs a Labre host draws for a page and a base with no icon of their
+ * own, first in the list so that "back to the default look, in a colour" is
+ * one click. Their ids are the plain `@blocksuite/icons` names they always had.
+ */
+const DEFAULT_GLYPHS: Readonly<Record<string, string[]>> = {
+  Page: ['page', 'document', 'doc'],
+  Table: ['table', 'base', 'database'],
 };
+
+const iconsByExport = allIcons as Record<string, unknown>;
 
 let cachedIcons: PickerIcon[] | null = null;
 
@@ -60,10 +81,15 @@ export const getIcons = (): PickerIcon[] => {
     if (!exportName.endsWith('Icon') || !isIconFactory(value)) continue;
 
     const name = exportName.slice(0, -'Icon'.length);
-    if (!name || name === legacyIcon.name) continue;
+    if (!name || RETIRED.has(name) || name in DEFAULT_GLYPHS) continue;
 
     icons.push({ name, keywords: toKeywords(name), render: value });
   }
+
+  const defaults = Object.entries(DEFAULT_GLYPHS).flatMap(([name, words]) => {
+    const render = iconsByExport[`${name}Icon`];
+    return isIconFactory(render) ? [{ name, keywords: words, render }] : [];
+  });
 
   cachedIcons = [
     {
@@ -76,15 +102,19 @@ export const getIcons = (): PickerIcon[] => {
       keywords: ['labrecolor', 'color', 'couleur', 'fish', 'poisson', 'logo'],
       render: labreIcon(true),
     },
+    ...defaults,
+    ...frameworkIcons(),
     ...icons.sort((a, b) => a.name.localeCompare(b.name)),
   ];
   return cachedIcons;
 };
 
-export const findIcon = (name: string): PickerIcon | undefined =>
-  name === legacyIcon.name
-    ? legacyIcon
-    : getIcons().find(icon => icon.name === name);
+export const findIcon = (name: string): PickerIcon | undefined => {
+  const offered = getIcons().find(icon => icon.name === name);
+  if (offered || !RETIRED.has(name)) return offered;
+  const render = iconsByExport[`${name}Icon`];
+  return isIconFactory(render) ? { name, keywords: [], render } : undefined;
+};
 
 /**
  * Renders a picked icon by name. Unknown names render nothing rather than
@@ -113,7 +143,10 @@ export const filterIcons = (
 };
 
 /**
- * The nine tints upstream offers for a picked icon.
+ * The nine tints upstream offers for a picked icon, then `slate`: the grey a
+ * Labre host draws its default page and base glyphs in (the document title's
+ * secondary text colour). A host that validates a stored colour against this
+ * list must accept the value verbatim.
  */
 export const ICON_COLORS: ReadonlyArray<{ name: string; value: string }> = [
   { name: 'red', value: 'var(--affine-v2-block-callout-icon-red, #c83030)' },
@@ -140,6 +173,7 @@ export const ICON_COLORS: ReadonlyArray<{ name: string; value: string }> = [
     value: 'var(--affine-v2-block-callout-icon-magenta, #cc4187)',
   },
   { name: 'grey', value: 'var(--affine-v2-block-callout-icon-grey, #cdcdcd)' },
+  { name: 'slate', value: 'var(--affine-text-secondary-color, #475569)' },
 ];
 
 export const DEFAULT_ICON_COLOR = ICON_COLORS[5].value;

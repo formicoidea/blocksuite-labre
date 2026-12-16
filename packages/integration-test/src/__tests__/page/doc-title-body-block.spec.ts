@@ -4,10 +4,12 @@ import type { EditorHost } from '@labre/std';
 import type { InlineEditor } from '@labre/std/inline';
 import type { ExtensionType, Store } from '@labre/store';
 import { Text } from '@labre/store';
+import { html, type TemplateResult } from 'lit';
 import { userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';
+import { pointerMoveTo } from '../utils/pointer.js';
 import { setupEditor } from '../utils/setup.js';
 
 /**
@@ -46,6 +48,7 @@ type DatabasePage = HTMLElement & {
 
 type Title = HTMLElement & {
   doc: Store;
+  titleActions?: () => TemplateResult;
   bodyBlockId: string | undefined;
   inlineEditor: InlineEditor | null;
 };
@@ -235,6 +238,32 @@ describe('<doc-title> without bodyBlockId (0.48)', () => {
     expect(title.contains(document.activeElement), 'the focus').toBe(true);
     expect(title.inlineEditor!.getInlineRange(), 'the caret').not.toBe(null);
     expect({ note: noteChildren(noteId), title: titleText() }).toEqual(before);
+  });
+
+  test('Shift+Tab reveals and focuses the host action above an ordinary title', async () => {
+    cleanup = await setupEditor('page');
+    writeDatabaseNote();
+    const title = await vi.waitFor(() => {
+      const element = window.editor.querySelector<Title>('doc-title');
+      expect(element?.inlineEditor).toBeTruthy();
+      return element!;
+    });
+    await pointerMoveTo('.affine-page-viewport', 0.5, 0.9);
+    await press(title, '{Shift>}{Tab}{/Shift}');
+    expect(title.contains(document.activeElement)).toBe(true);
+
+    title.titleActions = () => html`<button>Add icon</button>`;
+    const actions = await vi.waitFor(() => {
+      const row = title.querySelector<HTMLElement>('.doc-title-actions');
+      expect(row?.querySelector('button')).toBeTruthy();
+      expect(getComputedStyle(row!).opacity).toBe('0');
+      return row!;
+    });
+    await press(title, '{Shift>}{Tab}{/Shift}');
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(actions.querySelector('button'));
+      expect(getComputedStyle(actions).opacity).toBe('1');
+    });
   });
 
   test('ArrowDown creates a paragraph when the note has no text block', async () => {
