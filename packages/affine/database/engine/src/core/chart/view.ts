@@ -6,6 +6,7 @@ import { isCurrentView } from '../statistics/current-view.js';
 import { viewCalculationStatus } from '../statistics/view-status.js';
 import type { SingleView } from '../view-manager/single-view.js';
 import { calculateCompleteChart } from './calculate.js';
+import { mapInputs } from './map-groups.js';
 import { incompatibleThreshold, parseChartQuery } from './query.js';
 import type {
   ChartPoint,
@@ -13,10 +14,17 @@ import type {
   ChartReadings,
   ChartResult,
   ChartRows,
+  MapGeography,
 } from './types.js';
 
 function dependencies(query: ChartQuery): string[] {
-  if (query.type === 'map') return [query.latitudeId, query.longitudeId];
+  if (query.type === 'map') {
+    const ids = [query.latitudeId, query.longitudeId];
+    const { categoryId, weightId } = mapInputs(query.mapDisplay);
+    if (categoryId) ids.push(categoryId);
+    if (weightId) ids.push(weightId);
+    return ids;
+  }
   if (query.type === 'scatter' || query.type === 'quadrant')
     return [query.xId, query.yId];
   if (query.type === 'graph' || query.type === 'chord')
@@ -121,7 +129,8 @@ function safeTitle(value: unknown, id: string): string {
 export function calculateChart(
   view: SingleView,
   query: ChartQuery,
-  readings?: ChartReadings
+  readings?: ChartReadings,
+  geography?: MapGeography
 ): ChartResult {
   const config = parseChartQuery(query);
   if (!config)
@@ -130,13 +139,26 @@ export function calculateChart(
       reason: incompatibleThreshold(query) ? 'threshold' : 'configuration',
     };
   if (!isCurrentView(view, config)) return { status: 'unavailable' };
-  const status = viewCalculationStatus(view, dependencies(config));
+  const inputs = dependencies(config);
+  const status = viewCalculationStatus(view, inputs);
   if (status !== 'ready')
     return status === 'invalid'
       ? { status, reason: 'incompatible-property' }
       : { status };
   if (view.shownAsFallback$.value)
     return { status: 'invalid', reason: 'configuration' };
+  const source = view.manager.dataSource;
+  // The table materializes each row's cells while evaluating a filter.
+  // Check map dependencies before that projection can touch a pending cell.
+  if (config.type === 'map' && source.cellStatus) {
+    for (const rowId of source.rows$.value) {
+      for (const id of inputs) {
+        const state = cellStatusOf(source, rowId, id);
+        if (state === 'pending') return { status: 'loading' };
+        if (state === 'error') return { status: 'error' };
+      }
+    }
+  }
   const rowIds = view.rows$.value.map(row => row.rowId);
   const links =
     'relationId' in config
@@ -175,7 +197,7 @@ export function calculateChart(
       return type.data?.find(option => option.id === tag)?.value;
     },
   };
-  return calculateCompleteChart(rows, config, readings);
+  return calculateCompleteChart(rows, config, readings, geography);
 }
 
 /** Re-evaluate the live view on activation, after a reorder or permission change. */
@@ -183,9 +205,10 @@ export function resolveChartPoint(
   view: SingleView,
   query: ChartQuery,
   key: string,
-  readings?: ChartReadings
+  readings?: ChartReadings,
+  geography?: MapGeography
 ): ChartPoint | undefined {
-  const result = calculateChart(view, query, readings);
+  const result = calculateChart(view, query, readings, geography);
   if (result.status !== 'ready') return;
   return result.points.find(
     point => point.key === key && point.rowIds.length > 0

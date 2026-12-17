@@ -7,6 +7,9 @@ export type {
   ChartResult,
   ChartRows,
   ChartThreshold,
+  MapDisplay,
+  MapGeography,
+  MapZone,
 } from './types.js';
 export { calculateChart, resolveChartPoint } from './view.js';
 export { calculateChartRows } from './calculate.js';

@@ -15,6 +15,7 @@ import {
   LockIcon,
   PlusIcon,
 } from '@blocksuite/icons/lit';
+import type { SingleView } from '@labre/affine-database-engine';
 import type { ReadonlySignal } from '@preact/signals-core';
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -23,6 +24,8 @@ import { periodText } from './format.js';
 import {
   type SeriesCommand,
   type SeriesViewState,
+  canCompare,
+  comparisonColumns,
   shownPeriod,
   temporalPropertyIds,
 } from './host.js';
@@ -206,6 +209,16 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
   @property({ attribute: false })
   accessor chrome: SeriesChrome | undefined = undefined;
 
+  /** Tables compare visible measures inside the grid. Other views use the capsule. */
+  @property({ attribute: false })
+  accessor comparisonView: SingleView | undefined = undefined;
+
+  private comparable(series: SeriesViewState) {
+    return this.comparisonView
+      ? comparisonColumns(this.comparisonView, series).length > 0
+      : series.properties.some(canCompare);
+  }
+
   /** Focus the first cell to enter, once « Create and enter » shows a period. */
   @property({ attribute: false })
   accessor onEnter: (period: SeriesPeriod, propertyIds: string[]) => void =
@@ -318,7 +331,8 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
               menu.subMenu({
                 name: t(DATABASE_SERIES_COMPARE_WITH),
                 testId: 'series-compare',
-                hide: () => periods.length < COMPARABLE,
+                hide: () =>
+                  periods.length < COMPARABLE || !this.comparable(series),
                 options: {
                   title: { text: t(DATABASE_SERIES_COMPARE_WITH) },
                   search,
@@ -361,7 +375,10 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
     const latest = periods.at(-1);
     const past = shown !== undefined && shown !== latest;
     const readOnly = past && !rights.correct;
-    const compared = periods.find(p => p.id === series.compareId);
+    const compared =
+      series.compareId && this.comparable(series)
+        ? periods.find(p => p.id === series.compareId)
+        : undefined;
     const showAt = (period: SeriesPeriod | undefined) =>
       this.show(period === latest ? undefined : period?.id);
 
@@ -442,7 +459,11 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
   override render() {
     const series = this.state$?.value;
     if (!this.chrome || !series?.enabled) return nothing;
-    const below = this.error || series.compareId;
+    const comparison =
+      !this.comparisonView &&
+      series.compareId &&
+      series.properties.some(canCompare);
+    const below = this.error || comparison;
     return html`${this.renderCapsule(series)}
     ${
       below
@@ -453,7 +474,7 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
               : nothing
           }
           ${
-            series.compareId
+            comparison
               ? html`<affine-series-comparison
                 .chrome=${this.chrome}
                 .series=${series}

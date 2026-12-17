@@ -2,6 +2,7 @@ import type {
   ChartPoint,
   ChartQuery,
   ChartResult,
+  MapDisplay,
 } from '../../core/chart/types.js';
 
 import {
@@ -11,6 +12,12 @@ import {
   round,
   treemapOrder,
 } from './echarts-extended.js';
+import {
+  relativePosition,
+  type Meridian,
+} from '../../core/chart/geography/scale.js';
+import type { MapArea } from './map-viewport.js';
+import { mapPointTarget, mapZoneMarks } from './echarts-map.js';
 import { equalEarth } from './equal-earth.js';
 import { MAP_ID, ZOOM_LIMITS } from './map-navigation.js';
 export { navigateMap } from './map-navigation.js';
@@ -25,11 +32,15 @@ export type ChartColors = {
   text: string;
   secondaryText: string;
   line: string;
+  border?: string;
   /** The land of the world outline, a neutral surface. */
   area: string;
 };
 
 export type ChartOptionInput = {
+  mapArea?: MapArea;
+  mapRadius?: number;
+  mapMeridian?: Meridian;
   result: ReadyResult;
   orientation?: 'horizontal' | 'vertical';
   labels?: boolean;
@@ -42,6 +53,12 @@ export type ChartOptionInput = {
   formatX: (x: number) => string;
   /** The registered world outline; absent, points sit on a bare graticule. */
   worldMap?: string;
+  /** Absent or `points`: one dot per row. */
+  mapDisplay?: MapDisplay;
+  /** The geo view to open on; the centre is in projected units. */
+  mapViewport?: { center: [number, number]; zoom: number };
+  /** A zone's display name; absent, the zone's own name. */
+  zoneLabelOf?: (point: ChartPoint) => string;
 };
 
 type Option = Record<string, unknown>;
@@ -259,57 +276,79 @@ const BUILD: Record<
 };
 
 /** Points on the offline outline (P4): drag to pan, click points only. */
-const onWorldMap = (input: ChartOptionInput, map: string): Option => ({
-  animation: false,
-  geo: {
-    id: MAP_ID,
-    map,
-    boundingCoords: WORLD,
-    center: [0, 0],
-    projection: equalEarth,
-    silent: true,
-    roam: 'move',
-    scaleLimit: ZOOM_LIMITS,
-    selectedMode: false,
-    emphasis: { disabled: true },
-    itemStyle: { areaColor: input.colors.area, borderColor: input.colors.line },
-  },
-  series: [
-    {
-      type: 'scatter',
-      coordinateSystem: 'geo',
-      symbolSize: POINT_SIZE,
-      itemStyle: { color: input.colors.series[0] },
-      data: input.result.points.map(point => point.coordinates ?? '-'),
+const onWorldMap = (input: ChartOptionInput, map: string): Option => {
+  const { mapBottom, ...zones } = mapZoneMarks(input, 'geo') ?? {};
+  return {
+    animation: false,
+    geo: {
+      id: MAP_ID,
+      map,
+      boundingCoords: WORLD,
+      center: input.mapViewport?.center ?? [0, 0],
+      ...(input.mapViewport ? { zoom: input.mapViewport.zoom } : {}),
+      left: 0,
+      top: 0,
+      right: 0,
+      bottom: mapBottom ?? 0,
+      preserveAspect: 'contain',
+      projection: equalEarth,
+      silent: true,
+      roam: 'move',
+      scaleLimit: ZOOM_LIMITS,
+      selectedMode: false,
+      emphasis: { disabled: true },
+      itemStyle: {
+        areaColor: input.colors.area,
+        borderColor: input.colors.border ?? input.colors.line,
+      },
     },
-  ],
-});
+    series: [
+      {
+        type: 'scatter',
+        coordinateSystem: 'geo',
+        symbolSize: POINT_SIZE,
+        itemStyle: { color: input.colors.series[0] },
+        data: input.result.points.map(point =>
+          point.coordinates
+            ? relativePosition(point.coordinates, input.mapMeridian)
+            : '-'
+        ),
+      },
+    ],
+    ...zones,
+  };
+};
 
-/** When the outline cannot load: the same points on a bare graticule. */
-const onGraticule = (input: ChartOptionInput): Option => ({
-  xAxis: {
-    type: 'value',
-    min: -LONGITUDE,
-    max: LONGITUDE,
-    interval: GRATICULE.longitude,
-    ...axisStyle(input.colors),
-  },
-  yAxis: {
-    type: 'value',
-    min: -LATITUDE,
-    max: LATITUDE,
-    interval: GRATICULE.latitude,
-    ...axisStyle(input.colors),
-  },
-  series: [
-    {
-      type: 'scatter',
-      symbolSize: POINT_SIZE,
-      itemStyle: { color: input.colors.series[0] },
-      data: input.result.points.map(point => point.coordinates ?? '-'),
+/** When the outline cannot load: the same marks on a bare graticule. */
+const onGraticule = (input: ChartOptionInput): Option => {
+  const { mapBottom, ...zones } = mapZoneMarks(input, 'cartesian2d') ?? {};
+  return {
+    ...(mapBottom ? { grid: { ...GRID, bottom: mapBottom } } : {}),
+    xAxis: {
+      type: 'value',
+      min: -LONGITUDE,
+      max: LONGITUDE,
+      interval: GRATICULE.longitude,
+      ...axisStyle(input.colors),
     },
-  ],
-});
+    yAxis: {
+      type: 'value',
+      min: -LATITUDE,
+      max: LATITUDE,
+      interval: GRATICULE.latitude,
+      ...axisStyle(input.colors),
+    },
+    series: [
+      {
+        type: 'scatter',
+        symbolSize: POINT_SIZE,
+        itemStyle: { color: input.colors.series[0] },
+        data: input.result.points.map(point => point.coordinates ?? '-'),
+      },
+    ],
+    ...zones,
+  };
+};
 
 /**
  * The ECharts option for a computed result: drawing only, every number
@@ -383,7 +422,10 @@ export type ChartPointTarget = {
 export function chartPointTarget(
   points: readonly ChartPoint[],
   index: number,
-  type: ChartQuery['type']
+  type: ChartQuery['type'],
+  /** A map's display: pies lay their slices out by zone. */
+  mapDisplay?: MapDisplay,
+  area?: ChartOptionInput['mapArea']
 ): ChartPointTarget | undefined {
   if (!Number.isInteger(index) || !points[index]) return;
   switch (type) {
@@ -402,9 +444,12 @@ export function chartPointTarget(
       // The virtual root is item 0.
       return item < 0 ? undefined : { seriesIndex: 0, dataIndex: item + 1 };
     }
+    case 'map':
+      return mapDisplay?.mode === 'pies'
+        ? mapPointTarget(points, index, mapDisplay, area)
+        : chartPointPosition({ points }, index);
     case 'line':
     case 'bar':
-    case 'map':
       return chartPointPosition({ points }, index);
     default:
       return { seriesIndex: 0, dataIndex: index };

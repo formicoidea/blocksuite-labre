@@ -21,6 +21,7 @@ export function seriesSettingsItems({
   std,
   dataViewLogic,
   target,
+  reopen,
   wording,
 }: ViewSettingsMenuContext): MenuConfig[] | undefined {
   const view = dataViewLogic.view;
@@ -49,7 +50,7 @@ export function seriesSettingsItems({
         ${ArrowRightSmallIcon()}`,
       testId: 'dv-view-setting-series',
       select: () => {
-        popSeriesSettings(target, chrome, series);
+        popSeriesSettings(target, chrome, series, undefined, reopen);
       },
     }),
   ];

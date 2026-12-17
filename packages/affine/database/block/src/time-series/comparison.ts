@@ -6,6 +6,7 @@ import { periodText } from './format.js';
 import {
   type SeriesComparisonTable,
   type SeriesViewState,
+  canCompare,
   shownPeriod,
 } from './host.js';
 import { OUTCOME_WORDING, type SeriesChrome } from './new-period-panel.js';
@@ -92,13 +93,14 @@ export class DatabaseSeriesComparison extends LitElement {
 
   override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has('series') && !changed.has('propertyId')) return;
-    const temporal = this.series.properties.filter(p => p.temporal);
+    const temporal = this.series.properties.filter(canCompare);
     if (!temporal.some(p => p.id === this.propertyId)) {
       this.propertyId = temporal[0]?.id;
     }
     const key = JSON.stringify([
       this.series.shownId,
       this.series.compareId,
+      this.series.revision,
       this.series.periods,
       this.propertyId,
     ]);
@@ -124,7 +126,7 @@ export class DatabaseSeriesComparison extends LitElement {
   override render() {
     const { t, locale } = this.chrome;
     const { axis, step, periods } = this.series;
-    const temporal = this.series.properties.filter(p => p.temporal);
+    const temporal = this.series.properties.filter(canCompare);
     const result = this.result;
     const number = new Intl.NumberFormat(locale);
     const change = new Intl.NumberFormat(locale, { signDisplay: 'exceptZero' });

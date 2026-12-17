@@ -8,8 +8,10 @@ import {
 import type { SeriesAxis, SeriesStep } from '@labre/affine-database-engine';
 import {
   ArrowDownSmallIcon,
+  ArrowLeftBigIcon,
   CheckBoxCheckSolidIcon,
   CheckBoxUnIcon,
+  InformationIcon,
 } from '@blocksuite/icons/lit';
 import { html, LitElement, nothing } from 'lit';
 import { property, state } from 'lit/decorators.js';
@@ -33,9 +35,9 @@ import {
   runSafely,
   type SeriesChrome,
 } from './new-period-panel.js';
+import { SETTINGS_WORDINGS } from './settings-wordings.js';
 import { seriesPanelStyles } from './styles.js';
 import {
-  DATABASE_SERIES_CANCEL,
   DATABASE_SERIES_NEW_SCOPE,
   DATABASE_SERIES_SETTINGS,
   DATABASE_SERIES_SETTINGS_AXIS,
@@ -43,7 +45,6 @@ import {
   DATABASE_SERIES_SETTINGS_FIRST,
   DATABASE_SERIES_SETTINGS_FIRST_HINT,
   DATABASE_SERIES_SETTINGS_NONE,
-  DATABASE_SERIES_SETTINGS_PROPERTIES,
   DATABASE_SERIES_SETTINGS_PROPERTIES_HINT,
   DATABASE_SERIES_SETTINGS_RELATIVE,
   DATABASE_SERIES_SETTINGS_SAVE,
@@ -72,7 +73,9 @@ type Choice<T> = {
  * Drawn as the editor's own popups (PO recette, « like View settings »):
  * properties are menu checkbox rows, and every choice from a list (axis,
  * unit, the existing reading) is a field that opens the editor menu, never
- * a native select. A menu closing gives the focus back to its field.
+ * a native select. A menu closing gives the focus back to its field. Like
+ * « Source », a back arrow left of the title returns to the view settings
+ * without writing (no « Cancel »), and the explanations sit in (i) tooltips.
  */
 export class DatabaseSeriesSettings extends LitElement {
   static override styles = seriesPanelStyles;
@@ -87,7 +90,7 @@ export class DatabaseSeriesSettings extends LitElement {
   accessor onDone: () => void = () => {};
 
   @property({ attribute: false })
-  accessor onCancel: () => void = () => {};
+  accessor onBack: () => void = () => {};
 
   @state()
   accessor temporal = new Set<string>();
@@ -110,6 +113,9 @@ export class DatabaseSeriesSettings extends LitElement {
     | undefined = undefined;
 
   private readonly requestId = crypto.randomUUID();
+
+  /** The (i) whose tooltip focus or a tap opened, for Escape. */
+  private shownTip: HTMLElement | undefined;
 
   override connectedCallback() {
     super.connectedCallback();
@@ -163,6 +169,46 @@ export class DatabaseSeriesSettings extends LitElement {
         ),
       },
     });
+  }
+
+  private showTip(button: HTMLElement) {
+    this.shownTip = button;
+    button.dispatchEvent(new MouseEvent('mouseenter'));
+  }
+
+  private hideTip(button: HTMLElement) {
+    if (this.shownTip === button) this.shownTip = undefined;
+    button.dispatchEvent(new MouseEvent('mouseleave'));
+  }
+
+  /**
+   * An (i) and the editor's tooltip (`affine-tooltip`), which opens on hover
+   * only: focus and a tap open it too, through the hover it listens to. The
+   * tooltip is portalled out of this shadow root, so the button is named by
+   * the explanation itself. Escape hides an open tooltip before the panel
+   * (the popup's Escape skips a prevented key).
+   */
+  private info(text: string, testId: string) {
+    const button = (event: Event) => event.currentTarget as HTMLElement;
+    return html`<button
+      type="button"
+      class="icon-button info"
+      data-testid=${testId}
+      aria-label=${text}
+      @focus=${(event: FocusEvent) => this.showTip(button(event))}
+      @click=${(event: MouseEvent) => this.showTip(button(event))}
+      @blur=${(event: FocusEvent) => this.hideTip(button(event))}
+      @mouseleave=${(event: MouseEvent) => {
+        if (this.shownTip === button(event)) this.shownTip = undefined;
+      }}
+      @keydown=${(event: KeyboardEvent) => {
+        if (event.key !== 'Escape' || this.shownTip !== button(event)) return;
+        event.preventDefault();
+        this.hideTip(button(event));
+      }}
+    >
+      ${InformationIcon()}<affine-tooltip tip-position="top">${text}</affine-tooltip>
+    </button>`;
   }
 
   /** `testId` names the field; its menu is `${testId}-menu`. */
@@ -317,12 +363,30 @@ export class DatabaseSeriesSettings extends LitElement {
       testId: `series-settings-unit-${unit}`,
     }));
     return html`<form @submit=${this.submit} novalidate>
-      <h2>${t(DATABASE_SERIES_SETTINGS)}</h2>
+      <div class="title">
+        <button
+          type="button"
+          class="icon-button"
+          data-testid="series-settings-back"
+          aria-label=${t(SETTINGS_WORDINGS.back)}
+          @click=${() => this.onBack()}
+        >
+          ${ArrowLeftBigIcon()}
+        </button>
+        <h2>${t(DATABASE_SERIES_SETTINGS)}</h2>
+        ${this.info(t(DATABASE_SERIES_NEW_SCOPE), 'series-settings-scope-info')}
+      </div>
       <hr />
       <div class="field" role="group" aria-labelledby="series-properties">
-        <span class="label" id="series-properties"
-          >${t(DATABASE_SERIES_SETTINGS_PROPERTIES)}</span
-        >
+        <div class="label-row">
+          <span class="label" id="series-properties"
+            >${t(SETTINGS_WORDINGS.tracked)}</span
+          >
+          ${this.info(
+            t(DATABASE_SERIES_SETTINGS_PROPERTIES_HINT),
+            'series-settings-properties-info'
+          )}
+        </div>
         <div class="choices">
           ${properties.map(p => {
             const on = this.temporal.has(p.id);
@@ -339,7 +403,6 @@ export class DatabaseSeriesSettings extends LitElement {
             </button>`;
           })}
         </div>
-        <p class="hint">${t(DATABASE_SERIES_SETTINGS_PROPERTIES_HINT)}</p>
         ${
           this.temporal.size
             ? nothing
@@ -392,20 +455,20 @@ export class DatabaseSeriesSettings extends LitElement {
         </div>
       </div>
       <div class="field">
-        <label for="series-first">${t(DATABASE_SERIES_SETTINGS_FIRST)}</label>
+        <div class="label-row">
+          <label for="series-first">${t(SETTINGS_WORDINGS.current)}</label>
+          ${this.info(
+            t(DATABASE_SERIES_SETTINGS_FIRST_HINT),
+            'series-settings-first-info'
+          )}
+        </div>
         ${this.renderFirst()}
-        <p class="hint">${t(DATABASE_SERIES_SETTINGS_FIRST_HINT)}</p>
       </div>
-      <hr />
-      <p class="hint">${t(DATABASE_SERIES_NEW_SCOPE)}</p>
       ${this.error ? html`<p class="error" role="alert">${t(this.error)}</p>` : nothing}
       <div class="actions">
-        <button type="button" data-testid="series-settings-cancel" @click=${() => this.onCancel()}>
-          ${t(DATABASE_SERIES_CANCEL)}
-        </button>
         <button
           type="submit"
-          class="primary"
+          class="outline"
           data-testid="series-settings-save"
           ?disabled=${this.busy || !this.temporal.size || this.first === undefined || !(this.step.amount > 0)}
           aria-busy=${this.busy ? 'true' : 'false'}
@@ -418,12 +481,17 @@ export class DatabaseSeriesSettings extends LitElement {
   }
 }
 
-/** Open the configuration at `at`; `onDone` once the host accepted it. */
+/**
+ * Open the configuration at `at`; `onDone` once the host accepted it. The
+ * back arrow closes it unwritten, then calls `onBack` (the view settings'
+ * `reopen`); without one, the focus goes back to `at`.
+ */
 export function popSeriesSettings(
   at: HTMLElement | PopupTarget,
   chrome: SeriesChrome,
   series: SeriesViewState,
-  onDone: () => void = () => {}
+  onDone: () => void = () => {},
+  onBack?: () => void
 ) {
   const panel = document.createElement(
     'affine-series-settings'
@@ -431,7 +499,10 @@ export function popSeriesSettings(
   panel.chrome = chrome;
   panel.series = series;
   const popup = popSeriesPanel(at, panel);
-  panel.onCancel = () => popup.close();
+  panel.onBack = () => {
+    popup.close(onBack !== undefined);
+    onBack?.();
+  };
   panel.onDone = () => {
     popup.close();
     onDone();

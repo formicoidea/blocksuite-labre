@@ -1,11 +1,13 @@
 import type { ViewBasicDataType } from '@labre/affine-model';
-import { computed } from '@preact/signals-core';
+import { computed, signal } from '@preact/signals-core';
+import { requiresMapGeography } from '../../core/chart/geography/load.js';
 
 import {
   calculateChart,
   type ChartQuery,
   type ChartReadings,
   type ChartResult,
+  type MapGeography,
 } from '../../core/chart/index.js';
 import { viewType } from '../../core/view/data-view.js';
 import type { ViewManager } from '../../core/view-manager/view-manager.js';
@@ -106,11 +108,31 @@ export class ChartSingleView extends FlatSingleView<ChartViewData> {
     } as ChartQuery;
   });
 
+  /** A gesture changes this viewer's breakdown, never the saved view. */
+  readonly geography$ = signal<MapGeography | 'failed' | undefined>(undefined);
+
   /** Recomputed on any data, filter, schema or access change it reads. */
   readonly result$ = computed((): ChartResult => {
     const query = this.query$.value;
     if (!query) return { status: 'invalid', reason: 'configuration' };
-    return calculateChart(this, query, this.readingsSource.chartReadings?.());
+    const geography =
+      query.type === 'map' && requiresMapGeography(query.mapDisplay)
+        ? this.geography$.value
+        : undefined;
+    if (geography === 'failed') return { status: 'error' };
+    if (
+      query.type === 'map' &&
+      requiresMapGeography(query.mapDisplay) &&
+      !geography
+    ) {
+      return { status: 'loading' };
+    }
+    return calculateChart(
+      this,
+      query,
+      this.readingsSource.chartReadings?.(),
+      geography
+    );
   });
 
   get readingsSource(): ChartReadingsSource {

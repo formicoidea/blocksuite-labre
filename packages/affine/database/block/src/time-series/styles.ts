@@ -34,9 +34,16 @@ export const seriesPanelStyles = css`
     flex-direction: column;
     gap: 8px;
   }
+  /* A menu title (menu-renderer.ts): « back », the name, its (i). */
+  .title {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 4px 3px 2px;
+  }
   h2 {
     margin: 0;
-    padding: 3px 4px 3px 2px;
+    min-width: 0;
     font-size: 14px;
     line-height: 22px;
     font-weight: 500;
@@ -53,6 +60,11 @@ export const seriesPanelStyles = css`
     flex-direction: column;
     gap: 4px;
     min-width: 0;
+  }
+  .label-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
   }
   label,
   .label {
@@ -127,6 +139,31 @@ export const seriesPanelStyles = css`
     width: 20px;
     height: 20px;
     color: var(--affine-icon-color);
+  }
+  /* The menu title's « back » (dv-icon-20 dv-pd-2 dv-round-4) and an (i). */
+  .icon-button {
+    font: inherit;
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--affine-icon-color);
+    cursor: pointer;
+  }
+  .icon-button:hover {
+    background: var(--affine-hover-color);
+  }
+  .icon-button svg {
+    width: 20px;
+    height: 20px;
+  }
+  .icon-button.info svg {
+    width: 16px;
+    height: 16px;
   }
   /* A menu row (affine-menu-button): 4px in, 8px gap, the hover wash. */
   .choices {
@@ -228,6 +265,12 @@ export const seriesPanelStyles = css`
   .actions button:not(.primary):hover:not(:disabled) {
     background: var(--affine-hover-color);
   }
+  /* Outlined like the toolbar's « New » (data-view-component-button), in
+     both themes: the panel shows through. */
+  .actions button.outline {
+    background: transparent;
+    color: ${unsafeCSSVarV2('text/primary')};
+  }
   .actions button.primary {
     border-color: transparent;
     background: ${unsafeCSSVarV2('button/primary')};
@@ -237,7 +280,8 @@ export const seriesPanelStyles = css`
     cursor: default;
     opacity: 0.5;
   }
-  .actions button:focus-visible {
+  .actions button:focus-visible,
+  .icon-button:focus-visible {
     outline: 2px solid
       var(--affine-focus-ring-color, var(--affine-primary-color));
     outline-offset: 1px;
@@ -250,11 +294,16 @@ export const seriesPanelStyles = css`
     .actions button {
       min-height: 44px;
     }
+    .icon-button {
+      min-width: 44px;
+      min-height: 44px;
+    }
   }
   @media (prefers-reduced-motion: no-preference) {
     .actions button,
     .picker,
-    .item {
+    .item,
+    .icon-button {
       transition: background-color 150ms;
     }
   }

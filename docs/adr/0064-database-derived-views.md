@@ -122,3 +122,42 @@ counting. Temporal flows join adjacent readings by row identity. Missing
 rows interrupt the flow. A weighted transition uses the destination reading.
 The renderer resolves the editor icon palette in the active theme and
 reserves the plot footprint while waiting for data or the drawing engine.
+
+## Number chart presentation
+
+A chart may carry an optional `numberDisplay` object alongside its other
+presentation settings. Its optional plain text `description` (up to 240
+characters), `unit` (up to 24 characters) and positive finite numeric
+`target` are written by the editor. The optional boolean `hideDescription`,
+`hideUnit` and `hideTarget` fields preserve the values while hidden. The
+number itself stays derived and cannot be overwritten by the label editor.
+No presentation value changes the operation, source, result or permissions.
+Readers ignore these settings on other chart types. Missing fields preserve
+the default rendering. No migration is needed. The API accepts the same
+declarative settings and never accepts HTML or renderer callbacks.
+
+## Maps by geographic area
+
+An optional mapDisplay field on a map stores the mode (points, clusters
+or pies), level (auto, continent, country or region), scope (zoneId), a
+categoryId for slices and an optional numeric weightId. The defaults show
+individual points worldwide. Categories are exclusive so each row contributes
+to one slice. With no weight each row counts once. With a weight, zero
+contributes zero. The accessible table and drill-down use exactly the same
+groups as the map. A row outside the requested area or without a matching
+polygon is reported separately. An area with no subdivisions keeps the
+country level. No administrative boundary is inferred from proximity.
+
+A versioned, public-domain Natural Earth atlas is loaded on demand, locally.
+Point-in-polygon uses WGS 84 before Equal Earth projection. Never send
+coordinates, category values or view bounds to a tile or geocoding service.
+Coordinates near a simplified coastline or disputed boundary can be
+unclassified or fall on either side. Use this map for visual summaries.
+
+The initial viewport fits the admitted points (or the selected parent area
+for an area breakdown). Zooming can reveal country and subdivision borders
+and change automatic grouping. A fixed level keeps its totals stable. Pan,
+zoom and selection of the active level in auto mode belong to the viewer.
+Recentring restores that initial viewport. For unattended calculations
+an explicit level reproduces a zoom level. Neither a viewport nor a
+calculated total is persisted in the document.

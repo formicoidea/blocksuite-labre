@@ -83,13 +83,14 @@ export default defineConfig(_configEnv =>
   defineConfig({
     oxc: { target: 'es2018' },
     optimizeDeps: {
-      // Loading the editor discovers all four chart entry points. Optimize
+      // Loading the editor discovers the chart entry points. Optimize
       // them up front so Vite never reloads a running browser suite.
       include: [
         'echarts/core',
         'echarts/charts',
         'echarts/components',
         'echarts/renderers',
+        'echarts/features',
       ],
       rolldownOptions: {
         // Browser dependencies use top-level await.

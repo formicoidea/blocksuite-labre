@@ -867,6 +867,12 @@ model {
       domain_base_view '1.00'
     }
   }
+  extend features.database.block.time-series {
+    metadata {
+      domain ['base-view']
+      domain_base_view '1.00'
+    }
+  }
   extend features.database.block.utils {
     metadata {
       domain ['base-view']

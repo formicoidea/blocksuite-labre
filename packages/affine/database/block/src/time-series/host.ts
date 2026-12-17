@@ -2,6 +2,7 @@ import type {
   SeriesAxis,
   SeriesPeriod,
   SeriesStep,
+  SingleView,
 } from '@labre/affine-database-engine';
 import { createIdentifier } from '@labre/global/di';
 import type { ExtensionType } from '@labre/store';
@@ -42,10 +43,14 @@ export type SeriesPropertyChoice = {
   readonly name: string;
   /** Variable in time; the others are common to every period. */
   readonly temporal: boolean;
+  /** Whether the host can compute a numeric difference. Older hosts expose numbers only. */
+  readonly comparable?: boolean;
 };
 
 /** One viewer's series on one view: metadata only, never a measured value. */
 export type SeriesViewState = {
+  /** A changed measurement invalidates the comparison even at identical dates. */
+  readonly revision?: number;
   readonly enabled: boolean;
   readonly axis: SeriesAxis;
   readonly step: SeriesStep;
@@ -84,6 +89,12 @@ export type SeriesComparisonTableRow = {
   readonly shown: number | null;
   readonly compared: number | null;
   readonly change: number | null;
+  /**
+   * `false`: the compared reading does not hold this row (the engine's
+   * `presentFrom`), drawn « Absent » rather than as an empty measure.
+   * Absent: read as held.
+   */
+  readonly inCompared?: boolean;
 };
 
 export type SeriesComparisonTable = {
@@ -167,6 +178,19 @@ export function DatabaseSeriesHostExtension(
 /** The variable properties a new reading asks to enter. */
 export const temporalPropertyIds = (state: SeriesViewState) =>
   state.properties.filter(p => p.temporal).map(p => p.id);
+
+export const canCompare = (property: SeriesPropertyChoice) =>
+  property.temporal && property.comparable !== false;
+
+/** A comparison follows the visible columns and order of its table. */
+export function comparisonColumns(view: SingleView, series: SeriesViewState) {
+  const available = new Set(
+    series.properties.filter(canCompare).map(p => p.id)
+  );
+  return view.properties$.value.filter(
+    p => available.has(p.id) && p.type$.value === 'number'
+  );
+}
 
 /** The period a view shows: the asked one, else the latest. */
 export function shownPeriod(state: SeriesViewState): SeriesPeriod | undefined {

@@ -80,7 +80,11 @@ import { DatabaseCreationMenuIdentifier } from './creation-menu.js';
 import { EditorHostKey } from './context/host-context.js';
 import { DatabaseBlockDataSource } from './data-source.js';
 import { HostedDataSourceBase } from './external-data-source.js';
-import { renderSeriesBar, seriesNewReading } from './time-series/mount.js';
+import {
+  renderSeriesBar,
+  renderSeriesCompareGrid,
+  seriesNewReading,
+} from './time-series/mount.js';
 import {
   databaseBlockStyles,
   databaseContentStyles,
@@ -500,8 +504,28 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
   }
 
   headerWidget: DataViewWidget = defineUniComponent(
-    (props: DataViewWidgetProps) => {
-      return html`
+    (props: DataViewWidgetProps) => this.renderHeader(props, this.toolsWidget)
+  );
+
+  /**
+   * A table comparing two readings (`renderSeriesCompareGrid`): the same
+   * header, its tools reduced to what reads (filter, sort, search, which the
+   * grid follows), then the read-only grid instead of the table.
+   */
+  private readonly renderComparison = (dataViewLogic: DataViewUILogicBase) => {
+    const grid = renderSeriesCompareGrid(
+      this.std,
+      this.dataSource,
+      this.blockId,
+      dataViewLogic
+    );
+    if (!grid) return undefined;
+    return html`${this.renderHeader({ dataViewLogic }, this.readToolsWidget)}
+      ${grid}`;
+  };
+
+  private renderHeader(props: DataViewWidgetProps, tools: DataViewWidget) {
+    return html`
         <div class="${databaseHeaderContainerStyles}">
           <div class="${databaseTitleRowStyles}">
             ${this.renderTitle(props.dataViewLogic)} ${this.renderDatabaseOps()}
@@ -514,7 +538,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
               this.blockId,
               props.dataViewLogic
             )}
-            ${renderUniLit(this.toolsWidget, props)}
+            ${renderUniLit(tools, props)}
           </div>
           ${renderUniLit(widgetPresets.quickSettingBar, props)}
           ${this.renderReadOnlyNotice()}
@@ -525,8 +549,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
           ></affine-database-values-banner>
         </div>
       `;
-    }
-  );
+  }
 
   indicator = new DropIndicator();
 
@@ -621,6 +644,14 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       widgetPresets.tools.search,
       widgetPresets.tools.viewOptions,
       widgetPresets.tools.tableAddRow,
+    ],
+  });
+
+  private readonly readToolsWidget: DataViewWidget = widgetPresets.createTools({
+    table: [
+      widgetPresets.tools.filter,
+      widgetPresets.tools.sort,
+      widgetPresets.tools.search,
     ],
   });
 
@@ -1196,7 +1227,8 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       viewPlaceholder: logic =>
         this.renderSourceUnavailable(logic) ??
         this.renderSourceRequired(logic) ??
-        this.renderSourceMissing(logic),
+        this.renderSourceMissing(logic) ??
+        this.renderComparison(logic),
       noViewHeader: this.renderNoViewHeader,
       onChangeView: id => {
         currentViewStorage.setCurrentView(this.blockId, id);

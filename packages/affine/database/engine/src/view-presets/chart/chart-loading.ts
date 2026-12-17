@@ -74,9 +74,15 @@ const spinner = html`<span class="dv-chart-spinner" aria-hidden="true"></span>`;
 
 /**
  * The rows are still being read: the spinner and its label, as the shell's
- * `LoadingArea`, in the footprint of the chart `type` will draw.
+ * `LoadingArea`, in the footprint of the chart `type` will draw; a
+ * number's footprint also depends on its description and its gestures
+ * (`number-display.ts`).
  */
-export function chartLoadingState(label: string, type: string | undefined) {
+export function chartLoadingState(
+  label: string,
+  type: string | undefined,
+  number: { described?: boolean; editable?: boolean } = {}
+) {
   return html`<div
     class="dv-chart-loading"
     role="status"
@@ -84,6 +90,8 @@ export function chartLoadingState(label: string, type: string | undefined) {
     data-testid="dv-chart-state"
     data-state="loading"
     data-type="${type ?? nothing}"
+    ?data-described="${number.described}"
+    ?data-editable="${number.editable}"
   >
     ${spinner}<span class="dv-chart-loading-label">${label}</span>
   </div>`;

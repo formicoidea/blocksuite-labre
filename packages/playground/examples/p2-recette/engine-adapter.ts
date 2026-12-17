@@ -127,12 +127,14 @@ export function createBenchHost(): BenchHost {
     const writes = READERS[reader].writes;
     return {
       enabled: series?.enabled ?? false,
+      revision: series?.revision,
       axis: series?.axis ?? { kind: 'absolute', timeZone: ZONE },
       step: series?.step ?? { amount: 1, unit: 'week' },
       properties: PROPERTIES.map(p => ({
         id: p.id,
         name: p.name,
         temporal: tracked.has(p.id),
+        comparable: p.type === 'number',
       })),
       periods:
         series?.periods.map(({ id, position, label }) => ({
@@ -300,6 +302,7 @@ export function createBenchHost(): BenchHost {
         title: names.get(row.rowId) ?? row.rowId,
         shown: row.to,
         compared: row.from,
+        inCompared: row.presentFrom,
         change: row.change,
       }));
       const { expected } = seriesCompleteness(

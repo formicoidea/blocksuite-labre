@@ -228,7 +228,10 @@ describe('extended charts', () => {
     'draws a %s whose twin labels stay two nodes',
     type => {
       const result = ready(type, links);
-      const { svg, clicked, model } = render(result);
+      const { svg, clicked, model, option } = render(result);
+      expect(option.series).toMatchObject([
+        { labelLayout: { hideOverlap: true } },
+      ]);
       expect(model.getSeriesByIndex(0).getData().count()).toBe(3);
       expect(count(svg, '>Alpha<')).toBe(2);
       expect(svg.toLowerCase()).toContain(SERIES[2]);

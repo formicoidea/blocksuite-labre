@@ -37,7 +37,9 @@ const EDGE_OPACITY = 0.7;
 const CURVENESS = 0.3;
 const SANKEY_CURVENESS = 0.5;
 /** A circular graph keeps a margin for its rotated names. */
-const RING_MARGIN = '15%';
+const RING_MARGIN = '24%';
+const RING_LABEL_WIDTH = 76;
+const CROWDED_EDGE_COUNT = 32;
 const CHORD_RADIUS = ['58%', '66%'];
 const CHORD_GAP_DEGREES = 2;
 /** Treemap: gaps between groups, then between a group's tiles. */
@@ -188,7 +190,7 @@ const HTML_ESCAPES: Record<string, string> = {
   '"': '&quot;',
   "'": '&#39;',
 };
-const escapeHtml = (text: string) =>
+export const escapeHtml = (text: string) =>
   text.replace(HTML_SPECIAL, char => HTML_ESCAPES[char] ?? char);
 
 const boxplot: Builder = input => {
@@ -319,6 +321,8 @@ const adjacency = {
 
 const graph: Builder = input => {
   const { nodes, edges } = network(input);
+  const strokes = new Map(nodes.map(node => [node.id, node.itemStyle.color]));
+  const density = Math.min(1, CROWDED_EDGE_COUNT / edges.length);
   return {
     tooltip: tooltip(input),
     series: [
@@ -339,9 +343,17 @@ const graph: Builder = input => {
         })),
         edges: edges.map(({ weight, ...edge }) => ({
           ...edge,
-          lineStyle: { width: between(EDGE_WIDTH, weight) },
+          lineStyle: {
+            color: strokes.get(edge.source),
+            width: between(EDGE_WIDTH, weight * density),
+          },
         })),
-        label: { ...nameLabel(input, true), position: 'right' },
+        label: {
+          ...nameLabel(input, true),
+          width: RING_LABEL_WIDTH,
+          position: 'right',
+        },
+        labelLayout: { hideOverlap: true },
         edgeLabel: edgeLabel(input),
         lineStyle: {
           color: 'source',
@@ -367,6 +379,7 @@ const chord: Builder = input => {
         data: nodes.map(({ weight: _, ...node }) => node),
         links: edges.map(({ weight: _, ...edge }) => edge),
         label: nameLabel(input, true),
+        labelLayout: { hideOverlap: true },
         lineStyle: { color: 'source', opacity: RIBBON_OPACITY },
         emphasis: adjacency,
       },

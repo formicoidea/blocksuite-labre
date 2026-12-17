@@ -298,6 +298,126 @@ describe('chart view', () => {
     expect(context.viewDataUpdate).not.toHaveBeenCalled();
   });
 
+  it('loads the real atlas lazily and keeps pie totals and exclusions available in the table', async () => {
+    const context = setup({
+      version: 1,
+      type: 'map',
+      latitudeId: 'lat',
+      longitudeId: 'lon',
+      mapDisplay: {
+        mode: 'pies',
+        categoryId: 'status',
+        level: 'country',
+        weightId: 'qty',
+      },
+    });
+    const { ui } = await mount(context);
+    await vi.waitFor(() => expect(lastOption()?.series[0]?.type).toBe('pie'), {
+      timeout: 10000,
+    });
+    expect(lastOption()?.series).toHaveLength(2);
+    expect(JSON.stringify(lastOption()?.geo)).not.toContain('var(--');
+    expect(ui.textContent).not.toContain('France');
+    ui.querySelector<HTMLElement>(
+      '[data-testid="dv-chart-data-toggle"]'
+    )?.click();
+    await settle(ui);
+    const table = ui.querySelector('[data-testid="dv-chart-table"]');
+    expect(table?.textContent).toContain('France');
+    expect(table?.textContent).toContain('Todo');
+    expect(table?.textContent).toContain('South Africa');
+    expect(table?.textContent).toContain('Done');
+    expect(table?.textContent).toContain('40');
+    expect(table?.textContent).toContain('35');
+    expect(
+      ui.querySelector('[data-testid="dv-chart-excluded"]')?.textContent
+    ).toContain('3 rows not drawn');
+    expect(context.viewDataUpdate).not.toHaveBeenCalled();
+  });
+
+  it('explains all-zero zone totals and still offers their values', async () => {
+    const context = setup(
+      {
+        version: 1,
+        type: 'map',
+        latitudeId: 'lat',
+        longitudeId: 'lon',
+        mapDisplay: { mode: 'clusters', weightId: 'qty' },
+      },
+      {
+        source: {
+          cellValueGet: (row: string, id: string) =>
+            id === 'qty' ? 0 : VALUES[row]?.[id],
+        },
+      }
+    );
+    const { ui } = await mount(context);
+    await vi.waitFor(() =>
+      expect(ui.textContent).toContain('All area totals are zero')
+    );
+    expect(ui.querySelector('[data-testid="dv-chart-canvas"]')).toBeNull();
+    ui.querySelector<HTMLElement>(
+      '[data-testid="dv-chart-data-toggle"]'
+    )?.click();
+    await settle(ui);
+    expect(
+      ui.querySelector('[data-testid="dv-chart-table"] tbody')?.textContent
+    ).toContain('0');
+  });
+
+  it('keeps the previous level and zoom controls if a read-only zoom would exceed the group budget', async () => {
+    const chart = {
+      version: 1,
+      type: 'map',
+      latitudeId: 'lat',
+      longitudeId: 'lon',
+      maxGroups: 1,
+      mapDisplay: { mode: 'clusters' },
+    } as const;
+    const context = setup(chart, { readonly: true });
+    context.view.geography$.value = {
+      level: 'auto',
+      zones: [],
+      locateZone: ([lon], level) => ({
+        id: level === 'continent' ? 'one' : String(lon),
+        name: 'Zone',
+        level,
+        center: [0, 0],
+      }),
+    };
+    const { ui, logic } = await mount(context);
+    expect(context.view.result$.value).toMatchObject({
+      mapLevel: 'continent',
+      status: 'ready',
+    });
+    const spy = vi
+      .spyOn(instance, 'getOption')
+      .mockReturnValue({ geo: [{ zoom: 4 }] });
+    try {
+      ui.querySelector<HTMLElement>(
+        '[data-testid="dv-chart-zoom-in"]'
+      )?.click();
+      await settle(ui);
+      expect(context.view.result$.value).toMatchObject({
+        mapLevel: 'continent',
+        status: 'ready',
+      });
+      expect(ui.textContent).toContain('too many groups');
+      expect(
+        ui.querySelector('[data-testid="dv-chart-zoom-out"]')
+      ).not.toBeNull();
+      ui.querySelector<HTMLElement>(
+        '[data-testid="dv-chart-zoom-reset"]'
+      )?.click();
+      await settle(ui);
+      expect(ui.textContent).not.toContain('too many groups');
+      expect(logic.activeIndex$.peek()).toBeUndefined();
+      expect(context.viewDataUpdate).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it.each(['incomplete', 'unavailable', 'loading'] as const)(
     'withholds the result while the source is %s',
     async state => {
@@ -417,6 +537,9 @@ describe('chart view', () => {
     expect(excluded?.textContent).toContain('No longitude');
     // A point is one row: the click opens it, no list in between.
     instance.click?.({ dataIndex: ORIGIN_INDEX });
+    expect(instance.dispatchAction).toHaveBeenLastCalledWith({
+      type: 'hideTip',
+    });
     expect(context.openDetailPanel).toHaveBeenCalledWith(
       expect.objectContaining({ rowId: 'r2' })
     );

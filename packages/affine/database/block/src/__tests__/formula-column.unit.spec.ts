@@ -269,6 +269,20 @@ describe('the formula column', () => {
     expect(source.propertyReadonlyGet('qty')).toBe(false);
   });
 
+  it('distinguishes an unmeasured checkbox from an explicit false', () => {
+    const source = new FormulaSource();
+    source.columns.value = {
+      ...source.columns.value,
+      done: { name: 'Done', type: 'checkbox', data: {} },
+    };
+    source.define('total', 'prop("Done")');
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBeNull();
+    source.cellValueChange('r1', 'done', false);
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(false);
+    source.cellValueChange('r1', 'done', true);
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(true);
+  });
+
   it('reads a select as its option name', () => {
     const source = new FormulaSource();
     source.define('total', 'prop("Status") == "Done"');

@@ -17,6 +17,7 @@ import {
   type Rows,
 } from './groups.js';
 import { categoricalFlow, relations, temporalFlow } from './links.js';
+import { mapPoints } from './map-groups.js';
 import {
   incompatibleThreshold,
   parseChartQuery,
@@ -28,12 +29,12 @@ import type {
   ChartResult,
   ChartRows,
   ChartPoint,
+  MapGeography,
 } from './types.js';
 
 type Line = Extract<ChartQuery, { type: 'line' }>;
 type Bars = Extract<ChartQuery, { type: 'bar' | 'donut' | 'pie' | 'treemap' }>;
 type TemporalFlow = Extract<ChartQuery, { type: 'sankey'; stageId: string }>;
-type MapQuery = Extract<ChartQuery, { type: 'map' }>;
 
 /** Split curves materialize the full row × reading product, including gaps. */
 const MAX_SPLIT_POINTS = 10_000;
@@ -248,49 +249,6 @@ function curve(
   return;
 }
 
-function coordinates(
-  rows: Rows,
-  query: MapQuery,
-  result: Complete
-): Failure | undefined {
-  const { latitudeId, longitudeId } = query;
-  if (rows.kind(latitudeId) !== 'number' || rows.kind(longitudeId) !== 'number')
-    return { status: 'invalid', reason: 'incompatible-property' };
-  for (const rowId of rows.rowIds) {
-    const latitude = rows.cell(rowId, latitudeId);
-    const longitude = rows.cell(rowId, longitudeId);
-    if (
-      typeof latitude !== 'number' ||
-      !Number.isFinite(latitude) ||
-      Math.abs(latitude) > 90
-    ) {
-      result.excluded.push({
-        rowId,
-        reason: latitude == null ? 'missing-latitude' : 'invalid-latitude',
-      });
-    } else if (
-      typeof longitude !== 'number' ||
-      !Number.isFinite(longitude) ||
-      Math.abs(longitude) > 180
-    ) {
-      result.excluded.push({
-        rowId,
-        reason: longitude == null ? 'missing-longitude' : 'invalid-longitude',
-      });
-    } else {
-      result.points.push({
-        key: 'row:' + rowId,
-        label: null,
-        value: null,
-        missing: 0,
-        rowIds: [rowId],
-        coordinates: [longitude, latitude],
-      });
-    }
-  }
-  return;
-}
-
 /**
  * Headless entry for an already authorized, filtered source. A calculation
  * never persists data or truncates the table to fit the renderer.
@@ -298,7 +256,8 @@ function coordinates(
 export function calculateChartRows(
   rows: ChartRows,
   query: ChartQuery,
-  readings?: ChartReadings
+  readings?: ChartReadings,
+  geography?: MapGeography
 ): ChartResult {
   if (rows.status !== 'ready') return { status: rows.status };
   const config = parseChartQuery(query);
@@ -307,13 +266,14 @@ export function calculateChartRows(
       status: 'invalid',
       reason: incompatibleThreshold(query) ? 'threshold' : 'configuration',
     };
-  return calculateCompleteChart(rows, config, readings);
+  return calculateCompleteChart(rows, config, readings, geography);
 }
 
 export function calculateCompleteChart(
   rows: Rows,
   query: ChartQuery,
-  readings?: ChartReadings
+  readings?: ChartReadings,
+  geography?: MapGeography
 ): ChartResult {
   if (new Set(rows.rowIds).size !== rows.rowIds.length)
     return { status: 'incomplete' };
@@ -370,7 +330,7 @@ export function calculateCompleteChart(
             : categoricalFlow(rows, query, result);
         break;
       case 'map':
-        failure = coordinates(rows, query, result);
+        failure = mapPoints(rows, query, result, geography);
         break;
     }
   } catch (error) {

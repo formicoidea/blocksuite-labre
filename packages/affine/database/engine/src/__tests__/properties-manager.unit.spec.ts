@@ -261,12 +261,15 @@ describe.each(['table', 'kanban'] as const)('the %s properties list', mode => {
       name: metas.number!.config.name,
     });
     expect(rowOf(list, 'p3')).not.toBeNull();
-    const menus = openMenus();
-    expect(menus.at(-1)).toContain('Delete');
-    expect(
-      document.body.querySelector<HTMLInputElement>('affine-menu-input input')
-        ?.value
-    ).toBe(metas.number!.config.name);
+    // Opening the new property's menu is deferred beyond the list render.
+    // Wait for that menu, so it cannot appear during the next read-only test.
+    await vi.waitFor(() => {
+      expect(openMenus().at(-1)).toContain('Delete');
+      expect(
+        document.body.querySelector<HTMLInputElement>('affine-menu-input input')
+          ?.value
+      ).toBe(metas.number!.config.name);
+    });
   });
 
   it('is inert when read-only', async () => {

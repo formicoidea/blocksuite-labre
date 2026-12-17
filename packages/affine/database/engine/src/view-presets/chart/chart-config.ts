@@ -26,7 +26,10 @@ import {
 } from '../../translations.js';
 import type { ChartViewUILogic } from './chart-view.js';
 import type { ChartSettings } from './define.js';
+import { mapDisplayEntries, type MapUpdate } from './map-config.js';
 import {
+  keepMapDisplay,
+  type MapSettings,
   categoriesOf,
   type ChartField,
   CHART_TYPE_FAMILIES,
@@ -144,13 +147,14 @@ function entry(
   testId: string,
   name: string,
   value: string,
-  items: MenuConfig[]
+  items: MenuConfig[],
+  search?: string
 ): MenuConfig {
   return menu.subMenu({
     name,
     testId,
     postfix: html`<div style=${styleMap({ fontSize: '14px' })}>${value}</div>`,
-    options: { items },
+    options: search ? { items, search: { placeholder: search } } : { items },
   });
 }
 
@@ -255,8 +259,27 @@ export function chartConfigItems(
   const replace = (next: ChartSettings | undefined) => {
     if (next) logic.apply(next);
   };
+  // Every map change settles its display: a coordinate taken from the weight,
+  // a zone without the stored scale, pies without a category.
+  const updateMap: MapUpdate = change => {
+    const current = view.settings$.peek();
+    if (current?.type === 'map')
+      logic.apply(keepMapDisplay(change(current), fields));
+  };
   items.push(
-    ...axisEntries(settings, fields, wording, apply, readings, replace)
+    ...(settings.type === 'map'
+      ? [
+          ...coordinateEntries(settings, fields, wording, updateMap),
+          ...mapDisplayEntries(
+            settings,
+            fields,
+            wording,
+            locale,
+            entry,
+            updateMap
+          ),
+        ]
+      : axisEntries(settings, fields, wording, apply, readings, replace))
   );
   const series = seriesEntry(settings, wording, apply);
   if (series) items.push(series);
@@ -593,41 +616,46 @@ function axisEntries(
       ]),
     ];
   }
-  if (settings.type === 'map') {
-    const numbers = fields.filter(field => field.kind === 'number');
-    // Two independent questions (P4 recette): a pick never moves the other
-    // coordinate. The same column for both is refused by the engine (G), the
-    // chart then asks to be configured and both entries stay here to fix it.
-    const assign = (role: 'latitudeId' | 'longitudeId', id: string) =>
-      apply({ [role]: id });
-    return [
-      entry(
-        'dv-chart-latitude',
-        wording(CHART_LATITUDE),
-        fieldName(fields, settings.latitudeId) ?? wording(CHART_NOT_SET),
-        fieldItems(numbers, settings.latitudeId, id => assign('latitudeId', id))
-      ),
-      entry(
-        'dv-chart-longitude',
-        wording(CHART_LONGITUDE),
-        fieldName(fields, settings.longitudeId) ?? wording(CHART_NOT_SET),
-        fieldItems(numbers, settings.longitudeId, id =>
-          assign('longitudeId', id)
-        )
-      ),
-      // Swapping the two in one gesture, never through an invalid half-step.
-      menu.action({
-        name: wording(CHART_SWAP_COORDINATES),
-        testId: 'dv-chart-swap-coordinates',
-        select: () =>
-          apply({
-            latitudeId: settings.longitudeId,
-            longitudeId: settings.latitudeId,
-          }),
-      }),
-    ];
-  }
   return [];
+}
+
+function coordinateEntries(
+  settings: MapSettings,
+  fields: readonly Field[],
+  wording: Wording,
+  update: MapUpdate
+): MenuConfig[] {
+  const numbers = numbersOf(fields);
+  // Two independent questions (P4 recette): a pick never moves the other
+  // coordinate. The same column for both is refused by the engine (G), the
+  // chart then asks to be configured and both entries stay here to fix it.
+  const assign = (role: 'latitudeId' | 'longitudeId', id: string) =>
+    update(map => ({ ...map, [role]: id }));
+  return [
+    entry(
+      'dv-chart-latitude',
+      wording(CHART_LATITUDE),
+      fieldName(fields, settings.latitudeId) ?? wording(CHART_NOT_SET),
+      fieldItems(numbers, settings.latitudeId, id => assign('latitudeId', id))
+    ),
+    entry(
+      'dv-chart-longitude',
+      wording(CHART_LONGITUDE),
+      fieldName(fields, settings.longitudeId) ?? wording(CHART_NOT_SET),
+      fieldItems(numbers, settings.longitudeId, id => assign('longitudeId', id))
+    ),
+    // Swapping the two in one gesture, never through an invalid half-step.
+    menu.action({
+      name: wording(CHART_SWAP_COORDINATES),
+      testId: 'dv-chart-swap-coordinates',
+      select: () =>
+        update(map => ({
+          ...map,
+          latitudeId: map.longitudeId,
+          longitudeId: map.latitudeId,
+        })),
+    }),
+  ];
 }
 
 function flowEntries(
@@ -640,7 +668,7 @@ function flowEntries(
   const mode = flowModeOf(settings);
   const categories = categoriesOf(fields);
   const available: Record<FlowMode, boolean> = {
-    between: categories.length >= 2,
+    between: categories.length > 1,
     stages: stagesOf(fields).length > 0,
   };
   const modes = entry(
@@ -789,11 +817,15 @@ function optionsEntry(
   };
   const legend = legendApplies(settings);
   return entry('dv-chart-options', wording(CHART_OPTIONS), '', [
-    menu.toggleSwitch({
-      name: wording(CHART_LABELS),
-      on: !!settings.labels,
-      onChange: labels => apply({ labels }),
-    }),
+    ...(settings.type === 'map'
+      ? []
+      : [
+          menu.toggleSwitch({
+            name: wording(CHART_LABELS),
+            on: !!settings.labels,
+            onChange: labels => apply({ labels }),
+          }),
+        ]),
     ...(legend
       ? [
           menu.toggleSwitch({

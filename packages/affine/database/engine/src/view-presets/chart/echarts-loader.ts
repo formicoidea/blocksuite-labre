@@ -7,6 +7,7 @@
  * The narrow interface below is all the view calls: the view tests mock this
  * module and never load ECharts.
  */
+import type { MapLayer } from './map-layer.js';
 import type { ChartEvent } from './echarts-option.js';
 
 export interface ChartInstance {
@@ -30,16 +31,18 @@ export type ChartEngine = {
    * registered once. No tile, no request beyond this bundle's own chunk.
    */
   loadWorldMap(): Promise<ChartWorldMap>;
+  openMapLayer?(): Promise<MapLayer>;
 };
 
 export type ChartWorldMap = { name: string; credit: string };
 
 async function importChartEngine(): Promise<ChartEngine> {
-  const [core, charts, components, renderers] = await Promise.all([
+  const [core, charts, components, renderers, features] = await Promise.all([
     import('echarts/core'),
     import('echarts/charts'),
     import('echarts/components'),
     import('echarts/renderers'),
+    import('echarts/features'),
   ]);
   core.use([
     charts.BarChart,
@@ -57,6 +60,7 @@ async function importChartEngine(): Promise<ChartEngine> {
     components.AriaComponent,
     components.GeoComponent,
     components.TooltipComponent,
+    features.LabelLayout,
     renderers.CanvasRenderer,
   ]);
   let worldMap: Promise<ChartWorldMap> | undefined;
@@ -72,6 +76,12 @@ async function importChartEngine(): Promise<ChartEngine> {
     };
   };
   return {
+    openMapLayer: async () => {
+      const { createMapLayer } = await import('./map-layer.js');
+      return createMapLayer((name, data) =>
+        core.registerMap(name, data as Parameters<typeof core.registerMap>[1])
+      );
+    },
     loadWorldMap: async () => {
       worldMap ??= registerWorldMap();
       try {

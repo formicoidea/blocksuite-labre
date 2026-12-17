@@ -124,7 +124,17 @@ it('keeps named coordinates precise and pans, zooms and recentres a real map loc
     vi.spyOn(host, 'getBoundingClientRect').mockReturnValue(
       new DOMRect(0, 0, 800, 400)
     );
-    const detach = attachMapZoom(host, instance);
+    const moved = vi.fn();
+    const detach = attachMapZoom(host, instance, moved);
+    const pointer = (kind: string) => new PointerEvent(kind, { pointerId: 5 });
+    document.dispatchEvent(pointer('pointerup'));
+    expect(moved).not.toHaveBeenCalled();
+    host.dispatchEvent(pointer('pointerdown'));
+    document.dispatchEvent(pointer('pointerup'));
+    expect(moved).toHaveBeenCalledOnce();
+    host.dispatchEvent(pointer('pointerdown'));
+    document.dispatchEvent(pointer('pointercancel'));
+    expect(moved).toHaveBeenCalledTimes(2);
     const wheel = (ctrlKey: boolean) =>
       host.dispatchEvent(
         Object.assign(

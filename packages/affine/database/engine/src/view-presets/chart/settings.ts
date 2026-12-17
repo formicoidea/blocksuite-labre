@@ -1,9 +1,14 @@
-import type { ChartQuery, ChartThreshold } from '../../core/chart/types.js';
+import type {
+  ChartQuery,
+  ChartThreshold,
+  MapDisplay,
+} from '../../core/chart/types.js';
 import type { ChromeWording } from '@labre/affine-shared/services';
 
 import type { ViewMeasure } from '../../core/statistics/view-calculation.js';
 import { DATA_VIEW_TYPE_NUMBER } from '../../translations.js';
 import type { ChartSettings } from './define.js';
+import { mapZones } from './map-zones.js';
 import {
   CHART_TYPE_BAR,
   CHART_TYPE_BOXPLOT,
@@ -133,6 +138,7 @@ export const thresholdApplies = (type: ChartType) =>
 export const legendApplies = (settings: ChartSettings) =>
   settings.type === 'donut' ||
   settings.type === 'pie' ||
+  (settings.type === 'map' && settings.mapDisplay?.mode === 'pies') ||
   (settings.type === 'line' && !!settings.splitByRow);
 
 /**
@@ -165,7 +171,10 @@ export function measureOf(settings: ChartSettings | undefined): ViewMeasure {
 const flowMeasure = (measure: ViewMeasure): ViewMeasure =>
   measure.operation === 'sum' ? measure : { operation: 'count-all' };
 
-type Base = Pick<ChartSettings, 'version' | 'labels' | 'legend' | 'accent'>;
+type Base = Pick<
+  ChartSettings,
+  'version' | 'labels' | 'legend' | 'accent' | 'numberDisplay'
+>;
 
 type Kept = {
   base: Base;
@@ -351,11 +360,15 @@ const baseOf = (settings: ChartSettings | undefined): Base => ({
   ...(settings?.labels === undefined ? {} : { labels: settings.labels }),
   ...(settings?.legend === undefined ? {} : { legend: settings.legend }),
   ...(settings?.accent === undefined ? {} : { accent: settings.accent }),
+  // Other types ignore it; kept, so coming back to a number finds it (ADR 0064).
+  ...(settings?.numberDisplay === undefined
+    ? {}
+    : { numberDisplay: settings.numberDisplay }),
 });
 
 /**
  * Switch type, keeping what still means something: the measure (a flow keeps
- * a count or a sum only), labels, legend, accent, sort, between bars and line
+ * a count or a sum only), labels, legend, accent, the number's presentation, sort, between bars and line
  * the threshold, and every property the new type reads under the same role
  * (axes, relation, flow ends, a map's coordinates as a scatter's axes). A
  * first compatible property fills a new role; the user changes it next. Two
@@ -398,13 +411,85 @@ export function retarget(
     settings?.type === 'line' && settings.splitByRow
       ? { splitByRow: true }
       : {};
+  // A map picked again keeps its display, its coordinates refilled.
+  const built =
+    next?.type === 'map' && settings?.type === 'map' && settings.mapDisplay
+      ? keepMapDisplay({ ...next, mapDisplay: settings.mapDisplay }, fields)
+      : next;
   return {
     settings:
-      next?.type === 'line'
-        ? keepSplit({ ...next, ...split })
-        : (next ?? settings),
+      built?.type === 'line'
+        ? keepSplit({ ...built, ...split })
+        : (built ?? settings),
     thresholdDropped: !!next && !!previousThreshold && !applies,
   };
+}
+
+export type MapSettings = Extract<ChartSettings, { type: 'map' }>;
+export type MapLevel = NonNullable<MapDisplay['level']>;
+/** What the menu reads of the atlas: names only, polygons stay lazy. */
+export type MapZone = {
+  id: string;
+  name: string;
+  nameFr?: string;
+  level: 'continent' | 'country';
+  parentId?: string;
+};
+
+/** Checked against the atlas's shape, so a change there fails here. */
+export const MAP_ZONES: readonly MapZone[] = mapZones;
+
+export const mapZoneOf = (id: string | undefined): MapZone | undefined =>
+  id === undefined ? undefined : MAP_ZONES.find(zone => zone.id === id);
+
+/**
+ * The scales a zone splits into, `auto` following the zoom: the world all
+ * three, a continent its countries or regions, a country its regions only,
+ * so no choice is left to make there.
+ */
+export const mapLevels = (zone: MapZone | undefined): MapLevel[] => {
+  if (!zone) return ['auto', 'continent', 'country', 'region'];
+  return zone.level === 'continent' ? ['auto', 'country', 'region'] : [];
+};
+
+/**
+ * A map's display with only what this schema and atlas still answer: an
+ * unknown zone back to the world, a scale the zone lacks back to `auto`, a
+ * category no longer exclusive or a sum over a coordinate dropped, pies
+ * without a category to groups (the engine refuses them). Choices of another
+ * mode stay, so switching back finds them; points alone store nothing.
+ */
+export function keepMapDisplay(
+  settings: MapSettings,
+  fields: readonly ChartField[]
+): MapSettings {
+  const { mapDisplay, ...map } = settings;
+  if (!mapDisplay) return settings;
+  const zone = mapZoneOf(mapDisplay.zoneId);
+  const categories = categoriesOf(fields);
+  const categoryId =
+    categories.find(field => field.id === mapDisplay.categoryId)?.id ??
+    (mapDisplay.mode === 'pies' ? categories[0]?.id : undefined);
+  const weightId = numbersOf(fields).find(
+    field =>
+      field.id === mapDisplay.weightId &&
+      field.id !== map.latitudeId &&
+      field.id !== map.longitudeId
+  )?.id;
+  const level = mapDisplay.level;
+  const next: MapDisplay = {
+    mode:
+      mapDisplay.mode === 'pies' && !categoryId ? 'clusters' : mapDisplay.mode,
+    ...(level && level !== 'auto' && mapLevels(zone).includes(level)
+      ? { level }
+      : {}),
+    ...(zone ? { zoneId: zone.id } : {}),
+    ...(categoryId ? { categoryId } : {}),
+    ...(weightId ? { weightId } : {}),
+  };
+  return Object.keys(next).length === 1 && next.mode === 'points'
+    ? map
+    : { ...map, mapDisplay: next };
 }
 
 export type FlowMode = 'between' | 'stages';

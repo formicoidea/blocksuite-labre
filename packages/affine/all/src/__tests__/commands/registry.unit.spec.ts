@@ -290,7 +290,8 @@ describe('command registry invariants', () => {
       // for `export.svg`'s reason — it draws whatever is selected.
       // …and 47 with `canvas.templates.toggle` (ADR 0055 § 7): `l` opens the
       // Templates panel, a tool of no framework; it rides the `template` flag.
-      core: 47,
+      // …and 48 with `featured.feature`, shared by blocks and frames.
+      core: 48,
     });
     // 112 since the two SVG fallback imports (`bpmn.importSvg`,
     // `wardley.importSvg`) joined the OWM pair — one SVG row per framework,
@@ -339,7 +340,8 @@ describe('command registry invariants', () => {
     // …and 221 with the two of an attachment (ADR 0044, 2026-11-04).
     // …and 222 with `selection.export.svg`.
     // …and 223 with `canvas.templates.toggle` (ADR 0055 § 7).
-    expect(commands).toHaveLength(223);
+    // …and 224 with `featured.feature`.
+    expect(commands).toHaveLength(224);
   });
 
   /**

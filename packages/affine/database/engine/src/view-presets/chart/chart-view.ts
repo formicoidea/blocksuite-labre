@@ -10,18 +10,23 @@ import type {
 } from '@labre/affine-shared/services';
 import { formatLocale } from '@labre/affine-shared/services';
 import {
-  InfoIcon,
+  InformationIcon,
   LocateIcon,
   MinusIcon,
   PlusIcon,
 } from '@blocksuite/icons/lit';
-import { computed, signal } from '@preact/signals-core';
+import { batch, computed, signal } from '@preact/signals-core';
 import { cssVarV2 } from '@toeverything/theme/v2';
 import { css, html, nothing, type TemplateResult, unsafeCSS } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
+import {
+  loadMapGeography,
+  requiresMapGeography,
+} from '../../core/chart/geography/load.js';
 import { resolveChartPoint } from '../../core/chart/index.js';
 import type {
+  MapGeography,
   ChartExclusion,
   ChartPoint,
   ChartResult,
@@ -71,11 +76,7 @@ import {
   chartLoadingStyles,
 } from './chart-loading.js';
 import type { ChartSettings, ChartSingleView } from './define.js';
-import {
-  type ChartEngine,
-  type ChartInstance,
-  loadChartEngine,
-} from './echarts-loader.js';
+import { type ChartInstance, loadChartEngine } from './echarts-loader.js';
 import {
   type ChartColors,
   chartOption,
@@ -83,7 +84,18 @@ import {
   chartPointTarget,
   navigateMap,
 } from './echarts-option.js';
+import { MAP_DATA_WORDINGS as MAP_TEXT } from './map-data-wordings.js';
+import { mapCategoryLabels, MAX_PIES } from './echarts-map.js';
+import { MapSession } from './map-session.js';
 import { attachMapZoom } from './map-navigation.js';
+import {
+  type NumberDisplay,
+  numberDisplayStyles,
+  numberDisplayView,
+  type NumberPart,
+  withNumberDisplay,
+} from './number-display.js';
+import { CHART_NUMBER_ROWS } from './number-display-translations.js';
 import {
   type ChartField,
   type ChartFieldKind,
@@ -183,6 +195,8 @@ function unawaitedDraw(ui: { drawOrReport(): Promise<void> }) {
 /** What the renderer is asked to draw at most, past which D3 asks for a broader grouping. */
 
 const EXCLUSION_WORDINGS: Record<ChartExclusion['reason'], ChromeWording> = {
+  'unmapped-zone': MAP_TEXT.unmapped,
+  'outside-zone': MAP_TEXT.outside,
   'missing-value': CHART_NO_VALUE,
   'invalid-value': CHART_EXCLUDED_INVALID_VALUE,
   'missing-date': CHART_EXCLUDED_MISSING_DATE,
@@ -271,6 +285,20 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
     this.view.settingsSet(keepSplit(settings));
   }
 
+  /**
+   * The number's presentation only: the operation and its result stay the
+   * engine's. Read at the moment of writing; an unchanged one writes nothing.
+   */
+  updateNumberDisplay(
+    change: (display: NumberDisplay | undefined) => NumberDisplay | undefined
+  ) {
+    const settings = this.view.settings$.peek();
+    if (!settings) return;
+    const next = change(settings.numberDisplay);
+    if (JSON.stringify(next) === JSON.stringify(settings.numberDisplay)) return;
+    this.apply(withNumberDisplay(settings, next));
+  }
+
   retype(type: ChartSettings['type']) {
     const next = retarget(
       this.view.settings$.peek(),
@@ -292,12 +320,14 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
    */
   openPoint = (key: string) => {
     const query = this.view.query$.peek();
+    const geography = this.view.geography$.peek();
     const point = query
       ? resolveChartPoint(
           this.view,
           query,
           key,
-          this.view.readingsSource.chartReadings?.()
+          this.view.readingsSource.chartReadings?.(),
+          geography === 'failed' ? undefined : geography
         )
       : undefined;
     if (!point) return;
@@ -466,30 +496,10 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         border-radius: 8px;
       }
 
-      /* A world needs room (P4 recette): the outline keeps its proportions,
-         the plate grows with the window between a phone and a wide screen. */
-      .dv-chart-canvas[data-type='map'],
-      .dv-chart-loading[data-type='map'] {
+      /* Preserve room for the coastline or the names around a network.
+         The loading state reserves the same space before the first paint. */
+      :is(.dv-chart-canvas,.dv-chart-loading):is([data-type='map'],[data-type='graph'],[data-type='chord']) {
         height: clamp(400px, 60vh, 720px);
-      }
-
-      /* The number block's own height: 16 + 48 + 4 + a 20px note + 16. */
-      .dv-chart-loading[data-type='number'] {
-        height: 104px;
-      }
-
-      .dv-chart-number {
-        display: flex;
-        flex-direction: column;
-        gap: 4px;
-        padding: 16px 4px;
-      }
-
-      .dv-chart-number-value {
-        font-size: 40px;
-        line-height: 48px;
-        font-weight: 600;
-        font-variant-numeric: tabular-nums;
       }
 
       .dv-chart-state {
@@ -627,10 +637,15 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     `,
     thresholdFormStyles,
     chartLoadingStyles,
+    numberDisplayStyles,
   ];
 
   private instance: ChartInstance | undefined;
   private detachMapZoom?: () => void;
+  private zoomBottom?: number;
+  private session?: MapSession;
+  private readonly mapLimited$ = signal(false);
+  private readonly mapTooDense$ = signal(false);
   private instanceHost: HTMLElement | undefined;
   private drawn: unknown[] = [];
   /** What the canvas shows: a click's series and index are read against it. */
@@ -641,6 +656,8 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   /** The canvas on screen holds a drawn chart, not an engine still loading. */
   private readonly painted$ = signal(false);
   private readonly mapCredit$ = signal<string | undefined>(undefined);
+  private readonly numberAdding$ = signal<NumberPart | undefined>(undefined);
+  private readonly numberInvalid$ = signal<NumberPart | undefined>(undefined);
 
   override connectedCallback() {
     super.connectedCallback();
@@ -709,10 +726,30 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     };
   }
 
+  private zoneName = (point: ChartPoint) => {
+    const zone = point.zone;
+    return (this.locale.startsWith('fr') && zone?.nameFr) || zone?.name || '';
+  };
+
+  private get mapDisplay() {
+    const settings = this.view.settings$.value;
+    return settings?.type === 'map' ? settings.mapDisplay : undefined;
+  }
+
+  private spokenLabel(result: Ready, point: ChartPoint) {
+    const label = this.labelOf(result)(point);
+    return point.zone && this.mapDisplay?.mode === 'pies'
+      ? this.say(MAP_TEXT.breakdown, {
+          area: this.zoneName(point),
+          category: label,
+        })
+      : label;
+  }
+
   private labelOf(result: Ready) {
     const formatX = this.formatX(result);
     const flow = this.flowEnds();
-    return (point: ChartPoint): string => {
+    const label = (point: ChartPoint): string => {
       // Start and end always explicit: a label alone may hide the direction.
       if (point.link) {
         const ends = {
@@ -723,9 +760,12 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
           ? this.say(CHART_FLOW_LABEL, { ...ends, ...flow })
           : this.say(CHART_LINK_LABEL, ends);
       }
+      if (point.zone && this.mapDisplay?.mode === 'clusters')
+        return this.zoneName(point);
       if (point.label != null) return point.label;
       if (point.category === true) return this.say(CHART_YES);
       if (point.category === false) return this.say(CHART_NO);
+      if (point.zone) return this.say(CHART_NO_VALUE);
       if (point.x !== undefined) return formatX(point.x);
       const [only] = point.rowIds;
       if ((point.coordinates || point.xy) && only) {
@@ -733,6 +773,9 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       }
       return this.say(CHART_NO_VALUE);
     };
+    return result.type === 'map' && this.mapDisplay?.mode === 'pies'
+      ? mapCategoryLabels(result.points, label)
+      : label;
   }
 
   /**
@@ -771,6 +814,8 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   }
 
   private disposeChart() {
+    this.session?.dispose();
+    this.session = undefined;
     this.resizeObserver?.disconnect();
     this.resizeObserver = undefined;
     this.detachMapZoom?.();
@@ -805,6 +850,18 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       settings && 'threshold' in settings
         ? settings.threshold?.accent
         : undefined;
+    const secondaryText = resolveColor(
+      host,
+      'var(--affine-text-secondary-color, #8e8d91)'
+    );
+    const surface = resolveColor(
+      host,
+      'var(--affine-background-secondary-color, #f4f4f5)'
+    );
+    // A canvas cannot inherit custom properties inside a colour mix.
+    const tint = (share: number) =>
+      `color-mix(in srgb, ${secondaryText} ${share}%, ${surface})`;
+    const map = settings?.type === 'map';
     return {
       series: chartPalette(
         value => resolveColor(host, value),
@@ -812,36 +869,92 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       ),
       threshold: resolveColor(host, paletteValue(threshold)),
       text: resolveColor(host, 'var(--affine-text-primary-color, #121212)'),
-      secondaryText: resolveColor(
-        host,
-        'var(--affine-text-secondary-color, #8e8d91)'
-      ),
+      secondaryText,
       line: resolveColor(host, 'var(--affine-border-color, #e3e2e4)'),
-      area: resolveColor(
-        host,
-        'var(--affine-background-secondary-color, #f4f4f5)'
-      ),
+      border: map ? tint(56) : undefined,
+      area: map ? tint(10) : surface,
     };
+  }
+
+  private setLevel(level: MapGeography['level']) {
+    const current = this.view.geography$.peek();
+    this.mapTooDense$.value = false;
+    if (current && current !== 'failed' && current.level !== level) {
+      // A dense zoom must not destroy the live map or strand a reader on
+      // an error screen. Revert the local level before any subscriber paints.
+      batch(() => {
+        this.view.geography$.value = { ...current, level };
+        const proposed = this.view.result$.peek();
+        if (
+          level !== 'auto' &&
+          proposed.status === 'invalid' &&
+          proposed.reason === 'too-many-groups'
+        ) {
+          this.view.geography$.value = current;
+          this.mapTooDense$.value = true;
+        } else this.logic.activeIndex$.value = undefined;
+      });
+    }
+  }
+
+  private mapChanged(reset = false) {
+    if (!this.instance || !this.session) return;
+    if (this.session.move(this.instance, reset, level => this.setLevel(level)))
+      this.requestUpdate();
   }
 
   private async draw() {
     const host = this.querySelector<HTMLElement>('.dv-chart-canvas');
     const result = this.view.result$.peek();
     const settings = this.view.settings$.peek();
+    if (
+      settings?.type === 'map' &&
+      requiresMapGeography(settings.mapDisplay) &&
+      !this.view.geography$.peek()
+    ) {
+      this.disposeChart();
+      const view = this.view;
+      const geography = await loadMapGeography().catch(() => 'failed' as const);
+      if (this.isConnected && this.view === view && !view.geography$.peek())
+        view.geography$.value = geography;
+      return;
+    }
     if (!host || (result.status !== 'ready' && result.status !== 'empty')) {
       this.disposeChart();
       return;
     }
-    // Same result, same settings, same element: nothing to redraw.
-    const inputs = [result, settings, host];
+    if (this.instanceHost && this.instanceHost !== host) this.disposeChart();
+    if (settings?.type === 'map') {
+      this.session ??= new MapSession();
+      if (this.session.updateScope(settings, result)) {
+        this.setLevel('auto');
+        if (result !== this.view.result$.peek()) return;
+      }
+    } else {
+      this.session?.dispose();
+      this.session = undefined;
+    }
+    // Same data, viewport, settings and element: nothing to redraw.
+    const inputs = [result, settings, host, this.session?.revision];
     if (inputs.every((input, index) => input === this.drawn[index])) return;
     this.drawn = inputs;
     const engine = await loadChartEngine();
-    const worldMap =
-      result.type === 'map' ? await this.worldMap(engine) : undefined;
-    this.mapCredit$.value = worldMap?.credit;
+    if (!host.isConnected || this.drawn !== inputs) return;
+    const scene =
+      settings?.type === 'map'
+        ? await this.session?.prepare(engine, host, result, settings)
+        : undefined;
+    if (!host.isConnected || this.drawn !== inputs) return;
+    this.mapCredit$.value = scene?.map?.credit;
+    this.mapLimited$.value = !!scene?.limited;
     const option = chartOption({
-      worldMap: worldMap?.name,
+      worldMap: scene?.map?.name,
+      mapDisplay: scene?.mapDisplay,
+      mapViewport: scene?.mapViewport,
+      mapArea: scene?.mapArea,
+      mapRadius: scene?.mapRadius,
+      mapMeridian: scene?.mapMeridian,
+      zoneLabelOf: this.zoneName,
       result,
       orientation:
         settings && 'orientation' in settings
@@ -857,31 +970,49 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       formatX: this.formatX(result),
     });
     if (!option) return;
-    // A newer draw started while this one awaited: it owns the instance.
-    if (!host.isConnected || this.drawn !== inputs) return;
     if (this.instanceHost !== host) {
-      this.disposeChart();
-      this.drawn = inputs;
       const instance = engine.init(host);
-      // A line per row draws one series each: a point is (series, index).
       instance.on('click', event => {
         const shown = this.shown;
         if (!shown) return;
         const index = chartEventPointIndex(shown.points, event, shown.type);
         const key = shown.points[index]?.key;
-        if (key) this.logic.openPoint(key);
+        if (key) {
+          // A side panel resizes the plot. Clear the last pointer before
+          // ECharts queues a tooltip replay on the previous canvas.
+          instance.dispatchAction({ type: 'hideTip' });
+          this.logic.openPoint(key);
+        }
       });
-      this.resizeObserver = new ResizeObserver(() => instance.resize());
+      this.resizeObserver = new ResizeObserver(() => {
+        if (this.instance !== instance) return;
+        const refit = this.session?.resize(host);
+        if (refit) instance.dispatchAction({ type: 'hideTip' });
+        instance.resize();
+        if (refit) this.requestUpdate();
+      });
       this.resizeObserver.observe(host);
       this.instance = instance;
       this.instanceHost = host;
     }
+    if (result !== this.shown && result.type === 'map')
+      this.logic.activeIndex$.value = undefined;
     this.shown = result;
-    this.detachMapZoom?.();
-    this.detachMapZoom = undefined;
     this.instance?.setOption(option, true);
-    if (worldMap && this.instance) {
-      this.detachMapZoom = attachMapZoom(host, this.instance);
+    if (scene?.map && this.instance) {
+      if (!this.detachMapZoom || this.zoomBottom !== this.session?.bottom) {
+        this.detachMapZoom?.();
+        this.zoomBottom = this.session?.bottom;
+        this.detachMapZoom = attachMapZoom(
+          host,
+          this.instance,
+          () => this.mapChanged(),
+          this.zoomBottom
+        );
+      }
+    } else {
+      this.detachMapZoom?.();
+      this.detachMapZoom = undefined;
     }
     this.renderFailed$.value = false;
   }
@@ -895,15 +1026,6 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       )?.focus();
     } catch {
       // Detached meanwhile: nothing to focus.
-    }
-  }
-
-  /** The outline is a nicety: without it, points still draw on a graticule. */
-  private async worldMap(engine: ChartEngine) {
-    try {
-      return await engine.loadWorldMap();
-    } catch {
-      return undefined;
     }
   }
 
@@ -924,14 +1046,29 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     if (step && count) {
       event.preventDefault();
       const next = step();
+      const settings = this.view.settings$.peek();
+      const display =
+        settings?.type === 'map' ? settings.mapDisplay : undefined;
       if (next === undefined) return;
       // The same (series, index) a click reports: a line per row is a series each.
       if (current !== undefined) {
-        const previous = chartPointTarget(result.points, current, result.type);
+        const previous = chartPointTarget(
+          result.points,
+          current,
+          result.type,
+          display,
+          this.session?.drawnArea
+        );
         if (previous)
           this.instance?.dispatchAction({ type: 'downplay', ...previous });
       }
-      const target = chartPointTarget(result.points, next, result.type);
+      const target = chartPointTarget(
+        result.points,
+        next,
+        result.type,
+        display,
+        this.session?.drawnArea
+      );
       if (target)
         this.instance?.dispatchAction({ type: 'highlight', ...target });
       this.logic.activeIndex$.value = next;
@@ -955,7 +1092,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   };
 
   private pointText(result: Ready, point: ChartPoint) {
-    const label = this.labelOf(result)(point);
+    const label = this.spokenLabel(result, point);
     if (point.xy) {
       const axes = this.axisNames();
       return this.say(CHART_XY_POINT, {
@@ -997,14 +1134,36 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     );
   }
 
+  /** Settled inside, never rejects. */
+  private async focusLater(selector: string) {
+    try {
+      await this.updateComplete;
+      this.querySelector<HTMLElement>(selector)?.focus();
+    } catch {
+      // Detached meanwhile: nothing to focus.
+    }
+  }
+
   private renderNumber(result: Ready) {
     const [total] = result.points;
-    return html`<div class="dv-chart-number" data-testid="dv-chart-number">
-      <span class="dv-chart-number-value">${this.valueText(total?.value ?? null)}</span>
-      <span class="dv-chart-note">
-        ${this.say(result.rowIds.length === 1 ? CHART_ONE_ROW : CHART_ROWS_COUNT, { count: result.rowIds.length })}
-      </span>
-    </div>`;
+    return numberDisplayView({
+      value: this.valueText(total?.value ?? null),
+      rows: result.rowIds.length,
+      display: this.view.settings$.value?.numberDisplay,
+      editable: !this.view.readonly$.value,
+      say: (wording, params) => this.say(wording, params),
+      locale: this.locale,
+      adding: this.numberAdding$.value,
+      setAdding: part => {
+        this.numberAdding$.value = part;
+      },
+      invalid: this.numberInvalid$.value,
+      setInvalid: part => {
+        this.numberInvalid$.value = part;
+      },
+      update: change => this.logic.updateNumberDisplay(change),
+      focus: selector => void this.focusLater(selector),
+    });
   }
 
   private renderCanvas(result: Ready) {
@@ -1033,6 +1192,16 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         ${point ? this.pointText(result, point) : ''}
       </div>
       ${
+        result.type === 'map' && this.mapTooDense$.value
+          ? html`<p class="dv-chart-note" role="status">${this.say(MAP_TEXT.dense)}</p>`
+          : nothing
+      }
+      ${
+        result.type === 'map' && this.mapLimited$.value
+          ? html`<p class="dv-chart-note" role="status">${this.say(MAP_TEXT.limit, { count: MAX_PIES })}</p>`
+          : nothing
+      }
+      ${
         this.renderFailed$.value
           ? html`<p class="dv-chart-note" role="status">
               ${this.say(CHART_STATE_RENDER)}
@@ -1046,6 +1215,13 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     if (result.status === 'empty') {
       return this.renderState(CHART_STATE_EMPTY, 'empty');
     }
+    if (
+      result.type === 'map' &&
+      this.mapDisplay?.weightId &&
+      this.mapDisplay.mode !== 'points' &&
+      result.points.every(p => p.value === 0)
+    )
+      return this.renderState(MAP_TEXT.zero, 'zero');
     return this.renderCanvas(result);
   }
 
@@ -1055,10 +1231,12 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     action?: TemplateResult
   ) {
     if (state === 'loading') {
-      return chartLoadingState(
-        this.say(wording),
-        this.view.settings$.value?.type
-      );
+      const settings = this.view.settings$.value;
+      const display = settings?.numberDisplay;
+      return chartLoadingState(this.say(wording), settings?.type, {
+        described: !!display?.description && !display.hideDescription,
+        editable: !this.view.readonly$.value,
+      });
     }
     return html`<div
       class="dv-chart-state"
@@ -1078,12 +1256,19 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       unavailable: () =>
         this.renderState(CHART_STATE_UNAVAILABLE, 'unavailable'),
       error: () => {
-        const retry = this.view.manager.dataSource.retryValues;
+        const data = this.view.manager.dataSource;
+        const retry =
+          this.view.geography$.peek() === 'failed' &&
+          requiresMapGeography(this.mapDisplay)
+            ? () => {
+                this.view.geography$.value = undefined;
+              }
+            : data.retryValues?.bind(data);
         return this.renderState(
           CHART_STATE_ERROR,
           'error',
           retry
-            ? html`<button class="dv-chart-chip" @click="${() => retry.call(this.view.manager.dataSource)}">
+            ? html`<button class="dv-chart-chip" @click="${() => retry()}">
                 ${this.say(CHART_RETRY)}
               </button>`
             : undefined
@@ -1139,7 +1324,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     const shown = this.logic.rowsShown$.value;
     const title = this.say(CHART_ROWS_OF, {
       count: point.rowIds.length,
-      label: this.labelOf(result)(point),
+      label: this.spokenLabel(result, point),
     });
     return html`<section
       class="dv-chart-panel"
@@ -1251,21 +1436,30 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       };
     };
     const byType: Partial<Record<Ready['type'], () => TableColumns>> = {
-      map: () => ({
-        heads: [category],
-        values: [
-          number(
-            CHART_LATITUDE,
-            p => p.coordinates?.[1],
-            this.formatCoordinate
-          ),
-          number(
-            CHART_LONGITUDE,
-            p => p.coordinates?.[0],
-            this.formatCoordinate
-          ),
-        ],
-      }),
+      map: () =>
+        this.mapDisplay && this.mapDisplay.mode !== 'points'
+          ? {
+              heads: [
+                { header: this.say(MAP_TEXT.area), cell: this.zoneName },
+                ...(this.mapDisplay.mode === 'pies' ? [category] : []),
+              ],
+              values: [value],
+            }
+          : {
+              heads: [{ header: this.say(CHART_TABLE_ROW), cell: labelOf }],
+              values: [
+                number(
+                  CHART_LATITUDE,
+                  p => p.coordinates?.[1],
+                  this.formatCoordinate
+                ),
+                number(
+                  CHART_LONGITUDE,
+                  p => p.coordinates?.[0],
+                  this.formatCoordinate
+                ),
+              ],
+            },
       treemap: () => {
         const nested = result.points.some(point => point.parentLabel);
         const parent: TableColumn = {
@@ -1411,7 +1605,10 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
    */
   private renderZoom() {
     const go = (action: 'in' | 'out' | 'reset') => () => {
-      if (this.instance) navigateMap(this.instance, action);
+      if (this.instance) {
+        navigateMap(this.instance, action, this.session?.home);
+        this.mapChanged(action === 'reset');
+      }
     };
     const button = (
       action: 'in' | 'out' | 'reset',
@@ -1505,9 +1702,28 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     if (!this.logic.showHelp$.value) return nothing;
     const settings = this.view.settings$.value;
     const map = settings?.type === 'map';
+    const result = this.view.result$.value;
+    const rows =
+      (result.status === 'ready' || result.status === 'empty') &&
+      result.type === 'number'
+        ? this.say(CHART_NUMBER_ROWS, { count: result.rowIds.length })
+        : nothing;
     return html`<p class="dv-chart-note" id="dv-chart-help" data-testid="dv-chart-help">
-      ${InfoIcon()} ${this.say(CHART_HELP_BODY)} ${this.typeHelp(settings)}
+      ${InformationIcon()} ${this.say(CHART_HELP_BODY)} ${this.typeHelp(settings)} ${rows}
       ${map ? this.say(CHART_MAP_HINT) : nothing}
+      ${map ? this.say(MAP_TEXT.borders) : nothing}
+      ${
+        this.mapDisplay && this.mapDisplay.mode !== 'points'
+          ? this.mapDisplay.weightId
+            ? this.say(MAP_TEXT.weight, {
+                property: this.propertyName(
+                  this.mapDisplay.weightId,
+                  CHART_TABLE_VALUE
+                ),
+              })
+            : this.say(MAP_TEXT.count)
+          : nothing
+      }
       ${map && this.mapCredit$.value ? this.say(CHART_MAP_CREDIT, { credit: this.mapCredit$.value }) : nothing}
     </p>`;
   }
@@ -1527,7 +1743,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         aria-controls="dv-chart-help"
         @click="${this.logic.toggleHelp}"
       >
-        ${InfoIcon()}${this.say(CHART_HELP)}
+        ${InformationIcon()}${this.say(CHART_HELP)}
       </button>
       ${
         canShowData

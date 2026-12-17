@@ -11,7 +11,7 @@ const PROJECTED_SPAN = equalEarth.project([QUARTER_TURN, 0])[0];
 type Viewport = Pick<ChartInstance, 'setOption' | 'getOption'>;
 type MapViewport = Viewport & Pick<ChartInstance, 'convertToPixel'>;
 
-function currentView(instance: Viewport) {
+export function currentView(instance: Viewport) {
   const options = instance.getOption() as {
     geo?: { zoom?: number; center?: [number, number] }[];
   };
@@ -26,10 +26,11 @@ function bounded(zoom: number) {
  * Merge the viewport to update both layers, keeping the centre on button zoom. */
 export function navigateMap(
   instance: Viewport,
-  action: 'in' | 'out' | 'reset'
+  action: 'in' | 'out' | 'reset',
+  home: { center: [number, number]; zoom: number } = { center: [0, 0], zoom: 1 }
 ) {
   if (action === 'reset') {
-    instance.setOption({ geo: { id: MAP_ID, center: [0, 0], zoom: 1 } });
+    instance.setOption({ geo: { id: MAP_ID, ...home } });
     return;
   }
   const zoom = currentView(instance)?.zoom ?? 1;
@@ -62,7 +63,12 @@ type Gesture = Event & { scale?: number; clientX?: number; clientY?: number };
 
 /** Chromium/Firefox encode pinch as a Ctrl-wheel. WebKit sends gesture
  * events. Leave unmodified two-finger scrolling to the document. */
-export function attachMapZoom(host: HTMLElement, instance: MapViewport) {
+export function attachMapZoom(
+  host: HTMLElement,
+  instance: MapViewport,
+  onChange?: () => void,
+  bottom = 0
+) {
   const controller = new AbortController();
   const options = { passive: false, signal: controller.signal };
   let frame: number | undefined;
@@ -94,10 +100,28 @@ export function attachMapZoom(host: HTMLElement, instance: MapViewport) {
           instance,
           change,
           (dx * host.clientWidth) / rect.width,
-          (dy * host.clientHeight) / rect.height
+          (dy * host.clientHeight) / rect.height + bottom / 2
         );
+      onChange?.();
     });
   };
+  // Native geo roam writes the new centre as the pointer moves. Once it
+  // settles, refresh the visible administrative boundaries as well.
+  if (onChange) {
+    // zrender can finish the drag on the document outside this canvas.
+    const pointers = new Set<number>();
+    const capture = { signal: controller.signal, capture: true };
+    host.addEventListener(
+      'pointerdown',
+      event => pointers.add(event.pointerId),
+      capture
+    );
+    const finish = (event: PointerEvent) => {
+      if (pointers.delete(event.pointerId) && !pointers.size) onChange();
+    };
+    host.ownerDocument.addEventListener('pointerup', finish, capture);
+    host.ownerDocument.addEventListener('pointercancel', finish, capture);
+  }
   host.addEventListener(
     'wheel',
     event => {

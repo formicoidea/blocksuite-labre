@@ -119,7 +119,9 @@ const readDate: CellReader = raw =>
 const CELL_READERS: Record<string, CellReader> = {
   number: readNumber,
   progress: readNumber,
-  checkbox: raw => raw === true,
+  // A host can report an unmeasured checkbox as null. An ordinary
+  // checkbox with no stored value (undefined) is still unchecked.
+  checkbox: raw => (raw === null ? null : raw === true),
   date: readDate,
   'created-time': readDate,
   select: (raw, data) =>

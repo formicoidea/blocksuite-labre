@@ -11,6 +11,7 @@ import { HostedDataSourceBase } from '../external-data-source.js';
 import {
   DatabaseSeriesHostProvider,
   type SeriesViewRef,
+  comparisonColumns,
   temporalPropertyIds,
 } from './host.js';
 import { popNewPeriodPanel, type SeriesChrome } from './new-period-panel.js';
@@ -145,6 +146,41 @@ export function renderSeriesBar(
   if (!chrome) return nothing;
   return html`<affine-database-series-bar
     .chrome=${chrome}
+    .comparisonView=${comparesInGrid(logic) ? logic.view : undefined}
     .onEnter=${(_: unknown, ids: string[]) => focusSeriesCell(logic, ids)}
   ></affine-database-series-bar>`;
+}
+
+/** A table compares in its own grid; the other views under the capsule. */
+const comparesInGrid = (logic: DataViewUILogicBase) =>
+  logic.view.type === 'table';
+
+/**
+ * The comparison drawn in place of a table view while its viewer compares
+ * two readings (`affine-series-compare-grid`), for the block's
+ * `viewPlaceholder`; `undefined` otherwise, and the view draws as usual,
+ * editable. Read in the data view's render, so starting or stopping the
+ * comparison redraws it.
+ */
+export function renderSeriesCompareGrid(
+  std: BlockStdScope,
+  dataSource: DataSource,
+  blockId: string,
+  logic: DataViewUILogicBase
+) {
+  if (!comparesInGrid(logic)) return undefined;
+  const chrome = seriesChromeOf(std, dataSource, blockId, logic.view.id);
+  const series = chrome?.host.state(chrome.ref).value;
+  if (
+    !chrome ||
+    !series?.enabled ||
+    !series.compareId ||
+    !comparisonColumns(logic.view, series).length
+  )
+    return undefined;
+  return html`<affine-series-compare-grid
+    .chrome=${chrome}
+    .series=${series}
+    .view=${logic.view}
+  ></affine-series-compare-grid>`;
 }

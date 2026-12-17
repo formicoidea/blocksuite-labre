@@ -219,6 +219,11 @@ const RAW_KEYDOWN_LISTENERS: readonly {
     why: "Enter / Escape on a board's title input",
   },
   {
+    file: 'packages/affine/blocks/surface-ref/src/surface-ref-block.ts',
+    letters: [],
+    why: 'keeps keyboard input on the focused reference action and lets the browser activate the button',
+  },
+  {
     file: 'packages/affine/blocks/table/src/table-cell.ts',
     letters: [],
     why: 'Mod+A in a cell being edited (modifier required)',
@@ -314,6 +319,16 @@ const RAW_KEYDOWN_LISTENERS: readonly {
     why: 'inside a database view, cell or menu that has the focus; no bare letter',
   },
   {
+    file: 'packages/affine/database/block/src/properties/formula/cell-renderer.ts',
+    letters: [],
+    why: 'Enter or Space opens the page on the focused formula chip',
+  },
+  {
+    file: 'packages/affine/database/block/src/properties/formula/editor.ts',
+    letters: [],
+    why: 'inside the formula field, search or list, with modified Enter, Escape and arrow navigation',
+  },
+  {
     file: 'packages/affine/database/block/src/properties/link/cell-renderer.ts',
     letters: [],
     why: 'inside a database view, cell or menu that has the focus; no bare letter',
@@ -337,6 +352,16 @@ const RAW_KEYDOWN_LISTENERS: readonly {
     file: 'packages/affine/database/block/src/properties/title/text.ts',
     letters: [],
     why: 'Mod+A in a title being edited (modifier required)',
+  },
+  {
+    file: 'packages/affine/database/block/src/time-series/compare-grid.ts',
+    letters: [],
+    why: 'keeps editing gestures out of the read-only comparison while allowing Tab to move focus',
+  },
+  {
+    file: 'packages/affine/database/block/src/time-series/settings-panel.ts',
+    letters: [],
+    why: 'Escape dismisses the information tooltip of the focused button',
   },
   {
     file: 'packages/affine/database/engine/src/core/component/tags/multi-tag-select.ts',
@@ -372,6 +397,31 @@ const RAW_KEYDOWN_LISTENERS: readonly {
     file: 'packages/affine/database/engine/src/property-presets/text/cell-renderer.ts',
     letters: [],
     why: 'inside a database view, cell or menu that has the focus; no bare letter',
+  },
+  {
+    file: 'packages/affine/database/engine/src/view-presets/chart/chart-tool.ts',
+    letters: [],
+    why: 'Enter or Space activates the chart configuration button',
+  },
+  {
+    file: 'packages/affine/database/engine/src/view-presets/chart/chart-view.ts',
+    letters: [],
+    why: 'arrows, Home, End, Enter, Space and Escape on a focused chart',
+  },
+  {
+    file: 'packages/affine/database/engine/src/view-presets/chart/number-display.ts',
+    letters: [],
+    why: 'Enter and Escape inside the editable caption, target or unit',
+  },
+  {
+    file: 'packages/affine/database/engine/src/view-presets/chart/threshold-form.ts',
+    letters: [],
+    why: 'Enter, Escape and ArrowDown within the threshold form',
+  },
+  {
+    file: 'packages/affine/database/engine/src/view-presets/feed/feed-view.ts',
+    letters: [],
+    why: 'arrows, Home, End, page keys and Enter inside a feed post',
   },
   {
     file: 'packages/affine/database/engine/src/view-presets/table/mobile/group.ts',

@@ -27,6 +27,33 @@ type Categories = {
 type Measure = { measure: ViewMeasure };
 type NumericAxis = { threshold?: ChartThreshold };
 
+export type MapZone = {
+  id: string;
+  name: string;
+  nameFr?: string;
+  level: 'continent' | 'country' | 'region';
+  parentId?: string;
+  center: [longitude: number, latitude: number];
+};
+
+/** The reader supplies the current zoom level and the offline atlas separately from persisted intent. */
+export type MapGeography = {
+  level: 'auto' | MapZone['level'];
+  zones: readonly MapZone[];
+  locateZone: (
+    coordinates: readonly [longitude: number, latitude: number],
+    level: MapZone['level']
+  ) => MapZone | undefined;
+};
+
+export type MapDisplay = {
+  mode: 'points' | 'clusters' | 'pies';
+  level?: MapGeography['level'];
+  zoneId?: string;
+  categoryId?: string;
+  weightId?: string;
+};
+
 /** Serializable intent only. No observation, row id, cached label or chart-library option. */
 export type ChartQuery = Pick<
   ViewCalculation,
@@ -34,6 +61,15 @@ export type ChartQuery = Pick<
 > & {
   version: 1;
   maxGroups?: number;
+  /** Editable labels only. The underlying result is always calculated. */
+  numberDisplay?: {
+    description?: string;
+    target?: number;
+    unit?: string;
+    hideDescription?: boolean;
+    hideTarget?: boolean;
+    hideUnit?: boolean;
+  };
   labels?: boolean;
   legend?: boolean;
   accent?: string;
@@ -54,7 +90,12 @@ export type ChartQuery = Pick<
     | ({ type: 'sankey'; stageId: string } & Measure)
     | ({ type: 'line'; axis: ChartAxis; splitByRow?: boolean } & Measure &
         NumericAxis)
-    | { type: 'map'; latitudeId: string; longitudeId: string }
+    | {
+        type: 'map';
+        latitudeId: string;
+        longitudeId: string;
+        mapDisplay?: MapDisplay;
+      }
   );
 
 export type ChartPoint = {
@@ -86,6 +127,8 @@ export type ChartPoint = {
     arrivalIndex?: number;
   };
   coordinates?: [longitude: number, latitude: number];
+  /** The actual grouping level, including countries without subdivisions. */
+  zone?: Pick<MapZone, 'id' | 'name' | 'nameFr' | 'level'>;
 };
 
 export type ChartExclusion = {
@@ -98,7 +141,9 @@ export type ChartExclusion = {
     | 'missing-latitude'
     | 'invalid-latitude'
     | 'missing-longitude'
-    | 'invalid-longitude';
+    | 'invalid-longitude'
+    | 'unmapped-zone'
+    | 'outside-zone';
 };
 
 export type ChartResult =
@@ -119,6 +164,10 @@ export type ChartResult =
       rowIds: string[];
       points: ChartPoint[];
       excluded: ChartExclusion[];
+      /** Extent of positive contributions. West > east crosses the antimeridian. */
+      mapBounds?: [west: number, south: number, east: number, north: number];
+      /** Chosen grouping level. A point may fall back to a country without subdivisions. */
+      mapLevel?: MapZone['level'];
       threshold?: ChartThreshold;
       axisKind?: 'absolute' | 'relative';
       timeZone?: string;

@@ -16,6 +16,38 @@ const ref = { version: 1, viewId: 'view', sourceId: 'stock' } as const;
 const measure = { operation: 'sum', propertyId: 'stock' } as const;
 const total = { ...ref, type: 'number', measure } as const;
 const bars = { ...ref, type: 'bar', groupBy: 'category', measure } as const;
+
+describe('number display settings', () => {
+  it('retains the editable presentation without changing the result', () => {
+    const numberDisplay = {
+      description: 'Orders',
+      unit: 'kg',
+      target: 10_000,
+      hideDescription: false,
+      hideTarget: true,
+      hideUnit: false,
+    };
+    const displayed = { ...total, numberDisplay };
+    expect(parseChartQuery(displayed)).toEqual(displayed);
+    const input = rows({ stock: 5 }, { stock: 0 });
+    expect(calculateChartRows(input, displayed)).toEqual(
+      calculateChartRows(input, total)
+    );
+  });
+
+  it.each([
+    { target: 0 },
+    { target: -1 },
+    { target: Infinity },
+    { target: '100' },
+    { description: 'x'.repeat(241) },
+    { unit: 'x'.repeat(25) },
+    { hideUnit: 1 },
+    { formatter: '<b>test</b>' },
+  ])('rejects invalid presentation %o', numberDisplay => {
+    expect(parseChartQuery({ ...total, numberDisplay })).toBeUndefined();
+  });
+});
 const map = {
   ...ref,
   type: 'map',

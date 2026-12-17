@@ -1,4 +1,5 @@
 import { effects as contextMenuEffects } from '@labre/affine-components/context-menu';
+import { Tooltip } from '@labre/affine-components/toolbar';
 import type { SeriesPeriod } from '@labre/affine-database-engine';
 import type { BlockStdScope } from '@labre/std';
 import { signal } from '@preact/signals-core';
@@ -48,6 +49,9 @@ import {
 beforeAll(() => {
   if (!customElements.get('affine-database-series-bar')) seriesEffects();
   if (!customElements.get('affine-menu')) contextMenuEffects();
+  if (!customElements.get('affine-tooltip')) {
+    customElements.define('affine-tooltip', Tooltip);
+  }
 });
 
 afterEach(() => {
@@ -243,19 +247,41 @@ describe('« New reading »', () => {
  * - Escape on an open choice menu closing the whole panel with it;
  * - a property row that no longer toggles, or Cancel writing anything.
  */
+/**
+ * « Track over time » drawn as the other view settings menus (PO recette of
+ * Dashboard V3). What it would have caught:
+ * - a « Cancel » button instead of the menus' back arrow, or a back that
+ *   writes, or leaves the viewer nowhere instead of the view settings;
+ * - an explanation drawn as a paragraph again, or an (i) reachable by the
+ *   mouse only (its tooltip opens on focus too, and Escape hides it before
+ *   closing the panel);
+ * - « Save » filled blue instead of outlined like « New ».
+ */
 describe('« Track over time »', () => {
-  async function openSettings(state: SeriesViewState = STATE) {
+  async function openSettings(
+    state: SeriesViewState = STATE,
+    back?: () => void
+  ) {
     const fake = fakeHost([{ status: 'done' }], undefined, state);
     const anchor = document.createElement('button');
     document.body.append(anchor);
     const done = vi.fn();
-    popSeriesSettings(anchor, chromeOf(fake.host), state, done);
+    popSeriesSettings(anchor, chromeOf(fake.host), state, done, back);
     const panel = document.querySelector(
       'affine-series-settings'
     ) as DatabaseSeriesSettings;
     await panel.updateComplete;
-    return { panel, done, ...fake };
+    return { panel, done, anchor, ...fake };
   }
+
+  /** `affine-tooltip` listens to its button a frame after it connects. */
+  const nextFrame = () =>
+    new Promise(resolve => requestAnimationFrame(resolve));
+
+  const tooltip = () =>
+    [...document.querySelectorAll('*')]
+      .map(element => element.shadowRoot?.querySelector('[role="tooltip"]'))
+      .find(Boolean) ?? document.querySelector('[role="tooltip"]');
 
   async function openChoices(panel: HTMLElement, field: string) {
     byTestId(panel, field)?.click();
@@ -341,11 +367,89 @@ describe('« Track over time »', () => {
     );
   });
 
-  it('writes nothing on Cancel', async () => {
-    const { panel, commands } = await openSettings();
-    byTestId(panel, 'series-settings-cancel')?.click();
+  it('goes back to the view settings without writing, from an arrow left of the title', async () => {
+    const back = vi.fn();
+    const { panel, commands } = await openSettings(STATE, back);
+    expect(byTestId(panel, 'series-settings-cancel')).toBeNull();
+    const arrow = byTestId(panel, 'series-settings-back');
+    expect(arrow?.nextElementSibling?.tagName).toBe('H2');
+    expect(arrow?.getAttribute('aria-label')).toBe('Back to view settings');
+    arrow?.click();
     expect(commands).toEqual([]);
     expect(panel.isConnected).toBe(false);
+    expect(back).toHaveBeenCalledOnce();
+  });
+
+  it('closes on the back arrow and gives the focus back without a menu to reopen', async () => {
+    const { panel, anchor } = await openSettings();
+    byTestId(panel, 'series-settings-back')?.click();
+    expect(panel.isConnected).toBe(false);
+    expect(document.activeElement).toBe(anchor);
+  });
+
+  it('shortens the labels and moves the three explanations into (i) buttons', async () => {
+    const { panel } = await openSettings();
+    expect(panel.shadowRoot?.querySelector('.hint')).toBeNull();
+    expect(
+      panel.shadowRoot?.querySelector('#series-properties')?.textContent
+    ).toBe('Tracked properties');
+    expect(
+      panel.shadowRoot?.querySelector('label[for="series-first"]')?.textContent
+    ).toBe('Current values');
+    expect(
+      [
+        'series-settings-scope-info',
+        'series-settings-properties-info',
+        'series-settings-first-info',
+      ].map(id => byTestId(panel, id)?.getAttribute('aria-label'))
+    ).toEqual([
+      'For the whole source, whatever this view filters.',
+      'The other properties stay common to every reading.',
+      'They become the first reading. No past value is invented.',
+    ]);
+  });
+
+  it('opens an explanation on focus, and Escape hides it before the panel', async () => {
+    const { panel } = await openSettings();
+    const info = byTestId(panel, 'series-settings-first-info');
+    await nextFrame();
+    info?.focus();
+    await vi.waitUntil(() => tooltip());
+    expect(tooltip()?.textContent).toContain('No past value is invented.');
+    info?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      })
+    );
+    await vi.waitUntil(() => !tooltip());
+    expect(panel.isConnected).toBe(true);
+    info?.dispatchEvent(
+      new KeyboardEvent('keydown', {
+        key: 'Escape',
+        bubbles: true,
+        cancelable: true,
+        composed: true,
+      })
+    );
+    expect(panel.isConnected).toBe(false);
+  });
+
+  it('opens an explanation on a tap', async () => {
+    const { panel } = await openSettings();
+    await nextFrame();
+    byTestId(panel, 'series-settings-properties-info')?.click();
+    await vi.waitUntil(() => tooltip());
+    expect(tooltip()?.textContent).toContain('stay common to every reading');
+  });
+
+  it('draws « Save » outlined, never the filled primary', async () => {
+    const { panel } = await openSettings();
+    const save = byTestId(panel, 'series-settings-save');
+    expect(save?.classList.contains('outline')).toBe(true);
+    expect(save?.classList.contains('primary')).toBe(false);
   });
 });
 
@@ -410,6 +514,19 @@ describe('the series capsule', () => {
         expect.objectContaining({ type: 'show', periodId: 'p1' }),
       ]);
     });
+  });
+
+  it('offers no comparison when only non-numeric fields are tracked', async () => {
+    const { bar } = await mountCapsule({
+      ...STATE,
+      properties: [
+        { id: 'done', name: 'Done', temporal: true, comparable: false },
+      ],
+      compareId: 'p1',
+    });
+    const item = await openMenu(bar);
+    expect(item('series-compare')).toBeFalsy();
+    expect(bar.querySelector('affine-series-comparison')).toBeNull();
   });
 
   it('holds every gesture in the reading menu, « New reading » first', async () => {

@@ -34,8 +34,8 @@ const TYPOGRAPHIC_MINUS = /^−/;
  * https://regex101.com/?regex=%5E%5B%2B-%5D%3F(%3F%3A%5Cd%2B(%3F%3A%5C.%5Cd*)%3F%7C%5C.%5Cd%2B)%24&testString=-12.5
  */
 const DECIMAL = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/;
-/** Enough to give back any stored double as typed. */
-const ALL_DIGITS = 20;
+/** Preserve the complete decimal, including small fractional targets. */
+const ALL_DIGITS = 21;
 
 /**
  * A threshold as a person types it, French decimals included ("12,5",
@@ -50,10 +50,14 @@ export function parseThresholdValue(text: string): number | undefined {
   return Number.isFinite(value) ? value : undefined;
 }
 
-export const formatThresholdValue = (value: number, locale: string) =>
+export const formatThresholdValue = (
+  value: number,
+  locale: string,
+  useGrouping = false
+) =>
   new Intl.NumberFormat(locale, {
-    useGrouping: false,
-    maximumFractionDigits: ALL_DIGITS,
+    useGrouping,
+    maximumSignificantDigits: ALL_DIGITS,
   }).format(value);
 
 /** Global once the chart view is defined (light DOM): the menu has no shadow root. */

@@ -20,6 +20,16 @@ const common = {
   sourceId: id.optional(),
   databaseId: id.optional(),
   maxGroups: z.int().positive().optional(),
+  numberDisplay: z
+    .strictObject({
+      description: z.string().max(240).optional(),
+      target: z.number().positive().optional(),
+      unit: z.string().max(24).optional(),
+      hideDescription: z.boolean().optional(),
+      hideTarget: z.boolean().optional(),
+      hideUnit: z.boolean().optional(),
+    })
+    .optional(),
   labels: z.boolean().optional(),
   legend: z.boolean().optional(),
   accent: accent.optional(),
@@ -79,6 +89,15 @@ const charts = z.discriminatedUnion('type', [
     type: z.literal('map'),
     latitudeId: id,
     longitudeId: id,
+    mapDisplay: z
+      .strictObject({
+        mode: z.enum(['points', 'clusters', 'pies']),
+        level: z.enum(['auto', 'continent', 'country', 'region']).optional(),
+        zoneId: id.optional(),
+        categoryId: id.optional(),
+        weightId: id.optional(),
+      })
+      .optional(),
   }),
 ]);
 
@@ -127,7 +146,18 @@ export function parseChartQuery(input: unknown): ChartQuery | undefined {
     query.fromId === query.toId
   )
     return;
-  if (query.type === 'map' && query.latitudeId === query.longitudeId) return;
+  if (query.type === 'map') {
+    const { latitudeId, longitudeId, mapDisplay } = query;
+    if (latitudeId === longitudeId) return;
+    if (mapDisplay?.mode === 'pies' && !mapDisplay.categoryId) return;
+    if (
+      mapDisplay &&
+      mapDisplay.mode !== 'points' &&
+      (mapDisplay.weightId === latitudeId ||
+        mapDisplay.weightId === longitudeId)
+    )
+      return;
+  }
   if (
     query.type === 'line' &&
     query.splitByRow &&

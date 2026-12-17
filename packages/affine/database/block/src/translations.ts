@@ -29,6 +29,8 @@ import {
 
 import type { FormulaValueKind } from './properties/formula/values.js';
 import type { RollupCalculation } from './properties/rollup/calculations.js';
+import { COMPARE_GRID_WORDINGS } from './time-series/compare-grid-wordings.js';
+import { SETTINGS_WORDINGS } from './time-series/settings-wordings.js';
 import { DATABASE_SERIES_WORDINGS } from './time-series/translations.js';
 
 /* ── A hosted source (ADR 0035 §7, issue B1) ───────────────────────────── */
@@ -638,6 +640,8 @@ export const DATABASE_WORDINGS: readonly ChromeWording[] = [
   DATABASE_ROLLUP_NO_RELATION,
   DATABASE_ROLLUP_DAYS,
   ...DATABASE_SERIES_WORDINGS,
+  ...Object.values(COMPARE_GRID_WORDINGS),
+  ...Object.values(SETTINGS_WORDINGS),
   ...Object.values(ADD_ROW_WORDINGS),
   // The statistics declare the words they share with the rollup.
   ...Object.values(DATABASE_ROLLUP_CALCULATION_WORDINGS).filter(([key]) =>
