@@ -1,5 +1,6 @@
 import { FrameBlockModel } from '@labre/affine-model';
 import { createIdentifier } from '@labre/global/di';
+import { Bound } from '@labre/global/gfx';
 import { BlockSelection, type BlockStdScope, TextSelection } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 import type { BlockModel, ExtensionType, Store } from '@labre/store';
@@ -173,7 +174,11 @@ export function resolveFeaturedTarget(
     : { kind: 'blocks', blockIds };
 }
 
-/** The view a target lives in: the host opens the document in it first. */
+/**
+ * The view a target lives in: the host opens the document in it first. A
+ * passage's blocks may also be revealed on the canvas, in their note: a host
+ * already there tries `revealFeaturedTarget` before switching.
+ */
 export function featuredTargetMode(
   target: FeaturedTarget
 ): 'page' | 'edgeless' {
@@ -319,12 +324,16 @@ export function featureSelection(std: BlockStdScope): boolean {
 
 /** Room left around a revealed frame, in screen pixels. */
 const FRAME_REVEAL_PADDING: [number, number, number, number] = [40, 40, 40, 40];
+/** A revealed passage is read at 100% at most: one line never fills a screen. */
+const PASSAGE_REVEAL_MAX_ZOOM = 1;
 
 /**
  * Bring the reader back to the exact target, the host having opened the
  * document in `featuredTargetMode(target)`: the same blocks selected and
- * scrolled to, or the frame fitted and selected. What disappeared is left
- * out; returns `false` when nothing is left or the view is the other one.
+ * scrolled to, or the frame fitted and selected. On the canvas, a passage's
+ * blocks are fitted in their note (at 100% at most) and selected. What
+ * disappeared is left out; returns `false` when nothing is left or the view
+ * does not show it (a frame in the page, blocks of a note the canvas hides).
  */
 export function revealFeaturedTarget(
   std: BlockStdScope,
@@ -343,15 +352,51 @@ export function revealFeaturedTarget(
     return true;
   }
 
-  if (edgeless) return false;
+  if (edgeless && !fitBlocksOnCanvas(std, live.blockIds)) return false;
   std.selection.setGroup(
     'note',
     live.blockIds.map(blockId =>
       std.selection.create(BlockSelection, { blockId })
     )
   );
+  if (edgeless) return true;
   const [first] = live.blockIds;
   const block = first ? std.view.getBlock(first) : null;
   block?.scrollIntoView({ block: 'center' });
+  return true;
+}
+
+/**
+ * Centre the canvas on the blocks as their note draws them; `false` when
+ * none is drawn. Their client box gives their model bound, the note's own
+ * scale included (the scroll anchoring widget does the same).
+ */
+function fitBlocksOnCanvas(
+  std: BlockStdScope,
+  blockIds: readonly string[]
+): boolean {
+  const gfx = std.getOptional(GfxControllerIdentifier);
+  const rects = blockIds.flatMap(id => {
+    const rect = std.view.getBlock(id)?.getBoundingClientRect();
+    return rect && (rect.width > 0 || rect.height > 0) ? [rect] : [];
+  });
+  if (!gfx || rects.length === 0) return false;
+  const { viewport } = gfx;
+  const left = Math.min(...rects.map(rect => rect.left));
+  const top = Math.min(...rects.map(rect => rect.top));
+  const right = Math.max(...rects.map(rect => rect.right));
+  const bottom = Math.max(...rects.map(rect => rect.bottom));
+  const [x, y] = viewport.toModelCoordFromClientCoord([left, top]);
+  const { zoom, centerX, centerY } = viewport.getFitToScreenData(
+    new Bound(
+      x,
+      y,
+      (right - left) / viewport.zoom,
+      (bottom - top) / viewport.zoom
+    ),
+    FRAME_REVEAL_PADDING,
+    PASSAGE_REVEAL_MAX_ZOOM
+  );
+  viewport.setViewport(zoom, [centerX, centerY]);
   return true;
 }

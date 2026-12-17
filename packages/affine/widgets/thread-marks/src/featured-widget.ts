@@ -36,7 +36,9 @@ export const AFFINE_FEATURED_MARKS_WIDGET = 'affine-featured-marks-widget';
  *   the last one's bottom, exactly where the drag handle's grabber stands:
  *   the passage's handle, locked in blue (the drag handle takes the same
  *   blue over it, so one stroke shows, never two side by side, recette P6).
- *   Its badge sits in the right gutter right after the thread mark's slot;
+ *   In the page, its badge sits in the right gutter right after the thread
+ *   mark's slot; in a canvas note, left of the bar at the passage's top, as a
+ *   frame's (the thread mark holds the block's top-right corner there);
  * - `frame`: a canvas frame, an outline on its edge, its badge outside it,
  *   left of its top-left corner (its title sits above that corner, its thread
  *   mark on the top-right one).
@@ -362,6 +364,13 @@ export class FeaturedMarksWidget extends WidgetComponent {
     });
     if (blocks.length === 0) return null;
     const rects = blocks.map(({ rect }) => rect);
+    // A canvas note is drawn zoomed (the viewport's zoom and the note's own
+    // scale): the handle's offsets, in CSS pixels, scale with it.
+    const [first] = blocks;
+    const scale =
+      first && first.block.offsetWidth > 0
+        ? first.rect.width / first.block.offsetWidth
+        : 1;
     const left = Math.min(...rects.map(rect => rect.left));
     const right = Math.max(...rects.map(rect => rect.right));
     const top = Math.min(...rects.map(rect => rect.top));
@@ -371,11 +380,15 @@ export class FeaturedMarksWidget extends WidgetComponent {
       x:
         left -
         origin.left -
-        GRABBER_INSET -
-        getDragHandleLeftPadding(blocks.map(({ block }) => block)),
+        (GRABBER_INSET +
+          getDragHandleLeftPadding(blocks.map(({ block }) => block))) *
+          scale,
       top: top - origin.top,
       height: bottom - top,
     } as const;
+    if (isInsideEdgelessEditor(this.std.host)) {
+      return { ...bar, badgeX: bar.x - FRAME_GAP, compact: true };
+    }
 
     // The badge stays inside what the editor shows (its client box, so never
     // under its scrollbar): a host panel beside it, the shell's fil, would
@@ -451,10 +464,10 @@ export class FeaturedMarksWidget extends WidgetComponent {
     target: FeaturedTarget,
     origin: DOMRect
   ): FeaturedMarkPlace | null {
-    // A target of the other view carries no mark: a passage's blocks also
-    // render in a canvas note, and were marked there a second time.
+    // A frame lives on the canvas alone; a passage's blocks are marked
+    // wherever they render, a canvas note included (recette P6).
     const edgeless = isInsideEdgelessEditor(this.std.host);
-    if ((featuredTargetMode(target) === 'edgeless') !== edgeless) return null;
+    if (featuredTargetMode(target) === 'edgeless' && !edgeless) return null;
     const live = resolveFeaturedTarget(this.std.store, target);
     if (!live) return null;
     return live.kind === 'frame'

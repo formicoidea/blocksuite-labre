@@ -92,7 +92,11 @@ A single block and its containing group remain independent targets.
 
 A page marks a passage with a left bar and a flag after the discussion count
 in the right gutter. A canvas places the flag outside the frame at the top
-left, away from the discussion count. Hosts can set `--labre-featured-color`
+left, away from the discussion count. A passage shown in a canvas note keeps
+its left bar, its flag on the left as a frame's, since the note's discussion
+holds the block's top-right corner; both follow zoom and pan, and the way
+back fits the passage in its note, at 100% at most, and selects it, so a host
+already on the canvas stays there. Hosts can set `--labre-featured-color`
 on the editor host to tint the flag, the bar, the outline and their soft halo.
 The default follows the focus ring or primary colour. The document stores
 no presentation settings for these marks.

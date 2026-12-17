@@ -7,7 +7,8 @@
  *    and a badge in the right gutter; a featured frame, an outline;
  * 2. focus: hover the badge, or reach it with Tab: its name shows, the bar
  *    or the outline thickens, an opaque focus ring;
- * 3. arrival: « Revenir à la cible » opens the view the target lives in and
+ * 3. arrival: « Revenir à la cible » finds a passage in its canvas note when
+ *    the canvas is open, or else opens the view the target lives in and
  *    brings back the exact selection (blocks selected, frame fitted).
  *
  * The bench renders the widget every host mounts, in the form the PO chose
@@ -218,12 +219,13 @@ column?.append(editor);
 
 // A fresh canvas may restore the zoom of a wider column. Fit the sample
 // without selecting it, so normal and "return to target" remain distinct.
+const SAMPLE_PADDING: [number, number, number, number] = [40, 40, 40, 40];
 function fitSampleFrame() {
   if (editor.mode !== 'edgeless') return;
   const gfx = editor.std.getOptional(GfxControllerIdentifier);
   const frame = gfx?.getElementById(seeded.frameId);
   if (gfx && frame instanceof GfxBlockElementModel) {
-    gfx.viewport.setViewportByBound(frame.elementBound, [40, 40, 40, 40]);
+    gfx.viewport.setViewportByBound(frame.elementBound, SAMPLE_PADDING);
   }
 }
 if (column) {
@@ -241,6 +243,14 @@ async function showView(mode: 'page' | 'edgeless') {
 }
 
 async function reveal(entry: FeaturedEntry) {
+  // A passage is found in its canvas note too: the canvas stays open.
+  if (
+    editor.mode === 'edgeless' &&
+    revealFeaturedTarget(editor.std, entry.target)
+  ) {
+    log(`revealFeaturedTarget · ${entry.id} · trouvée sur le canevas`);
+    return;
+  }
   const mode = featuredTargetMode(entry.target);
   if (editor.mode !== mode) {
     editor.switchEditor(mode);

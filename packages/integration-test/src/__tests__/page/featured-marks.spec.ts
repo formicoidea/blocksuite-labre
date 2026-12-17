@@ -1,9 +1,11 @@
 import {
   type FeaturedEntry,
   FeaturedExtension,
+  revealFeaturedTarget,
   type ThreadMark,
   ThreadMarksExtension,
 } from '@labre/affine/shared/services';
+import { BlockSelection } from '@labre/std';
 import { Text } from '@labre/store';
 import { signal } from '@preact/signals-core';
 import { userEvent } from 'vitest/browser';
@@ -403,4 +405,78 @@ test('the discussion bubble of a featured frame stays above its selection', asyn
     { timeout: 5000 }
   );
   await userEvent.click(thread);
+});
+
+/**
+ * Recette P6, third pass: a passage featured from the canvas, in the note
+ * holding the page's text, showed in the fil and nowhere in the note (the
+ * widget dropped every target of blocks on the canvas). Its bar and flag
+ * must follow the note's zoom and pan, and the way back must find it there.
+ */
+test('a passage in a canvas note keeps its bar and flag, and is revealed there', async () => {
+  const featured$ = signal<readonly FeaturedEntry[]>([]);
+  cleanup = await setupEditor('edgeless', [
+    FeaturedExtension({ featured$, feature: () => {} }),
+  ]);
+  const root = getDocRootBlock(window.doc, window.editor, 'edgeless');
+  const id = window.doc.addBlock(
+    'affine:paragraph',
+    { text: new Text('Release on 15 January') },
+    addNote(window.doc)
+  );
+  const { viewport } = root.gfx;
+  viewport.setViewport(1, [400, 50]);
+  featured$.value = [
+    { id: 'release', target: { kind: 'blocks', blockIds: [id] } },
+  ];
+  const widget = root.widgetComponents['affine-featured-marks-widget'] as
+    | HTMLElement
+    | undefined;
+  assert(widget?.shadowRoot);
+  const shadow = widget.shadowRoot;
+  const marked = () => {
+    const text = window.editor.std.view.getBlock(id)?.getBoundingClientRect();
+    const bar = shadow.querySelector('.featured-bar')?.getBoundingClientRect();
+    const badge = shadow
+      .querySelector('[data-testid="featured-mark"]')
+      ?.getBoundingClientRect();
+    assert(text && bar && badge, 'the bar and the flag are drawn');
+    expect(bar.right).toBeLessThan(text.left);
+    expect(text.left - bar.right).toBeLessThan(text.height);
+    expect(Math.abs(bar.top - text.top)).toBeLessThan(2);
+    expect(Math.abs(bar.bottom - text.bottom)).toBeLessThan(2);
+    // Left of the bar, opposite the discussion on the top-right corner.
+    expect(badge.right).toBeLessThan(bar.left);
+    expect(Math.abs(badge.top - text.top)).toBeLessThan(2);
+  };
+  await vi.waitFor(marked, { timeout: 5000 });
+  viewport.setViewport(0.5, [900, 300]);
+  await vi.waitFor(marked, { timeout: 5000 });
+
+  // Far away, then back: fitted at 100% at most, and selected.
+  viewport.setViewport(0.5, [5000, 5000]);
+  await wait(50);
+  expect(
+    revealFeaturedTarget(window.editor.std, {
+      kind: 'blocks',
+      blockIds: [id],
+    })
+  ).toBe(true);
+  expect(viewport.zoom).toBeLessThanOrEqual(1);
+  await vi.waitFor(
+    () => {
+      const text = window.editor.std.view.getBlock(id)?.getBoundingClientRect();
+      const shown = window.editor.getBoundingClientRect();
+      assert(text);
+      expect(text.left).toBeGreaterThanOrEqual(shown.left);
+      expect(text.right).toBeLessThanOrEqual(shown.right);
+      expect(text.top).toBeGreaterThanOrEqual(shown.top);
+      expect(text.bottom).toBeLessThanOrEqual(shown.bottom);
+      marked();
+    },
+    { timeout: 5000 }
+  );
+  expect(
+    window.editor.std.selection.filter(BlockSelection).map(s => s.blockId)
+  ).toEqual([id]);
 });
