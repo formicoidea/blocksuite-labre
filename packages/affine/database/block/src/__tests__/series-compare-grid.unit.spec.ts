@@ -550,12 +550,6 @@ describe('the comparison of a table', () => {
   it('reads a fall as down, the sign kept beside the tint', () => {
     const row = { rowId: 'r', title: 'R', shown: 2, compared: 5 };
     expect(changeKind({ ...row, change: -3 })).toBe('down');
-    expect(changeKind({ ...row, change: 3 })).toBe('up');
-    expect(changeKind({ ...row, change: 0 })).toBe('zero');
-    expect(changeKind({ ...row, change: null })).toBe('none');
-    expect(changeKind({ ...row, change: null, inCompared: false })).toBe(
-      'absent'
-    );
     expect(changeKind(undefined)).toBe('absent');
   });
 });

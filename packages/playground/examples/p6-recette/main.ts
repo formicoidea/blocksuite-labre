@@ -219,13 +219,12 @@ column?.append(editor);
 
 // A fresh canvas may restore the zoom of a wider column. Fit the sample
 // without selecting it, so normal and "return to target" remain distinct.
-const SAMPLE_PADDING: [number, number, number, number] = [40, 40, 40, 40];
 function fitSampleFrame() {
   if (editor.mode !== 'edgeless') return;
   const gfx = editor.std.getOptional(GfxControllerIdentifier);
   const frame = gfx?.getElementById(seeded.frameId);
   if (gfx && frame instanceof GfxBlockElementModel) {
-    gfx.viewport.setViewportByBound(frame.elementBound, SAMPLE_PADDING);
+    gfx.viewport.setViewportByBound(frame.elementBound, [40, 40, 40, 40]);
   }
 }
 if (column) {

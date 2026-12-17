@@ -158,8 +158,6 @@ export const functionInsertion = (fn: FormulaFunction) =>
  */
 export function matchesWords(text: string, query: string): boolean {
   const folded = foldForSearch(text);
-  // Runs of whitespace between words: `'cafe  paris'` splits in two words,
-  // `'cafe'` stays one. https://regex101.com/?regex=%5Cs%2B&testString=cafe++paris
   return foldForSearch(query)
     .split(/\s+/)
     .filter(Boolean)
@@ -730,11 +728,10 @@ export class FormulaEditor extends SignalWatcher(
   });
 
   /** Every row of the source, never only what a view shows. */
-  private readonly rows$ = computed(() => this.source.rows$.value);
 
   readonly rowPage$ = computed(() =>
     findRows(
-      this.rows$.value,
+      this.source.rows$.value,
       (id, index) => this.rowLabel(id, index),
       this.rowQuery$.value,
       this.rowLimit$.value
@@ -742,7 +739,7 @@ export class FormulaEditor extends SignalWatcher(
   );
 
   private readonly previewRowId$ = computed(
-    () => this.previewRow$.value ?? this.rows$.value[0]
+    () => this.previewRow$.value ?? this.source.rows$.value[0]
   );
 
   readonly preview$ = computed((): FormulaResult | undefined => {
@@ -1219,7 +1216,7 @@ export class FormulaEditor extends SignalWatcher(
   }
 
   private renderPreview() {
-    const rows = this.rows$.value;
+    const rows = this.source.rows$.value;
     if (!rows.length) {
       return html`<div class="formula-editor-muted">
         ${this.wording(DATABASE_FORMULA_NO_ROWS)}
