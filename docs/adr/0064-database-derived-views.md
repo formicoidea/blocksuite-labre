@@ -57,6 +57,10 @@ draws the new-record menu may offer the optional new-reading callback for
 the current view. The primary action still adds a row. Views without that
 menu keep the action in the reading picker.
 
+Feed and chart are creatable, so "+" and the Layout picker offer six
+layouts; the picker keeps its rule of one row on a wide screen and tiles two
+by two on a phone, six then taking three lines.
+
 Charts use the standard filter, sort, search and view settings. The chart
 configuration replaces the new-record action. The map uses two independent
 numeric property identifiers and permits swapping the axes. Pan and zoom

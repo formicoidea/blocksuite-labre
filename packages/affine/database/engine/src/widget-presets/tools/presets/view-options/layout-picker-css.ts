@@ -1,7 +1,7 @@
 import { css } from '@labre/affine-shared/styles';
 
 /**
- * The layout picker (Table, Gallery, List, Kanban) is a row of equal tiles
+ * The layout picker (one tile per creatable layout) is a row of equal tiles
  * in a menu that portals to the body, so its rules are global classes.
  *
  * On a phone the row did not fit the sheet: four tiles that never wrap and

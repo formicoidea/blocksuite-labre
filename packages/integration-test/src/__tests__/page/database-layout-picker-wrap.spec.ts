@@ -14,8 +14,10 @@ import { setupEditor } from '../utils/setup.js';
  * **The layout picker of a base fits a phone** (labre recette P7-21, "Bases
  * lisibles sur téléphone", 390px).
  *
- * The view settings' "Layout" lists Table, Gallery, List and Kanban as a row
- * of tiles. On a phone the menu is a bottom sheet as wide as the screen.
+ * The view settings' "Layout" lists the creatable layouts as a row of tiles:
+ * Table, Kanban, Gallery and List, then Feed and Chart (ADR 0064). On a phone
+ * the menu is a bottom sheet as wide as the screen and the tiles go two by
+ * two, so six take three lines; on a wide screen they stay one row.
  *
  * What it would have caught:
  * - the four tiles kept on one line that neither wraps nor shrinks (each
@@ -32,6 +34,10 @@ import { setupEditor } from '../utils/setup.js';
  * opened: `IS_MOBILE` reads the user agent once, so this desktop suite never
  * pops it itself.
  */
+
+/** Table, Kanban, Gallery, List, Feed, Chart. */
+const LAYOUTS = 6;
+const TILES_PER_PHONE_LINE = 2;
 
 type DatabasePage = HTMLElement & {
   store: Store;
@@ -141,8 +147,8 @@ describe('the layout picker of a base', () => {
       '[data-testid="dv-layout-picker"]'
     );
     expect(row, 'the picker, in the sheet').not.toBe(null);
-    expect(tiles(row!)).toHaveLength(4);
-    expect(lines(row!)).toBe(2);
+    expect(tiles(row!)).toHaveLength(LAYOUTS);
+    expect(lines(row!)).toBe(LAYOUTS / TILES_PER_PHONE_LINE);
     expectInside(row!, sheet.getBoundingClientRect());
   });
 
@@ -160,7 +166,7 @@ describe('the layout picker of a base', () => {
     const row = menu.querySelector<HTMLElement>(
       '[data-testid="dv-layout-picker"]'
     )!;
-    expect(tiles(row)).toHaveLength(4);
+    expect(tiles(row)).toHaveLength(LAYOUTS);
     expect(lines(row)).toBe(1);
     expectInside(row, menu.getBoundingClientRect());
   });
