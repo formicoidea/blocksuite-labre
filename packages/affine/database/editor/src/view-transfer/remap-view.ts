@@ -1,3 +1,7 @@
+import {
+  type ChartQuery,
+  parseChartQuery,
+} from '@labre/affine-database-engine';
 import type { DataSourcePickerProperty } from '@labre/affine-shared/services';
 
 /**
@@ -49,48 +53,68 @@ function isRecord(value: unknown): value is Json {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Rebind only the property references of chart v1 on the private copy.
+type ChartType = ChartQuery['type'];
+
+/**
+ * Every property reference of each v1 chart type, as `ChartQuery` names
+ * them; a dotted path reaches into `measure`, `axis` or `mapDisplay`. A
+ * trailing `?` marks an optional reference, removed when it has no
+ * counterpart. Keyed by every type, so a chart type added to `ChartQuery`
+ * does not compile until its references are listed here: one left out would
+ * keep the origin's ids and bind to nothing, or to a same-id column of the
+ * destination. `mapDisplay.zoneId` names an atlas zone, not a property.
+ */
+const CHART_REFERENCES = {
+  number: ['measure.propertyId'],
+  bar: ['measure.propertyId', 'groupBy'],
+  donut: ['measure.propertyId', 'groupBy'],
+  pie: ['measure.propertyId', 'groupBy'],
+  treemap: ['measure.propertyId', 'groupBy', 'subGroupBy?'],
+  scatter: ['xId', 'yId'],
+  quadrant: ['xId', 'yId'],
+  boxplot: ['groupBy', 'propertyId'],
+  graph: ['relationId'],
+  chord: ['relationId'],
+  sankey: ['measure.propertyId', 'fromId', 'toId', 'stageId'],
+  line: ['measure.propertyId', 'axis.propertyId'],
+  map: [
+    'latitudeId',
+    'longitudeId',
+    'mapDisplay.categoryId?',
+    'mapDisplay.weightId?',
+  ],
+} satisfies Record<ChartType, readonly string[]>;
+
+/** Rebind every property reference of chart v1 on the private copy.
  * A missing reference must not accidentally match a same-id column in
  * the destination. Never turn a broken measure into a row count. */
 function remapChart(
   chart: Json,
   target: (id: unknown) => string | null
 ): boolean {
-  const bind = (object: Json, key: string): boolean => {
-    const mapped = target(object[key]);
-    if (!mapped) return false;
-    object[key] = mapped;
-    return true;
-  };
-  if (chart.type === 'map') {
-    return (
-      bind(chart, 'latitudeId') &&
-      bind(chart, 'longitudeId') &&
-      chart.latitudeId !== chart.longitudeId
-    );
-  }
   if (
-    chart.type !== 'number' &&
-    chart.type !== 'line' &&
-    chart.type !== 'bar' &&
-    chart.type !== 'donut'
-  )
-    return true;
-  if (!isRecord(chart.measure)) return false;
-  if (
-    chart.measure.operation !== 'count-all' &&
-    !bind(chart.measure, 'propertyId')
+    typeof chart.type !== 'string' ||
+    !Object.hasOwn(CHART_REFERENCES, chart.type)
   )
     return false;
-  if (chart.type === 'bar' || chart.type === 'donut')
-    return bind(chart, 'groupBy');
-  if (
-    chart.type === 'line' &&
-    isRecord(chart.axis) &&
-    chart.axis.kind === 'date'
-  )
-    return bind(chart.axis, 'propertyId');
-  return true;
+  const bound = CHART_REFERENCES[chart.type as ChartType].every(reference => {
+    const optional = reference.endsWith('?');
+    const name = optional ? reference.slice(0, -1) : reference;
+    const dot = name.indexOf('.');
+    const object = dot < 0 ? chart : chart[name.slice(0, dot)];
+    const key = name.slice(dot + 1);
+    // An absent reference (a count, a readings axis, the other sankey
+    // variant) is judged by the parse below, as the reader would.
+    if (!isRecord(object) || object[key] === undefined) return true;
+    const mapped = target(object[key]);
+    if (mapped) object[key] = mapped;
+    else if (optional) delete object[key];
+    return !!mapped || optional;
+  });
+  // Two references landing on one property (latitude and longitude, x and
+  // y, the two ends of a flow) or a pie map losing its category leave a
+  // query the reader refuses: ask for configuration instead.
+  return bound && parseChartQuery({ ...chart, viewId: 'copy' }) !== undefined;
 }
 
 /**
@@ -115,9 +139,11 @@ function remapChart(
  *   but a rule that loses any condition is removed whole and counted: a
  *   rule with fewer conditions would colour rows its author never meant;
  *   its colour is the shared palette's and is kept as is;
- * - a v1 chart must resolve every axis, grouping and measure. Without a
- *   complete binding its configuration is removed and the new view asks
- *   for configuration. Unknown versions stay opaque;
+ * - a v1 chart must resolve every property it names (`CHART_REFERENCES`);
+ *   an optional one without a counterpart leaves. Without a complete
+ *   binding, or of a type this reader does not know, its configuration is
+ *   removed and the new view asks for configuration. Unknown versions stay
+ *   opaque;
  * - `id`, `name`, `sourceId` and `databaseId` (the database of a source of
  *   another database, ADR 0035 amendment of 2026-10-30) are left to the
  *   caller: a copy names the source it reads where it lands; any other key

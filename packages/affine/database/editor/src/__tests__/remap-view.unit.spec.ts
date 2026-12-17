@@ -13,7 +13,10 @@
  *   rows;
  * - the counts the host's dialog shows ("2 filters removed") not matching
  *   what the copy lost;
- * - a template keeping the filters and sorts REQ-DB-4 leaves to one view.
+ * - a template keeping the filters and sorts REQ-DB-4 leaves to one view;
+ * - a chart other than number, bar, donut, line and map (pie, treemap,
+ *   scatter, quadrant, boxplot, graph, chord, sankey, a map's display)
+ *   keeping the other database's property ids.
  */
 import type { DataSourcePickerProperty } from '@labre/affine-shared/services';
 import { describe, expect, test } from 'vitest';
@@ -219,6 +222,219 @@ describe('remapView chart references', () => {
       expect(result.data).toEqual({ mode: 'chart' });
       expect(result.dropped.chart).toBe(true);
     }
+  });
+
+  describe('every v1 chart type', () => {
+    const extra = (prefix: string): DataSourcePickerProperty[] => [
+      { id: prefix + '-kind', name: 'Kind', type: 'select' },
+      { id: prefix + '-link', name: 'Link', type: 'relation' },
+      { id: prefix + '-size', name: 'Size', type: 'number' },
+    ];
+    const origins = [...origin, ...extra('s')];
+    const destinations = [...destination, ...extra('t')];
+    const all = {
+      ...bindings,
+      's-kind': 't-kind',
+      's-link': 't-link',
+      's-size': 't-size',
+    };
+    const remap = (
+      chart: Record<string, unknown>,
+      map: Record<string, string | null> = all
+    ) => remapView({ mode: 'chart', chart }, origins, destinations, map);
+    const count = { operation: 'count-all' };
+    // [label, stored chart, the same chart rebound, a required reference]
+    const cases: [
+      string,
+      Record<string, unknown>,
+      Record<string, unknown>,
+      string,
+    ][] = [
+      [
+        'pie',
+        { type: 'pie', measure: sum, groupBy: 's-status' },
+        { type: 'pie', measure: boundSum, groupBy: 't-state' },
+        's-status',
+      ],
+      [
+        'treemap',
+        {
+          type: 'treemap',
+          measure: sum,
+          groupBy: 's-status',
+          subGroupBy: 's-kind',
+        },
+        {
+          type: 'treemap',
+          measure: boundSum,
+          groupBy: 't-state',
+          subGroupBy: 't-kind',
+        },
+        's-cost',
+      ],
+      [
+        'scatter',
+        { type: 'scatter', xId: 's-cost', yId: 's-other' },
+        { type: 'scatter', xId: 't-cost', yId: 't-other' },
+        's-other',
+      ],
+      [
+        'quadrant',
+        { type: 'quadrant', xId: 's-cost', yId: 's-other' },
+        { type: 'quadrant', xId: 't-cost', yId: 't-other' },
+        's-cost',
+      ],
+      [
+        'boxplot',
+        { type: 'boxplot', groupBy: 's-status', propertyId: 's-cost' },
+        { type: 'boxplot', groupBy: 't-state', propertyId: 't-cost' },
+        's-cost',
+      ],
+      [
+        'graph',
+        { type: 'graph', relationId: 's-link' },
+        { type: 'graph', relationId: 't-link' },
+        's-link',
+      ],
+      [
+        'chord',
+        { type: 'chord', relationId: 's-link' },
+        { type: 'chord', relationId: 't-link' },
+        's-link',
+      ],
+      [
+        'sankey between two categories',
+        { type: 'sankey', measure: sum, fromId: 's-status', toId: 's-kind' },
+        {
+          type: 'sankey',
+          measure: boundSum,
+          fromId: 't-state',
+          toId: 't-kind',
+        },
+        's-kind',
+      ],
+      [
+        'sankey over a tracked stage',
+        { type: 'sankey', measure: count, stageId: 's-status' },
+        { type: 'sankey', measure: count, stageId: 't-state' },
+        's-status',
+      ],
+      [
+        'map with a display',
+        {
+          type: 'map',
+          latitudeId: 's-cost',
+          longitudeId: 's-other',
+          mapDisplay: {
+            mode: 'pies',
+            zoneId: 'FR',
+            categoryId: 's-status',
+            weightId: 's-size',
+          },
+        },
+        {
+          type: 'map',
+          latitudeId: 't-cost',
+          longitudeId: 't-other',
+          mapDisplay: {
+            mode: 'pies',
+            zoneId: 'FR',
+            categoryId: 't-state',
+            weightId: 't-size',
+          },
+        },
+        's-status',
+      ],
+    ];
+
+    test.each(cases)(
+      'a copied %s rebinds every reference',
+      (_, chart, bound) => {
+        const { data, dropped } = remap({ version: 1, ...chart });
+        expect(data.chart).toEqual({ version: 1, ...bound });
+        expect(dropped.chart).toBeUndefined();
+      }
+    );
+
+    // The old reader kept these ids as they were: the copy bound to nothing,
+    // or to a destination column that happened to share the id.
+    test.each(cases)(
+      'a copied %s without a required reference asks for configuration',
+      (_, chart, __, required) => {
+        const result = remap(
+          { version: 1, ...chart },
+          { ...all, [required]: null }
+        );
+        expect(result.data).toEqual({ mode: 'chart' });
+        expect(result.dropped.chart).toBe(true);
+      }
+    );
+
+    test('an optional reference without a counterpart leaves, the chart stays', () => {
+      expect(
+        remap(
+          {
+            version: 1,
+            type: 'treemap',
+            measure: sum,
+            groupBy: 's-status',
+            subGroupBy: 's-kind',
+          },
+          { ...all, 's-kind': null }
+        ).data.chart
+      ).toEqual({
+        version: 1,
+        type: 'treemap',
+        measure: boundSum,
+        groupBy: 't-state',
+      });
+      expect(
+        remap(
+          {
+            version: 1,
+            type: 'map',
+            latitudeId: 's-cost',
+            longitudeId: 's-other',
+            mapDisplay: {
+              mode: 'clusters',
+              zoneId: 'FR',
+              categoryId: 's-status',
+              weightId: 's-size',
+            },
+          },
+          { ...all, 's-status': null, 's-size': null }
+        ).data.chart
+      ).toEqual({
+        version: 1,
+        type: 'map',
+        latitudeId: 't-cost',
+        longitudeId: 't-other',
+        mapDisplay: { mode: 'clusters', zoneId: 'FR' },
+      });
+    });
+
+    test('two references landing on one property, or a type this reader does not know, ask for configuration', () => {
+      [
+        remap(
+          { version: 1, type: 'scatter', xId: 's-cost', yId: 's-other' },
+          { ...all, 's-other': 't-cost' }
+        ),
+        remap(
+          {
+            version: 1,
+            type: 'sankey',
+            measure: count,
+            fromId: 's-status',
+            toId: 's-kind',
+          },
+          { ...all, 's-kind': 't-state' }
+        ),
+        remap({ version: 1, type: 'radar', groupBy: 's-status' }),
+      ].forEach(result => {
+        expect(result.data).toEqual({ mode: 'chart' });
+        expect(result.dropped.chart).toBe(true);
+      });
+    });
   });
 
   test('unrecognized chart versions remain intact', () => {
