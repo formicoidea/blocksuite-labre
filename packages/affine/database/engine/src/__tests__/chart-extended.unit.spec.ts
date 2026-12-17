@@ -216,8 +216,9 @@ const itemData = (model: Model, dataType?: string) =>
   model.getSeriesByIndex(0).getData(dataType) as ItemData;
 const area = (rect: Rect) => rect.width * rect.height;
 /** zrender's 2D matrix, identity when the element has no transform. */
-const matrixOf = (el: Drawn) =>
-  (el.getComputedTransform() as number[] | null) ?? [1, 0, 0, 1, 0, 0];
+type Matrix = [number, number, number, number, number, number];
+const matrixOf = (el: Drawn): Matrix =>
+  (el.getComputedTransform() as Matrix | null) ?? [1, 0, 0, 1, 0, 0];
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.width &&
   b.x < a.x + a.width &&
