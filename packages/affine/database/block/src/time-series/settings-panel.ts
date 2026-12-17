@@ -65,6 +65,14 @@ import {
 /** A new series: one week, on the viewer's clock. */
 const DEFAULT_STEP: SeriesStep = { amount: 1, unit: 'week' };
 
+/**
+ * Now as the field shows it: a calendar step shows the day alone, so the
+ * time of day is dropped, or a date later typed for the same day (read as
+ * midnight) would make a second reading of it.
+ */
+const shownNow = (axis: SeriesAxis, step: SeriesStep) =>
+  fromInputValue(toInputValue(Date.now(), axis, step), axis, step);
+
 type Choice<T> = {
   readonly value: T;
   readonly name: string;
@@ -125,7 +133,7 @@ export class DatabaseSeriesSettings extends LitElement {
   accessor step: SeriesStep = DEFAULT_STEP;
 
   @state()
-  accessor first: number | undefined = Date.now();
+  accessor first: number | undefined = shownNow(this.axis, this.step);
 
   @state()
   accessor view: ManageView = 'main';
@@ -318,7 +326,7 @@ export class DatabaseSeriesSettings extends LitElement {
     if (kind === 'relative' && !isFixed(this.step.unit)) {
       this.step = { amount: 1, unit: 'millisecond' };
     }
-    this.first = kind === 'relative' ? 0 : Date.now();
+    this.first = kind === 'relative' ? 0 : shownNow(this.axis, this.step);
   }
 
   private setStep(step: SeriesStep) {

@@ -194,7 +194,11 @@ export class DatabaseSeriesNewPeriod extends LitElement {
     if (this.busy || position === undefined || !this.draft) return;
     this.busy = true;
     this.error = undefined;
-    const existing = this.draft.existing;
+    // A draft of the previous position may still be the last one answered
+    // (a date typed then Enter in one tick): its reading is not this one.
+    // Creating is safe then, the host meets an existing position on it.
+    const existing =
+      this.draft.position === position ? this.draft.existing : undefined;
     const outcome: SeriesOutcome = existing
       ? { status: 'existing', period: existing }
       : await runSafely(host, {

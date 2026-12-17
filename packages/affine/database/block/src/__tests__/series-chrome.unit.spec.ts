@@ -73,6 +73,8 @@ const SIMULATION_AT = 750;
 const DEC_1 = Date.UTC(YEAR, DECEMBER, 1);
 const DEC_8 = DEC_1 + WEEK;
 const DEC_15 = DEC_8 + WEEK;
+/** 15:30:45.123 UTC on the 16th: no zone shows it as midnight. */
+const DEC_16_AFTERNOON = Date.UTC(YEAR, DECEMBER, 16, 15, 30, 45, 123);
 const PERIODS: SeriesPeriod[] = [
   { id: 'p1', position: DEC_1 },
   { id: 'p2', position: DEC_8 },
@@ -236,6 +238,30 @@ describe('« New reading »', () => {
     ]);
     expect(done).toHaveBeenCalledWith(PERIODS[1]);
   });
+
+  // The draft of the date taken was still the last answered when Enter came
+  // in the same tick as the new date: the panel opened the old reading.
+  it('creates the date typed, not the reading of the previous draft', async () => {
+    const created = { id: 'p3', position: DEC_15 + DAY };
+    const { host, commands } = fakeHost([
+      { status: 'created', period: created },
+    ]);
+    const { panel, done } = await openPanel(host);
+    const field = byTestId(panel, 'series-new-position') as HTMLInputElement;
+    field.value = '2026-12-08';
+    field.dispatchEvent(new Event('change'));
+    await vi.waitFor(() => {
+      expect(byTestId(panel, 'series-new-exists')).toBeTruthy();
+    });
+    field.value = '2026-12-16';
+    field.dispatchEvent(new Event('change'));
+    await submit(panel);
+    expect(commands[0]).toMatchObject({
+      type: 'create-period',
+      position: DEC_15 + DAY,
+    });
+    expect(done).toHaveBeenCalledWith(created);
+  });
 });
 
 /**
@@ -365,6 +391,47 @@ describe('« Track over time »', () => {
     expect(byTestId(panel, 'series-settings-step-unit')?.textContent).toContain(
       'millisecond'
     );
+  });
+
+  // The first reading once kept the time of day the field does not show:
+  // a date typed later for the same day, read as midnight, made a second
+  // reading of that day.
+  it('starts a new series at the time shown, without the part the field hides, after an axis change too', async () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(DEC_16_AFTERNOON);
+    try {
+      const { panel, commands } = await openSettings({
+        ...STATE,
+        enabled: false,
+      });
+      const shown = (type: string) => {
+        const field = byTestId(
+          panel,
+          'series-settings-first'
+        ) as HTMLInputElement;
+        expect(field.type).toBe(type);
+        return fromInputValue(field.value, panel.axis, panel.step);
+      };
+      // A week step shows the day alone.
+      expect(panel.first).toBe(shown('date'));
+      // An hour step shows the minute: the seconds of now leave too.
+      await choose(
+        panel,
+        'series-settings-step-unit',
+        'series-settings-unit-hour'
+      );
+      await choose(panel, 'series-settings-axis', 'series-settings-relative');
+      await choose(panel, 'series-settings-axis', 'series-settings-clock');
+      expect(panel.first).toBe(shown('datetime-local'));
+      byTestId(panel, 'series-settings-save')?.click();
+      await vi.waitFor(() => {
+        expect(commands[0]).toMatchObject({
+          type: 'configure',
+          first: { position: shown('datetime-local') },
+        });
+      });
+    } finally {
+      now.mockRestore();
+    }
   });
 
   it('goes back to the view settings without writing, from an arrow left of the title', async () => {
