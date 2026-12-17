@@ -211,6 +211,11 @@ type ItemData = SeriesData & { getItemGraphicEl(index: number): Drawn };
 const itemData = (model: Model, dataType?: string) =>
   model.getSeriesByIndex(0).getData(dataType) as ItemData;
 const area = (rect: Rect) => rect.width * rect.height;
+const overlaps = (a: Rect, b: Rect) =>
+  a.x < b.x + b.width &&
+  b.x < a.x + a.width &&
+  a.y < b.y + b.height &&
+  b.y < a.y + a.height;
 /** ECharts' hover marks: 1 faded by another's focus, 2 emphasised. */
 const HOVER = { blur: 1, emphasis: 2 } as const;
 const hoverOf = (el: Drawn) => {
@@ -336,6 +341,43 @@ describe('extended charts', () => {
       });
     });
     expect(dots?.data.every(dot => dot.emphasis === undefined)).toBe(true);
+  });
+
+  /**
+   * The PO's capture (recette 2026-12-17): value labels switched on, nothing
+   * printed, ECharts' boxplot draws no label. Each value is printed once,
+   * clear of the boxes and of each other; a crowded box drops a label rather
+   * than stack two.
+   */
+  it('labels a box with its five values, none over another or a box', () => {
+    const result = ready('boxplot', [
+      point('a', { label: 'Wide', box: [3, 12, 37, 53, 77], outliers: [] }),
+      point('b', { label: 'Narrow', box: [41, 42, 43, 44, 46], outliers: [] }),
+    ]);
+    expect(render(result, false).option.series).toHaveLength(2);
+    const chart = live(result);
+    try {
+      const printed = (text: string) => chart.labels(text).map(screenRect);
+      const wide = ['3u', '12u', '37u', '53u', '77u'].map(text => {
+        const rects = printed(text);
+        expect(rects).toHaveLength(1);
+        return rects[0] as Rect;
+      });
+      const narrow = ['41u', '42u', '43u', '44u', '46u'].flatMap(printed);
+      expect(narrow.length).toBeGreaterThan(0);
+      const boxes = [0, 1].map(index =>
+        screenRect(itemData(chart.model).getItemGraphicEl(index))
+      );
+      const shown = [...wide, ...narrow];
+      shown.forEach((rect, index) => {
+        shown
+          .slice(index + 1)
+          .forEach(other => expect(overlaps(rect, other)).toBe(false));
+        boxes.forEach(box => expect(overlaps(rect, box)).toBe(false));
+      });
+    } finally {
+      chart.dispose();
+    }
   });
 
   it('prints a box tooltip with the locale format', () => {

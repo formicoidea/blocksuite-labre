@@ -23,6 +23,11 @@ const EMPHASIS_SCALE = 1.5;
 const BOX_STROKE = 2;
 /** A hovered box: a faint veil of its own hue, light and dark alike. */
 const BOX_VEIL_SHARE = 12;
+/** ECharts' smallest box, and the tallest one when values label it. */
+const BOX_MIN = 7;
+const LABELLED_BOX = 28;
+/** From the box's centre line: past its half-height and its stroke. */
+const LABEL_DISTANCE = 16;
 const DECIMAL = 10;
 /** Quarters, counter-clockwise from the top right: each takes a palette hue. */
 const TOP_RIGHT = 0;
@@ -198,6 +203,36 @@ const HTML_ESCAPES: Record<string, string> = {
 export const escapeHtml = (text: string) =>
   text.replace(HTML_SPECIAL, char => HTML_ESCAPES[char] ?? char);
 
+/**
+ * A box's five values as labels: the median and the whisker ends above the
+ * box, the quartiles below, so neighbours on one row are far apart and a
+ * collision left over is hidden. ECharts' boxplot draws no label: these sit
+ * on invisible points, the box's height capped so they hug it.
+ */
+const BOX_ROWS = ['top', 'bottom', 'top', 'bottom', 'top'] as const;
+
+const boxLabels = (input: ChartOptionInput) => ({
+  type: 'scatter',
+  silent: true,
+  symbolSize: 0,
+  encode: { x: 0, y: 1 },
+  tooltip: { show: false },
+  data: input.result.points.flatMap((point, pointIndex) =>
+    (point.box ?? []).map((value, rank) => ({
+      value: [value, pointIndex],
+      label: { position: BOX_ROWS[rank] },
+    }))
+  ),
+  label: {
+    show: true,
+    distance: LABEL_DISTANCE,
+    color: input.colors.text,
+    formatter: (params: { value: number[] }) =>
+      input.format(params.value[0] ?? 0),
+  },
+  labelLayout: { hideOverlap: true },
+});
+
 const boxplot: Builder = input => {
   const names = input.result.points.map(input.labelOf);
   return {
@@ -212,6 +247,7 @@ const boxplot: Builder = input => {
     series: [
       {
         type: 'boxplot',
+        ...(input.labels ? { boxWidth: [BOX_MIN, LABELLED_BOX] } : {}),
         // A transparent body reads on both themes; the stroke carries the hue.
         data: input.result.points.map((point, pointIndex) => ({
           name: names[pointIndex],
@@ -259,6 +295,7 @@ const boxplot: Builder = input => {
           }))
         ),
       },
+      ...(input.labels ? [boxLabels(input)] : []),
     ],
   };
 };
