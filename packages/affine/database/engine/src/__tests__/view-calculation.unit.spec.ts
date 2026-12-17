@@ -3,6 +3,7 @@ import { computed } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 
 import { calculateView } from '../core/statistics/view-calculation.js';
+import { viewValuesStatus } from '../core/statistics/view-status.js';
 import { propertyModelPresets } from '../property-presets/pure-index.js';
 import { fixture, query } from './view-calculation-fixture.js';
 
@@ -170,5 +171,46 @@ describe('complete view calculations', () => {
       rowIds: [],
       groups: [],
     });
+  });
+});
+
+// A group's count and a column's footer describe the rows on screen. They
+// once read the definitive status and showed the pending mark during every
+// cell edit (`lockRows`), and forever under a stored unfinished filter,
+// which `evalFilter` lets rows through.
+describe('the counts of the rows on screen', () => {
+  it('keep their numbers while a cell is edited; the definitive count waits', () => {
+    const { view, count } = fixture();
+    view.lockRows(true);
+    expect(viewValuesStatus(view, ['qty'])).toBe('ready');
+    expect(count.value).toEqual({ status: 'incomplete' });
+  });
+
+  it('keep their numbers under a text filter without operand; the definitive count refuses it', () => {
+    const { view, count, currentFilter, qtyType } = fixture();
+    qtyType.value = 'text';
+    currentFilter.value = {
+      type: 'group',
+      op: 'and',
+      conditions: [
+        {
+          type: 'filter',
+          left: { type: 'ref', name: 'qty' },
+          function: 'contains',
+          args: [],
+        },
+      ],
+    };
+    expect(viewValuesStatus(view, ['team'])).toBe('ready');
+    expect(count.value).toEqual({ status: 'invalid' });
+  });
+
+  it('still wait for the data and refuse a property gone from the schema', () => {
+    const { view, status, columns } = fixture();
+    status.value = 'loading';
+    expect(viewValuesStatus(view, ['qty'])).toBe('loading');
+    status.value = 'ready';
+    columns.value = ['open', 'team'];
+    expect(viewValuesStatus(view, ['qty'])).toBe('invalid');
   });
 });

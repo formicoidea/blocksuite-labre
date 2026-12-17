@@ -21,7 +21,7 @@ import {
   DATA_VIEW_HIDDEN_GROUPS,
 } from '../../translations.js';
 import { VALUES_PENDING_MARK } from '../data-source/hydration.js';
-import { viewCalculationStatus } from '../statistics/view-status.js';
+import { viewValuesStatus } from '../statistics/view-status.js';
 import { renderUniLit } from '../utils/uni-component/uni-component.js';
 import { type Wording, wordingOf } from '../utils/wording.js';
 import type { Group, GroupTrait } from './trait.js';
@@ -47,7 +47,7 @@ export const hideGroupAction = (group: Group, wording: Wording): MenuConfig =>
   });
 
 const groupCount = (group: Group) =>
-  viewCalculationStatus(group.property.view, [group.property.id]) === 'ready'
+  viewValuesStatus(group.property.view, [group.property.id]) === 'ready'
     ? group.rows.length
     : VALUES_PENDING_MARK;
 

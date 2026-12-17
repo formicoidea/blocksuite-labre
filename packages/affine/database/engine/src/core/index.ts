@@ -4,7 +4,10 @@ export * from './component/index.js';
 export { DataSourceBase } from './data-source/base.js';
 export * from './data-source/hydration.js';
 export * from './statistics/view-calculation.js';
-export { viewCalculationStatus } from './statistics/view-status.js';
+export {
+  viewCalculationStatus,
+  viewValuesStatus,
+} from './statistics/view-status.js';
 export { DataViewRootUILogic } from './data-view.js';
 export { isNewTabClick } from './utils/new-tab-click.js';
 export * from './filter/index.js';

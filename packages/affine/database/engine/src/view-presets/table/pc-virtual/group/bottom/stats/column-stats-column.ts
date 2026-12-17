@@ -16,7 +16,7 @@ import { property } from 'lit/decorators.js';
 import {
   typeSystem,
   VALUES_PENDING_MARK,
-  viewCalculationStatus,
+  viewValuesStatus,
 } from '../../../../../../core';
 import type { Group } from '../../../../../../core/group-by/trait';
 import { statsFunctions } from '../../../../../../core/statistics';
@@ -180,7 +180,7 @@ export class VirtualDatabaseColumnStatsCell extends SignalWatcher(
     const name = sayLabel(wording, func.displayName ?? '', func.displayWording);
     const inputs = func.type === 'count-all' ? [] : [this.column.id];
     if (this.group) inputs.push(this.group.property.id);
-    if (viewCalculationStatus(this.column.view, inputs) !== 'ready') {
+    if (viewValuesStatus(this.column.view, inputs) !== 'ready') {
       return { name, value: VALUES_PENDING_MARK };
     }
     return {

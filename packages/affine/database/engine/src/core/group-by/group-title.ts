@@ -5,15 +5,13 @@ import { nothing } from 'lit';
 import { html } from 'lit/static-html.js';
 
 import { VALUES_PENDING_MARK } from '../data-source/hydration.js';
-import { viewCalculationStatus } from '../statistics/view-status.js';
+import { viewValuesStatus } from '../statistics/view-status.js';
 import { renderUniLit } from '../utils/uni-component/uni-component.js';
 import type { Group } from './trait.js';
 import type { GroupRenderProps } from './types.js';
 
 function GroupHeaderCount(group: Group) {
-  if (
-    viewCalculationStatus(group.property.view, [group.property.id]) !== 'ready'
-  ) {
+  if (viewValuesStatus(group.property.view, [group.property.id]) !== 'ready') {
     return html` <div class="group-header-count">${VALUES_PENDING_MARK}</div>`;
   }
   const cards = group.rows;

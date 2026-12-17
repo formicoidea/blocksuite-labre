@@ -8,7 +8,7 @@ import {
   type GroupRenderProps,
   renderUniLit,
   VALUES_PENDING_MARK,
-  viewCalculationStatus,
+  viewValuesStatus,
 } from '../../../../../core';
 import {
   groupHeaderCount,
@@ -21,9 +21,7 @@ import {
 } from './group-title-css';
 
 function GroupHeaderCount(group: Group) {
-  if (
-    viewCalculationStatus(group.property.view, [group.property.id]) !== 'ready'
-  ) {
+  if (viewValuesStatus(group.property.view, [group.property.id]) !== 'ready') {
     return html` <div class="${groupHeaderCount}">${VALUES_PENDING_MARK}</div>`;
   }
   const cards = group.rows;
