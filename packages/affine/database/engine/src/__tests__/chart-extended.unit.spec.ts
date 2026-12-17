@@ -106,12 +106,14 @@ type Drawn = {
   type: string;
   parent?: Drawn;
   __hostTarget?: Drawn;
-  style: { text?: string };
+  style: { text?: string; opacity?: number };
   cursor?: string;
   hoverState?: number;
   getBoundingRect(): Rect;
   getComputedTransform(): unknown;
+  getTextContent(): Drawn;
   childAt(index: number): Drawn;
+  childOfName(name: string): Drawn;
   traverse(each: (child: Drawn) => void): void;
 };
 type Hover = { target?: Drawn };
@@ -203,6 +205,8 @@ function live(result: Ready, labels = true) {
       if (at) pointer(at.x, at.y, ['mousemove']);
       return at;
     },
+    /** Paints once more: an edge places its arrow only when painted. */
+    paint: () => instance.renderToSVGString(),
     dispose: () => instance.dispose(),
   };
 }
@@ -211,6 +215,9 @@ type ItemData = SeriesData & { getItemGraphicEl(index: number): Drawn };
 const itemData = (model: Model, dataType?: string) =>
   model.getSeriesByIndex(0).getData(dataType) as ItemData;
 const area = (rect: Rect) => rect.width * rect.height;
+/** zrender's 2D matrix, identity when the element has no transform. */
+const matrixOf = (el: Drawn) =>
+  (el.getComputedTransform() as number[] | null) ?? [1, 0, 0, 1, 0, 0];
 const overlaps = (a: Rect, b: Rect) =>
   a.x < b.x + b.width &&
   b.x < a.x + a.width &&
@@ -469,17 +476,86 @@ describe('extended charts', () => {
       const discs = [0, 1, 2].map(index =>
         nodes.getItemGraphicEl(index).childAt(0)
       );
-      discs.forEach(disc => expect(area(screenRect(disc))).toBe(0));
+      // Sized so the arrows reach the names (next test), never painted.
+      discs.forEach(disc => expect(disc.style.opacity).toBe(0));
       const [gamma] = chart.labels('Gamma');
       if (!gamma) throw new Error('no Gamma label');
       expect(chart.hover(gamma)?.target?.cursor).toBe('pointer');
       expect(hoverOf(nodes.getItemGraphicEl(2))).toContain(HOVER.emphasis);
-      discs.forEach(disc => expect(area(screenRect(disc))).toBe(0));
+      discs.forEach(disc => expect(disc.style.opacity).toBe(0));
+      expect(gamma.parent?.style.opacity ?? 1).toBe(1);
       // Adjacency: Gamma's edges stay, the Alpha → Alpha edge fades.
       const edges = itemData(chart.model, 'edge');
       expect(hoverOf(edges.getItemGraphicEl(1))).not.toContain(HOVER.blur);
       expect(hoverOf(edges.getItemGraphicEl(0))).toContain(HOVER.blur);
       expect(hoverOf(nodes.getItemGraphicEl(0))).toContain(HOVER.blur);
+    } finally {
+      chart.dispose();
+    }
+  });
+
+  /**
+   * The PO's capture (recette 2026-12-17): arrows stopped well short of the
+   * names. With discs of size 0, ECharts' trim of an arrowed curve searched
+   * for a radius of 0 and cut a fifth of the curve. The tip must land where
+   * the name starts, short or long name, left or right of the ring.
+   */
+  it('brings a circular graph arrow to the edge of its target name', () => {
+    const names = ['A', 'Nord-Est · Randonnée', 'Sud', 'Capitale · Musée'];
+    const ring = names.flatMap((sourceLabel, from) =>
+      names.flatMap((targetLabel, to) =>
+        from === to
+          ? []
+          : [
+              point(`${from}-${to}`, {
+                link: {
+                  source: `n${from}`,
+                  target: `n${to}`,
+                  sourceLabel,
+                  targetLabel,
+                },
+              }),
+            ]
+      )
+    );
+    const chart = live(ready('graph', ring));
+    const near = 1.5;
+    try {
+      chart.paint();
+      const nodes = itemData(chart.model);
+      const edges = itemData(chart.model, 'edge');
+      const centreOf = (index: number) => {
+        const rect = screenRect(nodes.getItemGraphicEl(index).childAt(0));
+        return [rect.x + rect.width / 2, rect.y + rect.height / 2];
+      };
+      const gapTo = (el: Drawn, [x = 0, y = 0]: number[]) => {
+        const [a, b, c, d, e, f] = matrixOf(el);
+        const det = a * d - b * c;
+        const lx = (d * (x - e) - c * (y - f)) / det;
+        const ly = (a * (y - f) - b * (x - e)) / det;
+        const rect = el.getBoundingRect();
+        return Math.hypot(
+          Math.max(rect.x - lx, 0, lx - rect.x - rect.width),
+          Math.max(rect.y - ly, 0, ly - rect.y - rect.height)
+        );
+      };
+      ring.forEach((each, index) => {
+        const target = Number(each.link?.target.slice(1));
+        const centre = centreOf(target);
+        const label = nodes
+          .getItemGraphicEl(target)
+          .childAt(0)
+          .getTextContent();
+        const arrow = edges.getItemGraphicEl(index).childOfName('toSymbol');
+        const box = arrow.getBoundingRect();
+        const [a, b, c, d, e, f] = matrixOf(arrow);
+        const [x, y] = [box.x + box.width / 2, box.y];
+        const [tipX, tipY] = [a * x + c * y + e, b * x + d * y + f];
+        expect(
+          Math.hypot(tipX - (centre[0] ?? 0), tipY - (centre[1] ?? 0))
+        ).toBeLessThan(near);
+        expect(gapTo(label, [tipX, tipY])).toBeLessThan(near);
+      });
     } finally {
       chart.dispose();
     }

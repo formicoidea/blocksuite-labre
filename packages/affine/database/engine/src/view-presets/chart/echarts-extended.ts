@@ -43,6 +43,8 @@ const SANKEY_CURVENESS = 0.5;
 /** A circular graph keeps a margin for its rotated names. */
 const RING_MARGIN = '24%';
 const RING_LABEL_WIDTH = 76;
+/** An invisible node, wide enough for ECharts to trim an arrow to its rim. */
+const RING_NODE = 2;
 const CROWDED_EDGE_COUNT = 32;
 const CHORD_RADIUS = ['58%', '66%'];
 const CHORD_GAP_DEGREES = 2;
@@ -427,9 +429,14 @@ const graph: Builder = input => {
         right: RING_MARGIN,
         roam: false,
         // No disc at rest nor on hover (PO, 2026-12-17): the name is the
-        // node. Size 0, not symbol 'none', which drops the element and its
-        // label with it; the label stays the node's click target, {id, name}.
-        symbolSize: 0,
+        // node. A transparent disc, not symbol 'none', which drops the
+        // element and its label with it; the label stays the node's click
+        // target, {id, name}. Not size 0 either: ECharts trims an arrowed
+        // curve where it meets the disc, and its search for a radius of 0
+        // stops a fifth of the curve short, far from the name. A tiny disc
+        // puts the tip on its rim.
+        symbolSize: RING_NODE,
+        itemStyle: { opacity: 0 },
         edgeSymbol: ['none', 'arrow'],
         edgeSymbolSize: POINT_SIZE,
         data: nodes,
@@ -444,6 +451,11 @@ const graph: Builder = input => {
           ...nameLabel(input, true),
           width: RING_LABEL_WIDTH,
           position: 'right',
+          // The tip stops on the disc's inner rim, the name starts after
+          // its outer one: pulled back by a diameter, they meet.
+          distance: -RING_NODE,
+          // A label takes its node's opacity unless it has its own.
+          opacity: 1,
         },
         labelLayout: { hideOverlap: true },
         edgeLabel: edgeLabel(input),
