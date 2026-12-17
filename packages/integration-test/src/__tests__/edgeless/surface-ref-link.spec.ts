@@ -132,6 +132,27 @@ describe('a frame preview opens the page a component links to', () => {
     }
   });
 
+  test('lets Escape close the host preview while keeping editing keys local', () => {
+    const target = linkButtons()[0]!;
+    const keys: string[] = [];
+    const record = (event: KeyboardEvent) => {
+      if (event.target === target) keys.push(event.key);
+    };
+    window.addEventListener('keydown', record);
+    try {
+      target.focus();
+      for (const key of ['Enter', 'Backspace', 'Escape']) {
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, composed: true })
+        );
+      }
+      expect(keys).toEqual(['Escape']);
+      expect(editor.mode).toBe('page');
+    } finally {
+      window.removeEventListener('keydown', record);
+    }
+  });
+
   test('unlinking the component takes its button away', async () => {
     surface.updateElement(groupId, { linkedDocId: undefined });
     await wait();

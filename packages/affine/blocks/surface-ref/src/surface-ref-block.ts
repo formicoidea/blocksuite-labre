@@ -499,9 +499,12 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
     if (!targets.length) return nothing;
     const slots = this.std.getOptional(RefNodeSlotsProvider);
     if (!slots) return nothing;
-    // The editor reads pointer and keys on its host: a press here is no
-    // selection gesture, a key no edit (I2, « sans entrer en édition »).
-    const keep = (e: Event) => e.stopPropagation();
+    // Keep presses and editing keys out of the editor. The link keeps
+    // focus when the host opens a preview, so Escape must reach the host.
+    const keep = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === 'Escape') return;
+      event.stopPropagation();
+    };
     return repeat(
       targets,
       target => target.id,
