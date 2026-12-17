@@ -76,6 +76,7 @@ import {
   editorHeight,
 } from '../properties/formula/menu.js';
 import {
+  FormulaReaderKey,
   formulaResultJson,
   formulaResultText,
 } from '../properties/formula/values.js';
@@ -114,6 +115,11 @@ const NEW_QUANTITY = 4;
 /** 17 / 3: a quotient with more decimals than a cell draws. */
 const DIVIDEND = 17;
 const DIVISOR = 3;
+/** Midnight of 17 December in Paris (UTC+1): still the 16th in UTC. */
+const PARIS_DEC_17 = Date.parse('2026-12-16T23:00:00Z');
+const PARIS_DAY = 17;
+const UTC_DAY = 16;
+const THOUSAND = 1000;
 /** A definition version this build does not know. */
 const NEWER_VERSION = 2;
 
@@ -312,6 +318,31 @@ describe('the formula column', () => {
     expect(formulaResultJson(undefined)).toBeNull();
   });
 
+  // The engine once read every date in UTC and wrote every number in
+  // en-US: a date picked on the 17th in Paris read 16 with `date()`.
+  it('reads dates in the reader zone and writes numbers in the host locale', () => {
+    const source = new FormulaSource();
+    source.columns.value = {
+      ...source.columns.value,
+      due: { name: 'Due', type: 'date', data: {} },
+      text: { name: 'Text', type: 'formula', data: {} },
+    };
+    source.cellValueChange('r1', 'due', PARIS_DEC_17);
+    source.define('total', 'date(prop("Due"))');
+    source.define('text', 'formatNumber(prop("Price") * 1000)');
+    // Absent (a host's own source, a server): the engine's UTC and en-US.
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(UTC_DAY);
+    expect(valueOf(source.cellValueGet('r1', 'text'))).toBe('12,000');
+    source.serviceSet(FormulaReaderKey, {
+      locale: 'fr-FR',
+      timeZone: 'Europe/Paris',
+    });
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(PARIS_DAY);
+    expect(valueOf(source.cellValueGet('r1', 'text'))).toBe(
+      new Intl.NumberFormat('fr-FR').format(PRICE * THOUSAND)
+    );
+  });
+
   it('reads a stored cycle as an error, never recursing', () => {
     const source = new FormulaSource();
     const columns = source.columns.value;
@@ -324,12 +355,12 @@ describe('the formula column', () => {
     // A concurrent edit points `other` back at `total`.
     const looped: FormulaDefinition = {
       ...other,
-      expression: "propId('total') + 1",
+      expression: 'propId("total") + 1',
       dependencies: ['total'],
     };
     source.propertyDataSet('other', { definition: looped });
     const result = evaluateFormulaCell(source, 'total', 'r1');
-    expect(result?.status).toBe('error');
+    expect(result?.status === 'error' && result.error.code).toBe('cycle');
   });
 
   it('keeps an error out of the values a filter or a sum reads', () => {
@@ -557,6 +588,17 @@ describe('the formula editor', () => {
     expect(dataUpdate).toHaveBeenCalledOnce();
     expect(onClose).toHaveBeenCalledOnce();
     expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(QUANTITY * PRICE);
+  });
+
+  // Save once rewrote an identical definition: an empty undo entry.
+  it('only closes when Save finds the stored definition unchanged', async () => {
+    const source = new FormulaSource();
+    source.define('total', 'prop("Quantity") * prop("Price")');
+    const { editor, dataUpdate, onClose } = mount(source);
+    await editor.updateComplete;
+    byTestId(editor, 'formula-editor-save')?.click();
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(dataUpdate).not.toHaveBeenCalled();
   });
 
   it('inserts a property at the caret and shows the help of the call', async () => {

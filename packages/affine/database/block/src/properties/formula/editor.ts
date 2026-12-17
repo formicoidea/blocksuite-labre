@@ -658,9 +658,16 @@ export class FormulaEditor extends SignalWatcher(
   readonly save = () => {
     const definition = this.definitionToSave();
     if (definition === null) return;
-    this.property.dataUpdate((): Partial<FormulaPropertyData> => ({
-      definition,
-    }));
+    // An unchanged write pushes an empty undo entry.
+    const stored = readFormulaDefinition(this.property.data$.peek());
+    if (
+      definition?.expression !== stored?.expression ||
+      definition?.version !== stored?.version
+    ) {
+      this.property.dataUpdate((): Partial<FormulaPropertyData> => ({
+        definition,
+      }));
+    }
     this.onClose();
   };
 

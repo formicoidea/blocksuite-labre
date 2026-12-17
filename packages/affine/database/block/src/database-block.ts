@@ -21,6 +21,7 @@ import {
   type DataSourcePickerUnreadableViewActions,
   DocModeProvider,
   type EventTraceFn,
+  formatLocale,
   NotificationProvider,
   panelFor,
   PropertiesPanelProvider,
@@ -80,6 +81,8 @@ import { DatabaseCreationMenuIdentifier } from './creation-menu.js';
 import { EditorHostKey } from './context/host-context.js';
 import { DatabaseBlockDataSource } from './data-source.js';
 import { HostedDataSourceBase } from './external-data-source.js';
+import { FormulaReaderKey } from './properties/formula/values.js';
+import { localTimeZone } from './time-series/format.js';
 import {
   renderSeriesBar,
   renderSeriesCompareGrid,
@@ -255,6 +258,10 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       dataSource.serviceSet(EditorHostKey, this.host);
       dataSource.serviceSet(DataViewEventTraceKey, this.traceDatabaseEvent);
       dataSource.serviceSet(PageLayoutKey, this.standalone$);
+      dataSource.serviceSet(FormulaReaderKey, {
+        locale: formatLocale(this.std),
+        timeZone: localTimeZone(),
+      });
       // A local block id must never be treated as a page id by the host.
       if (
         dataSource instanceof HostedDataSourceBase &&

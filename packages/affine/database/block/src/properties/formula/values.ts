@@ -9,6 +9,7 @@ import {
   t,
   type TypeInstance,
 } from '@labre/affine-database-engine';
+import { createIdentifier } from '@labre/global/di';
 
 import {
   readRelationLinks,
@@ -19,6 +20,19 @@ import {
 import { readRollupValue } from '../rollup/calculations.js';
 
 export const FORMULA_TYPE = 'formula';
+
+/**
+ * The reader a block's source evaluates its formulas for (`serviceSet`,
+ * once, where the block builds the source): the host's locale
+ * (`formatLocale`) for `formatNumber` and the date texts, and the
+ * reader's time zone for `date()`, `day()` and the like, so a date picked
+ * on the 17th in Paris (stored 16th 23:00 UTC) reads 17 as its cell shows.
+ * Absent (a host's own source, a server), the engine's UTC and `en-US`.
+ */
+export const FormulaReaderKey = createIdentifier<{
+  locale: string;
+  timeZone: string;
+}>('database-formula-reader');
 
 /** `formula` column data: absent `definition`, a formula not written yet. */
 export type FormulaPropertyData = { definition?: FormulaDefinition };
@@ -231,6 +245,8 @@ export function evaluateDefinition(
       history: (id, row) => source.formulaHistory?.(id, row),
       properties: formulaPropertiesOf(source),
       now: Date.now(),
+      // A source a host builds by hand may have no service map.
+      ...source.serviceGet?.(FormulaReaderKey),
     });
   } finally {
     if (propertyId) visiting.delete(propertyId);
