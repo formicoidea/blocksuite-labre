@@ -18,8 +18,13 @@
  *   jumped on a search or an error), a function row three lines tall (the
  *   template's whitespace kept by `pre-wrap`), or a key typed in the
  *   formula reaching the view under the popup;
- * - the preview row picked in a native select instead of the base's menu,
- *   or the search's Escape closing the editor over a text it should clear;
+ * - the preview row picked in a native select, or in a menu that drew every
+ *   row at once, searched only the first fifty and let its search scroll
+ *   into the edge (labre recette of 2026-12-17): the field lists ten rows,
+ *   searches the whole source, words in any order, case and accents
+ *   ignored, and « Load more » adds ten;
+ * - the search's Escape closing the editor over a text it should clear, or
+ *   the row field's Escape closing it over an open list;
  * - the column missing from the inline database's type list;
  * - a relation link the reader cannot see (no right, host still loading,
  *   no host) entering a formula, even as a count;
@@ -66,9 +71,12 @@ import {
   callAt,
   draftOf,
   errorExcerpt,
+  findRows,
   functionInsertion,
   insertAt,
+  matchesWords,
   propertyReference,
+  ROW_PAGE,
 } from '../properties/formula/editor.js';
 import {
   EDITOR_MAX_HEIGHT,
@@ -492,6 +500,28 @@ describe('the formula editor helpers', () => {
     });
     expect(propertyReference('Say "hi"')).toBe('prop("Say \\"hi\\"")');
   });
+
+  it('matches every word in any order, case and accents ignored', () => {
+    expect(matchesWords('Café de Paris', 'paris CAFE')).toBe(true);
+    expect(matchesWords('Café de Paris', '  café   ')).toBe(true);
+    expect(matchesWords('Café de Paris', 'cafe lyon')).toBe(false);
+    expect(matchesWords('Anything', '')).toBe(true);
+  });
+
+  it('reads labels only as far as one page and the row after it', () => {
+    const ids = Array.from({ length: 100 }, (_, i) => `r${i}`);
+    const labelOf = vi.fn((_id: string, index: number) => `Row ${index + 1}`);
+    const page = findRows(ids, labelOf, '', ROW_PAGE);
+    expect(page.rows.map(r => r.label)).toEqual(
+      Array.from({ length: ROW_PAGE }, (_, i) => `Row ${i + 1}`)
+    );
+    expect(page.more).toBe(true);
+    expect(labelOf).toHaveBeenCalledTimes(ROW_PAGE + 1);
+    expect(findRows(ids, labelOf, 'row 99', ROW_PAGE)).toEqual({
+      rows: [{ id: 'r98', label: 'Row 99' }],
+      more: false,
+    });
+  });
 });
 
 function mount(source: FormulaSource, propertyId = 'total') {
@@ -522,6 +552,37 @@ function mount(source: FormulaSource, propertyId = 'total') {
 
 const byTestId = (root: HTMLElement, id: string) =>
   root.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+
+/** Rows past the first two pages: three pages, the last one short. */
+const MANY_ROWS = 25;
+
+/** The source with `count` untitled rows, read « Row 1 », « Row 2 »… */
+function withRows(source: FormulaSource, count: number) {
+  source.cells.value = Object.fromEntries(
+    Array.from({ length: count }, (_, i) => [`row${i + 1}`, {}])
+  );
+  return source;
+}
+
+async function rowField(editor: FormulaEditor) {
+  await editor.updateComplete;
+  return byTestId(editor, 'formula-editor-row') as HTMLInputElement;
+}
+
+const rowOptions = (editor: FormulaEditor) =>
+  [...editor.querySelectorAll('[data-testid="formula-editor-row-option"]')].map(
+    option => option.textContent?.trim()
+  );
+
+async function typeRow(
+  editor: FormulaEditor,
+  field: HTMLInputElement,
+  text: string
+) {
+  field.value = text;
+  field.dispatchEvent(new Event('input'));
+  await editor.updateComplete;
+}
 
 async function type(editor: FormulaEditor, text: string) {
   await editor.updateComplete;
@@ -777,29 +838,126 @@ describe('the formula editor panel', () => {
     document.body.removeEventListener('keydown', heard);
   });
 
-  it('picks the row in the base menu, by its place, never by its id', async () => {
-    const { editor } = mount(new FormulaSource());
+  it('opens ten rows of the whole source on focus, by their place, never their id', async () => {
+    const { editor } = mount(withRows(new FormulaSource(), MANY_ROWS));
+    const field = await rowField(editor);
+    expect(field.value).toBe('Row 1');
+    expect(field.getAttribute('role')).toBe('combobox');
+    expect(field.getAttribute('aria-expanded')).toBe('false');
+
+    field.focus();
     await editor.updateComplete;
-    const rowText = () =>
-      byTestId(editor, 'formula-editor-row')?.textContent?.trim();
-    await vi.waitFor(() => expect(rowText()).toBe('Row 1'));
-    byTestId(editor, 'formula-editor-row')?.click();
-    const options = await vi.waitUntil(() => {
-      const found = [
-        ...document.querySelectorAll<HTMLElement>(
-          '[data-testid="formula-editor-row-option"]'
-        ),
-      ];
-      return found.length ? found : undefined;
-    });
-    expect(options.map(option => option.textContent?.trim())).toEqual([
-      'Row 1',
+    expect(field.getAttribute('aria-expanded')).toBe('true');
+    expect(byTestId(editor, 'formula-editor-row-list')).not.toBeNull();
+    // Empty while open, the shown row named in grey.
+    expect(field.value).toBe('');
+    expect(field.placeholder).toBe('Row 1');
+    expect(rowOptions(editor)).toEqual(
+      Array.from({ length: ROW_PAGE }, (_, i) => `Row ${i + 1}`)
+    );
+    expect(byTestId(editor, 'formula-editor-row-more')).not.toBeNull();
+    expect(
+      editor
+        .querySelector('[role="listbox"]')
+        ?.querySelectorAll('[role="option"]')
+    ).toHaveLength(ROW_PAGE + 1);
+  });
+
+  it('searches every row of the source as one types, words in any order', async () => {
+    const { editor } = mount(withRows(new FormulaSource(), MANY_ROWS));
+    const field = await rowField(editor);
+    field.focus();
+    await typeRow(editor, field, '2 ROW');
+    // Row 2, 12 and 20 to 25: past the first page, all found.
+    expect(rowOptions(editor)).toEqual([
       'Row 2',
+      'Row 12',
+      'Row 20',
+      'Row 21',
+      'Row 22',
+      'Row 23',
+      'Row 24',
+      'Row 25',
     ]);
-    options[1]?.click();
-    await vi.waitFor(() => expect(rowText()).toBe('Row 2'));
-    expect(document.querySelector('affine-menu')).toBeNull();
-    expect(editor.isConnected).toBe(true);
+    expect(byTestId(editor, 'formula-editor-row-more')).toBeNull();
+    await typeRow(editor, field, 'zzz');
+    expect(rowOptions(editor)).toEqual([]);
+    expect(byTestId(editor, 'formula-editor-row-list')?.textContent).toContain(
+      'No row matches'
+    );
+  });
+
+  it('adds the next ten with « Load more », until none is left', async () => {
+    const { editor } = mount(withRows(new FormulaSource(), MANY_ROWS));
+    const field = await rowField(editor);
+    field.focus();
+    await editor.updateComplete;
+    byTestId(editor, 'formula-editor-row-more')?.click();
+    await editor.updateComplete;
+    expect(rowOptions(editor)).toHaveLength(2 * ROW_PAGE);
+    // The keys land on the first row loaded.
+    expect(field.getAttribute('aria-activedescendant')).toBe(
+      editor.querySelectorAll('[role="option"]')[ROW_PAGE]?.id
+    );
+    byTestId(editor, 'formula-editor-row-more')?.click();
+    await editor.updateComplete;
+    expect(rowOptions(editor)).toHaveLength(MANY_ROWS);
+    expect(byTestId(editor, 'formula-editor-row-more')).toBeNull();
+    // The pointer never takes the focus from the field.
+    const press = new MouseEvent('mousedown', {
+      bubbles: true,
+      cancelable: true,
+    });
+    byTestId(editor, 'formula-editor-row-list')?.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+  });
+
+  it('picks with the arrows and Enter; Escape closes the list, not the editor', async () => {
+    const { editor, onClose } = mount(withRows(new FormulaSource(), MANY_ROWS));
+    const field = await rowField(editor);
+    const key = (name: string) => {
+      const event = new KeyboardEvent('keydown', {
+        key: name,
+        bubbles: true,
+        cancelable: true,
+      });
+      field.dispatchEvent(event);
+      return event;
+    };
+    field.focus();
+    await editor.updateComplete;
+    key('ArrowDown');
+    key('ArrowDown');
+    key('ArrowUp');
+    key('ArrowDown');
+    await editor.updateComplete;
+    expect(
+      editor
+        .querySelector('[role="option"][aria-selected="true"]')
+        ?.textContent?.trim()
+    ).toBe('Row 3');
+    key('Enter');
+    await editor.updateComplete;
+    expect(byTestId(editor, 'formula-editor-row-list')).toBeNull();
+    expect(field.getAttribute('aria-expanded')).toBe('false');
+    expect(field.value).toBe('Row 3');
+
+    key('ArrowDown');
+    await editor.updateComplete;
+    expect(byTestId(editor, 'formula-editor-row-list')).not.toBeNull();
+    // The shown row, ticked, is where the keys start.
+    expect(
+      editor
+        .querySelector('[role="option"][aria-selected="true"]')
+        ?.textContent?.trim()
+    ).toBe('Row 3');
+    expect(key('Escape').defaultPrevented).toBe(true);
+    await editor.updateComplete;
+    expect(byTestId(editor, 'formula-editor-row-list')).toBeNull();
+    expect(field.value).toBe('Row 3');
+    expect(onClose).not.toHaveBeenCalled();
+    // Closed, Escape is the editor's again.
+    expect(key('Escape').defaultPrevented).toBe(false);
   });
 
   it('offers no reading without a tracked measure', async () => {

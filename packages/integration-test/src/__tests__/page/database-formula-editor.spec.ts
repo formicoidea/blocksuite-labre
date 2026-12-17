@@ -91,11 +91,25 @@ test.each([SHORT_HEIGHT, FULL_HEIGHT])(
         .toHaveFocus();
       await staysPut();
 
-      // The row picker is the base's menu over the editor: Escape closes
-      // the menu alone, and the editor stays where it was.
+      // The row field lists its rows under it, as wide as it and inside
+      // the window, over the editor: Escape closes the list alone, and the
+      // editor stays where it was.
       await page.getByTestId('formula-editor-row').click();
       const rowOption = page.getByTestId('formula-editor-row-option').first();
       await expect.element(rowOption).toBeVisible();
+      await wait();
+      const field = page
+        .getByTestId('formula-editor-row')
+        .element()
+        .closest('.formula-editor-row-field');
+      const list = page.getByTestId('formula-editor-row-list').element();
+      assert(field);
+      const fieldBox = field.getBoundingClientRect();
+      const listBox = list.getBoundingClientRect();
+      expect(listBox.width).toBeCloseTo(fieldBox.width, 0);
+      expect(listBox.left).toBeCloseTo(fieldBox.left, 0);
+      expect(listBox.top).toBeGreaterThanOrEqual(0);
+      expect(listBox.bottom).toBeLessThanOrEqual(window.innerHeight);
       await userEvent.keyboard('{Escape}');
       await expect.element(rowOption).not.toBeInTheDocument();
       await expect.element(input).toBeInTheDocument();

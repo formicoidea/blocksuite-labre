@@ -7,6 +7,9 @@ import { MAP_DATA_WORDINGS } from './view-presets/chart/map-data-wordings.js';
 import { CHART_NUMBER_DISPLAY_WORDINGS } from './view-presets/chart/number-display-translations.js';
 import { CHART_VIEW_WORDINGS } from './view-presets/chart/translations.js';
 
+/** « Load more », one chrome word: the feed's, also under the formula preview's rows. */
+export { FEED_LOAD_MORE } from './view-presets/feed/translations.js';
+
 /**
  * The view engine's own wordings. The data-view's chrome was a deferred
  * surface of the literal ratchet (`DEFERRED_DIRS` in

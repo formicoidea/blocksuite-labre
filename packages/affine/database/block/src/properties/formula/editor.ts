@@ -1,21 +1,14 @@
-import {
-  ArrowDownSmallIcon,
-  CloseIcon,
-  SearchIcon,
-} from '@blocksuite/icons/lit';
+import { CloseIcon, DoneIcon, SearchIcon } from '@blocksuite/icons/lit';
 import {
   foldForSearch,
-  menu,
-  popMenu,
+  WINDOW_PADDING,
 } from '@labre/affine-components/context-menu';
 import {
   CANCEL_LABEL,
   DATE_PICKER_CLEAR,
-  FILTERABLE_LIST_SEARCH_PLACEHOLDER,
   SAVE_LABEL,
 } from '@labre/affine-components/translations';
 import {
-  activateOnEnterOrSpace,
   compileFormula,
   type FormulaCompileResult,
   type FormulaDefinition,
@@ -26,18 +19,28 @@ import {
   formatFormula,
   type FormulaResult,
   type FormulaValue,
-  keyboardOpener,
-  popupTargetReturningFocus,
   type Property,
   type Wording,
 } from '@labre/affine-database-engine';
-import { DATA_VIEW_PROPERTIES } from '@labre/affine-database-engine/translations';
+import {
+  DATA_VIEW_PROPERTIES,
+  FEED_LOAD_MORE,
+} from '@labre/affine-database-engine/translations';
 import { formatLocale } from '@labre/affine-shared/services';
 import { SignalWatcher, WithDisposable } from '@labre/global/lit';
 import { ShadowlessElement } from '@labre/std';
+import {
+  autoUpdate,
+  computePosition,
+  flip,
+  offset,
+  size,
+} from '@floating-ui/dom';
 import { computed, signal } from '@preact/signals-core';
 import { css, html, nothing } from 'lit';
 import { property as litProperty } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
+import { live } from 'lit/directives/live.js';
 import { repeat } from 'lit/directives/repeat.js';
 
 import { EditorHostKey } from '../../context/host-context.js';
@@ -60,7 +63,9 @@ import {
   DATABASE_FORMULA_PREVIEW,
   DATABASE_FORMULA_PROPERTY_VALUE,
   DATABASE_FORMULA_RESULT_TYPE,
+  DATABASE_FORMULA_ROW_NO_MATCH,
   DATABASE_FORMULA_ROW_NUMBER,
+  DATABASE_FORMULA_ROW_SEARCH,
   DATABASE_FORMULA_SEARCH,
   DATABASE_FORMULA_SERIES_HELP,
   DATABASE_FORMULA_SHORTCUTS,
@@ -81,8 +86,11 @@ import {
 /** What an empty error span marks: a no-break space, so the mark shows. */
 const MARK_PLACEHOLDER = ' ';
 
-/** Rows the preview offers: a picker, not a browser. */
-const PREVIEW_ROWS = 50;
+/** Rows the preview field lists at a time: « Load more » adds as many. */
+export const ROW_PAGE = 10;
+
+/** The list's height at most: a page of rows and « Load more », padded. */
+const ROW_LIST_MAX_HEIGHT = 324;
 
 /** Characters of the draft shown on each side of an error's span. */
 const EXCERPT_RADIUS = 16;
@@ -90,9 +98,10 @@ const EXCERPT_RADIUS = 16;
 /** The id the formula field names its status line by. */
 const STATUS_ID = 'formula-editor-status';
 
-/** The ids the row button is named by: « Preview on » and the row. */
+/** The preview field's label (« Preview on ») and the list it controls. */
 const PREVIEW_LABEL_ID = 'formula-editor-preview-label';
-const ROW_ID = 'formula-editor-row';
+const ROW_LIST_ID = 'formula-editor-row-list';
+const rowOptionId = (index: number) => `formula-editor-row-option-${index}`;
 
 /**
  * The identifier ending the text, spaces after it allowed: `"1 + round "`
@@ -141,6 +150,45 @@ export const propertyReference = (name: string) =>
  */
 export const functionInsertion = (fn: FormulaFunction) =>
   fn.signature.startsWith(`${fn.name}()`) ? `${fn.name}()` : `${fn.name}(`;
+
+/**
+ * Whether every word of `query` is in `text`, in any order, case and
+ * accents ignored: « cafe paris » finds « Café de Paris ». An empty query
+ * matches everything.
+ */
+export function matchesWords(text: string, query: string): boolean {
+  const folded = foldForSearch(text);
+  // Runs of whitespace between words: `'cafe  paris'` splits in two words,
+  // `'cafe'` stays one. https://regex101.com/?regex=%5Cs%2B&testString=cafe++paris
+  return foldForSearch(query)
+    .split(/\s+/)
+    .filter(Boolean)
+    .every(word => folded.includes(word));
+}
+
+/**
+ * The first `limit` rows whose label matches `query`, in the source's
+ * order, and whether more follow: labels are read only as far as needed.
+ * ponytail: each page rescans from the first row; keep the cursor of the
+ * last match if a base of tens of thousands of rows makes typing lag.
+ */
+export function findRows(
+  ids: readonly string[],
+  labelOf: (id: string, index: number) => string,
+  query: string,
+  limit: number
+): { rows: { id: string; label: string }[]; more: boolean } {
+  const rows: { id: string; label: string }[] = [];
+  // `some` stops at the first match past the page.
+  const more = ids.some((id, index) => {
+    const label = labelOf(id, index);
+    if (!matchesWords(label, query)) return false;
+    if (rows.length === limit) return true;
+    rows.push({ id, label });
+    return false;
+  });
+  return { rows, more };
+}
 
 /** The readings a windowed reading spans when it is inserted. */
 const READING_WINDOW = 3;
@@ -452,15 +500,101 @@ export class FormulaEditor extends SignalWatcher(
       align-items: center;
       gap: 8px;
     }
-    .formula-editor-row {
+    /* A field of a popup, not the list's search in the body of a box: its
+       own paper and a grey border, in either theme. */
+    .formula-editor-row-field {
       flex: 1;
       min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 28px;
+      padding: 0 8px 0 4px;
+      border-radius: 4px;
+      border: 1px solid var(--affine-border-color);
+      background: var(--affine-background-primary-color);
+      color: var(--affine-text-primary-color);
     }
-    .formula-editor-row-text {
+    .formula-editor-row-field:focus-within {
+      border-color: var(--affine-primary-color);
+      outline: 2px solid var(--affine-focus-ring-color, var(--affine-primary-color));
+      outline-offset: -1px;
+    }
+    .formula-editor-row-input {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      padding: 0 2px;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: inherit;
+      font: inherit;
+      font-size: 13px;
+      text-overflow: ellipsis;
+    }
+    .formula-editor-row-input::placeholder {
+      color: var(--affine-placeholder-color);
+    }
+    /* Fixed, so neither the side pane nor the editor cuts it; placed under
+       the field (above it when the window is short) at the field's width.
+       The padding sits outside the part that scrolls: it never scrolls
+       away. */
+    .formula-editor-row-popup {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      max-height: ${ROW_LIST_MAX_HEIGHT}px;
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid var(--affine-border-color);
+      background: var(--affine-background-overlay-panel-color);
+      box-shadow: var(--affine-menu-shadow);
+      color: var(--affine-text-primary-color);
+    }
+    .formula-editor-row-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+    .formula-editor-row-option {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 4px;
+      font-size: 13px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .formula-editor-row-option[aria-selected="true"] {
+      background: var(--affine-hover-color);
+    }
+    .formula-editor-row-option-label {
       flex: 1;
       min-width: 0;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .formula-editor-row-option svg {
+      flex: none;
+      width: 16px;
+      height: 16px;
+      color: var(--affine-primary-color);
+    }
+    .formula-editor-row-more {
+      color: var(--affine-text-secondary-color);
+    }
+    .formula-editor-row-empty {
+      padding: 3px 8px;
+      font-size: 13px;
+      line-height: 22px;
+      color: var(--affine-text-secondary-color);
     }
     .formula-editor-result {
       display: flex;
@@ -570,6 +704,13 @@ export class FormulaEditor extends SignalWatcher(
   private readonly caret$ = signal(0);
   private readonly search$ = signal('');
   private readonly previewRow$ = signal<string | undefined>(undefined);
+  /** What was typed in the row field while its list is open. */
+  private readonly rowQuery$ = signal('');
+  private readonly rowsOpen$ = signal(false);
+  private readonly rowLimit$ = signal(ROW_PAGE);
+  /** The option the keyboard is on, « Load more » last. */
+  private readonly rowActive$ = signal(0);
+  private stopPlacingRows: (() => void) | undefined;
   private readonly debug$ = signal(false);
   /** The list entry under the pointer or the focus, whose help shows. */
   private readonly pointed$ = signal<Pointed | undefined>(undefined);
@@ -588,8 +729,16 @@ export class FormulaEditor extends SignalWatcher(
     );
   });
 
-  private readonly rows$ = computed(() =>
-    this.source.rows$.value.slice(0, PREVIEW_ROWS)
+  /** Every row of the source, never only what a view shows. */
+  private readonly rows$ = computed(() => this.source.rows$.value);
+
+  readonly rowPage$ = computed(() =>
+    findRows(
+      this.rows$.value,
+      (id, index) => this.rowLabel(id, index),
+      this.rowQuery$.value,
+      this.rowLimit$.value
+    )
   );
 
   private readonly previewRowId$ = computed(
@@ -632,6 +781,50 @@ export class FormulaEditor extends SignalWatcher(
     // Focused before the first placement: it must not scroll the page.
     input?.focus({ preventScroll: true });
     input?.setSelectionRange(this.caret$.value, this.caret$.value);
+  }
+
+  override updated() {
+    const field = this.querySelector<HTMLElement>('.formula-editor-row-field');
+    const popup = this.querySelector<HTMLElement>('.formula-editor-row-popup');
+    if (!field || !popup) {
+      this.stopPlacingRows?.();
+      this.stopPlacingRows = undefined;
+      return;
+    }
+    this.stopPlacingRows ??= autoUpdate(field, popup, () => {
+      computePosition(field, popup, {
+        strategy: 'fixed',
+        placement: 'bottom-start',
+        middleware: [
+          offset(4),
+          flip({ padding: WINDOW_PADDING }),
+          size({
+            padding: WINDOW_PADDING,
+            apply({ availableHeight, rects, elements }) {
+              Object.assign(elements.floating.style, {
+                width: `${rects.reference.width}px`,
+                maxHeight: `${Math.min(ROW_LIST_MAX_HEIGHT, availableHeight)}px`,
+              });
+            },
+          }),
+        ],
+      })
+        .then(({ x, y }) => {
+          Object.assign(popup.style, { left: `${x}px`, top: `${y}px` });
+        })
+        .catch(console.error);
+    });
+    this.querySelector(
+      `#${rowOptionId(this.rowActive$.peek())}`
+    )?.scrollIntoView?.({
+      block: 'nearest',
+    });
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.stopPlacingRows?.();
+    this.stopPlacingRows = undefined;
   }
 
   private get input() {
@@ -1033,61 +1226,184 @@ export class FormulaEditor extends SignalWatcher(
       </div>`;
     }
     const current = this.previewRowId$.value;
-    const index = Math.max(
-      0,
-      rows.findIndex(id => id === current)
-    );
+    const label = current
+      ? this.rowLabel(current, Math.max(0, rows.indexOf(current)))
+      : '';
+    const open = this.rowsOpen$.value;
+    const { rows: page, more } = this.rowPage$.value;
+    const active = this.rowActive$.value;
+    const hasActive = open && active < page.length + (more ? 1 : 0);
     return html`<div class="formula-editor-preview-row formula-editor-muted">
-        <span id="${PREVIEW_LABEL_ID}">
-          ${this.wording(DATABASE_FORMULA_PREVIEW)}
-        </span>
-        <data-view-component-button
-          id="${ROW_ID}"
-          class="formula-editor-row"
-          data-testid="formula-editor-row"
-          hoverType="border"
-          role="button"
-          tabindex="0"
-          aria-haspopup="menu"
-          aria-expanded="false"
-          aria-labelledby="${PREVIEW_LABEL_ID} ${ROW_ID}"
-          .text="${html`<span class="formula-editor-row-text"
-            >${current ? this.rowLabel(current, index) : ''}</span
-          >`}"
-          .postfix="${ArrowDownSmallIcon()}"
-          @click="${this.openRows}"
-          @keydown="${activateOnEnterOrSpace}"
-        ></data-view-component-button>
+        <span id="${PREVIEW_LABEL_ID}"> ${this.wording(DATABASE_FORMULA_PREVIEW)} </span>
+        <div class="formula-editor-row-field">
+          <span class="formula-editor-search-icon" aria-hidden="true">${SearchIcon()}</span>
+          <input
+            class="formula-editor-row-input"
+            data-testid="formula-editor-row"
+            type="text"
+            role="combobox"
+            autocomplete="off"
+            spellcheck="false"
+            aria-labelledby="${PREVIEW_LABEL_ID}"
+            aria-autocomplete="list"
+            aria-controls="${ROW_LIST_ID}"
+            aria-expanded="${open ? 'true' : 'false'}"
+            aria-activedescendant="${ifDefined(hasActive ? rowOptionId(active) : undefined)}"
+            placeholder="${(open && label) || this.wording(DATABASE_FORMULA_ROW_SEARCH)}"
+            .value="${live(open ? this.rowQuery$.value : label)}"
+            @focus="${this.openRowList}"
+            @click="${this.openRowList}"
+            @blur="${this.closeRowList}"
+            @input="${this.onRowInput}"
+            @keydown="${this.onRowKeydown}"
+          />
+        </div>
+        ${open ? this.renderRowList(page, more, current) : nothing}
       </div>
       ${this.renderResult()}`;
   }
 
   /**
-   * The rows to preview on, in the base's own menu (its search, the tick on
-   * the row shown) over the editor: Escape or a click outside closes the
-   * menu alone, and a keyboard opener gets the focus back.
+   * The rows the field offers, a page at a time. The pointer never takes
+   * the focus from the field, so the list stays open under it.
    */
-  private readonly openRows = (event: MouseEvent) => {
-    const anchor = event.currentTarget as HTMLElement;
-    const current = this.previewRowId$.value;
-    popMenu(popupTargetReturningFocus(anchor, keyboardOpener(event)), {
-      options: {
-        search: {
-          placeholder: this.wording(FILTERABLE_LIST_SEARCH_PLACEHOLDER),
-        },
-        testId: 'formula-editor-row-menu',
-        items: this.rows$.value.map((id, index) =>
-          menu.action({
-            name: this.rowLabel(id, index),
-            isSelected: id === current,
-            testId: 'formula-editor-row-option',
-            select: () => {
-              this.previewRow$.value = id;
-            },
-          })
-        ),
-      },
-    });
+  private renderRowList(
+    page: { id: string; label: string }[],
+    more: boolean,
+    current: string | undefined
+  ) {
+    const active = this.rowActive$.value;
+    const option = (index: number, content: unknown, pick: () => void) =>
+      html`<div
+        id="${rowOptionId(index)}"
+        class="formula-editor-row-option"
+        role="option"
+        aria-selected="${index === active ? 'true' : 'false'}"
+        @pointermove="${() => {
+          this.rowActive$.value = index;
+        }}"
+        @click="${pick}"
+      >
+        ${content}
+      </div>`;
+    return html`<div
+      class="formula-editor-row-popup"
+      data-testid="formula-editor-row-list"
+      @mousedown="${(event: MouseEvent) => event.preventDefault()}"
+    >
+      <div
+        id="${ROW_LIST_ID}"
+        class="formula-editor-row-list"
+        role="listbox"
+        aria-labelledby="${PREVIEW_LABEL_ID}"
+      >
+        ${
+          page.length
+            ? nothing
+            : html`<div class="formula-editor-row-empty" role="presentation">
+                ${this.wording(DATABASE_FORMULA_ROW_NO_MATCH)}
+              </div>`
+        }
+        ${repeat(
+          page,
+          ({ id }) => id,
+          ({ id, label }, index) =>
+            option(
+              index,
+              html`<span
+                  class="formula-editor-row-option-label"
+                  data-testid="formula-editor-row-option"
+                  >${label}</span
+                >${id === current ? DoneIcon() : nothing}`,
+              () => this.pickRow(id)
+            )
+        )}
+        ${
+          more
+            ? option(
+                page.length,
+                html`<span
+                  class="formula-editor-row-option-label formula-editor-row-more"
+                  data-testid="formula-editor-row-more"
+                  >${this.wording(FEED_LOAD_MORE)}</span
+                >`,
+                this.loadMoreRows
+              )
+            : nothing
+        }
+      </div>
+    </div>`;
+  }
+
+  /** Opens on a first page of every row, the shown one under the keys. */
+  private readonly openRowList = () => {
+    if (this.rowsOpen$.peek()) return;
+    this.rowQuery$.value = '';
+    this.rowLimit$.value = ROW_PAGE;
+    const current = this.previewRowId$.peek();
+    const at = this.rowPage$.peek().rows.findIndex(({ id }) => id === current);
+    this.rowActive$.value = Math.max(0, at);
+    // Open, the field is empty and names the shown row in grey: the first
+    // key typed starts a search, never an edit of that name.
+    this.rowsOpen$.value = true;
+  };
+
+  /** Closes the list; the field shows the previewed row again. */
+  private readonly closeRowList = () => {
+    this.rowsOpen$.value = false;
+    this.rowQuery$.value = '';
+  };
+
+  private pickRow(id: string) {
+    this.previewRow$.value = id;
+    this.closeRowList();
+  }
+
+  /** The next page; the keys land on its first row. */
+  private readonly loadMoreRows = () => {
+    this.rowActive$.value = this.rowPage$.peek().rows.length;
+    this.rowLimit$.value += ROW_PAGE;
+  };
+
+  private readonly onRowInput = (event: Event) => {
+    this.rowQuery$.value = (event.target as HTMLInputElement).value;
+    this.rowLimit$.value = ROW_PAGE;
+    this.rowActive$.value = 0;
+    this.rowsOpen$.value = true;
+  };
+
+  /**
+   * The combobox keys: arrows walk the options, Enter picks one (or loads
+   * more), Escape closes the list alone: the editor stays (the popup skips a
+   * handled key), and only Escape on a closed list closes the editor.
+   */
+  private readonly onRowKeydown = (event: KeyboardEvent) => {
+    if (event.isComposing) return;
+    const open = this.rowsOpen$.peek();
+    const { rows, more } = this.rowPage$.peek();
+    const count = rows.length + (more ? 1 : 0);
+    const active = this.rowActive$.peek();
+    if (event.key === 'Escape') {
+      if (!open) return;
+      event.preventDefault();
+      this.closeRowList();
+      return;
+    }
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (!open) {
+        this.openRowList();
+        return;
+      }
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      this.rowActive$.value = Math.min(Math.max(active + step, 0), count - 1);
+      return;
+    }
+    if (event.key !== 'Enter' || !open || !count) return;
+    event.preventDefault();
+    const row = rows[active];
+    if (row) this.pickRow(row.id);
+    else if (more) this.loadMoreRows();
   };
 
   private renderDebug() {

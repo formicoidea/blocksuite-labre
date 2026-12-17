@@ -317,6 +317,17 @@ export const DATABASE_FORMULA_ROW_NUMBER: ChromeWording = [
   'Row {{number}}',
 ];
 
+/** The preview's row field, empty: what it searches. */
+export const DATABASE_FORMULA_ROW_SEARCH: ChromeWording = [
+  'com.labre.database.formula.row-search',
+  'Search a row',
+];
+
+export const DATABASE_FORMULA_ROW_NO_MATCH: ChromeWording = [
+  'com.labre.database.formula.row-no-match',
+  'No row matches',
+];
+
 export const DATABASE_FORMULA_NO_MATCH: ChromeWording = [
   'com.labre.database.formula.no-match',
   'No property or function matches',
@@ -661,6 +672,8 @@ export const DATABASE_WORDINGS: readonly ChromeWording[] = [
   DATABASE_FORMULA_SEARCH,
   DATABASE_FORMULA_NO_MATCH,
   DATABASE_FORMULA_ROW_NUMBER,
+  DATABASE_FORMULA_ROW_SEARCH,
+  DATABASE_FORMULA_ROW_NO_MATCH,
   DATABASE_FORMULA_HINT,
   DATABASE_FORMULA_PROPERTY_VALUE,
   DATABASE_FORMULA_SHORTCUTS,
