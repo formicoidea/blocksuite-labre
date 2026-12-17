@@ -19,4 +19,14 @@ export const COMPARE_GRID_WORDINGS = {
     'com.labre.database.series.compare.grid.property',
     'Property to compare',
   ],
+  /** Over the shown reading's column: the table's own date. */
+  shownGroup: [
+    'com.labre.database.series.compare.grid.shown-group',
+    'Shown date',
+  ],
+  /** Over the compared reading's column, the one shaded. */
+  comparedGroup: [
+    'com.labre.database.series.compare.grid.compared-group',
+    'Reference date',
+  ],
 } as const satisfies Record<string, ChromeWording>;

@@ -21,7 +21,12 @@
  * - the choice between variable numbers not asking the host again;
  * - a column separator painted: the grid is read-only, and a read-only table
  *   differs from an editable one by its separators alone (PO rule of
- *   2026-12-17), each kept 1px wide so the columns stay the table's.
+ *   2026-12-17), each kept 1px wide so the columns stay the table's;
+ * - nowhere to look (PO recette of 2026-12-17): the compared reading's
+ *   column not set apart under a « Reference date » label, beside « Shown
+ *   date », or a change tinted whatever its sign: a rise and a fall are
+ *   marked, a zero is not, and an empty measure or a row the compared
+ *   reading lacks is never marked as a fall.
  */
 import { effects as contextMenuEffects } from '@labre/affine-components/context-menu';
 import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
@@ -43,7 +48,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { DatabaseBlockDataSource } from '../data-source.js';
 import { HeaderAreaTextCell } from '../properties/title/text.js';
-import type { DatabaseSeriesCompareGrid } from '../time-series/compare-grid.js';
+import {
+  changeKind,
+  type DatabaseSeriesCompareGrid,
+} from '../time-series/compare-grid.js';
 import { seriesEffects } from '../time-series/effects.js';
 import {
   type DatabaseSeriesHost,
@@ -489,5 +497,65 @@ describe('the comparison of a table', () => {
       'Dec 1, 2026',
       'Change',
     ]);
+  });
+
+  it('labels the shown and the reference dates over their columns', async () => {
+    const { view, quantity, value, rows } = table();
+    const series = state(quantity, value);
+    const grid = await mount(view, series, fakeHost(series, rows).host);
+    const group = (kind: string) =>
+      grid.querySelector<HTMLElement>(`[data-group-kind="${kind}"]`);
+
+    expect(group('shown')?.textContent?.trim()).toBe('Shown date');
+    expect(group('shown')?.title).toBe('Shown date · Dec 8, 2026');
+    expect(group('compared')?.textContent?.trim()).toBe('Reference date');
+    expect(group('compared')?.title).toBe('Reference date · Dec 1, 2026');
+    // Over the same tracks as the header: each label above its column.
+    const left = (element: Element | null | undefined) =>
+      element?.getBoundingClientRect().left;
+    expect(left(group('compared'))).toBe(
+      left(grid.querySelector('.scg-th[data-column-kind="compared"]'))
+    );
+    // The body rows keep the table's height.
+    grid
+      .querySelectorAll<HTMLElement>('[role="row"][data-row-id]')
+      .forEach(row => expect(row.clientHeight).toBe(ROW_HEIGHT));
+  });
+
+  it('marks a change by its sign, never an empty measure or an absent row', async () => {
+    const { ds, view, quantity, value, rows } = table();
+    const series = state(quantity, value);
+    const grid = await mount(view, series, fakeHost(series, rows).host);
+    const [a = '', b = '', c = '', d = ''] = rows;
+    const change = (rowId: string) =>
+      grid.querySelector<HTMLElement>(
+        `[data-row-id="${rowId}"] [data-column-kind="change"]`
+      );
+
+    expect(change(a)?.dataset['change']).toBe('up');
+    expect(change(a)?.textContent?.trim()).toBe('+1');
+    expect(change(b)?.dataset['change']).toBe('zero');
+    expect(change(c)?.dataset['change']).toBe('none');
+    expect(change(d)?.dataset['change']).toBe('absent');
+    expect(
+      grid.querySelector(
+        `[data-row-id="${d}"] [data-column-kind="compared"] .scg-absent`
+      )
+    ).not.toBeNull();
+    const fresh = ds.rowAdd('end');
+    await vi.waitUntil(() => rowIds(grid).includes(fresh));
+    expect(change(fresh)?.dataset['change']).toBe('absent');
+  });
+
+  it('reads a fall as down, the sign kept beside the tint', () => {
+    const row = { rowId: 'r', title: 'R', shown: 2, compared: 5 };
+    expect(changeKind({ ...row, change: -3 })).toBe('down');
+    expect(changeKind({ ...row, change: 3 })).toBe('up');
+    expect(changeKind({ ...row, change: 0 })).toBe('zero');
+    expect(changeKind({ ...row, change: null })).toBe('none');
+    expect(changeKind({ ...row, change: null, inCompared: false })).toBe(
+      'absent'
+    );
+    expect(changeKind(undefined)).toBe('absent');
   });
 });

@@ -42,6 +42,7 @@ import {
 const COLUMN_WIDTH = 180;
 const COLUMN_MIN_WIDTH = 100;
 const HEADER_HEIGHT = 34;
+const GROUP_HEIGHT = 22;
 const LEFT_BAR = 24;
 const ADD_COLUMN_WIDTH = 40;
 /**
@@ -77,6 +78,24 @@ type Column = {
 };
 
 type Texts = { readonly shown: string; readonly compared: string };
+
+/**
+ * How a change reads, set on its cell as `data-change`: `up` and `down`
+ * are tinted, `zero` is not, `none` is an empty measure on either side and
+ * `absent` a row the compared reading does not hold, both neutral (never
+ * red, never a zero).
+ */
+export type ChangeKind = 'up' | 'down' | 'zero' | 'none' | 'absent';
+
+export function changeKind(
+  values: SeriesComparisonTableRow | undefined
+): ChangeKind {
+  if (values === undefined || values.inCompared === false) return 'absent';
+  const { change } = values;
+  if (change === null || change === undefined) return 'none';
+  if (change > 0) return 'up';
+  return change < 0 ? 'down' : 'zero';
+}
 
 /** A table's column width, whatever the view: 180px where it has none. */
 const widthOf = (p: Property) =>
@@ -284,6 +303,52 @@ export class DatabaseSeriesCompareGrid extends SignalWatcher(
     affine-series-compare-grid .scg-none {
       color: var(--affine-text-secondary-color);
     }
+    /* Where to look: the compared reading's column on the secondary surface,
+       from its group label down, and a tint only on a change that moved,
+       its sign kept in the text (PO recette of 2026-12-17). */
+    affine-series-compare-grid .scg-group {
+      height: ${GROUP_HEIGHT}px;
+      border-top: 1px solid ${unsafeCSSVarV2('layer/insideBorder/border')};
+      border-bottom: none;
+      background-color: var(--affine-background-primary-color);
+      user-select: none;
+    }
+    affine-series-compare-grid .scg-group + .scg-head {
+      border-top: none;
+    }
+    affine-series-compare-grid .scg-group-label {
+      display: flex;
+      align-items: flex-end;
+      min-width: 0;
+      padding: 0 6px;
+      overflow: hidden;
+      border-right: ${DIVIDER}px solid transparent;
+      font-size: 12px;
+      line-height: 18px;
+      font-weight: 500;
+      color: var(--affine-text-secondary-color);
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    affine-series-compare-grid [data-column-kind='compared'],
+    affine-series-compare-grid [data-group-kind='compared'] {
+      background-color: var(--affine-background-secondary-color);
+    }
+    affine-series-compare-grid .scg-td[data-change='up'] {
+      background-color: ${unsafeCSSVarV2('layer/background/success')};
+    }
+    affine-series-compare-grid .scg-td[data-change='up'] .scg-number {
+      color: ${unsafeCSSVarV2('text/highlight/fg/green')};
+    }
+    affine-series-compare-grid .scg-td[data-change='down'] {
+      background-color: ${unsafeCSSVarV2('layer/background/error')};
+    }
+    affine-series-compare-grid .scg-td[data-change='down'] .scg-number {
+      color: ${unsafeCSSVarV2('text/highlight/fg/red')};
+    }
+    affine-series-compare-grid .scg-absent {
+      font-style: italic;
+    }
     affine-series-compare-grid .scg-error {
       margin: 4px 0;
       font-size: 12px;
@@ -458,6 +523,35 @@ export class DatabaseSeriesCompareGrid extends SignalWatcher(
     </button>`;
   }
 
+  /**
+   * The row over the headers: « Shown date » over the shown reading,
+   * « Reference date » over the compared one, nothing elsewhere.
+   */
+  private renderGroup(columns: Column[], texts: Texts) {
+    const { t } = this.chrome;
+    const labels: Partial<Record<Column['kind'], [string, string]>> = {
+      shown: [t(W.shownGroup), texts.shown],
+      compared: [t(W.comparedGroup), texts.compared],
+    };
+    return html`<div class="scg-row scg-group" role="row">
+      <div class="scg-gutter"></div>
+      ${columns.map(({ kind }) => {
+        const label = labels[kind];
+        if (!label) return html`<div class="scg-group-label"></div>`;
+        const [text, date] = label;
+        return html`<div
+          class="scg-group-label"
+          role="columnheader"
+          title=${`${text} · ${date}`}
+          data-group-kind=${kind}
+        >
+          ${text}
+        </div>`;
+      })}
+      <div class="scg-filler"></div>
+    </div>`;
+  }
+
   private renderNumber(
     value: number | null | undefined,
     format: Intl.NumberFormat,
@@ -465,7 +559,9 @@ export class DatabaseSeriesCompareGrid extends SignalWatcher(
   ) {
     const { t } = this.chrome;
     if (absent) {
-      return html`<span class="scg-number scg-none" title=${t(W.absentTitle)}
+      return html`<span
+        class="scg-number scg-none scg-absent"
+        title=${t(W.absentTitle)}
         >${t(W.absent)}</span
       >`;
     }
@@ -519,7 +615,14 @@ export class DatabaseSeriesCompareGrid extends SignalWatcher(
     };
     const content =
       column.kind === 'cell' || loaded ? contents[column.kind]() : nothing;
-    return html`<div class="scg-td" role="cell" data-column-kind=${column.kind}>
+    return html`<div
+      class="scg-td"
+      role="cell"
+      data-column-kind=${column.kind}
+      data-change=${
+        column.kind === 'change' && loaded ? changeKind(values) : nothing
+      }
+    >
       ${content}
     </div>`;
   }
@@ -567,6 +670,7 @@ export class DatabaseSeriesCompareGrid extends SignalWatcher(
           aria-busy=${result === 'loading' ? 'true' : 'false'}
           data-testid="series-compare-grid"
         >
+          ${this.renderGroup(columns, texts)}
           <div class="scg-row scg-head" role="row">
             <div class="scg-gutter"></div>
             ${columns.map(column => this.renderHeader(column, texts))}
