@@ -53,6 +53,7 @@ import {
 import { thresholdForm } from './threshold-form.js';
 import {
   CHART_ACCENT,
+  CHART_ARROWS,
   CHART_AXIS_READINGS,
   CHART_CONFIGURE,
   CHART_DISTRIBUTION,
@@ -828,6 +829,15 @@ function optionsEntry(
             onChange: labels => apply({ labels }),
           }),
         ]),
+    ...(settings.type === 'chord'
+      ? [
+          menu.toggleSwitch({
+            name: wording(CHART_ARROWS),
+            on: !!settings.arrows,
+            onChange: arrows => apply({ arrows }),
+          }),
+        ]
+      : []),
     ...(legend
       ? [
           menu.toggleSwitch({

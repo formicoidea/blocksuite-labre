@@ -48,6 +48,7 @@ async function importChartEngine(): Promise<ChartEngine> {
     charts.BarChart,
     charts.BoxplotChart,
     charts.ChordChart,
+    charts.CustomChart,
     charts.GraphChart,
     charts.LineChart,
     charts.PieChart,

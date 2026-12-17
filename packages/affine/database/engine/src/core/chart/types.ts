@@ -71,6 +71,8 @@ export type ChartQuery = Pick<
     hideUnit?: boolean;
   };
   labels?: boolean;
+  /** A chord's direction arrows. Absent, none are drawn. */
+  arrows?: boolean;
   legend?: boolean;
   accent?: string;
 } & (

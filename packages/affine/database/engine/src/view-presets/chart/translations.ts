@@ -265,6 +265,11 @@ export const CHART_LABELS: ChromeWording = [
   'com.labre.data-view.chart.labels',
   'Value labels',
 ];
+/** A chord's direction: an arrow where each ribbon reaches its target. */
+export const CHART_ARROWS: ChromeWording = [
+  'com.labre.data-view.chart.arrows',
+  'Direction arrows',
+];
 export const CHART_LEGEND: ChromeWording = [
   'com.labre.data-view.chart.legend',
   'Show legend',
@@ -557,6 +562,7 @@ export const CHART_VIEW_WORDINGS: readonly ChromeWording[] = [
   CHART_ORIENTATION_VERTICAL,
   CHART_ORIENTATION_HORIZONTAL,
   CHART_LABELS,
+  CHART_ARROWS,
   CHART_LEGEND,
   CHART_ACCENT,
   CHART_THRESHOLD,

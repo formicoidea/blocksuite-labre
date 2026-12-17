@@ -311,3 +311,33 @@ describe('map display: menu', () => {
     expect(chartConfigItems(logic, englishWording)).toEqual([]);
   });
 });
+
+/**
+ * The PO (recette 2026-12-17): a chord shows which way each relation goes on
+ * demand. A switch beside value labels, on a chord only; absent, no arrow,
+ * as before the switch existed.
+ */
+describe('chord display: direction arrows', () => {
+  const chord = {
+    version: 1,
+    type: 'chord',
+    relationId: 'status',
+  } as const;
+
+  it('offers the switch on a chord, off until turned on', async () => {
+    const { logic, settings$ } = fakeLogic(chord);
+    await open(logic);
+    entry('dv-chart-options')?.click();
+    await frame();
+    lastMenuButton('Direction arrows')?.click();
+    expect(settings$.value).toEqual({ ...chord, arrows: true });
+  });
+
+  it('leaves the switch out of other charts', async () => {
+    const { logic } = fakeLogic(map({ mode: 'pies', categoryId: 'status' }));
+    await open(logic);
+    entry('dv-chart-options')?.click();
+    await frame();
+    expect(lastMenuButton('Direction arrows')).toBeUndefined();
+  });
+});

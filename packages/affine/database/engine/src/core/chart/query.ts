@@ -31,6 +31,7 @@ const common = {
     })
     .optional(),
   labels: z.boolean().optional(),
+  arrows: z.boolean().optional(),
   legend: z.boolean().optional(),
   accent: accent.optional(),
 };

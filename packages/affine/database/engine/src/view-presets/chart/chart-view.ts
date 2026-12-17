@@ -1103,6 +1103,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
           ? settings.orientation
           : undefined,
       labels: settings?.labels,
+      arrows: settings?.arrows,
       legend: settings?.legend,
       colors: this.colors(host, settings),
       reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,

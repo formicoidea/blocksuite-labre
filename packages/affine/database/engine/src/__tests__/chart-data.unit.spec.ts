@@ -81,6 +81,7 @@ describe('chart configuration and exact totals', () => {
       orientation: 'horizontal',
       threshold,
       labels: true,
+      arrows: true,
       legend: false,
       accent: 'blue',
     };

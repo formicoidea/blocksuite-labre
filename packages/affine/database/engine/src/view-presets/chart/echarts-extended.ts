@@ -46,8 +46,14 @@ const RING_LABEL_WIDTH = 76;
 /** An invisible node, wide enough for ECharts to trim an arrow to its rim. */
 const RING_NODE = 2;
 const CROWDED_EDGE_COUNT = 32;
-const CHORD_RADIUS = ['58%', '66%'];
+const CHORD_RADIUS = ['58%', '66%'] as const;
 const CHORD_GAP_DEGREES = 2;
+const HALF = 2;
+const PERCENT = 100;
+const HALF_TURN_DEGREES = 180;
+const RADIAN = Math.PI / HALF_TURN_DEGREES;
+/** ECharts' 90° start, top of the circle, in canvas angles (y down). */
+const CHORD_START = Math.PI + Math.PI / HALF;
 /** Treemap: gaps between groups, then between a group's tiles. */
 const GROUP_GAP = 2;
 const TILE_GAP = 1;
@@ -470,8 +476,154 @@ const graph: Builder = input => {
   };
 };
 
+type ChordLink = { source: number; target: number; value: number };
+
+/**
+ * The angle at which each ribbon reaches its target's arc: the middle of its
+ * end. ECharts' chord draws no arrow and exposes no layout to an option, so
+ * this replays its layout (6.0, chart/chord/chordLayout.js: start at the top,
+ * clockwise, our gap as pad and minimum angle) step for step, minimum-angle
+ * borrowing included. A guard test holds it against ECharts' own.
+ */
+export function chordArrowAngles(
+  nodeCount: number,
+  links: readonly ChordLink[]
+): number[] {
+  const turn = HALF * Math.PI;
+  let pad = CHORD_GAP_DEGREES * RADIAN;
+  let least = CHORD_GAP_DEGREES * RADIAN;
+  const allZero = links.every(link => link.value === 0);
+  const values = links.map(link => (allZero ? 1 : link.value));
+  const sums = Array.from({ length: nodeCount }, () => 0);
+  links.forEach((link, index) => {
+    sums[link.source] = (sums[link.source] ?? 0) + (values[index] ?? 0);
+    sums[link.target] = (sums[link.target] ?? 0) + (values[index] ?? 0);
+  });
+  const total = sums.reduce((sum, each) => sum + each, 0);
+  // With a minimum angle every node is drawn; with no weight at all, ECharts
+  // counts two per link.
+  const drawn = allZero ? links.length * HALF : nodeCount;
+  if (!drawn || !total) return [];
+  if (pad * drawn >= turn) pad = Math.max(0, (turn - least * drawn) / drawn);
+  if ((pad + least) * drawn >= turn) least = (turn - pad * drawn) / drawn;
+  const unit = (turn - pad * drawn) / total;
+  const spans = sums.map(sum => unit * sum);
+  const ratios: (number | undefined)[] = [];
+  let deficit = 0;
+  let surplus = 0;
+  let surplusSpan = 0;
+  spans.forEach(span => {
+    if (span < least) {
+      deficit += least - span;
+      return;
+    }
+    surplus += span - least;
+    surplusSpan += span;
+  });
+  let borrowAll = false;
+  if (deficit > surplus) {
+    const scale = deficit / surplus;
+    spans.forEach((span, index) => {
+      if (span >= least) {
+        spans[index] = span * scale;
+        ratios[index] = scale;
+        return;
+      }
+      spans[index] = least;
+      ratios[index] = least === 0 ? 1 : span / least;
+    });
+  } else {
+    borrowAll = spans.some(
+      span => span - Math.min(span / surplusSpan, 1) * deficit < least
+    );
+  }
+  let rest = deficit;
+  spans.forEach((span, index) => {
+    if (rest <= 0) return;
+    if (span > least && least > 0) {
+      const share = borrowAll ? 1 : Math.min(span / surplusSpan, 1);
+      const borrow = Math.min(span - least, rest, deficit * share);
+      rest -= borrow;
+      spans[index] = span - borrow;
+      ratios[index] = (span - borrow) / span;
+    } else if (least > 0) {
+      spans[index] = least;
+      ratios[index] = span === 0 ? 1 : least / span;
+    }
+  });
+  const reached: number[] = [];
+  let angle = CHORD_START;
+  spans.forEach((span, index) => {
+    reached[index] = angle;
+    angle += Math.max(span, least) + pad;
+  });
+  return links.map((link, index) => {
+    const span = unit * (values[index] ?? 0);
+    const from = reached[link.source] ?? 0;
+    const to = reached[link.target] ?? 0;
+    const end = to + Math.abs((ratios[link.target] || 1) * span);
+    reached[link.source] = from + Math.abs((ratios[link.source] || 1) * span);
+    reached[link.target] = end;
+    return (to + end) / HALF;
+  });
+}
+
+/**
+ * One arrow per ribbon, its tip on the target's arc: drawn over the chord,
+ * silent so a click still reaches the ribbon under it.
+ */
+const chordArrows = (
+  angles: readonly number[],
+  colors: readonly (string | undefined)[]
+) => ({
+  type: 'custom',
+  coordinateSystem: 'none',
+  silent: true,
+  tooltip: { show: false },
+  data: angles.map(angle => [angle]),
+  renderItem: (
+    params: { dataIndex: number },
+    api: {
+      value(dimension: number): number;
+      getWidth(): number;
+      getHeight(): number;
+    }
+  ) => {
+    const angle = api.value(0);
+    const [width, height] = [api.getWidth(), api.getHeight()];
+    const inner =
+      (Math.min(width, height) / HALF) *
+      (parseFloat(CHORD_RADIUS[0]) / PERCENT);
+    const at = (radius: number, side: number) => {
+      const [x, y] = [Math.cos(angle), Math.sin(angle)];
+      return [
+        width / HALF + x * radius - y * side,
+        height / HALF + y * radius + x * side,
+      ];
+    };
+    const base = inner - POINT_SIZE;
+    return {
+      type: 'polygon',
+      shape: {
+        points: [
+          at(inner, 0),
+          at(base, POINT_SIZE / HALF),
+          at(base, -POINT_SIZE / HALF),
+        ],
+      },
+      style: { fill: colors[params.dataIndex] },
+    };
+  },
+});
+
 const chord: Builder = input => {
   const { nodes, edges, totals } = network(input);
+  const indexOf = new Map(nodes.map((node, index) => [node.id, index]));
+  const links = edges.map(edge => ({
+    source: indexOf.get(edge.source) ?? 0,
+    target: indexOf.get(edge.target) ?? 0,
+    value: edge.value,
+  }));
   return {
     tooltip: networkTooltipOption(input, totals),
     series: [
@@ -487,6 +639,14 @@ const chord: Builder = input => {
         lineStyle: { color: 'source', opacity: RIBBON_OPACITY },
         emphasis: adjacency,
       },
+      ...(input.arrows
+        ? [
+            chordArrows(
+              chordArrowAngles(nodes.length, links),
+              links.map(link => nodes[link.source]?.itemStyle.color)
+            ),
+          ]
+        : []),
     ],
   };
 };

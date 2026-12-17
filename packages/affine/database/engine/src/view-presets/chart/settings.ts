@@ -173,7 +173,7 @@ const flowMeasure = (measure: ViewMeasure): ViewMeasure =>
 
 type Base = Pick<
   ChartSettings,
-  'version' | 'labels' | 'legend' | 'accent' | 'numberDisplay'
+  'version' | 'labels' | 'arrows' | 'legend' | 'accent' | 'numberDisplay'
 >;
 
 type Kept = {
@@ -358,6 +358,7 @@ const BUILD: Record<ChartType, (kept: Kept) => ChartSettings | undefined> = {
 const baseOf = (settings: ChartSettings | undefined): Base => ({
   version: 1,
   ...(settings?.labels === undefined ? {} : { labels: settings.labels }),
+  ...(settings?.arrows === undefined ? {} : { arrows: settings.arrows }),
   ...(settings?.legend === undefined ? {} : { legend: settings.legend }),
   ...(settings?.accent === undefined ? {} : { accent: settings.accent }),
   // Other types ignore it; kept, so coming back to a number finds it (ADR 0064).

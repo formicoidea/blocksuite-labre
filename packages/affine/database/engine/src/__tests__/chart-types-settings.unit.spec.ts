@@ -172,6 +172,18 @@ describe('chart types: retarget', () => {
     expect(retype(undefined, 'boxplot')).toMatchObject({ propertyId: 'qty' });
   });
 
+  it("keeps a chord's arrows through a round trip to another type", () => {
+    const chord = {
+      version: 1,
+      type: 'chord',
+      relationId: 'links',
+      arrows: true,
+    };
+    expect(retype(retype(chord as ChartSettings, 'graph'), 'chord')).toEqual(
+      chord
+    );
+  });
+
   it('keeps the relation between network and chord', () => {
     const graph = retype(undefined, 'graph');
     expect(graph).toEqual({ version: 1, type: 'graph', relationId: 'links' });

@@ -5,6 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ChartPoint, ChartResult } from '../core/chart/types.js';
 import { chartPalette } from '../view-presets/chart/chart-palette.js';
 import { loadChartEngine } from '../view-presets/chart/echarts-loader.js';
+import { chordArrowAngles } from '../view-presets/chart/echarts-extended.js';
 import {
   chartEventPointIndex,
   chartOption,
@@ -61,8 +62,8 @@ const inputOf = (result: Ready, labels = true) => ({
 });
 
 /** Draws for real (SVG, server side) and checks click and keyboard agree. */
-function render(result: Ready, labels = true) {
-  const option = chartOption(inputOf(result, labels));
+function render(result: Ready, labels = true, arrows?: boolean) {
+  const option = chartOption({ ...inputOf(result, labels), arrows });
   if (!option) throw new Error('no option');
   const instance = init(null, undefined, {
     renderer: 'svg',
@@ -560,6 +561,89 @@ describe('extended charts', () => {
     } finally {
       chart.dispose();
     }
+  });
+
+  /**
+   * The PO (recette 2026-12-17): a chord says which way each relation goes,
+   * on demand. ECharts' chord has no arrow, so ours replays its layout: the
+   * guard fails the day an ECharts upgrade moves the ribbons from under them,
+   * minimum angles and weightless links included.
+   */
+  it.each([
+    ['weighted, a self-loop among them', links],
+    [
+      'with arcs under the minimum angle',
+      [
+        point('big', {
+          value: 1000,
+          link: {
+            source: 'h',
+            target: 'k',
+            sourceLabel: 'H',
+            targetLabel: 'K',
+          },
+        }),
+        ...['a', 'b', 'c', 'd', 'e', 'f'].map((id, index, all) =>
+          point(id, {
+            value: 1,
+            link: {
+              source: id,
+              target: all[(index + 1) % all.length] ?? 'a',
+              sourceLabel: id,
+              targetLabel: id,
+            },
+          })
+        ),
+      ],
+    ],
+    ['weightless', links.map(each => ({ ...each, value: 0 }))],
+  ])('points a chord arrow at its target, %s', (_, points) => {
+    const result = ready('chord', points);
+    expect(render(result).option.series).toHaveLength(1);
+    const { option, model } = render(result, true, true);
+    const [, arrows] = option.series as {
+      type: string;
+      data: number[][];
+      renderItem: (
+        params: { dataIndex: number },
+        api: object
+      ) => { shape: { points: number[][] } };
+    }[];
+    expect(arrows?.type).toBe('custom');
+    type Layout = {
+      tStartAngle: number;
+      tEndAngle: number;
+      cx: number;
+      cy: number;
+      r0: number;
+    };
+    const series = model.getSeriesByIndex(0);
+    const edges = series.getData('edge') as SeriesData & {
+      getItemLayout(index: number): Layout;
+    };
+    const nodes = series.getData() as SeriesData & {
+      getItemLayout(index: number): Layout;
+    };
+    expect(arrows?.data).toHaveLength(edges.count());
+    const centre = nodes.getItemLayout(0);
+    arrows?.data.forEach(([angle = 0], index) => {
+      const ribbon = edges.getItemLayout(index);
+      expect(angle).toBeCloseTo((ribbon.tStartAngle + ribbon.tEndAngle) / 2);
+      const [tip = []] = arrows.renderItem(
+        { dataIndex: index },
+        {
+          value: () => angle,
+          getWidth: () => SIZE.width,
+          getHeight: () => SIZE.height,
+        }
+      ).shape.points;
+      expect(tip[0]).toBeCloseTo(centre.cx + centre.r0 * Math.cos(angle));
+      expect(tip[1]).toBeCloseTo(centre.cy + centre.r0 * Math.sin(angle));
+    });
+  });
+
+  it('lays no arrow out for a chord with nothing to draw', () => {
+    expect(chordArrowAngles(0, [])).toEqual([]);
   });
 
   it.each(['graph', 'chord'] as const)(

@@ -44,6 +44,7 @@ export type ChartOptionInput = {
   result: ReadyResult;
   orientation?: 'horizontal' | 'vertical';
   labels?: boolean;
+  arrows?: boolean;
   legend?: boolean;
   colors: ChartColors;
   reducedMotion: boolean;
