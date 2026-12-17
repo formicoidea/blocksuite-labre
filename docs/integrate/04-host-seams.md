@@ -115,6 +115,31 @@ So **a CSS-only override of an `--affine-*` variable does not re-skin the editor
 
 **Pages dragged in from the host.** `PageDropProvider` changes no stored format: a drop writes one ordinary `affine:embed-linked-doc` card, the block "Show here" and a pasted page link make. On every native dragover the editor calls `verdict({ types, docId })`, with the `dataTransfer.types` the browser exposes then (never the data: know which page you drag from your own state) and the open document's id. `'ignore'` leaves the drag to the editor as before; `'refuse'` draws no drop line and lets the browser show its no-drop cursor (a read-only document refuses whatever you answer); `'accept'` draws the drop line. On the drop of an accepted drag (no files) the editor calls `drop({ dataTransfer, docId })` once, synchronously: do what the drop means to you (move the page under `docId`) and return `{ pageId, undo?, redo? }`, or `null` to place nothing. The card goes on the drop line in a note (page view, or a note on the canvas), else centred on the drop point on the canvas (CRUD `addBlock`, active layer), else at the end of the last note in the page view; it is one undo step, and `undo` / `redo` are called when that step is undone or redone, after the card left or came back. A step whose card another peer already removed is skipped by the history, and your hooks with it. If the card cannot be placed, `undo` is called at once. A drop into an editor nested in another (a synced page's content) is placed once, by the innermost editor.
 
+## Managing source readings
+
+A host that supports tracking changes can supply `SeriesViewState.management`.
+Without it the panel keeps its original setup form. Hosts can add management
+independently of the period picker and the read-only comparison grid.
+
+| Source state | What to provide                                 | Commands from the settings panel                                                                                                                          |
+| ------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New          | `management.configured: false`                  | `configure` creates the first reading.                                                                                                                    |
+| Active       | `management.configured: true`, `enabled: true`  | `set-step` changes the next interval. `track` assigns the property's current values to the chosen `periodId`. `set-enabled` with `false` pauses tracking. |
+| Paused       | `management.configured: true`, `enabled: false` | `set-enabled` with `true` restores tracking with the original readings.                                                                                   |
+
+Use the number of readable source rows before view filters for
+`management.rowCount`. When the paused state omits the readings themselves,
+supply `management.periodCount` so the user can see how many were kept.
+Pausing preserves every period and observation. Resuming must preserve their
+identities and must never import the common values a second time.
+
+Gate the settings entry with `rights.configure` and recheck permissions and
+the source behind the view on every write. For a change to an existing series,
+the panel sends the displayed revision as `expectedRevision` when available.
+Keep `requestId` stable when retrying the same change. If the revision is
+stale, refresh the state before returning `conflict` so the panel can show
+the current settings before the user chooses again.
+
 ## Document and row icons
 
 The host can supply three optional callbacks on `doc-title`. Each receives
