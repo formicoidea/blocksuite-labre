@@ -1154,7 +1154,7 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/components
       metadata {
         path 'packages/affine/components'
-        files '146'
+        files '147'
       }
       block-selection = folder 'block-selection/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/components/src/block-selection
@@ -1286,7 +1286,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/components/src/icon-picker
         metadata {
           path 'packages/affine/components/src/icon-picker'
-          files '12'
+          files '13'
         }
       }
       icons_ = folder 'icons/' {
@@ -1565,7 +1565,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/engine
         metadata {
           path 'packages/affine/database/engine'
-          files '427'
+          files '428'
         }
         core = folder 'core/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/engine/src/core
@@ -1592,7 +1592,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/engine/src/view-presets
           metadata {
             path 'packages/affine/database/engine/src/view-presets'
-            files '151'
+            files '152'
           }
         }
         widget-presets = folder 'widget-presets/' {
@@ -3761,29 +3761,29 @@ model {
   features.components -[uses]-> framework.sync '1 import, 1 type-only'
   features.components -[uses]-> model_.model_ '17 imports, 5 type-only'
   features.database.block -[uses]-> features.components '28 imports, 1 type-only'
-  features.database.block -[uses]-> features.database.engine '68 imports, 22 type-only'
+  features.database.block -[uses]-> features.database.engine '69 imports, 22 type-only'
   features.database.block -[uses]-> features.ext-loader '2 imports'
   features.database.block -[uses]-> features.inlines.preset '3 imports'
   features.database.block -[uses]-> features.inlines.reference '1 import'
   features.database.block -[uses]-> features.rich-text '2 imports, 2 type-only'
-  features.database.block -[uses]-> features.shared '70 imports, 14 type-only'
+  features.database.block -[uses]-> features.shared '71 imports, 14 type-only'
   features.database.block -[uses]-> features.widgets.drag-handle '1 import'
   features.database.block -[uses]-> features.widgets.slash-menu '2 imports, 1 type-only'
-  features.database.block -[uses]-> framework.global_ '20 imports'
+  features.database.block -[uses]-> framework.global_ '21 imports'
   features.database.block -[uses]-> framework.std '24 imports, 12 type-only'
   features.database.block -[uses]-> framework.store '26 imports, 16 type-only'
   features.database.block -[uses]-> model_.model_ '24 imports, 16 type-only'
   features.database.editor -[uses]-> features.components '9 imports'
   features.database.editor -[uses]-> features.database.block '9 imports, 1 type-only'
-  features.database.editor -[uses]-> features.database.engine '10 imports, 1 type-only'
+  features.database.editor -[uses]-> features.database.engine '11 imports, 1 type-only'
   features.database.editor -[uses]-> features.ext-loader '1 import'
   features.database.editor -[uses]-> features.shared '19 imports, 4 type-only'
   features.database.editor -[uses]-> features.widgets.slash-menu '2 imports, 1 type-only'
   features.database.editor -[uses]-> framework.global_ '5 imports'
   features.database.editor -[uses]-> framework.std '10 imports, 7 type-only'
   features.database.editor -[uses]-> framework.store '1 import'
-  features.database.engine -[uses]-> features.components '91 imports, 8 type-only'
-  features.database.engine -[uses]-> features.shared '143 imports, 56 type-only'
+  features.database.engine -[uses]-> features.components '92 imports, 8 type-only'
+  features.database.engine -[uses]-> features.shared '144 imports, 57 type-only'
   features.database.engine -[uses]-> framework.global_ '119 imports, 5 type-only'
   features.database.engine -[uses]-> framework.std '84 imports, 10 type-only'
   features.database.engine -[uses]-> framework.store '13 imports, 3 type-only'
@@ -5833,20 +5833,21 @@ model {
   features.database.block.detail-panel -[imports]-> model_.model_.src '1 import'
   features.database.block.properties -[imports]-> features.components.context-menu '5 imports'
   features.database.block.properties -[imports]-> features.components.src '1 import'
-  features.database.block.properties -[imports]-> features.database.block.context '3 imports'
+  features.database.block.properties -[imports]-> features.database.block.context '4 imports'
   features.database.block.properties -[imports]-> features.database.block.src '16 imports, 2 type-only'
   features.database.block.properties -[imports]-> features.database.block.utils '3 imports'
   features.database.block.properties -[imports]-> features.database.engine.property-presets '6 imports'
-  features.database.block.properties -[imports]-> features.database.engine.src '27 imports, 5 type-only'
+  features.database.block.properties -[imports]-> features.database.engine.src '28 imports, 5 type-only'
   features.database.block.properties -[imports]-> features.database.engine.view-presets '1 import'
   features.database.block.properties -[imports]-> features.inlines.preset.src '2 imports'
   features.database.block.properties -[imports]-> features.inlines.reference.src '1 import'
   features.database.block.properties -[imports]-> features.rich-text.src '2 imports, 2 type-only'
-  features.database.block.properties -[imports]-> features.shared.services '6 imports'
+  features.database.block.properties -[imports]-> features.shared.services '7 imports'
   features.database.block.properties -[imports]-> features.shared.styles '6 imports'
   features.database.block.properties -[imports]-> features.shared.theme '4 imports'
   features.database.block.properties -[imports]-> features.shared.types '2 imports, 2 type-only'
   features.database.block.properties -[imports]-> features.shared.utils '4 imports'
+  features.database.block.properties -[imports]-> framework.global_.di '1 import'
   features.database.block.properties -[imports]-> framework.global_.env '2 imports'
   features.database.block.properties -[imports]-> framework.global_.gfx '1 import'
   features.database.block.properties -[imports]-> framework.global_.lit '1 import'
@@ -5871,9 +5872,9 @@ model {
   features.database.block.src -[imports]-> features.database.block.configs '1 import'
   features.database.block.src -[imports]-> features.database.block.context '1 import'
   features.database.block.src -[imports]-> features.database.block.detail-panel '4 imports'
-  features.database.block.src -[imports]-> features.database.block.properties '17 imports, 3 type-only'
+  features.database.block.src -[imports]-> features.database.block.properties '18 imports, 3 type-only'
   features.database.block.src -[imports]-> features.database.block.service '3 imports'
-  features.database.block.src -[imports]-> features.database.block.time-series '6 imports'
+  features.database.block.src -[imports]-> features.database.block.time-series '7 imports'
   features.database.block.src -[imports]-> features.database.block.utils '4 imports'
   features.database.block.src -[imports]-> features.database.block.views_ '1 import'
   features.database.block.src -[imports]-> features.database.engine.property-presets '1 import'
@@ -5899,7 +5900,7 @@ model {
   features.database.block.time-series -[imports]-> features.components.context-menu '6 imports'
   features.database.block.time-series -[imports]-> features.components.icons_ '4 imports'
   features.database.block.time-series -[imports]-> features.components.src '1 import'
-  features.database.block.time-series -[imports]-> features.database.block.src '2 imports'
+  features.database.block.time-series -[imports]-> features.database.block.src '3 imports'
   features.database.block.time-series -[imports]-> features.database.engine.src '9 imports, 7 type-only'
   features.database.block.time-series -[imports]-> features.database.engine.view-presets '1 import'
   features.database.block.time-series -[imports]-> features.shared.services '6 imports, 4 type-only'
@@ -5964,7 +5965,7 @@ model {
   features.database.editor.view-settings -[imports]-> framework.global_.lit '1 import'
   features.database.editor.view-settings -[imports]-> framework.std.src '2 imports, 2 type-only'
   features.database.editor.view-transfer -[imports]-> features.database.block.src '2 imports'
-  features.database.editor.view-transfer -[imports]-> features.database.engine.src '2 imports'
+  features.database.editor.view-transfer -[imports]-> features.database.engine.src '3 imports'
   features.database.editor.view-transfer -[imports]-> features.shared.services '3 imports, 3 type-only'
   features.database.editor.view-transfer -[imports]-> framework.store.src '1 import'
   features.database.engine.core -[imports]-> features.components.color-picker '2 imports'
@@ -6006,17 +6007,17 @@ model {
   features.database.engine.src -[imports]-> features.database.engine.widget-presets '1 import'
   features.database.engine.src -[imports]-> features.shared.services '1 import, 1 type-only'
   features.database.engine.view-presets -[imports]-> features.components.context-menu '37 imports, 2 type-only'
-  features.database.engine.view-presets -[imports]-> features.components.icon-picker '3 imports'
+  features.database.engine.view-presets -[imports]-> features.components.icon-picker '4 imports'
   features.database.engine.view-presets -[imports]-> features.components.icons_ '1 import'
   features.database.engine.view-presets -[imports]-> features.components.src '7 imports'
-  features.database.engine.view-presets -[imports]-> features.database.engine.core '297 imports, 82 type-only'
+  features.database.engine.view-presets -[imports]-> features.database.engine.core '298 imports, 82 type-only'
   features.database.engine.view-presets -[imports]-> features.database.engine.property-presets '5 imports'
   features.database.engine.view-presets -[imports]-> features.database.engine.src '37 imports'
   features.database.engine.view-presets -[imports]-> features.database.engine.widget-presets '3 imports'
   features.database.engine.view-presets -[imports]-> features.shared.services '23 imports, 9 type-only'
   features.database.engine.view-presets -[imports]-> features.shared.styles '13 imports'
   features.database.engine.view-presets -[imports]-> features.shared.theme '10 imports'
-  features.database.engine.view-presets -[imports]-> features.shared.types '1 import, 1 type-only'
+  features.database.engine.view-presets -[imports]-> features.shared.types '2 imports, 2 type-only'
   features.database.engine.view-presets -[imports]-> features.shared.utils '15 imports, 10 type-only'
   features.database.engine.view-presets -[imports]-> framework.global_.di '1 import'
   features.database.engine.view-presets -[imports]-> framework.global_.disposable '3 imports'
@@ -6029,7 +6030,7 @@ model {
   features.database.engine.view-presets -[imports]-> model_.model_.src '1 import, 1 type-only'
   features.database.engine.widget-presets -[imports]-> features.components.context-menu '10 imports, 1 type-only'
   features.database.engine.widget-presets -[imports]-> features.components.src '1 import'
-  features.database.engine.widget-presets -[imports]-> features.database.engine.core '102 imports, 27 type-only'
+  features.database.engine.widget-presets -[imports]-> features.database.engine.core '103 imports, 27 type-only'
   features.database.engine.widget-presets -[imports]-> features.database.engine.src '15 imports'
   features.database.engine.widget-presets -[imports]-> features.database.engine.view-presets '3 imports, 2 type-only'
   features.database.engine.widget-presets -[imports]-> features.shared.services '9 imports, 1 type-only'
