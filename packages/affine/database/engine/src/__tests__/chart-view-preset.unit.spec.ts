@@ -19,7 +19,11 @@ import {
   type ChartViewData,
 } from '../view-presets/chart/define.js';
 import { chartEffects } from '../view-presets/chart/effect.js';
-import { chartOption } from '../view-presets/chart/echarts-option.js';
+import {
+  type ChartEvent,
+  chartClickTarget,
+  chartOption,
+} from '../view-presets/chart/echarts-option.js';
 import {
   compatibleTypes,
   keepSplit,
@@ -62,10 +66,7 @@ import { popViewOptions } from '../widget-presets/tools/presets/view-options/vie
  *   opening the first line's row, or a count left split (an invalid query).
  */
 
-type ClickHandler = (params: {
-  dataIndex: number;
-  seriesIndex?: number;
-}) => void;
+type ClickHandler = (params: ChartEvent & { dataIndex: number }) => void;
 
 const instance = {
   setOption: vi.fn(),
@@ -497,6 +498,44 @@ describe('chart view', () => {
     expect(table?.querySelector('tfoot')?.textContent).toContain(
       `Floor: ${THRESHOLD}`
     );
+    // No "Rows" column: a point opens from its title, as the table view's
+    // rows do, by an icon named aloud and never read into the cell's text.
+    const heads = [...(table?.querySelectorAll('thead th') ?? [])];
+    expect(heads.map(head => head.textContent?.trim())).toEqual([
+      'Category',
+      'Value',
+      'Empty values',
+    ]);
+    expect(table?.querySelector('tfoot th')?.getAttribute('colspan')).toBe(
+      String(heads.length)
+    );
+    const opens = [
+      ...(table?.querySelectorAll<HTMLButtonElement>(
+        'tbody th[scope="row"] > [data-testid="dv-chart-open-point"]'
+      ) ?? []),
+    ];
+    expect(opens.map(open => open.getAttribute('aria-label'))).toEqual([
+      'Open 2 rows',
+      'Open 2 rows',
+      'Open row',
+    ]);
+    expect(opens.map(open => open.title)).toEqual(
+      opens.map(open => open.getAttribute('aria-label'))
+    );
+    expect(opens.every(open => open.querySelector('svg'))).toBe(true);
+    // A single row opens; a group lists its contributors, never one row.
+    opens[2]?.click();
+    expect(context.openDetailPanel).toHaveBeenCalledWith(
+      expect.objectContaining({ rowId: 'r5' })
+    );
+    context.openDetailPanel.mockClear();
+    opens[0]?.click();
+    await settle(ui);
+    const rows = ui.querySelectorAll<HTMLElement>(
+      '[data-testid="dv-chart-contributors"] [data-testid="dv-chart-row"]'
+    );
+    expect([...rows].map(row => row.dataset.rowId)).toEqual(['r1', 'r2']);
+    expect(context.openDetailPanel).not.toHaveBeenCalled();
   });
 
   it('maps three of five positions, keeps the origin and explains two exclusions', async () => {
@@ -543,6 +582,103 @@ describe('chart view', () => {
     expect(context.openDetailPanel).toHaveBeenCalledWith(
       expect.objectContaining({ rowId: 'r2' })
     );
+  });
+
+  it.each(['graph', 'chord'] as const)(
+    'opens the exact %s endpoint even with duplicate titles and rechecks access before opening',
+    async type => {
+      const openRelation = vi.fn();
+      const targets = signal([{ id: 'other-row', title: 'Paris' }]);
+      const context = setup(
+        { version: 1, type, relationId: 'status' },
+        {
+          source: {
+            relationHost: {
+              currentSourceId: 'stock',
+              sources$: signal([{ id: 'other', title: 'Projects' }]),
+              rows$: () => targets,
+              openRow: openRelation,
+            },
+            propertyTypeGet: (id: string) =>
+              id === 'status' ? 'relation' : TYPES[id],
+            propertyDataGet: (id: string) =>
+              id === 'status' ? { sourceId: 'other' } : {},
+            propertyMetaGet: (kind: string) =>
+              kind === 'relation' || kind === 'title'
+                ? {
+                    config: {
+                      rawValue: {
+                        toJson: ({ value }: { value: unknown }) => value,
+                      },
+                    },
+                  }
+                : propertyModelPresets.textPropertyModelConfig,
+            cellValueGet: (id: string, field: string) => {
+              if (field !== 'status') return VALUES[id]?.[field] ?? null;
+              return id === 'r1' ? ['other-row'] : [];
+            },
+          },
+        }
+      );
+      await mount(context);
+      const { openDetailPanel } = context;
+      const series = lastOption()?.series[0];
+      const nodes = series?.data;
+      expect(nodes).toMatchObject([
+        { id: 'r1', name: 'Paris' },
+        { id: 'other-row', name: 'Paris' },
+      ]);
+      const source = { dataIndex: 0, dataType: 'node', data: nodes?.[0] };
+      const target = { dataIndex: 1, dataType: 'node', data: nodes?.[1] };
+      instance.click?.(target);
+      expect(openRelation).toHaveBeenLastCalledWith('other-row');
+      instance.click?.(source);
+      expect(openRelation).toHaveBeenLastCalledWith('r1');
+      expect(openDetailPanel).not.toHaveBeenCalled();
+      // A click on a link still opens the row that supplied the relation.
+      instance.click?.({
+        dataIndex: 0,
+        dataType: 'edge',
+        data: { pointIndex: 0 },
+      });
+      expect(openDetailPanel).toHaveBeenCalledTimes(1);
+      expect(openDetailPanel).toHaveBeenLastCalledWith(
+        expect.objectContaining({ rowId: 'r1' })
+      );
+      openDetailPanel.mockClear();
+      instance.click?.({ ...source, data: { id: 'unrelated' } });
+      instance.click?.({ ...source, data: { name: 'Paris' } });
+      // Revoke the target without giving the canvas time to redraw.
+      targets.value = [];
+      instance.click?.(target);
+      expect(openRelation).toHaveBeenCalledTimes(2);
+      expect(openDetailPanel).not.toHaveBeenCalled();
+    }
+  );
+
+  it('does not open a document for a Sankey category', () => {
+    const link = {
+      source: 'a',
+      target: 'b',
+      sourceLabel: 'Paris',
+      targetLabel: 'Lyon',
+    };
+    expect(
+      chartClickTarget(
+        [
+          {
+            link,
+            key: 'a-b',
+            rowIds: ['r1'],
+            value: 1,
+            label: null,
+            missing: 0,
+          },
+        ],
+        { dataType: 'node', data: { id: 'a' }, dataIndex: 0 },
+        'sankey'
+      )
+    ).toBeUndefined();
   });
 
   it('draws a source’s readings at their real positions and opens a row at its reading', async () => {
@@ -726,6 +862,15 @@ describe('chart view', () => {
         .slice(0, 3)
         .map(cell => cell.textContent?.trim())
     ).toEqual(['Paris', 'Dec 1', String(PARIS_QTY)]);
+    // The title of a missing reading stays in the grid, with no phantom
+    // action or keyboard stop. The same row's measured reading can open.
+    const origin = [...(table?.querySelectorAll('tbody tr') ?? [])].filter(
+      row => row.querySelector('th')?.textContent?.trim() === TITLES[1]
+    );
+    expect(origin).toHaveLength(2);
+    const action = '[data-testid="dv-chart-open-point"]';
+    expect(origin[0]?.querySelector(action)).toBeTruthy();
+    expect(origin[1]?.querySelector(action)).toBeNull();
   });
 
   it('numbers two rows of the same title, so their lines never share a name', async () => {

@@ -1,3 +1,4 @@
+import { seriesMetrics } from '../time-series/metrics.js';
 import { functions } from './catalogue.js';
 import { planFor } from './compile.js';
 import { Calendar } from './date.js';
@@ -34,6 +35,9 @@ type Call = Extract<Node, { kind: 'call' }>;
 // asks the host again. Avoid a wall-clock timeout: results must be repeatable.
 class Evaluation {
   private remaining = 250000;
+  // A composite expression can contain different windows. Only show a
+  // coverage figure when it represents every rolling mean in the result.
+  coverage: { measured: number; expected: number } | null | undefined;
   private readonly active = new Set<string>();
   private readonly values = new Map<string, Value>();
   private readonly schema;
@@ -190,7 +194,66 @@ class Evaluation {
       return fail('unavailable', node);
     }
   }
+  private series(name: string, args: Node[], row: string): Value {
+    // inspect has already checked arity, the direct reference and window.
+    const [ref, size] = args;
+    const input = ref?.kind === 'call' && ref.args[0];
+    if (!input || input.kind !== 'literal' || typeof input.value !== 'string')
+      fail('type');
+    const id = input.value;
+    const property = this.schema?.get(id);
+    if (property?.definition || property?.temporal === false) fail('type');
+    // A temporal read never grants access to a cell the host cannot read.
+    const current = this.read(id, row);
+    if (current !== null) numeric(current);
+    const history = this.context.history?.(id, row);
+    if (!history || !Number.isSafeInteger(history.length) || history.length < 1)
+      fail('unavailable');
+    const window = size?.kind === 'literal' ? integer(size.value) : 1;
+    const flow = name === 'cumulativeFlow';
+    const length = flow
+      ? history.length
+      : Math.min(history.length, size ? window : 2);
+    this.spend(length);
+    const values = Array.from({ length }, (_, index) => {
+      const value = history.valueAt(history.length - length + index);
+      if (value === undefined) fail('unavailable');
+      return value === null ? null : numeric(value);
+    });
+    const point = seriesMetrics(values, window, flow ? 'flow' : 'stock').at(
+      -1
+    )!;
+    switch (name) {
+      case 'previous':
+        return point.previous;
+      case 'change':
+        return point.change;
+      case 'relativeChange':
+        return point.relativeChange;
+      case 'measuredCount':
+        return point.measured;
+      case 'periodCount':
+        return point.expected;
+      case 'cumulativeFlow':
+        return point.cumulative;
+      case 'movingAverage': {
+        const { measured, expected } = point;
+        if (this.coverage === undefined) this.coverage = { measured, expected };
+        else if (
+          this.coverage?.measured !== measured ||
+          this.coverage.expected !== expected
+        )
+          this.coverage = null;
+        return point.movingAverage;
+      }
+      default:
+        return fail('unknown-function');
+    }
+  }
+
   private call({ name, args, method }: Call, row: string, scope: Scope): Value {
+    if (functions.get(name)?.family === 'series')
+      return this.series(name, args, row);
     const get = (i: number) => this.evaluate(args[i]!, row, scope);
     switch (name) {
       case 'propId':
@@ -369,9 +432,12 @@ export function evaluateFormula(
   context: FormulaContext
 ): FormulaResult {
   try {
+    const evaluation = new Evaluation(context);
+    const value = evaluation.run(definition, context.rowId);
     return {
       status: 'ready',
-      value: new Evaluation(context).run(definition, context.rowId),
+      value,
+      ...(evaluation.coverage ? { coverage: evaluation.coverage } : {}),
     };
   } catch (e) {
     return failure(e);

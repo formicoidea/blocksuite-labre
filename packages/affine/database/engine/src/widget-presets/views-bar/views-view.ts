@@ -30,6 +30,7 @@ import { property } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 
 import type { DataViewRootUI } from '../../core/data-view.js';
+import { viewIconOf } from '../../core/view/data-view.js';
 import { modeShownAsFallback } from '../../core/view-manager/single-view.js';
 import {
   canAddView,
@@ -256,7 +257,7 @@ export class DataViewHeaderViews extends WidgetBase {
             }
             return menu.action({
               prefix: html`<uni-lit
-                .uni=${this.getRenderer(id)?.icon}
+                .uni=${this.viewIcon(id)}
               ></uni-lit>`,
               name: view.name$.value ?? '',
               label: () => html`${view.name$.value}`,
@@ -467,7 +468,7 @@ export class DataViewHeaderViews extends WidgetBase {
           @click="${(event: MouseEvent) => this.clickView(event, id)}"
           @keydown="${activateOnEnterOrSpace}"
         >
-          <uni-lit class="icon" .uni="${this.getRenderer(id)?.icon}"></uni-lit>
+          <uni-lit class="icon" .uni="${this.viewIcon(id)}"></uni-lit>
           <div class="name">${view?.name}</div>
           ${
             shownAs
@@ -485,8 +486,11 @@ export class DataViewHeaderViews extends WidgetBase {
     return this.viewManager.readonly$.value;
   }
 
-  private getRenderer(viewId: string) {
-    return this.dataSource.viewMetaGetById(viewId)?.renderer;
+  private viewIcon(viewId: string) {
+    return viewIconOf(
+      this.dataSource.viewMetaGetById(viewId),
+      this.viewManager.viewDataGet(viewId)
+    );
   }
 
   private clickView(event: MouseEvent, id: string) {

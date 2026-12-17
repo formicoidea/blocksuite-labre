@@ -29,6 +29,10 @@ export interface FeedRowContentRequest {
   rowId: string;
   /** Aborted when the card is no longer drawn: the host may stop loading. */
   signal: AbortSignal;
+  /** Optional live answers from an already open page, including empty bodies.
+   * Publish null on loss of access. Stop publishing when the card is aborted.
+   * An update supersedes even an initial answer that has not settled yet. */
+  onChange?: (content: FeedRowContent | null) => void;
 }
 
 /**

@@ -1,5 +1,5 @@
-export { FORMULA_FUNCTIONS } from './catalogue.js';
-export { compileFormula, formatFormula } from './compile.js';
+export { FORMULA_FUNCTIONS, FORMULA_SERIES_FUNCTIONS } from './catalogue.js';
+export { compileFormula, formatFormula, formulaUsesSeries } from './compile.js';
 export { evaluateFormula } from './evaluate.js';
 export {
   formulaSeriesProperty,
@@ -15,6 +15,7 @@ export type {
   FormulaError,
   FormulaFailure,
   FormulaFunction,
+  FormulaHistory,
   FormulaProperty,
   FormulaResult,
   FormulaText,

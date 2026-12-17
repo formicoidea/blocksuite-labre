@@ -3,6 +3,7 @@ import {
   compileFormula,
   evaluateFormula,
   formulaSeriesProperty,
+  formulaUsesSeries,
   readFormulaSeriesMetric,
   type FormulaSeriesBinding,
   type FormulaSeriesMetric,
@@ -118,5 +119,151 @@ describe('time series properties in formulas', () => {
         'p1'
       )
     ).toBeUndefined();
+  });
+});
+
+describe('reading functions in a regular formula column', () => {
+  const properties = [{ id: 'quantity', name: 'Stock', temporal: true }];
+  function compute(
+    expression: string,
+    values: (number | null | undefined)[],
+    length = values.length
+  ) {
+    const compiled = compileFormula(expression, properties);
+    if (compiled.status === 'error') return compiled;
+    expect(compiled.definition.dependencies).toEqual(['quantity']);
+    expect(formulaUsesSeries(compiled.definition)).toBe(true);
+    return evaluateFormula(compiled.definition, {
+      properties: [{ ...properties[0]!, name: 'Renamed' }],
+      rowId: 'item',
+      read: () => values[length - 1],
+      history: (property, rowId) =>
+        property === 'quantity' && rowId === 'item'
+          ? { length, valueAt: index => values[index] }
+          : undefined,
+    });
+  }
+
+  it.each([
+    ['previous', [40, 35], 40],
+    ['previous', [40], null],
+    ['change', [40, 35], -5],
+    ['change', [40, 35, null], null],
+    ['relativeChange', [40, 35], -0.125],
+    ['relativeChange', [0, 35], null],
+    ['cumulativeFlow', [2], 2],
+    ['cumulativeFlow', [2, 0], 2],
+    ['cumulativeFlow', [2, 0, 3], 5],
+    ['cumulativeFlow', [2, null], null],
+  ] as const)('%s follows the selected period in %j', (fn, values, value) => {
+    expect(compute(fn + '(prop("Stock"))', [...values])).toEqual({
+      status: 'ready',
+      value,
+    });
+  });
+
+  it('keeps the window in readings and reports gaps next to the numeric result', () => {
+    const values = [40, 35, null];
+    const mean = 'movingAverage(prop("Stock"), 2)';
+    expect(compute(mean, values, 2)).toEqual({
+      status: 'ready',
+      value: 37.5,
+      coverage: { measured: 2, expected: 2 },
+    });
+    expect(compute(mean, values)).toEqual({
+      status: 'ready',
+      value: 35,
+      coverage: { measured: 1, expected: 2 },
+    });
+    expect(compute(mean, [null, null])).toEqual({
+      status: 'ready',
+      value: null,
+      coverage: { measured: 0, expected: 2 },
+    });
+    expect(compute('prop("Stock").movingAverage(3) * 2', [0, 5])).toEqual({
+      status: 'ready',
+      value: 5,
+      coverage: { measured: 2, expected: 2 },
+    });
+    expect(compute('measuredCount(prop("Stock"),3)', [0, null, 5])).toEqual({
+      status: 'ready',
+      value: 2,
+    });
+    expect(compute('periodCount(prop("Stock"),8)', [0, null, 5])).toEqual({
+      status: 'ready',
+      value: 3,
+    });
+    expect(
+      compute(
+        'movingAverage(prop("Stock"),3) - movingAverage(prop("Stock"),1)',
+        [0, null, 5]
+      )
+    ).toEqual({ status: 'ready', value: -2.5 });
+  });
+
+  it('does not use a later value, an unrelated row or a partial read', () => {
+    expect(compute('change(prop("Stock"))', [42, 35, 99], 2)).toEqual({
+      status: 'ready',
+      value: -7,
+    });
+    expect(
+      compute('movingAverage(prop("Stock"), 2)', [undefined, 35])
+    ).toMatchObject({
+      status: 'error',
+      error: { code: 'unavailable' },
+    });
+    const compiled = compileFormula('previous(prop("Stock"))', properties);
+    if (compiled.status !== 'ready')
+      throw new Error('Expected compiled formula');
+    expect(
+      evaluateFormula(compiled.definition, {
+        properties,
+        rowId: 'item',
+        read: () => 0,
+      })
+    ).toMatchObject({
+      status: 'error',
+      error: { code: 'unavailable' },
+    });
+    const ordinary = compileFormula('"previous(prop)"');
+    expect(
+      ordinary.status === 'ready' && formulaUsesSeries(ordinary.definition)
+    ).toBe(false);
+  });
+
+  it.each([
+    'previous(4)',
+    'change(prop("Stock") * 2)',
+    'change(prop("Stock").prop("Stock"))',
+    'movingAverage(prop("Stock"), 0)',
+    'movingAverage(prop("Stock"),1.5)',
+    'periodCount(prop("Stock"),prop("Stock"))',
+    'measuredCount(prop("Stock"))',
+    'cumulativeFlow(prop("Stock"),2)',
+  ])('refuses invalid history syntax %s', expression => {
+    expect(compileFormula(expression, properties).status).toBe('error');
+  });
+
+  it('rejects a known common property even if a stored formula claims it is tracked', () => {
+    const common = [{ ...properties[0]!, temporal: false }];
+    expect(compileFormula('change(prop("Stock"))', common)).toMatchObject({
+      status: 'error',
+      error: { code: 'type' },
+    });
+    expect(
+      evaluateFormula(
+        {
+          version: 1,
+          expression: 'previous(propId("quantity"))',
+          dependencies: [],
+        },
+        {
+          properties: common,
+          rowId: 'item',
+          read: () => 5,
+          history: () => ({ length: 2, valueAt: () => 42 }),
+        }
+      )
+    ).toMatchObject({ status: 'error', error: { code: 'type' } });
   });
 });

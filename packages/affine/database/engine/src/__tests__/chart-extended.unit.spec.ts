@@ -93,6 +93,132 @@ function render(result: Ready, labels = true) {
 
 const count = (text: string, needle: string) => text.split(needle).length - 1;
 
+type Rect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  clone(): Rect;
+  applyTransform(matrix: unknown): void;
+};
+/** The zrender element: no import, zrender is ECharts' own dependency. */
+type Drawn = {
+  type: string;
+  parent?: Drawn;
+  __hostTarget?: Drawn;
+  style: { text?: string };
+  cursor?: string;
+  hoverState?: number;
+  getBoundingRect(): Rect;
+  getComputedTransform(): unknown;
+  childAt(index: number): Drawn;
+  traverse(each: (child: Drawn) => void): void;
+};
+type Hover = { target?: Drawn };
+type Zr = {
+  flush(): void;
+  storage: { getDisplayList(update: boolean): Drawn[] };
+  handler: {
+    findHover(x: number, y: number): Hover;
+    dispatch(name: string, event: object): void;
+  };
+};
+type Clicked = { dataType?: string; data?: unknown };
+
+const GRID_STEPS = 40;
+
+/** Where on screen an element is, in the chart's pixels. */
+function screenRect(el: Drawn): Rect {
+  const rect = el.getBoundingRect().clone();
+  rect.applyTransform(el.getComputedTransform());
+  return rect;
+}
+
+/** A label's host is its node: zrender walks the same chain on a click. */
+const owns = (el: Drawn, target: Drawn | undefined): boolean =>
+  !!target && (target === el || owns(el, target.__hostTarget ?? target.parent));
+
+const STEPS = Array.from(
+  { length: GRID_STEPS + 1 },
+  (_, step) => step / GRID_STEPS
+);
+
+/**
+ * Drives a chart the way a pointer does, through zrender's own hit test:
+ * what a click or a hover reaches is what a user reaches, labels included.
+ */
+function live(result: Ready, labels = true) {
+  const option = chartOption(inputOf(result, labels));
+  if (!option) throw new Error('no option');
+  const instance = init(null, undefined, {
+    renderer: 'svg',
+    ssr: true,
+    ...SIZE,
+  });
+  instance.setOption({ ...option, animation: false }, true);
+  const zr = instance.getZr() as unknown as Zr;
+  zr.flush();
+  const clicks: Clicked[] = [];
+  instance.on('click', params => {
+    clicks.push(params as Clicked);
+  });
+  const pointer = (x: number, y: number, names: string[]) =>
+    names.forEach(name =>
+      zr.handler.dispatch(name, {
+        zrX: x,
+        zrY: y,
+        stop: () => {},
+        preventDefault: () => {},
+      })
+    );
+  /** The first point of the element's box the pointer reaches it at. */
+  const spot = (el: Drawn) => {
+    const rect = screenRect(el);
+    return STEPS.flatMap(across =>
+      STEPS.map(down => {
+        const x = rect.x + rect.width * across;
+        const y = rect.y + rect.height * down;
+        return { x, y, target: zr.handler.findHover(x, y).target };
+      })
+    ).find(({ target }) => owns(el, target));
+  };
+  const model = (instance as unknown as { getModel(): Model }).getModel();
+  return {
+    model,
+    spot,
+    /** The drawn names, one text element per label. */
+    labels: (text: string) =>
+      zr.storage
+        .getDisplayList(true)
+        .filter(el => el.type === 'tspan' && el.style.text === text),
+    click(el: Drawn): Clicked | undefined {
+      const at = spot(el);
+      if (!at) return undefined;
+      const before = clicks.length;
+      pointer(at.x, at.y, ['mousemove', 'mousedown', 'mouseup', 'click']);
+      return clicks.length > before ? clicks.at(-1) : undefined;
+    },
+    hover(el: Drawn) {
+      const at = spot(el);
+      if (at) pointer(at.x, at.y, ['mousemove']);
+      return at;
+    },
+    dispose: () => instance.dispose(),
+  };
+}
+
+type ItemData = SeriesData & { getItemGraphicEl(index: number): Drawn };
+const itemData = (model: Model, dataType?: string) =>
+  model.getSeriesByIndex(0).getData(dataType) as ItemData;
+const area = (rect: Rect) => rect.width * rect.height;
+/** ECharts' hover marks: 1 faded by another's focus, 2 emphasised. */
+const HOVER = { blur: 1, emphasis: 2 } as const;
+const hoverOf = (el: Drawn) => {
+  const marks = new Set([el.hoverState ?? 0]);
+  el.traverse(child => marks.add(child.hoverState ?? 0));
+  return marks;
+};
+
 beforeAll(async () => {
   await loadChartEngine();
   use(SVGRenderer);
@@ -185,12 +311,53 @@ describe('extended charts', () => {
       )
     ).toBe(1);
     expect(clicked).toEqual([0, 1]);
-    const [box] = option.series as {
+    const [box, dots] = option.series as {
+      tooltip: { formatter: (params: unknown) => string };
+      data: {
+        itemStyle: Record<string, unknown>;
+        emphasis?: { itemStyle: Record<string, unknown> };
+      }[];
+    }[];
+    // The PO's notation (recette 2026-12-17): ASCII hyphens, median in bold.
+    expect(
+      box?.tooltip.formatter({ name: 'Beta <b>', value: [2, 3, 4, 5, 6] })
+    ).toBe('Beta &lt;b&gt;<br>2u - [3u | <b>4u</b> | 5u] - 6u');
+    // Hover (recette 2026-12-17): ECharts' default dark shadow thickened
+    // every stroke; a faint veil of the box's hue, same stroke, no shadow.
+    box?.data.forEach(({ itemStyle, emphasis }, index) => {
+      expect(emphasis?.itemStyle).toEqual({
+        color: `color-mix(in srgb, ${SERIES[index]} 12%, transparent)`,
+        borderColor: itemStyle.borderColor,
+        borderWidth: itemStyle.borderWidth,
+        shadowBlur: 0,
+        shadowOffsetX: 0,
+        shadowOffsetY: 0,
+        shadowColor: 'transparent',
+      });
+    });
+    expect(dots?.data.every(dot => dot.emphasis === undefined)).toBe(true);
+  });
+
+  it('prints a box tooltip with the locale format', () => {
+    const french = new Intl.NumberFormat('fr-FR');
+    const option = chartOption({
+      ...inputOf(ready('boxplot', [point('a', { box: [3, 10, 38, 50, 80] })])),
+      format: (value: number) => french.format(value),
+    });
+    const [box] = (option?.series ?? []) as {
       tooltip: { formatter: (params: unknown) => string };
     }[];
     expect(
-      box?.tooltip.formatter({ name: 'Beta <b>', value: [2, 3, 4, 5, 6] })
-    ).toBe('Beta &lt;b&gt;<br>2u · [3u | <b>4u</b> | 5u] · 6u');
+      box?.tooltip.formatter({ name: 'a', value: [3, 10, 38, 50, 80] })
+    ).toBe('a<br>3 - [10 | <b>38</b> | 50] - 80');
+    expect(
+      box?.tooltip.formatter({
+        name: 'a',
+        value: [0.5, 1234.5, 2000, 3e3, 4e3],
+      })
+    ).toBe(
+      `a<br>0,5 - [${french.format(1234.5)} | <b>${french.format(2000)}</b> | ${french.format(3000)}] - ${french.format(4000)}`
+    );
   });
 
   const links = [
@@ -247,6 +414,109 @@ describe('extended charts', () => {
     }
   );
 
+  /**
+   * The PO's capture (2026-12-17): large discs at every end of a circular
+   * graph. The names stay, and a click on one must reach its node, twins
+   * apart, though nothing else is drawn there.
+   */
+  it('draws a graph without discs, at rest or hovered', () => {
+    const chart = live(ready('graph', links));
+    try {
+      const nodes = itemData(chart.model);
+      expect(nodes.count()).toBe(3);
+      const discs = [0, 1, 2].map(index =>
+        nodes.getItemGraphicEl(index).childAt(0)
+      );
+      discs.forEach(disc => expect(area(screenRect(disc))).toBe(0));
+      const [gamma] = chart.labels('Gamma');
+      if (!gamma) throw new Error('no Gamma label');
+      expect(chart.hover(gamma)?.target?.cursor).toBe('pointer');
+      expect(hoverOf(nodes.getItemGraphicEl(2))).toContain(HOVER.emphasis);
+      discs.forEach(disc => expect(area(screenRect(disc))).toBe(0));
+      // Adjacency: Gamma's edges stay, the Alpha → Alpha edge fades.
+      const edges = itemData(chart.model, 'edge');
+      expect(hoverOf(edges.getItemGraphicEl(1))).not.toContain(HOVER.blur);
+      expect(hoverOf(edges.getItemGraphicEl(0))).toContain(HOVER.blur);
+      expect(hoverOf(nodes.getItemGraphicEl(0))).toContain(HOVER.blur);
+    } finally {
+      chart.dispose();
+    }
+  });
+
+  it.each(['graph', 'chord'] as const)(
+    'opens a %s node from its name, twins apart',
+    type => {
+      const result = ready(type, links);
+      const chart = live(result);
+      try {
+        const alphas = chart.labels('Alpha');
+        expect(alphas).toHaveLength(2);
+        const reached = [...alphas, ...chart.labels('Gamma')].map(label => {
+          expect(chart.spot(label)?.target?.cursor).toBe('pointer');
+          const clicked = chart.click(label);
+          expect(clicked?.dataType).toBe('node');
+          expect(
+            chartEventPointIndex(
+              result.points,
+              { ...clicked, seriesIndex: 0 },
+              type
+            )
+          ).toBe(-1);
+          return clicked?.data;
+        });
+        expect(reached).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ id: 'n1', name: 'Alpha' }),
+            expect.objectContaining({ id: 'n2', name: 'Alpha' }),
+            expect.objectContaining({ id: 'n3', name: 'Gamma' }),
+          ])
+        );
+        expect(reached).toHaveLength(3);
+      } finally {
+        chart.dispose();
+      }
+    }
+  );
+
+  it.each(['graph', 'chord', 'sankey'] as const)(
+    'keeps a %s edge clickable to its point',
+    type => {
+      const result = ready(
+        type,
+        links.filter(each => each.key !== 'loop')
+      );
+      const chart = live(result);
+      try {
+        const edges = itemData(chart.model, 'edge');
+        expect(edges.count()).toBe(2);
+        [0, 1].forEach(index => {
+          const clicked = chart.click(edges.getItemGraphicEl(index));
+          expect(clicked?.dataType).toBe('edge');
+          expect(
+            chartEventPointIndex(result.points, { ...clicked }, type)
+          ).toBe(index);
+        });
+        if (type === 'chord') {
+          // The real chord: arcs and ribbons, both drawn.
+          const nodes = itemData(chart.model);
+          [0, 1, 2].forEach(index =>
+            expect(
+              area(screenRect(nodes.getItemGraphicEl(index)))
+            ).toBeGreaterThan(0)
+          );
+          expect(area(screenRect(edges.getItemGraphicEl(0)))).toBeGreaterThan(
+            0
+          );
+        }
+        if (type === 'sankey') {
+          expect(chart.labels('Gamma')).toHaveLength(1);
+        }
+      } finally {
+        chart.dispose();
+      }
+    }
+  );
+
   it('draws a temporal sankey and leaves its self-loop out', () => {
     const steps = [
       point('s1', {
@@ -288,6 +558,65 @@ describe('extended charts', () => {
     expect(svg).toContain('4u');
     expect(clicked).toEqual([0, 1, undefined]);
   });
+
+  /** A sankey edge's tooltip printed its nodes' JSON ids (PO report, 2026-12-17). */
+  it.each(['sankey', 'graph', 'chord'] as const)(
+    'names a %s tooltip, never its ids, and escapes the names',
+    type => {
+      const from = JSON.stringify(['property', null, 'dfc2d51c']);
+      const to = JSON.stringify(['property', null, 'c7399af5']);
+      const long = 'Patrimoine '.repeat(20).trim();
+      const result = ready(type, [
+        point('flow', {
+          value: 1234.5,
+          link: {
+            source: from,
+            target: to,
+            sourceLabel: '01/12 · <img src=x onerror=alert(1)>',
+            targetLabel: long,
+          },
+        }),
+        point('back', {
+          value: 2,
+          link: {
+            source: to,
+            target: 'end',
+            sourceLabel: long,
+            targetLabel: '',
+          },
+        }),
+      ]);
+      const { option, model } = render(result);
+      const tip = option.tooltip as {
+        extraCssText: string;
+        formatter: (params: unknown) => string;
+      };
+      const series = model.getSeriesByIndex(0);
+      const edge = tip.formatter({
+        dataType: 'edge',
+        data: series.getData('edge').getRawDataItem(0),
+      });
+      expect(edge).toBe(
+        `01/12 · &lt;img src=x onerror=alert(1)&gt;<br>→ ${long}<br><b>1234.5u</b>`
+      );
+      expect(edge).not.toContain('dfc2d51c');
+      const node = tip.formatter({
+        dataType: 'node',
+        data: series.getData().getRawDataItem(1),
+      });
+      expect(node).toBe(`${long}<br><b>1234.5u</b>`);
+      expect(
+        tip.formatter({
+          dataType: 'edge',
+          data: series.getData('edge').getRawDataItem(1),
+        })
+      ).toContain('→ —<br>');
+      expect(tip.extraCssText).toContain('white-space:normal');
+      expect(tip.formatter({ dataType: 'edge', data: { pointIndex: 9 } })).toBe(
+        ''
+      );
+    }
+  );
 
   it('nests a treemap on two levels and reads groups as no point', () => {
     const result = ready('treemap', [

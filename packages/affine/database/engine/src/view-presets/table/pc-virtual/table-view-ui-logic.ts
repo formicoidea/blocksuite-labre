@@ -52,6 +52,7 @@ import {
   getScrollContainer,
   GridVirtualScroll,
 } from './virtual/virtual-scroll.js';
+import { readonlyTableDividers } from '../styles.js';
 import { DATA_VIEW_GROUP_NEW } from '../../../translations.js';
 import { wordingFrom } from '../../../core/utils/wording.js';
 
@@ -320,6 +321,7 @@ export class TableViewUI extends DataViewUIBase<VirtualTableViewUILogic> {
   }
 
   override render(): TemplateResult {
+    readonlyTableDividers(this, this.logic.view.readonly$.value);
     const vPadding = this.logic.root.config.virtualPadding$.value;
     const wrapperStyle = styleMap({
       marginLeft: `-${vPadding}px`,

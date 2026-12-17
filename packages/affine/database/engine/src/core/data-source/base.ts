@@ -8,6 +8,7 @@ import {
 } from '@labre/global/di';
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
 
+import type { FormulaHistory } from '../formula/types.js';
 import type { TypeInstance } from '../logical/type.js';
 import type { PropertyMetaConfig } from '../property/property-config.js';
 import type { DatabaseFlags } from '../types.js';
@@ -26,6 +27,13 @@ export type RowIcon =
   | { type: 'affine-icon'; name: string; color: string };
 
 export interface DataSource extends DataSourceHydration {
+  /** Pure discovery. Showing the formula catalogue must not load history. */
+  isFormulaSeriesProperty?(propertyId: string): boolean;
+  /** Restricted to this source, viewer and selected period. */
+  formulaHistory?(
+    propertyId: string,
+    rowId: string
+  ): FormulaHistory | undefined;
   /** Read signals here. Null draws a page, absence leaves titles unchanged. */
   rowIconOf?(rowId: string): RowIcon | null;
   /** The host owns the picker, permission checks and persistence. */

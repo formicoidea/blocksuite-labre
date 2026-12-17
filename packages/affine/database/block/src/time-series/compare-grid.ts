@@ -44,7 +44,12 @@ const COLUMN_MIN_WIDTH = 100;
 const HEADER_HEIGHT = 34;
 const LEFT_BAR = 24;
 const ADD_COLUMN_WIDTH = 40;
-/** The 1px divider the table draws after each column. */
+/**
+ * The 1px divider the table draws after each column, kept as a width but
+ * never painted: the grid is read-only, and a read-only table is told from an
+ * editable one by its column separators alone (PO rule of 2026-12-17; the
+ * table's own side is `readonlyTableDividers`, `view-presets/table/styles.ts`).
+ */
 const DIVIDER = 1;
 const EMPTY_MARK = '—';
 /** Every event by which a renderer could write, stopped before it. */
@@ -160,7 +165,7 @@ export class DatabaseSeriesCompareGrid extends SignalWatcher(
     affine-series-compare-grid .scg-td {
       min-width: 0;
       overflow: hidden;
-      border-right: ${DIVIDER}px solid ${unsafeCSSVarV2('database/border')};
+      border-right: ${DIVIDER}px solid transparent;
     }
     affine-series-compare-grid .scg-th {
       display: flex;

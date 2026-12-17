@@ -24,13 +24,21 @@
  * - a relation link the reader cannot see (no right, host still loading,
  *   no host) entering a formula, even as a count;
  * - a statistic or a chart over a failing formula, or over a relation not
- *   loaded yet, reading as definitive.
+ *   loaded yet, reading as definitive;
+ * - the readings offered where no measure is tracked (they cannot compile),
+ *   inserted as a bare `name(` the reader must complete blind, or a moving
+ *   average over a gap previewed as if every reading were measured;
+ * - the preview writing 17 / 3 as `5.666666666666667` where the French cell
+ *   reads `5,67`, or a reading's help (its signature set off by the
+ *   template's blank line) pushing the coverage out of the panel (labre
+ *   recette of 2026-12-17, 1280×800).
  */
 import {
   effects as contextMenuEffects,
   popMenu,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
+import { Container } from '@labre/global/di';
 import type { DatabaseBlockModel } from '@labre/affine-model';
 import { fillPlaceholders } from '@labre/affine-shared/services';
 import type { InsertToPosition } from '@labre/affine-shared/utils';
@@ -45,10 +53,13 @@ import {
 } from '@labre/affine-database-engine';
 import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import { propertyPresets } from '@labre/affine-database-engine/property-presets';
+import type { EditorHost } from '@labre/std';
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { EditorHostKey } from '../context/host-context.js';
 import { HostedDataSourceBase } from '../external-data-source.js';
+import { coverageGap } from '../properties/formula/cell-renderer.js';
 import { FormulaEditor } from '../properties/formula/editor.js';
 import {
   callAt,
@@ -100,6 +111,9 @@ type Column = { name: string; type: string; data: Record<string, unknown> };
 const QUANTITY = 3;
 const PRICE = 12;
 const NEW_QUANTITY = 4;
+/** 17 / 3: a quotient with more decimals than a cell draws. */
+const DIVIDEND = 17;
+const DIVISOR = 3;
 /** A definition version this build does not know. */
 const NEWER_VERSION = 2;
 
@@ -131,6 +145,8 @@ class FormulaSource extends HostedDataSourceBase {
   constructor() {
     super({
       props: { views$: signal([]), views: [] },
+      // An empty store scope: the editor asks it for the host's locale.
+      store: { provider: new Container().provider() },
     } as unknown as DatabaseBlockModel);
   }
 
@@ -482,6 +498,27 @@ describe('the formula editor', () => {
     ).toContain('Number');
   });
 
+  it('previews a number as its cell writes it, in the host locale', async () => {
+    const source = new FormulaSource();
+    const { editor } = mount(source);
+    await type(editor, `${DIVIDEND} / ${DIVISOR}`);
+    expect(byTestId(editor, 'formula-editor-preview')?.textContent).toBe(
+      '5.67'
+    );
+    source.serviceSet(EditorHostKey, {
+      std: { getOptional: () => ({ language: 'fr-FR' }) },
+    } as unknown as EditorHost);
+    await type(editor, `${DIVIDEND} / ${DIVISOR} `);
+    expect(byTestId(editor, 'formula-editor-preview')?.textContent).toBe(
+      '5,67'
+    );
+    // Only the text is rounded.
+    const preview = editor.preview$.value;
+    expect(preview?.status === 'ready' && preview.value).toBe(
+      DIVIDEND / DIVISOR
+    );
+  });
+
   it('marks a syntax error and refuses to save it', async () => {
     const source = new FormulaSource();
     const { editor, dataUpdate } = mount(source);
@@ -696,6 +733,13 @@ describe('the formula editor panel', () => {
     expect(editor.isConnected).toBe(true);
   });
 
+  it('offers no reading without a tracked measure', async () => {
+    const { editor } = mount(new FormulaSource());
+    await editor.updateComplete;
+    expect(editor.textContent).not.toContain('Readings');
+    expect(functionNames(editor)).not.toContain('movingAverage');
+  });
+
   it('clears its search with the cross, then Escape, keeping the focus', async () => {
     const { editor } = mount(new FormulaSource());
     await editor.updateComplete;
@@ -726,5 +770,158 @@ describe('the formula editor panel', () => {
     // Handled: the popup's own Escape, at the document, skips it.
     expect(escape.defaultPrevented).toBe(true);
     expect(search.value).toBe('');
+  });
+});
+
+const functionNames = (editor: FormulaEditor) =>
+  [
+    ...editor.querySelectorAll<HTMLElement>(
+      '[data-testid="formula-editor-function"] .formula-editor-item-name'
+    ),
+  ].map(item => item.textContent?.trim());
+
+const FIRST_SALES = 10;
+const LAST_SALES = 20;
+/** Sales tracked over three readings of r1, the middle one not measured. */
+const SALES_HISTORY = [FIRST_SALES, null, LAST_SALES];
+const MEASURED = SALES_HISTORY.filter(value => value !== null).length;
+/** The editor's width in a 1280px window, and a height short of its 440. */
+const DESKTOP_WIDTH = 640;
+const SHORT_HEIGHT = 370;
+const EXPECTED = SALES_HISTORY.length;
+
+class SeriesSource extends FormulaSource {
+  constructor() {
+    super();
+    this.columns.value = {
+      ...this.columns.value,
+      sales: { name: 'Sales', type: 'number', data: {} },
+    };
+    this.cellValueChange('r1', 'sales', LAST_SALES);
+  }
+  isFormulaSeriesProperty(propertyId: string) {
+    return propertyId === 'sales';
+  }
+  formulaHistory(propertyId: string, rowId: string) {
+    if (propertyId !== 'sales' || rowId !== 'r1') return undefined;
+    return {
+      length: SALES_HISTORY.length,
+      valueAt: (i: number) => SALES_HISTORY[i],
+    };
+  }
+}
+
+describe('the readings in the formula editor', () => {
+  it('lists the seven readings under their family once a measure is tracked', async () => {
+    const { editor } = mount(new SeriesSource());
+    await editor.updateComplete;
+    expect(editor.textContent).toContain('Readings');
+    expect(functionNames(editor)).toEqual(
+      expect.arrayContaining([
+        'previous',
+        'change',
+        'relativeChange',
+        'movingAverage',
+        'measuredCount',
+        'periodCount',
+        'cumulativeFlow',
+      ])
+    );
+  });
+
+  it('inserts a complete call on the measure, selected, and explains it', async () => {
+    const { editor } = mount(new SeriesSource());
+    await editor.updateComplete;
+    const fnButton = (name: string) =>
+      [
+        ...editor.querySelectorAll<HTMLElement>(
+          '[data-testid="formula-editor-function"]'
+        ),
+      ].find(
+        item =>
+          item
+            .querySelector('.formula-editor-item-name')
+            ?.textContent?.trim() === name
+      );
+    fnButton('movingAverage')?.click();
+    await editor.updateComplete;
+    expect(editor.draft$.value).toBe('movingAverage(prop("Sales"), 3)');
+    const input = byTestId(
+      editor,
+      'formula-editor-input'
+    ) as HTMLTextAreaElement;
+    expect(input.value.slice(input.selectionStart, input.selectionEnd)).toBe(
+      'prop("Sales")'
+    );
+    expect(
+      byTestId(editor, 'formula-editor-reading-help')?.textContent
+    ).toContain('last N readings');
+    // A reading without a window closes on the measure alone.
+    await type(editor, '');
+    fnButton('previous')?.click();
+    expect(editor.draft$.value).toBe('previous(prop("Sales"))');
+  });
+
+  it('shows how many readings a moving average found, the gap marked', async () => {
+    const { editor } = mount(new SeriesSource());
+    await type(editor, 'movingAverage(prop("Sales"), 3)');
+    expect(byTestId(editor, 'formula-editor-preview')?.textContent).toBe('15');
+    const coverage = byTestId(editor, 'formula-editor-coverage');
+    expect(coverage?.textContent).toContain('Readings measured: 2 of 3');
+    expect(coverage?.textContent).toContain('Not measured: 1');
+    expect(coverage?.hasAttribute('data-gap')).toBe(true);
+    // Any other formula previews as before.
+    await type(editor, 'prop("Sales") + 1');
+    expect(byTestId(editor, 'formula-editor-coverage')).toBeNull();
+  });
+
+  it('keeps the coverage in view beside the help, the help scrolling first', async () => {
+    const { editor } = mount(new SeriesSource());
+    // As wide as at 1280×800: the test window is a phone's.
+    editor.style.width = `${DESKTOP_WIDTH}px`;
+    await type(editor, 'movingAverage(prop("Sales"), 3)');
+    const input = byTestId(
+      editor,
+      'formula-editor-input'
+    ) as HTMLTextAreaElement;
+    const inCall = 'movingAverage('.length;
+    input.setSelectionRange(inCall, inCall);
+    input.dispatchEvent(new Event('keyup'));
+    await editor.updateComplete;
+    expect(byTestId(editor, 'formula-editor-reading-help')).not.toBeNull();
+    const side = editor.querySelector<HTMLElement>('.formula-editor-side');
+    const help = editor.querySelector<HTMLElement>('.formula-editor-help');
+    const coverage = byTestId(editor, 'formula-editor-coverage');
+    if (!side || !help || !coverage) throw new Error('panel not drawn');
+    const coverageInView = () =>
+      side.scrollHeight <= side.clientHeight &&
+      coverage.getBoundingClientRect().bottom <=
+        side.getBoundingClientRect().bottom;
+    // The signature is one line, no blank line from the template around it.
+    const signature = byTestId(editor, 'formula-editor-help');
+    expect(signature?.getBoundingClientRect().height).toBeLessThanOrEqual(
+      Number.parseFloat(getComputedStyle(help).lineHeight)
+    );
+    expect(coverageInView()).toBe(true);
+    expect(help.scrollHeight).toBeLessThanOrEqual(help.clientHeight);
+    // Short of room, the help scrolls and the coverage stays.
+    editor.style.height = `${SHORT_HEIGHT}px`;
+    expect(coverageInView()).toBe(true);
+    expect(help.scrollHeight).toBeGreaterThan(help.clientHeight);
+  });
+
+  it('flags a cell only when its window missed a reading', () => {
+    const ready = (measured: number, expected: number): FormulaResult => ({
+      status: 'ready',
+      value: 1,
+      coverage: { measured, expected },
+    });
+    expect(coverageGap(ready(MEASURED, EXPECTED))).toEqual({
+      measured: MEASURED,
+      expected: EXPECTED,
+    });
+    expect(coverageGap(ready(EXPECTED, EXPECTED))).toBeUndefined();
+    expect(coverageGap({ status: 'ready', value: 1 })).toBeUndefined();
+    expect(coverageGap(undefined)).toBeUndefined();
   });
 });

@@ -93,14 +93,34 @@ const entries: readonly [FormulaFunction['family'], string, number, number?][] =
     ['list', 'map(list, expression) → list', 2],
     ['list', 'flat(list) → list', 1],
   ];
-const descriptors = entries.map(([family, signature, min, max = min]) => ({
-  name: signature.slice(0, signature.indexOf('(')),
+// Keep the reference catalogue independent of the host's reading support.
+const readings: typeof entries = [
+  ['series', 'previous(measure) → number', 1],
+  ['series', 'change(measure) → number', 1],
+  ['series', 'relativeChange(measure) → number', 1],
+  ['series', 'movingAverage(measure, periods) → number', 2],
+  ['series', 'measuredCount(measure, periods) → number', 2],
+  ['series', 'periodCount(measure, periods) → number', 2],
+  ['series', 'cumulativeFlow(measure) → number', 1],
+];
+const descriptors = [...entries, ...readings].map(
+  ([family, signature, min, max = min]) => ({
+    name: signature.slice(0, signature.indexOf('(')),
+    family,
+    signature,
+    min,
+    max,
+  })
+);
+const catalogue = descriptors.map(({ name, family, signature }) => ({
+  name,
   family,
   signature,
-  min,
-  max,
 }));
-export const FORMULA_FUNCTIONS: readonly FormulaFunction[] = descriptors.map(
-  ({ name, family, signature }) => ({ name, family, signature })
+export const FORMULA_FUNCTIONS: readonly FormulaFunction[] = catalogue.slice(
+  0,
+  entries.length
 );
+export const FORMULA_SERIES_FUNCTIONS: readonly FormulaFunction[] =
+  catalogue.slice(entries.length);
 export const functions = new Map(descriptors.map(entry => [entry.name, entry]));

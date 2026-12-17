@@ -34,6 +34,7 @@ import {
   mobileTableViewHost,
   mobileTableViewWrapper,
 } from './table-view-style.js';
+import { readonlyTableDividers } from '../styles.js';
 import { DATA_VIEW_GROUP_NEW } from '../../../translations.js';
 import { wordingFrom } from '../../../core/utils/wording.js';
 
@@ -170,6 +171,7 @@ export class MobileTableViewUI extends DataViewUIBase<MobileTableViewUILogic> {
   override render(): TemplateResult {
     const vPadding = this.logic.root.config.virtualPadding$.value;
     const view = this.logic.view;
+    readonlyTableDividers(this, view.readonly$.value);
     const titleColumn = view.mainProperties$.value.titleColumn;
     const frozen = view.properties$.value.find(p => p.id === titleColumn);
     const wrapperStyle = styleMap({

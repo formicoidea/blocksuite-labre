@@ -1,4 +1,3 @@
-import { ChartPanelIcon } from '@blocksuite/icons/lit';
 import { IS_MOBILE } from '@labre/global/env';
 import { type BlockStdScope, stdContext } from '@labre/std';
 import { consume } from '@lit/context';
@@ -12,6 +11,7 @@ import {
   popupTargetReturningFocus,
 } from '../../widget-presets/tools/keyboard.js';
 import { popChartConfig } from './chart-config.js';
+import { chartIcon } from './chart-icons.js';
 import { ChartViewUILogic } from './chart-view.js';
 import { CHART_CONFIGURE } from './translations.js';
 
@@ -72,7 +72,7 @@ export class DataViewHeaderToolsChart extends WidgetBase {
       aria-label="${label}"
       @keydown="${activateOnEnterOrSpace}"
       .onClick="${this.onOpen}"
-      .icon="${ChartPanelIcon()}"
+      .icon="${chartIcon(this.dataViewLogic.view.settings$.value)}"
       .text="${IS_MOBILE ? undefined : html`<span>${label}</span>`}"
     ></data-view-component-button>`;
   }

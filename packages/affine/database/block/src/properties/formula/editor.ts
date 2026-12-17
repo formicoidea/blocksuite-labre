@@ -22,14 +22,17 @@ import {
   type FormulaError,
   type FormulaFunction,
   FORMULA_FUNCTIONS,
+  FORMULA_SERIES_FUNCTIONS,
   formatFormula,
   type FormulaResult,
+  type FormulaValue,
   keyboardOpener,
   popupTargetReturningFocus,
   type Property,
   type Wording,
 } from '@labre/affine-database-engine';
 import { DATA_VIEW_PROPERTIES } from '@labre/affine-database-engine/translations';
+import { formatLocale } from '@labre/affine-shared/services';
 import { SignalWatcher, WithDisposable } from '@labre/global/lit';
 import { ShadowlessElement } from '@labre/std';
 import { computed, signal } from '@preact/signals-core';
@@ -37,7 +40,10 @@ import { css, html, nothing } from 'lit';
 import { property as litProperty } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 
+import { EditorHostKey } from '../../context/host-context.js';
 import {
+  DATABASE_FORMULA_COVERAGE,
+  DATABASE_FORMULA_COVERAGE_GAP,
   DATABASE_FORMULA_DEBUG,
   DATABASE_FORMULA_DEBUG_EXPRESSION,
   DATABASE_FORMULA_DEBUG_VALUE,
@@ -56,14 +62,17 @@ import {
   DATABASE_FORMULA_RESULT_TYPE,
   DATABASE_FORMULA_ROW_NUMBER,
   DATABASE_FORMULA_SEARCH,
+  DATABASE_FORMULA_SERIES_HELP,
   DATABASE_FORMULA_SHORTCUTS,
   DATABASE_FORMULA_UNREADABLE,
 } from '../../translations.js';
 import {
   cellAsFormulaValue,
   evaluateDefinition,
+  formatFormulaNumber,
   formulaPropertiesOf,
   type FormulaPropertyData,
+  formulaSeriesAvailable,
   formulaValueKind,
   formulaValueText,
   readFormulaDefinition,
@@ -132,6 +141,22 @@ export const propertyReference = (name: string) =>
  */
 export const functionInsertion = (fn: FormulaFunction) =>
   fn.signature.startsWith(`${fn.name}()`) ? `${fn.name}()` : `${fn.name}(`;
+
+/** The readings a windowed reading spans when it is inserted. */
+const READING_WINDOW = 3;
+
+/**
+ * What a reading inserts: a complete call on a tracked measure, and the
+ * window when it takes one, `movingAverage(prop("Sales"), 3)`. It reads
+ * before the reader edits it.
+ */
+export const readingInsertion = (fn: FormulaFunction, measure: string) =>
+  `${fn.name}(${propertyReference(measure)}${
+    fn.signature.includes(',') ? `, ${READING_WINDOW}` : ''
+  })`;
+
+/** Every function the help can name, the readings included. */
+const ALL_FUNCTIONS = [...FORMULA_FUNCTIONS, ...FORMULA_SERIES_FUNCTIONS];
 
 /**
  * The few characters around an error's span, on one line, its edges cut
@@ -410,9 +435,14 @@ export class FormulaEditor extends SignalWatcher(
       flex-direction: column;
       gap: 4px;
     }
+    /* The one part that gives way: short of room, the help scrolls before
+       the preview or its coverage leave the panel, which scrolls only once
+       the help is down to its minimum (debug open, a short window). */
     .formula-editor-help {
-      flex: none;
+      flex: 0 1 auto;
       min-height: 72px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
       padding: 8px;
       border-radius: 4px;
       background: var(--affine-background-secondary-color);
@@ -456,6 +486,11 @@ export class FormulaEditor extends SignalWatcher(
     .formula-editor-item .formula-editor-code {
       white-space: nowrap;
     }
+    /* A signature or a reference is one line of text: pre-wrap drew the
+       template's line break and indent around it as a blank line. */
+    .formula-editor-help .formula-editor-code {
+      white-space: normal;
+    }
     .formula-editor-muted {
       font-size: 12px;
       line-height: 18px;
@@ -463,6 +498,21 @@ export class FormulaEditor extends SignalWatcher(
     }
     .formula-editor-error {
       color: var(--affine-error-color);
+    }
+    /* A window with a reading missing: the bar carries the colour, the text
+       keeps its contrast. */
+    .formula-editor-coverage {
+      flex-basis: 100%;
+      display: flex;
+      gap: 8px;
+    }
+    .formula-editor-coverage[data-gap] {
+      padding-left: 6px;
+      border-left: 2px solid var(--affine-warning-color);
+      color: var(--affine-text-primary-color);
+    }
+    .formula-editor-coverage strong {
+      font-weight: 600;
     }
     .formula-editor-footer {
       flex: none;
@@ -688,6 +738,28 @@ export class FormulaEditor extends SignalWatcher(
     input.setSelectionRange(next.caret, next.caret);
   }
 
+  /**
+   * A reading comes complete on the first tracked measure, the measure
+   * selected: a click on another property, or typing, replaces it.
+   */
+  private insertReading(fn: FormulaFunction) {
+    const source = this.source;
+    const measure = source.properties$.value.find(
+      id => id !== this.property.id && source.isFormulaSeriesProperty?.(id)
+    );
+    if (measure === undefined) {
+      this.insert(functionInsertion(fn));
+      return;
+    }
+    const name = source.propertyNameGet(measure);
+    const start = this.input?.selectionStart ?? this.draft$.value.length;
+    this.insert(readingInsertion(fn, name));
+    const from = start + fn.name.length + 1;
+    // Inside the call, the help stays on the reading.
+    this.caret$.value = from;
+    this.input?.setSelectionRange(from, from + propertyReference(name).length);
+  }
+
   private select(error: FormulaError) {
     const input = this.input;
     if (!input) return;
@@ -709,6 +781,11 @@ export class FormulaEditor extends SignalWatcher(
       .filter(id => id !== this.property.id)
       .map(id => ({ id, name: source.propertyNameGet(id) }))
       .filter(({ name }) => matches(name));
+    // The readings only where a measure is tracked: elsewhere they could not
+    // compile.
+    const catalogue = formulaSeriesAvailable(source)
+      ? ALL_FUNCTIONS
+      : FORMULA_FUNCTIONS;
     const families = (
       Object.keys(
         DATABASE_FORMULA_FAMILY_WORDINGS
@@ -716,7 +793,7 @@ export class FormulaEditor extends SignalWatcher(
     )
       .map(family => ({
         family,
-        functions: FORMULA_FUNCTIONS.filter(
+        functions: catalogue.filter(
           fn => fn.family === family && matches(fn.name)
         ),
       }))
@@ -799,7 +876,10 @@ export class FormulaEditor extends SignalWatcher(
                     data-testid="formula-editor-function"
                     tabindex="-1"
                     title="${fn.signature}"
-                    @click="${() => this.insert(functionInsertion(fn))}"
+                    @click="${() =>
+                      fn.family === 'series'
+                        ? this.insertReading(fn)
+                        : this.insert(functionInsertion(fn))}"
                     @pointerenter="${this.point({ kind: 'function', fn })}"
                     @focus="${this.point({ kind: 'function', fn })}"
                   ><span class="formula-editor-item-name formula-editor-code"
@@ -843,18 +923,58 @@ export class FormulaEditor extends SignalWatcher(
     const fn =
       pointed?.kind === 'function'
         ? pointed.fn
-        : FORMULA_FUNCTIONS.find(f => f.name === name);
+        : ALL_FUNCTIONS.find(f => f.name === name);
     if (!fn) {
       return html`<div class="formula-editor-muted">
         ${this.wording(DATABASE_FORMULA_HINT)}
       </div>`;
     }
+    const reading =
+      fn.family === 'series'
+        ? DATABASE_FORMULA_SERIES_HELP[fn.name]
+        : undefined;
     return html`<div class="formula-editor-muted">
         ${this.wording(DATABASE_FORMULA_FAMILY_WORDINGS[fn.family])}
       </div>
       <div class="formula-editor-code" data-testid="formula-editor-help">
         ${fn.signature}
-      </div>`;
+      </div>
+      ${
+        reading
+          ? html`<div data-testid="formula-editor-reading-help">
+              ${this.wording(reading)}
+            </div>`
+          : nothing
+      }`;
+  }
+
+  /**
+   * The previewed value as its cell reads it: a number in the host's locale,
+   * two decimals at most (`5,67` in French). Only the text is rounded.
+   */
+  private previewText(value: FormulaValue): string {
+    if (typeof value !== 'number') return formulaValueText(value);
+    const std = this.source.serviceGet(EditorHostKey)?.std;
+    return formatFormulaNumber(value, std ? formatLocale(std) : 'en-US');
+  }
+
+  /** How many readings a moving average found in its window, the gap marked. */
+  private renderCoverage(coverage: { measured: number; expected: number }) {
+    const missing = coverage.expected - coverage.measured;
+    return html`<div
+      class="formula-editor-coverage formula-editor-muted"
+      data-testid="formula-editor-coverage"
+      ?data-gap="${missing > 0}"
+    >
+      <span>${this.wording(DATABASE_FORMULA_COVERAGE, { ...coverage })}</span>
+      ${
+        missing > 0
+          ? html`<strong>
+              ${this.wording(DATABASE_FORMULA_COVERAGE_GAP, { missing })}
+            </strong>`
+          : nothing
+      }
+    </div>`;
   }
 
   /** A row's title, or its place in the view: never its id. */
@@ -886,7 +1006,7 @@ export class FormulaEditor extends SignalWatcher(
       <div
         class="formula-editor-result-value"
         data-testid="formula-editor-preview"
-      >${formulaValueText(result.value)}</div>
+      >${this.previewText(result.value)}</div>
       <div class="formula-editor-muted" data-testid="formula-editor-result-type">
         ${this.wording(DATABASE_FORMULA_RESULT_TYPE, {
           type: this.wording(
@@ -894,6 +1014,7 @@ export class FormulaEditor extends SignalWatcher(
           ),
         })}
       </div>
+      ${result.coverage ? this.renderCoverage(result.coverage) : nothing}
     </div>`;
   }
 

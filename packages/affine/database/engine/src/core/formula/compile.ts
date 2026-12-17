@@ -7,7 +7,7 @@ import type {
   FormulaProperty,
 } from './types.js';
 
-type Reference = Span & { key: string; byName: boolean };
+type Reference = Span & { key: string; byName: boolean; series: boolean };
 type Plan = { root: Node; references: Reference[] };
 const listExpressions = new Set([
   'map',
@@ -22,7 +22,12 @@ const listExpressions = new Set([
 function inspect(expression: string): Plan {
   const root = parse(expression);
   const references: Reference[] = [];
-  function visit(node: Node, scope: ReadonlySet<string>, depth: number): void {
+  function visit(
+    node: Node,
+    scope: ReadonlySet<string>,
+    depth: number,
+    series = false
+  ): void {
     if (depth > 64) fail('limit', node);
     if (node.kind === 'literal') return;
     if (node.kind === 'variable') {
@@ -44,6 +49,7 @@ function inspect(expression: string): Plan {
         end: node.end,
         key: arg.value,
         byName: name === 'prop',
+        series,
       });
       return;
     }
@@ -53,6 +59,27 @@ function inspect(expression: string): Plan {
         fail('unknown-function', node);
       if (fn ? args.length < fn.min || args.length > fn.max : args.length !== 2)
         fail('arity', node);
+      if (fn?.family === 'series') {
+        // The property reference identifies a column, never a computed value
+        // or a reference through another page with different access rights.
+        const [ref, window] = args;
+        if (
+          ref?.kind !== 'call' ||
+          ref.method ||
+          (ref.name !== 'prop' && ref.name !== 'propId')
+        )
+          fail('type', ref ?? node);
+        if (
+          window &&
+          (window.kind !== 'literal' ||
+            typeof window.value !== 'number' ||
+            !Number.isSafeInteger(window.value) ||
+            window.value < 1)
+        )
+          fail('invalid-number', window);
+        visit(ref, scope, depth + 1, true);
+        return;
+      }
     }
     if (name === 'let' || name === 'lets') {
       if (args.length % 2 === 0) fail('arity', node);
@@ -92,6 +119,17 @@ export function planFor(definition: FormulaDefinition): Plan {
   if (plans.size >= 128) plans.delete(plans.keys().next().value!);
   plans.set(source, plan);
   return plan;
+}
+
+/** Direct, parsed references only. Consumers follow nested dependencies
+ * with their existing access checks. Quoted examples never trigger a read. */
+export function formulaUsesSeries(definition: FormulaDefinition): boolean {
+  try {
+    return planFor(definition).references.some(ref => ref.series);
+  } catch {
+    // Invalid definitions are reported by evaluateFormula.
+    return false;
+  }
 }
 
 function rewrite(
@@ -149,6 +187,9 @@ export function compileFormula(
       if (property === null) fail('ambiguous-property', ref);
       if (!property) fail('missing-property', ref);
       check(property.id, ref);
+      if (ref.series && (property.definition || property.temporal === false)) {
+        fail('type', ref);
+      }
       dependencies.add(property.id);
       return 'propId(' + JSON.stringify(property.id) + ')';
     });

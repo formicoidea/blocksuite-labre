@@ -31,7 +31,10 @@ import type { FormulaValueKind } from './properties/formula/values.js';
 import type { RollupCalculation } from './properties/rollup/calculations.js';
 import { COMPARE_GRID_WORDINGS } from './time-series/compare-grid-wordings.js';
 import { SETTINGS_WORDINGS } from './time-series/settings-wordings.js';
-import { DATABASE_SERIES_WORDINGS } from './time-series/translations.js';
+import {
+  DATABASE_SERIES_BAR,
+  DATABASE_SERIES_WORDINGS,
+} from './time-series/translations.js';
 
 /* ── A hosted source (ADR 0035 §7, issue B1) ───────────────────────────── */
 
@@ -350,7 +353,51 @@ export const DATABASE_FORMULA_FAMILY_WORDINGS: Record<
   date: ['com.labre.database.formula.family.date', 'Dates'],
   identity: ['com.labre.database.formula.family.identity', 'People and IDs'],
   list: ['com.labre.database.formula.family.list', 'Lists'],
+  series: DATABASE_SERIES_BAR,
 };
+
+/** One line per function of `FORMULA_SERIES_FUNCTIONS`, under its signature. */
+export const DATABASE_FORMULA_SERIES_HELP: Record<string, ChromeWording> = {
+  previous: [
+    'com.labre.database.formula.series.previous',
+    'The measure at the reading before this one. Empty if it was not measured.',
+  ],
+  change: [
+    'com.labre.database.formula.series.change',
+    'This reading minus the previous one. Empty if either is missing.',
+  ],
+  relativeChange: [
+    'com.labre.database.formula.series.relative-change',
+    'The change as a fraction of the previous reading: 0.1 is +10%. Empty if the previous reading is zero.',
+  ],
+  movingAverage: [
+    'com.labre.database.formula.series.moving-average',
+    'The average over the last N readings, this one included. Missing measures are left out and counted in the preview.',
+  ],
+  measuredCount: [
+    'com.labre.database.formula.series.measured-count',
+    'How many of the last N readings have a measure.',
+  ],
+  periodCount: [
+    'com.labre.database.formula.series.period-count',
+    'How many readings the last N cover: N, or fewer at the start.',
+  ],
+  cumulativeFlow: [
+    'com.labre.database.formula.series.cumulative-flow',
+    'The running total of a flow, such as sales or arrivals, since the first reading. Not for a stock such as a balance.',
+  ],
+};
+
+/** A moving average's window: the readings it averaged out of those it spans. */
+export const DATABASE_FORMULA_COVERAGE: ChromeWording = [
+  'com.labre.database.formula.coverage',
+  'Readings measured: {{measured}} of {{expected}}',
+];
+
+export const DATABASE_FORMULA_COVERAGE_GAP: ChromeWording = [
+  'com.labre.database.formula.coverage-gap',
+  'Not measured: {{missing}}',
+];
 
 /** What the editor's preview says a result is. */
 export const DATABASE_FORMULA_KIND_WORDINGS: Record<
@@ -617,7 +664,12 @@ export const DATABASE_WORDINGS: readonly ChromeWording[] = [
   DATABASE_FORMULA_HINT,
   DATABASE_FORMULA_PROPERTY_VALUE,
   DATABASE_FORMULA_SHORTCUTS,
-  ...Object.values(DATABASE_FORMULA_FAMILY_WORDINGS),
+  ...Object.values(DATABASE_FORMULA_FAMILY_WORDINGS).filter(
+    word => word !== DATABASE_SERIES_BAR
+  ),
+  ...Object.values(DATABASE_FORMULA_SERIES_HELP),
+  DATABASE_FORMULA_COVERAGE,
+  DATABASE_FORMULA_COVERAGE_GAP,
   // The kinds the property types already name keep the types' keys.
   ...Object.values(DATABASE_FORMULA_KIND_WORDINGS).filter(([key]) =>
     key.startsWith('com.labre.database.')

@@ -10,10 +10,16 @@ import type {
 } from '@labre/affine-shared/services';
 import { formatLocale } from '@labre/affine-shared/services';
 import {
+  CenterPeekIcon,
   InformationIcon,
   LocateIcon,
+  MapPanelIcon,
   MinusIcon,
+  NumberIcon,
   PlusIcon,
+  SingleSelectIcon,
+  TextIcon,
+  TitleIcon,
 } from '@blocksuite/icons/lit';
 import { batch, computed, signal } from '@preact/signals-core';
 import { cssVarV2 } from '@toeverything/theme/v2';
@@ -80,7 +86,7 @@ import { type ChartInstance, loadChartEngine } from './echarts-loader.js';
 import {
   type ChartColors,
   chartOption,
-  chartEventPointIndex,
+  chartClickTarget,
   chartPointTarget,
   navigateMap,
 } from './echarts-option.js';
@@ -157,7 +163,6 @@ import {
   CHART_SUMMARY,
   CHART_TABLE_CATEGORY,
   CHART_TABLE_MISSING,
-  CHART_TABLE_ROWS,
   CHART_TABLE_SERIES,
   CHART_TABLE_VALUE,
   CHART_THRESHOLD_DROPPED,
@@ -171,17 +176,21 @@ import {
 type Ready = Extract<ChartResult, { status: 'ready' | 'empty' }>;
 type Failed = Exclude<ChartResult, Ready>;
 
+/** Same host gesture as opening a relation chip, including cross-source links. */
+type RelationOpener = {
+  relationHost?: { openRow?(docId: string): void };
+};
+
 /** Rows listed at once under a point; "Show more" adds as many. */
 const ROWS_PAGE = 50;
 const FRACTION_DIGITS = 2;
 /** A stored coordinate read back whole: 10 decimals is ~0.01 mm (P4 recette). */
 const COORDINATE_DIGITS = 10;
-/** The last column: the button that opens a point's rows. */
-const OPEN_COLUMN = 1;
 
 /** One column of the chart's text equivalent; `numeric` aligns it on the end. */
 type TableColumn = {
   header: string;
+  icon?: () => TemplateResult;
   cell: (point: ChartPoint) => string;
   numeric?: boolean;
 };
@@ -318,7 +327,7 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
    * The engine recalculates on activation (access and order may have moved
    * since the drawing): a key no longer readable opens nothing.
    */
-  openPoint = (key: string) => {
+  openPoint = (key: string, nodeId?: string) => {
     const query = this.view.query$.peek();
     const geography = this.view.geography$.peek();
     const point = query
@@ -331,6 +340,19 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
         )
       : undefined;
     if (!point) return;
+    if (nodeId !== undefined) {
+      if (
+        (query?.type === 'graph' || query?.type === 'chord') &&
+        (point.link?.source === nodeId || point.link?.target === nodeId)
+      ) {
+        // A label follows a link beside the chart. The saved row layout
+        // still governs clicks on contributing rows and on edges.
+        const { relationHost } = this.view.manager.dataSource as RelationOpener;
+        if (relationHost?.openRow) relationHost.openRow(nodeId);
+        else this.openRow(nodeId);
+      }
+      return;
+    }
     const [only] = point.rowIds;
     if (point.rowIds.length === 1 && only) {
       this.openRowAt(only, point.readingId);
@@ -377,6 +399,183 @@ export function resolveColor(element: Element, value: string): string {
   if (resolved) return resolved;
   return fallback ? resolveColor(element, fallback) : value;
 }
+
+const HAIRLINE = unsafeCSS(`1px solid ${cssVarV2.layer.insideBorder.border}`);
+
+/**
+ * The data table and the row lists (contributors, excluded rows) in the
+ * table view's terms (PO recette Islande 2026-12-17): a 6px cell padding
+ * around the cell's 14/22 text, so a row is 34px plus its 1px hairline,
+ * the table view's 35px; headers in the secondary colour at weight 500,
+ * every cell, row titles included, at 400; horizontal hairlines, a top one
+ * over the header. One departure, the read-only table's: no vertical
+ * separator (`table/styles.ts`, PO rule of 2026-12-17).
+ */
+export const chartTableStyles = css`
+  .dv-chart-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--data-view-cell-text-size, 14px);
+    line-height: var(--data-view-cell-text-line-height, 22px);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dv-chart-table caption {
+    padding: 4px 6px;
+    text-align: start;
+    color: var(--affine-text-secondary-color);
+  }
+
+  .dv-chart-table th,
+  .dv-chart-table td {
+    padding: 6px;
+    border: none;
+    border-bottom: ${HAIRLINE};
+    font-weight: 400;
+    text-align: start;
+    vertical-align: top;
+  }
+
+  .dv-chart-table thead th {
+    border-top: ${HAIRLINE};
+    font-weight: 500;
+    white-space: nowrap;
+    vertical-align: middle;
+    color: var(--affine-text-secondary-color);
+  }
+
+  .dv-chart-heading {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .dv-chart-heading > span {
+    display: flex;
+    color: var(--affine-icon-color);
+    font-size: 16px;
+  }
+
+  .dv-chart-num .dv-chart-heading {
+    justify-content: flex-end;
+  }
+
+  .dv-chart-table tfoot th {
+    color: var(--affine-text-secondary-color);
+  }
+
+  /* A box plot's seven columns scroll in place on a phone, never the page. */
+  .dv-chart-table-scroll {
+    overflow-x: auto;
+  }
+
+  .dv-chart-table .dv-chart-num {
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  /*
+   * A point opens from its row's title, as the table view's peek button
+   * (table/pc/row/row.ts): 24px, floating at the cell's end, shown on the
+   * row's hover or focus. Its room is kept at rest, so showing it moves no
+   * text and a long title wraps before it, never under it.
+   */
+  .dv-chart-table .dv-chart-opens {
+    position: relative;
+    padding-inline-end: 36px;
+  }
+
+  .dv-chart-open-point {
+    position: absolute;
+    top: 5px;
+    inset-inline-end: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: ${HAIRLINE};
+    border-radius: 4px;
+    background: var(--affine-background-primary-color);
+    box-shadow: var(--affine-button-shadow);
+    color: var(--affine-icon-color);
+    cursor: pointer;
+    opacity: 0;
+  }
+
+  .dv-chart-open-point svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .dv-chart-table tr:is(:hover, :focus-within) .dv-chart-open-point {
+    opacity: 1;
+  }
+
+  .dv-chart-open-point:hover {
+    background-image: linear-gradient(
+      var(--affine-hover-color),
+      var(--affine-hover-color)
+    );
+  }
+
+  /* No hover on a touch screen: the button shows at rest, its row grows to
+     44px and its target fills that height. */
+  @media (pointer: coarse) {
+    .dv-chart-table tbody :is(th, td) {
+      padding-block: 11px;
+    }
+
+    .dv-chart-open-point {
+      top: 10px;
+      opacity: 1;
+    }
+
+    .dv-chart-open-point::after {
+      content: '';
+      position: absolute;
+      inset: -11px;
+    }
+  }
+
+  .dv-chart-rows {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .dv-chart-rows > li + li {
+    border-top: ${HAIRLINE};
+  }
+
+  .dv-chart-row {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+    min-height: 34px;
+    align-items: start;
+    padding: 6px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: var(--data-view-cell-text-size, 14px);
+    line-height: var(--data-view-cell-text-line-height, 22px);
+    text-align: start;
+    cursor: pointer;
+  }
+
+  .dv-chart-row-reason {
+    margin-inline-start: auto;
+    color: var(--affine-text-secondary-color);
+    text-align: end;
+  }
+`;
 
 const paletteValue = (name: string | undefined) =>
   ICON_COLORS.find(color => color.name === name)?.value ??
@@ -532,64 +731,6 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         font-weight: 500;
       }
 
-      .dv-chart-rows {
-        display: flex;
-        flex-direction: column;
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .dv-chart-row {
-        display: flex;
-        width: 100%;
-        min-height: 28px;
-        align-items: center;
-        padding: 0 4px;
-        border: none;
-        border-radius: 4px;
-        background: transparent;
-        color: inherit;
-        font: inherit;
-        text-align: start;
-        cursor: pointer;
-      }
-
-      .dv-chart-row-reason {
-        margin-inline-start: auto;
-        color: var(--affine-text-secondary-color);
-      }
-
-      .dv-chart-table {
-        width: 100%;
-        border-collapse: collapse;
-        font-variant-numeric: tabular-nums;
-      }
-
-      .dv-chart-table caption {
-        text-align: start;
-        padding: 4px;
-        color: var(--affine-text-secondary-color);
-      }
-
-      .dv-chart-table th,
-      .dv-chart-table td {
-        padding: 4px 8px;
-        border-bottom: 1px solid
-          ${unsafeCSS(cssVarV2.layer.insideBorder.border)};
-        text-align: start;
-      }
-
-      /* A box plot's seven columns scroll in place on a phone, never the page. */
-      .dv-chart-table-scroll {
-        overflow-x: auto;
-      }
-
-      .dv-chart-table .dv-chart-num {
-        text-align: end;
-        white-space: nowrap;
-      }
-
       .dv-chart-live {
         position: absolute;
         width: 1px;
@@ -635,6 +776,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         }
       }
     `,
+    chartTableStyles,
     thresholdFormStyles,
     chartLoadingStyles,
     numberDisplayStyles,
@@ -975,13 +1117,12 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       instance.on('click', event => {
         const shown = this.shown;
         if (!shown) return;
-        const index = chartEventPointIndex(shown.points, event, shown.type);
-        const key = shown.points[index]?.key;
-        if (key) {
+        const target = chartClickTarget(shown.points, event, shown.type);
+        if (target) {
           // A side panel resizes the plot. Clear the last pointer before
           // ECharts queues a tooltip replay on the previous canvas.
           instance.dispatchAction({ type: 'hideTip' });
-          this.logic.openPoint(key);
+          this.logic.openPoint(target.key, target.nodeId);
         }
       });
       this.resizeObserver = new ResizeObserver(() => {
@@ -1405,13 +1546,16 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     });
     const category: TableColumn = {
       header: this.say(CHART_TABLE_CATEGORY),
+      icon: result.type === 'line' ? TextIcon : SingleSelectIcon,
       cell: labelOf,
     };
     const value = number(CHART_TABLE_VALUE, point => point.value);
     const xy = (): TableColumns => {
       const axes = this.axisNames();
       return {
-        heads: [{ header: this.say(CHART_TABLE_ROW), cell: labelOf }],
+        heads: [
+          { header: this.say(CHART_TABLE_ROW), icon: TitleIcon, cell: labelOf },
+        ],
         values: [
           number(axes.x, p => p.xy?.[0]),
           number(axes.y, p => p.xy?.[1]),
@@ -1440,13 +1584,23 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         this.mapDisplay && this.mapDisplay.mode !== 'points'
           ? {
               heads: [
-                { header: this.say(MAP_TEXT.area), cell: this.zoneName },
+                {
+                  header: this.say(MAP_TEXT.area),
+                  icon: MapPanelIcon,
+                  cell: this.zoneName,
+                },
                 ...(this.mapDisplay.mode === 'pies' ? [category] : []),
               ],
               values: [value],
             }
           : {
-              heads: [{ header: this.say(CHART_TABLE_ROW), cell: labelOf }],
+              heads: [
+                {
+                  header: this.say(CHART_TABLE_ROW),
+                  icon: TitleIcon,
+                  cell: labelOf,
+                },
+              ],
               values: [
                 number(
                   CHART_LATITUDE,
@@ -1513,6 +1667,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     const seriesOf = this.seriesLabelOf(result);
     const series: TableColumn = {
       header: this.say(CHART_TABLE_SERIES),
+      icon: TitleIcon,
       cell: point =>
         point.seriesId === undefined ? '—' : seriesOf(point.seriesId),
     };
@@ -1526,14 +1681,32 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     const threshold = result.threshold;
     const split = this.seriesLabels(result).size > 0;
     const { heads, values } = this.tableColumns(result);
-    const columns =
-      heads.length + values.length + (missing ? 1 : 0) + OPEN_COLUMN;
+    const columns = heads.length + values.length + (missing ? 1 : 0);
     const open = (point: ChartPoint) =>
       split || point.rowIds.length === 1
         ? this.say(CHART_OPEN_ROW)
         : this.say(CHART_OPEN_ROWS, { count: point.rowIds.length });
+    const heading = (label: string, icon: () => TemplateResult) =>
+      html`<div class="dv-chart-heading"><span aria-hidden="true">${icon()}</span>${label}</div>`;
     const headerClass = (column: TableColumn) =>
       column.numeric ? 'dv-chart-num' : nothing;
+    // A gap (no row behind the point) has nothing to open: no button.
+    const titleCell = (point: ChartPoint, column: TableColumn) => {
+      if (!point.rowIds.length)
+        return html`<th scope="row">${column.cell(point)}</th>`;
+      const label = open(point);
+      return html`<th scope="row" class="dv-chart-opens">
+        ${column.cell(point)}<button
+          class="dv-chart-open-point"
+          data-testid="dv-chart-open-point"
+          aria-label="${label}"
+          title="${label}"
+          @click="${() => this.logic.openPoint(point.key)}"
+        >
+          ${CenterPeekIcon()}
+        </button>
+      </th>`;
+    };
     return html`<div class="dv-chart-table-scroll"><table class="dv-chart-table" data-testid="dv-chart-table">
       <caption>
         ${this.say(CHART_TYPE_WORDINGS[result.type])} ·
@@ -1543,10 +1716,9 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         <tr>
           ${[...heads, ...values].map(
             column =>
-              html`<th scope="col" class="${headerClass(column)}">${column.header}</th>`
+              html`<th scope="col" class="${headerClass(column)}">${heading(column.header, column.icon ?? (column.numeric ? NumberIcon : TextIcon))}</th>`
           )}
-          ${missing ? html`<th scope="col" class="dv-chart-num">${this.say(CHART_TABLE_MISSING)}</th>` : nothing}
-          <th scope="col">${this.say(CHART_TABLE_ROWS)}</th>
+          ${missing ? html`<th scope="col" class="dv-chart-num">${heading(this.say(CHART_TABLE_MISSING), NumberIcon)}</th>` : nothing}
         </tr>
       </thead>
       <tbody>
@@ -1556,7 +1728,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
           point => html`<tr data-key="${point.key}">
             ${heads.map((column, index) =>
               index === 0
-                ? html`<th scope="row">${column.cell(point)}</th>`
+                ? titleCell(point, column)
                 : html`<td>${column.cell(point)}</td>`
             )}
             ${values.map(
@@ -1564,16 +1736,6 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
                 html`<td class="${headerClass(column)}">${column.cell(point)}</td>`
             )}
             ${missing ? html`<td class="dv-chart-num">${point.missing}</td>` : nothing}
-            <td>
-              <button
-                class="dv-chart-link"
-                data-testid="dv-chart-open-point"
-                ?disabled="${!point.rowIds.length}"
-                @click="${() => this.logic.openPoint(point.key)}"
-              >
-                ${open(point)}
-              </button>
-            </td>
           </tr>`
         )}
       </tbody>

@@ -349,10 +349,15 @@ export class FeedViewUI extends FlatViewUI<FeedViewUILogic> {
     `,
   ];
 
-  /** One request per post drawn, dropped with the element. */
-  private readonly contents = new Map<string, Signal<ContentState>>();
-
-  private abort = new AbortController();
+  /** One subscription per drawn post. Dropping one row must not interrupt
+   * a neighbouring card or retain an editor that is no longer visible. */
+  private readonly contents = new Map<
+    string,
+    {
+      state: Signal<ContentState>;
+      controller: AbortController;
+    }
+  >();
 
   /** A post to bring into view once drawn: the one a page was opened from. */
   private restoring: string | undefined;
@@ -363,7 +368,6 @@ export class FeedViewUI extends FlatViewUI<FeedViewUILogic> {
   override connectedCallback() {
     super.connectedCallback();
     this.dataset.testid = 'dv-feed-view';
-    if (this.abort.signal.aborted) this.abort = new AbortController();
     const anchor = this.logic.reading.takeAnchor();
     const index = anchor ? this.rowIds().indexOf(anchor) : -1;
     if (anchor && index >= 0) {
@@ -374,7 +378,7 @@ export class FeedViewUI extends FlatViewUI<FeedViewUILogic> {
 
   override disconnectedCallback() {
     super.disconnectedCallback();
-    this.abort.abort();
+    this.contents.forEach(card => card.controller.abort());
     this.contents.clear();
   }
 
@@ -390,10 +394,17 @@ export class FeedViewUI extends FlatViewUI<FeedViewUILogic> {
    */
   protected override willUpdate(changed: PropertyValues) {
     super.willUpdate(changed);
-    const shown = new Set(this.view.rows$.peek().map(row => row.rowId));
-    [...this.contents.keys()]
-      .filter(rowId => !shown.has(rowId))
-      .forEach(rowId => this.contents.delete(rowId));
+    const shown = new Set(
+      this.view.rows$
+        .peek()
+        .slice(0, this.logic.reading.shown$.peek())
+        .map(row => row.rowId)
+    );
+    this.contents.forEach(({ controller }, rowId) => {
+      if (shown.has(rowId)) return;
+      this.contents.delete(rowId);
+      controller.abort();
+    });
   }
 
   protected override updated(changed: PropertyValues) {
@@ -412,16 +423,20 @@ export class FeedViewUI extends FlatViewUI<FeedViewUILogic> {
     );
     if (!reader) return { status: 'ready', content: null };
     const existing = this.contents.get(rowId);
-    if (existing) return existing.value;
+    if (existing) return existing.state.value;
     const state = signal<ContentState>({ status: 'loading' });
-    this.contents.set(rowId, state);
+    const controller = new AbortController();
+    this.contents.set(rowId, { state, controller });
     const settle = (content: FeedRowContent | null) => {
       // A row forgotten meanwhile (or the element gone) takes no answer.
-      if (this.contents.get(rowId) === state) {
+      if (
+        !controller.signal.aborted &&
+        this.contents.get(rowId)?.state === state
+      ) {
         state.value = { status: 'ready', content };
       }
     };
-    void this.load(reader, rowId, settle);
+    void this.load(reader, rowId, controller.signal, settle);
     return state.value;
   }
 
@@ -429,12 +444,19 @@ export class FeedViewUI extends FlatViewUI<FeedViewUILogic> {
   private async load(
     reader: FeedRowContentReader,
     rowId: string,
+    signal: AbortSignal,
     settle: (content: FeedRowContent | null) => void
   ) {
+    let updated = false;
+    const onChange = (content: FeedRowContent | null) => {
+      updated = true;
+      settle(content);
+    };
     try {
-      settle((await reader({ rowId, signal: this.abort.signal })) ?? null);
+      const first = await reader({ rowId, signal, onChange });
+      if (!updated) settle(first ?? null);
     } catch {
-      settle(null);
+      if (!updated) settle(null);
     }
   }
 

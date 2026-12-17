@@ -10,7 +10,7 @@ import {
   type ChromeWording,
   formatLocale,
 } from '@labre/affine-shared/services';
-import { ArrowRightSmallIcon, ChartPanelIcon } from '@blocksuite/icons/lit';
+import { ArrowRightSmallIcon } from '@blocksuite/icons/lit';
 import { html } from 'lit';
 import { styleMap } from '@labre/global/lit';
 
@@ -24,6 +24,7 @@ import {
   DATA_VIEW_STATS_MIN,
   DATA_VIEW_STATS_SUM,
 } from '../../translations.js';
+import { chartIcon, chartTypeIcon } from './chart-icons.js';
 import type { ChartViewUILogic } from './chart-view.js';
 import type { ChartSettings } from './define.js';
 import { mapDisplayEntries, type MapUpdate } from './map-config.js';
@@ -171,7 +172,7 @@ export function chartSettingsEntry(
   const settings = logic.view.settings$.peek();
   return menu.action({
     name: wording(CHART_CONFIGURE),
-    prefix: ChartPanelIcon(),
+    prefix: chartIcon(settings),
     testId: 'dv-view-setting-chart',
     postfix: html`<div style=${styleMap({ fontSize: '14px' })}>
         ${settings ? wording(CHART_TYPE_WORDINGS[settings.type]) : ''}
@@ -243,6 +244,7 @@ export function chartConfigItems(
             items: family.map(type =>
               menu.action({
                 name: wording(CHART_TYPE_WORDINGS[type]),
+                prefix: chartTypeIcon(type),
                 testId: `dv-chart-type-${type}`,
                 isSelected: type === settings.type,
                 select: () => logic.retype(type),

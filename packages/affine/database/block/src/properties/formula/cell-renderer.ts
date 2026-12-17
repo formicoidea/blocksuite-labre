@@ -13,7 +13,10 @@ import { CheckBoxCheckSolidIcon, CheckBoxUnIcon } from '@blocksuite/icons/lit';
 import { html, nothing } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
-import { DATABASE_FORMULA_ERROR_WORDINGS } from '../../translations.js';
+import {
+  DATABASE_FORMULA_COVERAGE,
+  DATABASE_FORMULA_ERROR_WORDINGS,
+} from '../../translations.js';
 import {
   relationCellStyle,
   relationChipMutedStyle,
@@ -24,18 +27,43 @@ import { relationHostOfView } from '../relation/host.js';
 import { formulaPropertyModelConfig } from './define.js';
 import { formulaSettings } from './menu.js';
 import {
+  formatFormulaNumber,
   type FormulaJson,
   type FormulaPropertyData,
   formulaValueText,
 } from './values.js';
-
-const MAX_FRACTION_DIGITS = 2;
 
 const formulaErrorStyle = css({
   color: cssVarV2('status/error'),
   textDecoration: 'underline dotted',
   cursor: 'help',
 });
+
+/** A moving average with a reading missing: a hint, the number unchanged. */
+const formulaCoverageGapStyle = css({
+  textDecoration: 'underline dotted',
+  textDecorationColor: 'var(--affine-warning-color)',
+  cursor: 'help',
+});
+
+/** Read by a screen reader after the number, never drawn. */
+const visuallyHiddenStyle = css({
+  position: 'absolute',
+  width: '1px',
+  height: '1px',
+  overflow: 'hidden',
+  clipPath: 'inset(50%)',
+  whiteSpace: 'nowrap',
+});
+
+/** The window of a moving average that missed a reading, or `undefined`. */
+export function coverageGap(
+  result: FormulaResult | undefined
+): { measured: number; expected: number } | undefined {
+  if (result?.status !== 'ready' || !result.coverage) return undefined;
+  const { measured, expected } = result.coverage;
+  return measured < expected ? { measured, expected } : undefined;
+}
 
 /**
  * The cell of a `formula` column: the value computed at read, formatted in
@@ -107,9 +135,7 @@ export class FormulaCell extends BaseCellRenderer<
       return value ? CheckBoxCheckSolidIcon() : CheckBoxUnIcon();
     }
     if (typeof value === 'number') {
-      return new Intl.NumberFormat(this.locale, {
-        maximumFractionDigits: MAX_FRACTION_DIGITS,
-      }).format(value);
+      return formatFormulaNumber(value, this.locale);
     }
     if (typeof value === 'string') return value;
     if (value.kind === 'page') return this.renderPage(value.id);
@@ -137,11 +163,24 @@ export class FormulaCell extends BaseCellRenderer<
     }
     const value = result?.value ?? null;
     const number = typeof value === 'number' ? rollupNumberStyle : '';
+    const gap = coverageGap(result);
+    const note = gap
+      ? this.wording(DATABASE_FORMULA_COVERAGE, { ...gap })
+      : undefined;
     return html`<div
       class="${relationCellStyle} ${number}"
       data-testid="formula-value"
+      title="${note ?? nothing}"
     >
-      ${this.renderValue(value)}
+      ${
+        note
+          ? html`<span
+                class="${formulaCoverageGapStyle}"
+                data-testid="formula-coverage-gap"
+                >${this.renderValue(value)}</span
+              ><span class="${visuallyHiddenStyle}">, ${note}</span>`
+          : this.renderValue(value)
+      }
     </div>`;
   }
 }

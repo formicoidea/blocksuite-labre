@@ -18,7 +18,10 @@
  *   (the title wrapped outside the table's cell box): PO recette, Stock;
  * - a click, a key or a paste reaching a cell's renderer or one of its
  *   controls, which could write;
- * - the choice between variable numbers not asking the host again.
+ * - the choice between variable numbers not asking the host again;
+ * - a column separator painted: the grid is read-only, and a read-only table
+ *   differs from an editable one by its separators alone (PO rule of
+ *   2026-12-17), each kept 1px wide so the columns stay the table's.
  */
 import { effects as contextMenuEffects } from '@labre/affine-components/context-menu';
 import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
@@ -390,6 +393,20 @@ describe('the comparison of a table', () => {
       .forEach(period =>
         expect(period.scrollWidth).toBeLessThanOrEqual(period.clientWidth)
       );
+  });
+
+  it('keeps each column separator’s width but paints none', async () => {
+    const { view, quantity, value, rows } = table();
+    const series = state(quantity, value);
+    const grid = await mount(view, series, fakeHost(series, rows).host);
+    const cells = grid.querySelectorAll<HTMLElement>('.scg-th, .scg-td');
+
+    expect(cells.length).toBeGreaterThan(0);
+    cells.forEach(cell => {
+      const style = getComputedStyle(cell);
+      expect(style.borderRightWidth).toBe('1px');
+      expect(style.borderRightColor).toBe('rgba(0, 0, 0, 0)');
+    });
   });
 
   it('lets no click, key or paste reach a cell or its controls', async () => {

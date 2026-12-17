@@ -346,6 +346,50 @@ describe('the feed preset', () => {
     expect(ui.querySelector('[data-testid="dv-feed-load-more"]')).toBeNull();
   });
 
+  it('updates an initially empty post in place and releases its subscription when filtered out', async () => {
+    const reader = vi.fn<FeedRowContentReader>(async () => ({ blocks: [] }));
+    const context = setup({ reader });
+    const ui = await mount(context);
+    const card = post(ui, 'r2');
+    const req = reader.mock.calls.find(([r]) => r.rowId === 'r2')?.[0];
+    expect(card.querySelector('[data-testid="dv-feed-body"]')).toBeNull();
+    req?.onChange?.({ blocks: [{ text: 'First words' }] });
+    await settle(ui);
+    expect(post(ui, 'r2')).toBe(card);
+    expect(card.textContent).toContain('First words');
+    expect(post(ui, 'r1').textContent).not.toContain('First words');
+    req?.onChange?.({ blocks: [] });
+    await settle(ui);
+    expect(card.querySelector('[data-testid="dv-feed-body"]')).toBeNull();
+    expect(reader).toHaveBeenCalledTimes(ROWS.length);
+    context.rows.value = ['r1', 'r3'];
+    await settle(ui);
+    expect(req?.signal.aborted).toBe(true);
+    expect(reader.mock.calls[0]?.[0].signal.aborted).toBe(false);
+    context.rows.value = ROWS;
+    await settle(ui);
+    req?.onChange?.({ blocks: [{ text: 'Old answer' }] });
+    await settle(ui);
+    expect(post(ui, 'r2').textContent).not.toContain('Old answer');
+    ui.remove();
+    expect(reader.mock.calls.every(([request]) => request.signal.aborted)).toBe(
+      true
+    );
+  });
+
+  it('does not replace a live edit by a late stored answer', async () => {
+    const reader = vi.fn<FeedRowContentReader>(async ({ onChange }) => {
+      onChange?.({ blocks: [{ text: 'Just entered' }] });
+      return { blocks: [{ text: 'Obsolete' }] };
+    });
+    const ui = await mount(setup({ rows: ['r1'], reader }));
+    expect(ui.textContent).toContain('Just entered');
+    expect(ui.textContent).not.toContain('Obsolete');
+    reader.mock.calls[0]?.[0].onChange?.(null);
+    await settle(ui);
+    expect(ui.textContent).not.toContain('Just entered');
+  });
+
   it('forgets a page once its row leaves the view', async () => {
     const context = setup();
     const ui = await mount(context);

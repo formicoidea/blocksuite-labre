@@ -62,6 +62,13 @@ export function readFormulaDefinition(
   };
 }
 
+/** Only offer the readings family on sources with an active numeric measure. */
+export function formulaSeriesAvailable(source: DataSource): boolean {
+  return source.properties$.value.some(id =>
+    source.isFormulaSeriesProperty?.(id)
+  );
+}
+
 /** The source's columns as the engine names them, formulas with their definition. */
 export function formulaPropertiesOf(source: DataSource): FormulaProperty[] {
   return source.properties$.value.map(id => {
@@ -73,6 +80,9 @@ export function formulaPropertiesOf(source: DataSource): FormulaProperty[] {
       id,
       name: source.propertyNameGet(id),
       ...(definition ? { definition } : {}),
+      ...(source.isFormulaSeriesProperty
+        ? { temporal: source.isFormulaSeriesProperty(id) }
+        : {}),
     };
   });
 }
@@ -218,6 +228,7 @@ export function evaluateDefinition(
     return evaluateFormula(definition, {
       rowId,
       read: (id, row) => cellAsFormulaValue(source, id, row, visiting),
+      history: (id, row) => source.formulaHistory?.(id, row),
       properties: formulaPropertiesOf(source),
       now: Date.now(),
     });
@@ -247,6 +258,14 @@ const localDay = (ms: number) => {
   if (Number.isNaN(date.getTime())) return '';
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 };
+
+/** Numeric results look the same in their cell and their preview. This
+ * formats only the text. Calculations and the export keep full precision. */
+export function formatFormulaNumber(value: number, locale: string) {
+  return new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
+    value
+  );
+}
 
 /**
  * A value as plain text (copy, export, the string filters): no locale here,

@@ -510,6 +510,17 @@ export const numberDisplayStyles = css`
     min-width: 2ch;
     border-radius: 4px;
     cursor: text;
+    -webkit-user-select: text;
+    user-select: text;
+  }
+
+  /* Text edited as the editor's (PO recette Islande 2026-12-17): the caret
+     and the selection say where the focus is, no ring, no wash, no frame.
+     Above the app's and the view's ':focus-visible' rings, which stay on
+     every button. */
+  .dv-chart .dv-chart-number-part[contenteditable]:focus {
+    outline: none;
+    background-color: transparent;
   }
 
   .dv-chart-number-part[contenteditable]:empty::before {
@@ -570,7 +581,7 @@ export const numberDisplayStyles = css`
   }
 
   @media (hover: hover) {
-    .dv-chart-number-part[contenteditable]:hover {
+    .dv-chart-number-part[contenteditable]:hover:not(:focus) {
       background-color: var(--affine-hover-color);
     }
   }

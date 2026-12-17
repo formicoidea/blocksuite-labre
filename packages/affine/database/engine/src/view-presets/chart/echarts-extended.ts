@@ -21,16 +21,15 @@ const ROUND_RADIUS = { donut: ['48%', '72%'], pie: ['0%', '72%'] };
 const SLICE_GROWTH = 4;
 const EMPHASIS_SCALE = 1.5;
 const BOX_STROKE = 2;
+/** A hovered box: a faint veil of its own hue, light and dark alike. */
+const BOX_VEIL_SHARE = 12;
 const DECIMAL = 10;
 /** Quarters, counter-clockwise from the top right: each takes a palette hue. */
 const TOP_RIGHT = 0;
 const TOP_LEFT = 1;
 const BOTTOM_LEFT = 2;
 const BOTTOM_RIGHT = 3;
-const NODE_MIN = 10;
-const NODE_MAX = 28;
 const EDGE_MAX = 6;
-const NODE_SIZE: Range = { min: NODE_MIN, max: NODE_MAX };
 const EDGE_WIDTH: Range = { min: 1, max: EDGE_MAX };
 const RIBBON_OPACITY = 0.35;
 const EDGE_OPACITY = 0.7;
@@ -49,6 +48,8 @@ const UPPER_LABEL_HEIGHT = 20;
 /** Tiles of one group: lighter to darker shades of the group's hue. */
 const SHADE_LIGHT = 0.35;
 const SHADE_DARK = 0.55;
+/** Wide enough for two long names, narrow enough for a small chart. */
+const TIP_WIDTH = 320;
 
 export const axisStyle = (colors: ChartColors) => ({
   axisLine: { lineStyle: { color: colors.line } },
@@ -66,10 +67,14 @@ const formatted = (input: ChartOptionInput, value: unknown): string => {
   return typeof value === 'number' ? input.format(value) : '—';
 };
 
-/** ECharts' default markup escapes names; only the number is ours. */
+/**
+ * ECharts' default markup escapes names; only the number is ours. Its box
+ * never wraps: a long name would run past the chart's edge.
+ */
 const tooltip = (input: ChartOptionInput) => ({
   trigger: 'item',
   confine: true,
+  extraCssText: `max-width:${TIP_WIDTH}px;white-space:normal;overflow-wrap:anywhere;`,
   valueFormatter: (value: unknown) => formatted(input, value),
 });
 
@@ -217,12 +222,26 @@ const boxplot: Builder = input => {
             borderColor: colorAt(input, pointIndex),
             borderWidth: BOX_STROKE,
           },
+          // ECharts' default hover adds a dark shadow that thickens every
+          // stroke; a veil marks the box without moving or widening it.
+          emphasis: {
+            itemStyle: {
+              color: `color-mix(in srgb, ${colorAt(input, pointIndex)} ${BOX_VEIL_SHARE}%, transparent)`,
+              borderColor: colorAt(input, pointIndex),
+              borderWidth: BOX_STROKE,
+              shadowBlur: 0,
+              shadowOffsetX: 0,
+              shadowOffsetY: 0,
+              shadowColor: 'transparent',
+            },
+          },
         })),
-        // ECharts' own tooltip names the five values in English.
+        // ECharts' own tooltip names the five values in English. The PO's
+        // notation: low - [q1 | median | q3] - high, the median in bold.
         tooltip: {
           formatter: (params: { name: string; value: number[] }) => {
             const [low, q1, median, q3, high] = params.value.map(input.format);
-            return `${escapeHtml(params.name)}<br>${low} · [${q1} | <b>${median}</b> | ${q3}] · ${high}`;
+            return `${escapeHtml(params.name)}<br>${low} - [${q1} | <b>${median}</b> | ${q3}] - ${high}`;
           },
         },
       },
@@ -264,16 +283,21 @@ export function linkItems(
 /** Nodes keyed by their opaque id: two nodes may share a label. */
 function network(input: ChartOptionInput) {
   const items = linkItems(input.result.points, input.result.type);
-  const nodes = new Map<
-    string,
-    { name: string; degree: number; depth?: number }
-  >();
+  const nodes = new Map<string, { name: string; depth?: number }>();
   const meet = (id: string, name: string, depth?: number) => {
-    const node = nodes.get(id) ?? { name, degree: 0, depth };
-    node.degree += 1;
-    nodes.set(id, node);
+    if (!nodes.has(id)) nodes.set(id, { name, depth });
   };
-  items.forEach(({ link }) => {
+  const values = items.map(({ pointIndex }) =>
+    Math.max(0, input.result.points[pointIndex]?.value ?? 1)
+  );
+  /** A node's total is the larger of what flows in and out, as a sankey sizes it. */
+  const flows = new Map<string, { in: number; out: number }>();
+  const flow = (id: string) => {
+    const each = flows.get(id) ?? { in: 0, out: 0 };
+    flows.set(id, each);
+    return each;
+  };
+  items.forEach(({ link }, index) => {
     const arrival = link.arrivalIndex;
     meet(
       link.source,
@@ -281,18 +305,18 @@ function network(input: ChartOptionInput) {
       arrival === undefined ? undefined : arrival - 1
     );
     meet(link.target, link.targetLabel, arrival);
+    flow(link.source).out += values[index] ?? 0;
+    flow(link.target).in += values[index] ?? 0;
   });
-  const values = items.map(({ pointIndex }) =>
-    Math.max(0, input.result.points[pointIndex]?.value ?? 1)
-  );
   const heaviest = Math.max(1, ...values);
-  const busiest = Math.max(1, ...[...nodes.values()].map(node => node.degree));
   return {
+    totals: new Map(
+      [...flows].map(([id, each]) => [id, Math.max(each.in, each.out)])
+    ),
     nodes: [...nodes].map(([id, node], index) => ({
       id,
       name: node.name,
       ...(node.depth !== undefined ? { depth: node.depth } : {}),
-      weight: node.degree / busiest,
       itemStyle: { color: colorAt(input, index) },
     })),
     edges: items.map(({ link, pointIndex }, index) => ({
@@ -304,6 +328,36 @@ function network(input: ChartOptionInput) {
     })),
   };
 }
+
+type TipParams = { dataType?: string; data?: unknown };
+
+/**
+ * A network's tooltip: names, never the opaque ids ECharts prints for a
+ * sankey edge. The string is HTML, so every name is escaped; a temporal
+ * flow's names already carry their period.
+ */
+export const networkTooltip =
+  (input: ChartOptionInput, totals: ReadonlyMap<string, number>) =>
+  ({ dataType, data }: TipParams): string => {
+    if (typeof data !== 'object' || data === null) return '';
+    const name = (text: unknown) =>
+      escapeHtml(typeof text === 'string' && text.trim() ? text : '—');
+    if (dataType === 'edge') {
+      const index = 'pointIndex' in data ? data.pointIndex : undefined;
+      const point =
+        typeof index === 'number' ? input.result.points[index] : undefined;
+      if (!point?.link) return '';
+      return `${name(point.link.sourceLabel)}<br>→ ${name(point.link.targetLabel)}<br><b>${formatted(input, point.value)}</b>`;
+    }
+    const id = 'id' in data ? data.id : undefined;
+    const total = typeof id === 'string' ? totals.get(id) : undefined;
+    return `${name('name' in data ? data.name : undefined)}<br><b>${formatted(input, total)}</b>`;
+  };
+
+const networkTooltipOption = (
+  input: ChartOptionInput,
+  totals: ReadonlyMap<string, number>
+) => ({ ...tooltip(input), formatter: networkTooltip(input, totals) });
 
 const between = (range: Range, ratio: number) =>
   range.min + (range.max - range.min) * ratio;
@@ -320,11 +374,11 @@ const adjacency = {
 };
 
 const graph: Builder = input => {
-  const { nodes, edges } = network(input);
+  const { nodes, edges, totals } = network(input);
   const strokes = new Map(nodes.map(node => [node.id, node.itemStyle.color]));
   const density = Math.min(1, CROWDED_EDGE_COUNT / edges.length);
   return {
-    tooltip: tooltip(input),
+    tooltip: networkTooltipOption(input, totals),
     series: [
       {
         type: 'graph',
@@ -335,12 +389,13 @@ const graph: Builder = input => {
         left: RING_MARGIN,
         right: RING_MARGIN,
         roam: false,
+        // No disc at rest nor on hover (PO, 2026-12-17): the name is the
+        // node. Size 0, not symbol 'none', which drops the element and its
+        // label with it; the label stays the node's click target, {id, name}.
+        symbolSize: 0,
         edgeSymbol: ['none', 'arrow'],
         edgeSymbolSize: POINT_SIZE,
-        data: nodes.map(({ weight, ...node }) => ({
-          ...node,
-          symbolSize: between(NODE_SIZE, weight),
-        })),
+        data: nodes,
         edges: edges.map(({ weight, ...edge }) => ({
           ...edge,
           lineStyle: {
@@ -367,16 +422,16 @@ const graph: Builder = input => {
 };
 
 const chord: Builder = input => {
-  const { nodes, edges } = network(input);
+  const { nodes, edges, totals } = network(input);
   return {
-    tooltip: tooltip(input),
+    tooltip: networkTooltipOption(input, totals),
     series: [
       {
         type: 'chord',
         radius: CHORD_RADIUS,
         padAngle: CHORD_GAP_DEGREES,
         minAngle: CHORD_GAP_DEGREES,
-        data: nodes.map(({ weight: _, ...node }) => node),
+        data: nodes,
         links: edges.map(({ weight: _, ...edge }) => edge),
         label: nameLabel(input, true),
         labelLayout: { hideOverlap: true },
@@ -388,9 +443,9 @@ const chord: Builder = input => {
 };
 
 const sankey: Builder = input => {
-  const { nodes, edges } = network(input);
+  const { nodes, edges, totals } = network(input);
   return {
-    tooltip: tooltip(input),
+    tooltip: networkTooltipOption(input, totals),
     series: [
       {
         type: 'sankey',
@@ -401,7 +456,7 @@ const sankey: Builder = input => {
         nodeAlign: 'justify',
         nodeGap: INSET,
         draggable: false,
-        data: nodes.map(({ weight: _, ...node }) => node),
+        data: nodes,
         links: edges.map(({ weight: _, ...edge }) => edge),
         label: nameLabel(input, true),
         edgeLabel: edgeLabel(input),

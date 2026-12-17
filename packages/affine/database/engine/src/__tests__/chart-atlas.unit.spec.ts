@@ -120,9 +120,12 @@ describe('offline administrative atlas', () => {
     ).toBe(true);
   });
 
-  it('reconstructs closed, right-handed GeoJSON rings and matching per-polygon boxes', () => {
-    let holes = 0;
-    for (const level of levels) {
+  // Independently exercise each resolution, including interior rings at
+  // every level, without retaining three world maps in the same test.
+  it.each(levels)(
+    'reconstructs closed, right-handed %s rings and matching per-polygon boxes',
+    level => {
+      let holes = 0;
       for (const { properties, geometry } of zoneFeatures(level).features) {
         const boxes = zoneBounds(properties.name);
         const polygons =
@@ -164,7 +167,7 @@ describe('offline administrative atlas', () => {
           }
         }
       }
+      expect(holes).toBeGreaterThan(0);
     }
-    expect(holes).toBeGreaterThan(0);
-  });
+  );
 });

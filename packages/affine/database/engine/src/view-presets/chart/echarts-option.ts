@@ -409,6 +409,32 @@ export function chartEventPointIndex(
   );
 }
 
+/**
+ * An edge opens its contributors. Its end labels instead name individual
+ * documents, which can even belong to a different source. Keep a drawn link
+ * key so activation can check the current membership and permissions again.
+ */
+export function chartClickTarget(
+  points: readonly ChartPoint[],
+  event: ChartEvent,
+  type: ChartQuery['type']
+): { key: string; nodeId?: string } | undefined {
+  if (event.dataType === 'node') {
+    // A Sankey node is a category, never a document.
+    if (type !== 'graph' && type !== 'chord') return;
+    const { data } = event;
+    if (!data || typeof data !== 'object' || !('id' in data)) return;
+    const nodeId = data.id;
+    if (typeof nodeId !== 'string' || !nodeId) return;
+    const link = points.find(
+      point => point.link?.source === nodeId || point.link?.target === nodeId
+    );
+    return link && { key: link.key, nodeId };
+  }
+  const point = points[chartEventPointIndex(points, event, type)];
+  return point && { key: point.key };
+}
+
 export type ChartPointTarget = {
   seriesIndex: number;
   dataIndex: number;

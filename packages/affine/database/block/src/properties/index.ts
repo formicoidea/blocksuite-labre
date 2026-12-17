@@ -6,6 +6,7 @@ import { linkColumnConfig } from './link/cell-renderer.js';
 import { richTextColumnConfig } from './rich-text/cell-renderer.js';
 import { titleColumnConfig } from './title/cell-renderer.js';
 
+export { formulaUsesSeries } from '@labre/affine-database-engine';
 export * from './converts.js';
 export { formulaColumnConfig } from './formula/cell-renderer.js';
 export { openFormulaEditor } from './formula/menu.js';
