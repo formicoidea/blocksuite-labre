@@ -51,6 +51,14 @@ export type SeriesPropertyChoice = {
 export type SeriesViewState = {
   /** A changed measurement invalidates the comparison even at identical dates. */
   readonly revision?: number;
+  /** Present when the host can edit or pause a configured series.
+   * The scope includes every readable source row before view filters. */
+  readonly management?: {
+    readonly configured: boolean;
+    readonly rowCount: number;
+    /** A paused source can expose its count without listing the readings. */
+    readonly periodCount?: number;
+  };
   readonly enabled: boolean;
   readonly axis: SeriesAxis;
   readonly step: SeriesStep;
@@ -104,7 +112,24 @@ export type SeriesComparisonTable = {
   readonly expected: number;
 };
 
+type SettingsWrite = {
+  readonly ref: SeriesViewRef;
+  readonly requestId: string;
+  /** The revision shown when the panel opened. */
+  readonly expectedRevision?: number;
+};
+
 export type SeriesCommand =
+  | (SettingsWrite & {
+      readonly type: 'set-enabled';
+      readonly enabled: boolean;
+    })
+  | (SettingsWrite & { readonly type: 'set-step'; readonly step: SeriesStep })
+  | (SettingsWrite & {
+      readonly type: 'track';
+      readonly periodId: string;
+      readonly propertyId: string;
+    })
   | {
       readonly type: 'show';
       readonly ref: SeriesViewRef;

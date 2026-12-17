@@ -231,6 +231,16 @@ export const seriesPanelStyles = css`
   .summary .label {
     padding: 0;
   }
+  /* A row that opens a sub-panel shows its current value, as a menu does. */
+  .item .value {
+    flex: none;
+    color: var(--affine-text-secondary-color);
+  }
+  ul.chips {
+    list-style: none;
+    margin: 0;
+    padding: 0 4px;
+  }
   .chips {
     display: flex;
     flex-wrap: wrap;

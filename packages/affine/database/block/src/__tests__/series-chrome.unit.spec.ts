@@ -416,6 +416,13 @@ describe('« Track over time »', () => {
     info?.focus();
     await vi.waitUntil(() => tooltip());
     expect(tooltip()?.textContent).toContain('No past value is invented.');
+    // The tooltip is portalled to body. Its text was there but hidden by the modal.
+    const tip = info?.querySelector<Tooltip>('affine-tooltip')?.getPortal();
+    const modal = panel.parentElement;
+    if (!tip || !modal) throw new Error('Missing tooltip or settings modal');
+    expect(Number(getComputedStyle(tip).zIndex)).toBeGreaterThan(
+      Number(getComputedStyle(modal).zIndex)
+    );
     info?.dispatchEvent(
       new KeyboardEvent('keydown', {
         key: 'Escape',

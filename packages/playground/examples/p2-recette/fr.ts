@@ -55,6 +55,19 @@ export const FR: Record<string, string> = {
   'com.labre.database.series.settings': 'Suivre dans le temps',
   'com.labre.database.series.settings.on': 'Activé',
   'com.labre.database.series.settings.off': 'Désactivé',
+  'com.labre.database.rollup.property': 'Propriété',
+  'com.labre.database.series.settings.paused': 'En pause',
+  'com.labre.database.series.manage.back': 'Retour aux réglages du suivi',
+  'com.labre.database.series.manage.scope':
+    'Fiches lisibles dans la source · {{count}}',
+  'com.labre.database.series.manage.track': 'Suivre une propriété',
+  'com.labre.database.series.manage.track-hint':
+    'Les valeurs actuelles seront affectées à ce relevé uniquement.',
+  'com.labre.database.series.manage.pause': 'Mettre le suivi en pause',
+  'com.labre.database.series.manage.kept': 'Relevés conservés · {{count}}',
+  'com.labre.database.series.manage.common':
+    'Propriétés communes pendant la pause',
+  'com.labre.database.series.manage.resume': 'Reprendre le suivi',
   'com.labre.database.series.settings.properties': 'Variables dans le temps',
   'com.labre.database.series.settings.properties-hint':
     'Les autres propriétés restent communes à tous les relevés.',

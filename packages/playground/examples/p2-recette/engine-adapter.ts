@@ -19,6 +19,7 @@ import {
   type SeriesViewState,
   type SeriesWriter,
   seriesCompleteness,
+  setSeriesEnabled,
   setSeriesStep,
   type TimeSeries,
 } from '@labre/affine/blocks/database';
@@ -127,6 +128,12 @@ export function createBenchHost(): BenchHost {
     const writes = READERS[reader].writes;
     return {
       enabled: series?.enabled ?? false,
+      management: {
+        configured: series !== null,
+        rowCount: source$.value.rows.filter(row =>
+          readerOf(reader).canRead(row.rowId)
+        ).length,
+      },
       revision: series?.revision,
       axis: series?.axis ?? { kind: 'absolute', timeZone: ZONE },
       step: series?.step ?? { amount: 1, unit: 'week' },
@@ -180,51 +187,63 @@ export function createBenchHost(): BenchHost {
   ): SeriesOutcome {
     const reader = reader$.peek();
     const series = series$.peek();
+    if (series) return { status: 'conflict' };
     try {
-      if (!series) {
-        const next = createTimeSeries(
-          source$.peek(),
-          {
-            axis: command.axis,
-            step: command.step,
-            propertyIds: command.propertyIds,
-            first: {
-              id: crypto.randomUUID(),
-              position: command.first.position,
-            },
+      const next = createTimeSeries(
+        source$.peek(),
+        {
+          axis: command.axis,
+          step: command.step,
+          propertyIds: command.propertyIds,
+          first: {
+            id: crypto.randomUUID(),
+            position: command.first.position,
           },
-          writerOf(reader, 0)
-        );
-        commit(0, next);
-        return { status: 'done' };
+        },
+        writerOf(reader, 0)
+      );
+      commit(0, next);
+      return { status: 'done' };
+    } catch (error) {
+      return failure(error);
+    }
+  }
+
+  function manage(
+    command: Extract<
+      SeriesCommand,
+      { type: 'track' | 'set-step' | 'set-enabled' }
+    >
+  ): SeriesOutcome {
+    const series = series$.peek();
+    if (!series) return { status: 'refused' };
+    const writer = writerOf(
+      reader$.peek(),
+      command.expectedRevision ?? series.revision
+    );
+    try {
+      let next: TimeSeries;
+      switch (command.type) {
+        case 'set-enabled':
+          next = setSeriesEnabled(
+            series,
+            source$.peek(),
+            command.enabled,
+            writer
+          );
+          break;
+        case 'set-step':
+          next = setSeriesStep(series, command.step, writer);
+          break;
+        case 'track':
+          next = changeSeriesTracking(
+            series,
+            source$.peek(),
+            command.propertyId,
+            command.periodId,
+            writer
+          );
       }
-      const tracked = new Set(series.properties.map(p => p.id));
-      // ponytail: the engine has no « untrack »; the bench refuses rather
-      // than lose history (PRD J8). Add it when the engine offers one.
-      if ([...tracked].some(id => !command.propertyIds.includes(id)))
-        return { status: 'refused' };
-      const period = series.periods.find(
-        p => p.position === command.first.position
-      );
-      if (!period) return { status: 'failed' };
-      const tracking = command.propertyIds
-        .filter(id => !tracked.has(id))
-        .reduce(
-          (state, id) =>
-            changeSeriesTracking(
-              state,
-              source$.peek(),
-              id,
-              period.id,
-              writerOf(reader, state.revision)
-            ),
-          series
-        );
-      const next = setSeriesStep(
-        tracking,
-        command.step,
-        writerOf(reader, tracking.revision)
-      );
       if (next !== series) commit(series.revision, next);
       return { status: 'done' };
     } catch (error) {
@@ -257,6 +276,9 @@ export function createBenchHost(): BenchHost {
       return { status: 'failed' };
     },
     configure,
+    track: manage,
+    'set-step': manage,
+    'set-enabled': manage,
   };
 
   const host: DatabaseSeriesHost = {

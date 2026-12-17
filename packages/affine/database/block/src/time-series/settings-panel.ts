@@ -9,13 +9,15 @@ import type { SeriesAxis, SeriesStep } from '@labre/affine-database-engine';
 import {
   ArrowDownSmallIcon,
   ArrowLeftBigIcon,
+  ArrowRightSmallIcon,
   CheckBoxCheckSolidIcon,
   CheckBoxUnIcon,
   InformationIcon,
 } from '@blocksuite/icons/lit';
-import { html, LitElement, nothing } from 'lit';
+import { html, LitElement, nothing, type TemplateResult } from 'lit';
 import { property, state } from 'lit/decorators.js';
 
+import { DATABASE_ROLLUP_PROPERTY } from '../translations.js';
 import {
   CALENDAR_UNITS,
   FIXED_UNITS,
@@ -27,7 +29,7 @@ import {
   toInputValue,
   type Unit,
 } from './format.js';
-import type { SeriesViewState } from './host.js';
+import type { SeriesCommand, SeriesViewState } from './host.js';
 import {
   outcomeError,
   OUTCOME_WORDING,
@@ -38,6 +40,14 @@ import {
 import { SETTINGS_WORDINGS } from './settings-wordings.js';
 import { seriesPanelStyles } from './styles.js';
 import {
+  DATABASE_SERIES_MANAGE_BACK,
+  DATABASE_SERIES_MANAGE_COMMON,
+  DATABASE_SERIES_MANAGE_KEPT,
+  DATABASE_SERIES_MANAGE_PAUSE,
+  DATABASE_SERIES_MANAGE_RESUME,
+  DATABASE_SERIES_MANAGE_SCOPE,
+  DATABASE_SERIES_MANAGE_TRACK,
+  DATABASE_SERIES_MANAGE_TRACK_HINT,
   DATABASE_SERIES_NEW_SCOPE,
   DATABASE_SERIES_SETTINGS,
   DATABASE_SERIES_SETTINGS_AXIS,
@@ -61,6 +71,9 @@ type Choice<T> = {
   readonly testId: string;
 };
 
+/** A configured series: its summary, or one action's sub-panel. */
+type ManageView = 'main' | 'step' | 'track' | 'pause';
+
 /**
  * Track a source over time (PRD J, « Saisie », criteria J2 and J3): which
  * properties vary, the clock or a relative axis, the default step, and the
@@ -69,6 +82,16 @@ type Choice<T> = {
  * the existing reading its current value goes to, so no past value is
  * invented. The axis of an enabled series is not offered again: changing it
  * would reinterpret every stored position (PRD J8).
+ *
+ * A host that tells `management` splits that form. Unconfigured, it is the
+ * first activation, which shows its scope (the readable rows of the whole
+ * source, whatever the view filters). Configured, `configure` is never sent
+ * again: each change is its own command from its own sub-panel (the step,
+ * one more tracked property, a pause with its preview), so nothing is saved
+ * partially, and no tracked property can be dropped. Paused, the only
+ * gesture is to resume, with the history kept. Each command carries the
+ * revision shown when the panel opened; a conflict reloads the state.
+ * Without `management`, an older host keeps the single form.
  *
  * Drawn as the editor's own popups (PO recette, « like View settings »):
  * properties are menu checkbox rows, and every choice from a list (axis,
@@ -105,6 +128,15 @@ export class DatabaseSeriesSettings extends LitElement {
   accessor first: number | undefined = Date.now();
 
   @state()
+  accessor view: ManageView = 'main';
+
+  @state()
+  accessor trackProperty: string | undefined = undefined;
+
+  @state()
+  accessor trackPeriod: string | undefined = undefined;
+
+  @state()
   accessor busy = false;
 
   @state()
@@ -114,13 +146,32 @@ export class DatabaseSeriesSettings extends LitElement {
 
   private readonly requestId = crypto.randomUUID();
 
+  /**
+   * One sub-panel's intent: kept across retries of the same choice (a
+   * replay finds what it did), renewed when a choice changes.
+   */
+  private intent = crypto.randomUUID();
+
+  /** The revision shown when the panel opened, sent with every change. */
+  private revision: number | undefined;
+
   /** The (i) whose tooltip focus or a tap opened, for Escape. */
   private shownTip: HTMLElement | undefined;
 
   override connectedCallback() {
     super.connectedCallback();
     this.setAttribute('role', 'dialog');
+    this.reset();
+  }
+
+  override firstUpdated() {
+    this.setAttribute('aria-label', this.chrome.t(DATABASE_SERIES_SETTINGS));
+    this.focusFirst();
+  }
+
+  private reset() {
     const series = this.series;
+    this.revision = series.revision;
     this.temporal = new Set(
       series.properties.filter(p => p.temporal).map(p => p.id)
     );
@@ -131,9 +182,14 @@ export class DatabaseSeriesSettings extends LitElement {
     }
   }
 
-  override firstUpdated() {
-    this.setAttribute('aria-label', this.chrome.t(DATABASE_SERIES_SETTINGS));
-    this.renderRoot.querySelector<HTMLElement>('.item, input')?.focus();
+  private focusFirst() {
+    this.renderRoot
+      .querySelector<HTMLElement>('.item, input, .picker, .actions button')
+      ?.focus();
+  }
+
+  private get configured() {
+    return this.series.management?.configured === true;
   }
 
   /**
@@ -190,6 +246,12 @@ export class DatabaseSeriesSettings extends LitElement {
    */
   private info(text: string, testId: string) {
     const button = (event: Event) => event.currentTarget as HTMLElement;
+    // The tooltip is portalled to body. Keep it above createPopup's modal
+    // without changing the order of popovers elsewhere in the editor.
+    const modalLayer = Number(this.parentElement?.style.zIndex);
+    const tipLayer = modalLayer
+      ? modalLayer + 1
+      : 'var(--affine-z-index-popover)';
     return html`<button
       type="button"
       class="icon-button info"
@@ -207,7 +269,7 @@ export class DatabaseSeriesSettings extends LitElement {
         this.hideTip(button(event));
       }}
     >
-      ${InformationIcon()}<affine-tooltip tip-position="top">${text}</affine-tooltip>
+      ${InformationIcon()}<affine-tooltip tip-position="top" .zIndex=${tipLayer}>${text}</affine-tooltip>
     </button>`;
   }
 
@@ -259,15 +321,40 @@ export class DatabaseSeriesSettings extends LitElement {
     this.first = kind === 'relative' ? 0 : Date.now();
   }
 
+  private setStep(step: SeriesStep) {
+    this.step = step;
+    this.intent = crypto.randomUUID();
+  }
+
+  /** Runs one command; done closes the panel, a conflict reloads it. */
+  private async send(command: SeriesCommand) {
+    if (this.busy) return;
+    this.busy = true;
+    this.error = undefined;
+    const outcome = await runSafely(this.chrome.host, command);
+    this.busy = false;
+    this.error = outcomeError(outcome);
+    if (!this.error) {
+      this.onDone();
+      return;
+    }
+    // An older host's form keeps what was typed, as before.
+    if (outcome.status !== 'conflict' || !this.series.management) return;
+    const fresh = this.chrome.host.state(this.chrome.ref).peek();
+    if (fresh) this.series = fresh;
+    this.reset();
+    this.view = 'main';
+    await this.updateComplete;
+    this.focusFirst();
+  }
+
   private readonly submit = async (event: Event) => {
     event.preventDefault();
     const first = this.first;
-    if (this.busy || !this.temporal.size || first === undefined) return;
-    if (!(this.step.amount > 0)) return;
-    this.busy = true;
-    this.error = undefined;
-    const { host, ref } = this.chrome;
-    const outcome = await runSafely(host, {
+    if (this.configured || !this.temporal.size || first === undefined) return;
+    if (!this.validAmount()) return;
+    const { ref } = this.chrome;
+    await this.send({
       type: 'configure',
       ref,
       requestId: this.requestId,
@@ -276,10 +363,65 @@ export class DatabaseSeriesSettings extends LitElement {
       propertyIds: [...this.temporal],
       first: { position: first },
     });
-    this.busy = false;
-    this.error = outcomeError(outcome);
-    if (!this.error) this.onDone();
   };
+
+  /** Opens a sub-panel afresh: its choices start from the stored series. */
+  private async open(view: ManageView) {
+    const from = this.view;
+    const { step, periods, properties } = this.series;
+    this.step = step;
+    this.trackProperty = properties.find(p => !p.temporal)?.id;
+    this.trackPeriod = periods.at(-1)?.id;
+    this.intent = crypto.randomUUID();
+    this.error = undefined;
+    this.view = view;
+    await this.updateComplete;
+    if (view !== 'main') {
+      this.focusFirst();
+      return;
+    }
+    this.renderRoot
+      .querySelector<HTMLElement>(`[data-testid="series-manage-${from}"]`)
+      ?.focus();
+  }
+
+  private readonly manage = async (event: Event) => {
+    event.preventDefault();
+    const { ref } = this.chrome;
+    const base = {
+      ref,
+      requestId: this.intent,
+      expectedRevision: this.revision,
+    };
+    if (this.view === 'step') {
+      if (!this.stepChanged()) return;
+      await this.send({ ...base, type: 'set-step', step: this.step });
+      return;
+    }
+    if (this.view === 'track') {
+      const propertyId = this.trackProperty;
+      const periodId = this.trackPeriod;
+      if (propertyId === undefined || periodId === undefined) return;
+      await this.send({ ...base, type: 'track', propertyId, periodId });
+      return;
+    }
+    // Pausing from its preview, or resuming a paused series.
+    await this.send({
+      ...base,
+      type: 'set-enabled',
+      enabled: !this.series.enabled,
+    });
+  };
+
+  private validAmount() {
+    return Number.isSafeInteger(this.step.amount) && this.step.amount > 0;
+  }
+
+  private stepChanged() {
+    const { amount, unit } = this.series.step;
+    const step = this.step;
+    return this.validAmount() && (step.amount !== amount || step.unit !== unit);
+  }
 
   private renderFirst() {
     const { t, locale } = this.chrome;
@@ -326,13 +468,303 @@ export class DatabaseSeriesSettings extends LitElement {
     />`;
   }
 
-  override render() {
-    const { t } = this.chrome;
-    const { enabled, properties } = this.series;
+  /** The default step: an amount and a unit the axis allows. */
+  private renderStep() {
+    const { t, locale } = this.chrome;
     const units: readonly Unit[] =
       this.axis.kind === 'relative'
         ? FIXED_UNITS
         : [...CALENDAR_UNITS, ...FIXED_UNITS];
+    const amount = this.step.amount;
+    // The amount is already shown in the adjacent editable field.
+    const unitName = (unit: Unit) =>
+      new Intl.NumberFormat(locale, {
+        style: 'unit',
+        unit,
+        unitDisplay: 'long',
+      })
+        .formatToParts(amount)
+        .find(part => part.type === 'unit')?.value ?? unit;
+    const unitChoices = units.map(unit => ({
+      value: unit,
+      name: unitName(unit),
+      testId: `series-settings-unit-${unit}`,
+    }));
+    return html`<div class="field">
+      ${this.view === 'step' ? nothing : html`<label for="series-step-amount">${t(DATABASE_SERIES_SETTINGS_STEP)}</label>`}
+      <div class="row">
+        <input
+          id="series-step-amount"
+          data-testid="series-settings-step-amount"
+          type="number"
+          min="1"
+          step="1"
+          class="narrow"
+          aria-label=${t(DATABASE_SERIES_SETTINGS_STEP)}
+          .value=${Number.isFinite(amount) ? String(amount) : ''}
+          @input=${(event: Event) => {
+            const amount = (event.target as HTMLInputElement).valueAsNumber;
+            this.setStep({ ...this.step, amount });
+          }}
+        />
+        ${this.picker(
+          'series-settings-step-unit',
+          unitName(this.step.unit),
+          t(DATABASE_SERIES_SETTINGS_STEP),
+          unitChoices,
+          this.step.unit,
+          unit => this.setStep({ ...this.step, unit })
+        )}
+      </div>
+    </div>`;
+  }
+
+  /** The panel's title: the view settings' back arrow, its (i). */
+  private renderTitle() {
+    const { t } = this.chrome;
+    return html`<div class="title">
+      <button
+        type="button"
+        class="icon-button"
+        data-testid="series-settings-back"
+        aria-label=${t(SETTINGS_WORDINGS.back)}
+        @click=${() => this.onBack()}
+      >
+        ${ArrowLeftBigIcon()}
+      </button>
+      <h2>${t(DATABASE_SERIES_SETTINGS)}</h2>
+      ${this.info(t(DATABASE_SERIES_NEW_SCOPE), 'series-settings-scope-info')}
+    </div>`;
+  }
+
+  /** A sub-panel's title: back to the summary, never a write. */
+  private renderSubTitle(text: string) {
+    const { t } = this.chrome;
+    return html`<div class="title">
+      <button
+        type="button"
+        class="icon-button"
+        data-testid="series-manage-back"
+        aria-label=${t(DATABASE_SERIES_MANAGE_BACK)}
+        @click=${() => this.open('main')}
+      >
+        ${ArrowLeftBigIcon()}
+      </button>
+      <h2>${text}</h2>
+    </div>`;
+  }
+
+  private renderError() {
+    return this.error
+      ? html`<p class="error" role="alert">${this.chrome.t(this.error)}</p>`
+      : nothing;
+  }
+
+  private renderSubmit(text: string, testId: string, disabled: boolean) {
+    return html`<div class="actions">
+      <button
+        type="submit"
+        class="outline"
+        data-testid=${testId}
+        ?disabled=${this.busy || disabled}
+        aria-busy=${this.busy ? 'true' : 'false'}
+      >
+        ${this.busy ? LoadingIcon() : nothing}${text}
+      </button>
+    </div>`;
+  }
+
+  private scopeText() {
+    return this.chrome.t(DATABASE_SERIES_MANAGE_SCOPE, {
+      count: this.series.management?.rowCount ?? 0,
+    });
+  }
+
+  /** The tracked properties, read only: none can be dropped from here. */
+  private renderTracked(label = this.chrome.t(SETTINGS_WORDINGS.tracked)) {
+    const tracked = this.series.properties.filter(p => p.temporal);
+    if (!tracked.length) return nothing;
+    return html`<div class="field">
+      <span class="label" id="series-tracked">${label}</span>
+      <ul
+        class="chips"
+        aria-labelledby="series-tracked"
+        data-testid="series-manage-tracked"
+      >
+        ${tracked.map(p => html`<li class="chip">${p.name}</li>`)}
+      </ul>
+    </div>`;
+  }
+
+  /** A row that opens one action's sub-panel. */
+  private renderAction(view: ManageView, text: string, value?: string) {
+    return html`<button
+      type="button"
+      class="item"
+      data-testid=${`series-manage-${view}`}
+      @click=${() => this.open(view)}
+    >
+      <span class="text">${text}</span>
+      ${value ? html`<span class="value">${value}</span>` : nothing}
+      ${ArrowRightSmallIcon()}
+    </button>`;
+  }
+
+  private renderManage() {
+    const { t } = this.chrome;
+    const { step, properties } = this.series;
+    return html`${this.renderTitle()}
+      <hr />
+      ${this.renderTracked()}
+      <div class="choices">
+        ${this.renderAction(
+          'step',
+          t(DATABASE_SERIES_SETTINGS_STEP),
+          new Intl.NumberFormat(this.chrome.locale, {
+            style: 'unit',
+            unit: step.unit,
+            unitDisplay: 'long',
+          }).format(step.amount)
+        )}
+        ${
+          properties.some(p => !p.temporal)
+            ? this.renderAction('track', t(DATABASE_SERIES_MANAGE_TRACK))
+            : nothing
+        }
+        ${this.renderAction('pause', t(DATABASE_SERIES_MANAGE_PAUSE))}
+      </div>
+      ${this.renderError()}`;
+  }
+
+  private renderStepPanel() {
+    const { t } = this.chrome;
+    return html`<form @submit=${this.manage} novalidate>
+      ${this.renderSubTitle(t(DATABASE_SERIES_SETTINGS_STEP))}
+      <hr />
+      ${this.renderStep()} ${this.renderError()}
+      ${this.renderSubmit(
+        t(DATABASE_SERIES_SETTINGS_SAVE),
+        'series-manage-save',
+        !this.stepChanged()
+      )}
+    </form>`;
+  }
+
+  private renderTrackPanel() {
+    const { t, locale } = this.chrome;
+    const { properties, periods } = this.series;
+    const common = properties
+      .filter(p => !p.temporal)
+      .map(p => ({
+        value: p.id,
+        name: p.name,
+        testId: `series-manage-property-${p.id}`,
+      }));
+    // An existing reading, never a new date: J2.
+    const readings = [...periods].reverse().map(period => ({
+      value: period.id,
+      name: periodText(t, locale, period, this.axis, this.step),
+      testId: `series-manage-reading-${period.id}`,
+    }));
+    const choose =
+      (set: (id: string) => void) =>
+      (id: string): void => {
+        set(id);
+        this.intent = crypto.randomUUID();
+      };
+    return html`<form @submit=${this.manage} novalidate>
+      ${this.renderSubTitle(t(DATABASE_SERIES_MANAGE_TRACK))}
+      <hr />
+      <div class="field">
+        <label for="series-track-property"
+          >${t(DATABASE_ROLLUP_PROPERTY)}</label
+        >
+        ${this.picker(
+          'series-manage-property',
+          common.find(c => c.value === this.trackProperty)?.name ?? '',
+          t(DATABASE_ROLLUP_PROPERTY),
+          common,
+          this.trackProperty,
+          choose(id => {
+            this.trackProperty = id;
+          }),
+          'series-track-property'
+        )}
+      </div>
+      <div class="field">
+        <div class="label-row">
+          <label for="series-track-reading"
+            >${t(SETTINGS_WORDINGS.current)}</label
+          >
+          ${this.info(
+            t(DATABASE_SERIES_MANAGE_TRACK_HINT),
+            'series-manage-reading-info'
+          )}
+        </div>
+        ${this.picker(
+          'series-manage-reading',
+          readings.find(r => r.value === this.trackPeriod)?.name ?? '',
+          t(DATABASE_SERIES_SETTINGS_FIRST),
+          readings,
+          this.trackPeriod,
+          choose(id => {
+            this.trackPeriod = id;
+          }),
+          'series-track-reading'
+        )}
+      </div>
+      ${this.renderError()}
+      ${this.renderSubmit(
+        t(DATABASE_SERIES_SETTINGS_START),
+        'series-manage-track-save',
+        this.trackProperty === undefined || this.trackPeriod === undefined
+      )}
+    </form>`;
+  }
+
+  /** What a pause does, before it is done; also what a resume keeps. */
+  private renderPreview(common: boolean) {
+    const { t } = this.chrome;
+    return html`<div class="summary" data-testid="series-manage-preview">
+      <p>${this.scopeText()}</p>
+      <p>${t(DATABASE_SERIES_MANAGE_KEPT, { count: this.series.management?.periodCount ?? this.series.periods.length })}</p>
+      ${common ? this.renderTracked(t(DATABASE_SERIES_MANAGE_COMMON)) : nothing}
+    </div>`;
+  }
+
+  private renderPausePanel() {
+    const { t } = this.chrome;
+    return html`<form @submit=${this.manage} novalidate>
+      ${this.renderSubTitle(t(DATABASE_SERIES_MANAGE_PAUSE))}
+      <hr />
+      ${this.renderPreview(true)} ${this.renderError()}
+      ${this.renderSubmit(
+        t(DATABASE_SERIES_MANAGE_PAUSE),
+        'series-manage-pause-save',
+        false
+      )}
+    </form>`;
+  }
+
+  /** A paused series: resume it, history kept; nothing to reconfigure. */
+  private renderPaused() {
+    const { t } = this.chrome;
+    return html`<form @submit=${this.manage} novalidate>
+      ${this.renderTitle()}
+      <hr />
+      ${this.renderTracked()} ${this.renderPreview(false)} ${this.renderError()}
+      ${this.renderSubmit(
+        t(DATABASE_SERIES_MANAGE_RESUME),
+        'series-manage-resume',
+        false
+      )}
+    </form>`;
+  }
+
+  /** The first activation, or an older host's single form. */
+  private renderSetup() {
+    const { t } = this.chrome;
+    const { enabled, properties, management } = this.series;
     const zone =
       this.axis.kind === 'absolute' ? this.axis.timeZone : localTimeZone();
     const axes: Choice<SeriesAxis['kind']>[] = [
@@ -347,35 +779,15 @@ export class DatabaseSeriesSettings extends LitElement {
         testId: 'series-settings-relative',
       },
     ];
-    const amount = this.step.amount;
-    // The amount is already shown in the adjacent editable field.
-    const unitName = (unit: Unit) =>
-      new Intl.NumberFormat(this.chrome.locale, {
-        style: 'unit',
-        unit,
-        unitDisplay: 'long',
-      })
-        .formatToParts(amount)
-        .find(part => part.type === 'unit')?.value ?? unit;
-    const unitChoices = units.map(unit => ({
-      value: unit,
-      name: unitName(unit),
-      testId: `series-settings-unit-${unit}`,
-    }));
     return html`<form @submit=${this.submit} novalidate>
-      <div class="title">
-        <button
-          type="button"
-          class="icon-button"
-          data-testid="series-settings-back"
-          aria-label=${t(SETTINGS_WORDINGS.back)}
-          @click=${() => this.onBack()}
-        >
-          ${ArrowLeftBigIcon()}
-        </button>
-        <h2>${t(DATABASE_SERIES_SETTINGS)}</h2>
-        ${this.info(t(DATABASE_SERIES_NEW_SCOPE), 'series-settings-scope-info')}
-      </div>
+      ${this.renderTitle()}
+      ${
+        management
+          ? html`<p class="hint" data-testid="series-settings-scope">
+            ${this.scopeText()}
+          </p>`
+          : nothing
+      }
       <hr />
       <div class="field" role="group" aria-labelledby="series-properties">
         <div class="label-row">
@@ -426,34 +838,7 @@ export class DatabaseSeriesSettings extends LitElement {
             )}
           </div>`
       }
-      <div class="field">
-        <label for="series-step-amount">${t(DATABASE_SERIES_SETTINGS_STEP)}</label>
-        <div class="row">
-          <input
-            id="series-step-amount"
-            data-testid="series-settings-step-amount"
-            type="number"
-            min="1"
-            step="1"
-            class="narrow"
-            .value=${String(amount)}
-            @change=${(event: Event) => {
-              const value = Number((event.target as HTMLInputElement).value);
-              this.step = { ...this.step, amount: value };
-            }}
-          />
-          ${this.picker(
-            'series-settings-step-unit',
-            unitName(this.step.unit),
-            t(DATABASE_SERIES_SETTINGS_STEP),
-            unitChoices,
-            this.step.unit,
-            unit => {
-              this.step = { ...this.step, unit };
-            }
-          )}
-        </div>
-      </div>
+      ${this.renderStep()}
       <div class="field">
         <div class="label-row">
           <label for="series-first">${t(SETTINGS_WORDINGS.current)}</label>
@@ -464,20 +849,29 @@ export class DatabaseSeriesSettings extends LitElement {
         </div>
         ${this.renderFirst()}
       </div>
-      ${this.error ? html`<p class="error" role="alert">${t(this.error)}</p>` : nothing}
-      <div class="actions">
-        <button
-          type="submit"
-          class="outline"
-          data-testid="series-settings-save"
-          ?disabled=${this.busy || !this.temporal.size || this.first === undefined || !(this.step.amount > 0)}
-          aria-busy=${this.busy ? 'true' : 'false'}
-        >
-          ${this.busy ? LoadingIcon() : nothing}
-          ${t(enabled ? DATABASE_SERIES_SETTINGS_SAVE : DATABASE_SERIES_SETTINGS_START)}
-        </button>
-      </div>
+      ${this.renderError()}
+      ${this.renderSubmit(
+        t(
+          enabled
+            ? DATABASE_SERIES_SETTINGS_SAVE
+            : DATABASE_SERIES_SETTINGS_START
+        ),
+        'series-settings-save',
+        !this.temporal.size || this.first === undefined || !this.validAmount()
+      )}
     </form>`;
+  }
+
+  override render(): TemplateResult {
+    if (!this.configured) return this.renderSetup();
+    if (!this.series.enabled) return this.renderPaused();
+    const panels = {
+      main: () => this.renderManage(),
+      step: () => this.renderStepPanel(),
+      track: () => this.renderTrackPanel(),
+      pause: () => this.renderPausePanel(),
+    } satisfies Record<ManageView, () => TemplateResult>;
+    return panels[this.view]();
   }
 }
 

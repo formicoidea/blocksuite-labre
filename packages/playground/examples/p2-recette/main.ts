@@ -280,6 +280,10 @@ export class P2Recette extends LitElement {
   private renderGrid() {
     const series = this.chrome.host.state(this.chrome.ref).value;
     if (!series?.enabled) {
+      if (series?.management?.configured)
+        return html`<p class="muted">
+          Le suivi est en pause. Ouvrez « Suivre dans le temps » pour retrouver vos relevés.
+        </p>`;
       return html`<p class="muted">
         La source n’est pas suivie dans le temps. « Préremplir » ou « Suivre
         dans le temps ».

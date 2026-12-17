@@ -204,6 +204,44 @@ export const DATABASE_SERIES_SETTINGS_START: ChromeWording = [
 ];
 export const DATABASE_SERIES_SETTINGS_SAVE = SAVE_LABEL;
 
+/* A configured series: one action per sub-panel, nothing saved partially */
+export const DATABASE_SERIES_SETTINGS_PAUSED: ChromeWording = [
+  'com.labre.database.series.settings.paused',
+  'Paused',
+];
+export const DATABASE_SERIES_MANAGE_BACK: ChromeWording = [
+  'com.labre.database.series.manage.back',
+  'Back to tracking settings',
+];
+export const DATABASE_SERIES_MANAGE_SCOPE: ChromeWording = [
+  'com.labre.database.series.manage.scope',
+  'Whole source: {{count}} readable row(s)',
+];
+export const DATABASE_SERIES_MANAGE_TRACK: ChromeWording = [
+  'com.labre.database.series.manage.track',
+  'Track a property',
+];
+export const DATABASE_SERIES_MANAGE_TRACK_HINT: ChromeWording = [
+  'com.labre.database.series.manage.track-hint',
+  'Current values will apply to this reading only.',
+];
+export const DATABASE_SERIES_MANAGE_PAUSE: ChromeWording = [
+  'com.labre.database.series.manage.pause',
+  'Pause tracking',
+];
+export const DATABASE_SERIES_MANAGE_KEPT: ChromeWording = [
+  'com.labre.database.series.manage.kept',
+  'History kept: {{count}} reading(s)',
+];
+export const DATABASE_SERIES_MANAGE_COMMON: ChromeWording = [
+  'com.labre.database.series.manage.common',
+  'Common again',
+];
+export const DATABASE_SERIES_MANAGE_RESUME: ChromeWording = [
+  'com.labre.database.series.manage.resume',
+  'Resume tracking',
+];
+
 /* The comparison */
 export const DATABASE_SERIES_COMPARE_ROW: ChromeWording = [
   'com.labre.database.series.compare.row',
@@ -265,6 +303,15 @@ export const DATABASE_SERIES_WORDINGS: readonly ChromeWording[] = [
   DATABASE_SERIES_SETTINGS_FIRST_HINT,
   DATABASE_SERIES_SETTINGS_NONE,
   DATABASE_SERIES_SETTINGS_START,
+  DATABASE_SERIES_SETTINGS_PAUSED,
+  DATABASE_SERIES_MANAGE_BACK,
+  DATABASE_SERIES_MANAGE_SCOPE,
+  DATABASE_SERIES_MANAGE_TRACK,
+  DATABASE_SERIES_MANAGE_TRACK_HINT,
+  DATABASE_SERIES_MANAGE_PAUSE,
+  DATABASE_SERIES_MANAGE_KEPT,
+  DATABASE_SERIES_MANAGE_COMMON,
+  DATABASE_SERIES_MANAGE_RESUME,
   DATABASE_SERIES_COMPARE_ROW,
   DATABASE_SERIES_COMPARE_CHANGE,
   DATABASE_SERIES_COMPARE_NO_MEASURE,
