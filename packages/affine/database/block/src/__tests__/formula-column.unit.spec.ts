@@ -44,6 +44,7 @@ import { fillPlaceholders } from '@labre/affine-shared/services';
 import type { InsertToPosition } from '@labre/affine-shared/utils';
 import {
   compileFormula,
+  type DataSource,
   type FormulaDefinition,
   type FormulaResult,
   type Property,
@@ -86,6 +87,7 @@ import {
   formulaCalculationStatus,
   formulaInputsOf,
   formulaColumnConfig,
+  FormulaReaderKey as PublicFormulaReaderKey,
   hostedTextColumnConfig,
   readFormulaDefinition,
   type RelationHost,
@@ -341,6 +343,31 @@ describe('the formula column', () => {
     expect(valueOf(source.cellValueGet('r1', 'text'))).toBe(
       new Intl.NumberFormat('fr-FR').format(PRICE * THOUSAND)
     );
+  });
+
+  // The shell's row sheet builds its own source: without the key from the
+  // public entry it read in UTC while the table read in the reader's zone.
+  it('reads in the reader zone a source a host builds, through the public key', () => {
+    const source = new FormulaSource();
+    source.columns.value = {
+      ...source.columns.value,
+      due: { name: 'Due', type: 'date', data: {} },
+    };
+    source.cellValueChange('r1', 'due', PARIS_DEC_17);
+    source.define('total', 'date(prop("Due"))');
+    const reader = { locale: 'fr-FR', timeZone: 'Europe/Paris' };
+    const hand = {
+      properties$: source.properties$,
+      propertyTypeGet: (id: string) => source.propertyTypeGet(id),
+      propertyNameGet: (id: string) => source.propertyNameGet(id),
+      propertyDataGet: (id: string) => source.propertyDataGet(id),
+      propertyMetaGet: (type: string) => source.propertyMetaGet(type),
+      cellValueGet: (rowId: string, id: string) =>
+        id === 'total' ? undefined : source.cellValueGet(rowId, id),
+      serviceGet: (key: unknown) =>
+        key === PublicFormulaReaderKey ? reader : null,
+    } as unknown as DataSource;
+    expect(valueOf(evaluateFormulaCell(hand, 'total', 'r1'))).toBe(PARIS_DAY);
   });
 
   it('reads a stored cycle as an error, never recursing', () => {

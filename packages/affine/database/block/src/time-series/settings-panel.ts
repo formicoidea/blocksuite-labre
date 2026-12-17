@@ -330,6 +330,19 @@ export class DatabaseSeriesSettings extends LitElement {
   }
 
   private setStep(step: SeriesStep) {
+    // A new series' first reading stays the instant its field shows (an
+    // hour step, then a week step showing the day alone).
+    if (
+      !this.series.enabled &&
+      this.axis.kind === 'absolute' &&
+      this.first !== undefined
+    ) {
+      this.first = fromInputValue(
+        toInputValue(this.first, this.axis, step),
+        this.axis,
+        step
+      );
+    }
     this.step = step;
     this.intent = crypto.randomUUID();
   }

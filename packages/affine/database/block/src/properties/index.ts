@@ -17,6 +17,7 @@ export {
   FORMULA_TYPE,
   formulaPropertiesOf,
   type FormulaPropertyData,
+  FormulaReaderKey,
   readFormulaDefinition,
 } from './formula/values.js';
 export { hostedRelationColumnConfig } from './relation/cell-renderer.js';

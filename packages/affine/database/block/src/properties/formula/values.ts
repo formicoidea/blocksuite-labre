@@ -28,6 +28,9 @@ export const FORMULA_TYPE = 'formula';
  * reader's time zone for `date()`, `day()` and the like, so a date picked
  * on the 17th in Paris (stored 16th 23:00 UTC) reads 17 as its cell shows.
  * Absent (a host's own source, a server), the engine's UTC and `en-US`.
+ * A host that builds its own source for `evaluateFormulaCell` gives it
+ * `serviceGet(key)` answering this key, so its values read as the
+ * block's cells do.
  */
 export const FormulaReaderKey = createIdentifier<{
   locale: string;

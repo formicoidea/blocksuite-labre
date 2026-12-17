@@ -396,7 +396,7 @@ describe('« Track over time »', () => {
   // The first reading once kept the time of day the field does not show:
   // a date typed later for the same day, read as midnight, made a second
   // reading of that day.
-  it('starts a new series at the time shown, without the part the field hides, after an axis change too', async () => {
+  it('starts a new series at the time shown, without the part the field hides, after an axis or a step change too', async () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(DEC_16_AFTERNOON);
     try {
       const { panel, commands } = await openSettings({
@@ -422,11 +422,19 @@ describe('« Track over time »', () => {
       await choose(panel, 'series-settings-axis', 'series-settings-relative');
       await choose(panel, 'series-settings-axis', 'series-settings-clock');
       expect(panel.first).toBe(shown('datetime-local'));
+      // Back to a week step: the field shows the day alone again, and the
+      // hour once kept made a second reading of that day.
+      await choose(
+        panel,
+        'series-settings-step-unit',
+        'series-settings-unit-week'
+      );
+      expect(panel.first).toBe(shown('date'));
       byTestId(panel, 'series-settings-save')?.click();
       await vi.waitFor(() => {
         expect(commands[0]).toMatchObject({
           type: 'configure',
-          first: { position: shown('datetime-local') },
+          first: { position: shown('date') },
         });
       });
     } finally {
