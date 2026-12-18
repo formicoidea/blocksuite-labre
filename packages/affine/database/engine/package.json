@@ -29,6 +29,7 @@
     "@types/lodash-es": "^4.17.12",
     "clsx": "^2.1.1",
     "date-fns": "^4.0.0",
+    "echarts": "6.0.0",
     "lit": "^3.2.0",
     "lodash-es": "^4.17.21",
     "rxjs": "^7.8.1",
@@ -37,6 +38,7 @@
   },
   "exports": {
     ".": "./src/index.ts",
+    "./calculations": "./src/calculations.ts",
     "./property-presets": "./src/property-presets/index.ts",
     "./property-pure-presets": "./src/property-presets/pure-index.ts",
     "./view-presets": "./src/view-presets/index.ts",

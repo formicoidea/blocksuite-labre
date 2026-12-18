@@ -141,7 +141,13 @@ export class ThreadMarksWidget extends WidgetComponent {
       height: 0;
       overflow: visible;
       pointer-events: none;
-      z-index: 1;
+      /*
+       * Above every other widget layer at 1: the canvas selection's corner
+       * handle and the featured outline sit on the same top-right corner and
+       * came later in the DOM, so they covered the bubble and took its click
+       * (recette P6). Panels and popovers stay above (their own z-index).
+       */
+      z-index: 2;
     }
 
     .thread-mark {

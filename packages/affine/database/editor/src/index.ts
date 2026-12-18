@@ -1,5 +1,13 @@
 export * from './translations.js';
 export {
+  calculateView,
+  type CalculationStatus,
+  type ViewCalculation,
+  type ViewCalculationResult,
+  type ViewCalculationGroup,
+  type ViewMeasure,
+} from '@labre/affine-database-engine';
+export {
   addImportedView,
   currentViewTemplate,
   requestViewImport,

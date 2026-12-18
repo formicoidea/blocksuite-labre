@@ -2,11 +2,15 @@ import {
   type ViewExtensionContext,
   ViewExtensionProvider,
 } from '@labre/affine-ext-loader';
-import { DatabaseCreationMenuExtension } from '@labre/affine-database-block';
+import {
+  DatabaseCreationMenuExtension,
+  seriesSettingsItems,
+} from '@labre/affine-database-block';
 import { DataSourcePickerProvider } from '@labre/affine-shared/services';
 import { SlashMenuConfigExtension } from '@labre/affine-widget-slash-menu';
 import {
   AddViewMenuExtension,
+  type ViewSettingsMenu,
   ViewSettingsMenuExtension,
 } from '@labre/affine-database-engine';
 
@@ -18,6 +22,22 @@ import {
   databaseAddViewMenu,
 } from './view-bar/add-view-menu.js';
 import { databaseViewSettingsMenu } from './view-settings/source-entry.js';
+
+/**
+ * « Source », then « Track over time » when the host offers time series
+ * (labre PRD lot J): one registration, the identifier takes one menu.
+ */
+function withSeriesEntry(base: ViewSettingsMenu): ViewSettingsMenu {
+  return {
+    items: context => {
+      const items = [
+        ...(base.items(context) ?? []),
+        ...(seriesSettingsItems(context) ?? []),
+      ];
+      return items.length ? items : undefined;
+    },
+  };
+}
 
 /**
  * The database editing chrome a stored database shows whatever the flags say
@@ -61,7 +81,7 @@ export class DatabaseEditorToolingViewExtension extends ViewExtensionProvider {
           return picker ? addViewSourcePicker(picker) : null;
         })
       ),
-      ViewSettingsMenuExtension(databaseViewSettingsMenu()),
+      ViewSettingsMenuExtension(withSeriesEntry(databaseViewSettingsMenu())),
       SlashMenuConfigExtension(
         'affine:database-linked-view',
         linkedViewSlashMenuConfig

@@ -21,6 +21,7 @@ import {
   type DataSourcePickerUnreadableViewActions,
   DocModeProvider,
   type EventTraceFn,
+  formatLocale,
   NotificationProvider,
   panelFor,
   PropertiesPanelProvider,
@@ -46,6 +47,7 @@ import {
   type DataViewWidgetProps,
   defineUniComponent,
   ExternalGroupByConfigProvider,
+  FeedRowContentProvider,
   HostOpensRowsKey,
   keyboardOpener,
   NewRowMenuOpenerKey,
@@ -79,6 +81,13 @@ import { DatabaseCreationMenuIdentifier } from './creation-menu.js';
 import { EditorHostKey } from './context/host-context.js';
 import { DatabaseBlockDataSource } from './data-source.js';
 import { HostedDataSourceBase } from './external-data-source.js';
+import { FormulaReaderKey } from './properties/formula/values.js';
+import { localTimeZone } from './time-series/format.js';
+import {
+  renderSeriesBar,
+  renderSeriesCompareGrid,
+  seriesNewReading,
+} from './time-series/mount.js';
 import {
   databaseBlockStyles,
   databaseContentStyles,
@@ -249,6 +258,18 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       dataSource.serviceSet(EditorHostKey, this.host);
       dataSource.serviceSet(DataViewEventTraceKey, this.traceDatabaseEvent);
       dataSource.serviceSet(PageLayoutKey, this.standalone$);
+      dataSource.serviceSet(FormulaReaderKey, {
+        locale: formatLocale(this.std),
+        timeZone: localTimeZone(),
+      });
+      // A local block id must never be treated as a page id by the host.
+      if (
+        dataSource instanceof HostedDataSourceBase &&
+        dataSource.rowsAreDocuments
+      ) {
+        const reader = this.std.getOptional(FeedRowContentProvider);
+        if (reader) dataSource.serviceSet(FeedRowContentProvider, reader);
+      }
       // With a host opener, a read-only view still opens rows that are
       // pages (`opensRowsWhenReadonly`); `null` reads as no opener.
       if (this.std.getOptional(DatabaseOpenRowProvider)) {
@@ -267,6 +288,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       }
       // With a host menu beside "New" (its templates), the header draws a
       // chevron that opens it; the main part still adds a row (`rowAdd`).
+      // A view tracked over time hands it « New reading » to list too.
       const newRowMenu = this.std.getOptional(DatabaseNewRowMenuProvider);
       if (newRowMenu) {
         dataSource.serviceSet(NewRowMenuOpenerKey, {
@@ -274,7 +296,20 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
           canOpen: viewId =>
             newRowMenu.canOpen?.({ blockId: this.model.id, viewId }) ?? true,
           open: (anchor, viewId) => {
-            newRowMenu.open({ anchor, blockId: this.model.id, viewId });
+            const newReading = seriesNewReading(
+              this.std,
+              dataSource,
+              this.model.id,
+              viewId,
+              anchor,
+              () => this._dataViewRootLogic?.currentView$.peek()
+            );
+            newRowMenu.open({
+              anchor,
+              blockId: this.model.id,
+              viewId,
+              ...(newReading ? { newReading } : {}),
+            });
           },
         });
       }
@@ -476,15 +511,41 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
   }
 
   headerWidget: DataViewWidget = defineUniComponent(
-    (props: DataViewWidgetProps) => {
-      return html`
+    (props: DataViewWidgetProps) => this.renderHeader(props, this.toolsWidget)
+  );
+
+  /**
+   * A table comparing two readings (`renderSeriesCompareGrid`): the same
+   * header, its tools reduced to what reads (filter, sort, search, which the
+   * grid follows), then the read-only grid instead of the table.
+   */
+  private readonly renderComparison = (dataViewLogic: DataViewUILogicBase) => {
+    const grid = renderSeriesCompareGrid(
+      this.std,
+      this.dataSource,
+      this.blockId,
+      dataViewLogic
+    );
+    if (!grid) return undefined;
+    return html`${this.renderHeader({ dataViewLogic }, this.readToolsWidget)}
+      ${grid}`;
+  };
+
+  private renderHeader(props: DataViewWidgetProps, tools: DataViewWidget) {
+    return html`
         <div class="${databaseHeaderContainerStyles}">
           <div class="${databaseTitleRowStyles}">
             ${this.renderTitle(props.dataViewLogic)} ${this.renderDatabaseOps()}
           </div>
           <div class="${databaseToolbarRowStyles} ${databaseHeaderBarStyles}">
             ${this.renderViewBar(props)}
-            ${renderUniLit(this.toolsWidget, props)}
+            ${renderSeriesBar(
+              this.std,
+              this.dataSource,
+              this.blockId,
+              props.dataViewLogic
+            )}
+            ${renderUniLit(tools, props)}
           </div>
           ${renderUniLit(widgetPresets.quickSettingBar, props)}
           ${this.renderReadOnlyNotice()}
@@ -495,8 +556,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
           ></affine-database-values-banner>
         </div>
       `;
-    }
-  );
+  }
 
   indicator = new DropIndicator();
 
@@ -557,6 +617,13 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
   };
 
   private readonly toolsWidget: DataViewWidget = widgetPresets.createTools({
+    chart: [
+      widgetPresets.tools.filter,
+      widgetPresets.tools.sort,
+      widgetPresets.tools.search,
+      widgetPresets.tools.viewOptions,
+      widgetPresets.tools.chartConfig,
+    ],
     table: [
       widgetPresets.tools.filter,
       widgetPresets.tools.sort,
@@ -584,6 +651,14 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       widgetPresets.tools.search,
       widgetPresets.tools.viewOptions,
       widgetPresets.tools.tableAddRow,
+    ],
+  });
+
+  private readonly readToolsWidget: DataViewWidget = widgetPresets.createTools({
+    table: [
+      widgetPresets.tools.filter,
+      widgetPresets.tools.sort,
+      widgetPresets.tools.search,
     ],
   });
 
@@ -1159,7 +1234,8 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       viewPlaceholder: logic =>
         this.renderSourceUnavailable(logic) ??
         this.renderSourceRequired(logic) ??
-        this.renderSourceMissing(logic),
+        this.renderSourceMissing(logic) ??
+        this.renderComparison(logic),
       noViewHeader: this.renderNoViewHeader,
       onChangeView: id => {
         currentViewStorage.setCurrentView(this.blockId, id);

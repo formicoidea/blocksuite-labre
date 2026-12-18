@@ -1611,6 +1611,198 @@ exports[`zod format guard — database values read back > rawValue, jsonValue an
       },
     },
   },
+  "formulaColumnConfig": {
+    "jsonValue": {
+      "empty": {
+        "data": "",
+        "success": true,
+      },
+      "empty array": {
+        "data": [],
+        "success": true,
+      },
+      "false": {
+        "data": false,
+        "success": true,
+      },
+      "infinity": {
+        "paths": [
+          "",
+        ],
+        "success": false,
+      },
+      "minus infinity": {
+        "paths": [
+          "",
+        ],
+        "success": false,
+      },
+      "negative": {
+        "data": -1,
+        "success": true,
+      },
+      "not a number": {
+        "paths": [
+          "",
+        ],
+        "success": false,
+      },
+      "null": {
+        "data": null,
+        "success": true,
+      },
+      "number": {
+        "data": 0.5,
+        "success": true,
+      },
+      "number array": {
+        "paths": [
+          "",
+        ],
+        "success": false,
+      },
+      "object": {
+        "paths": [
+          "",
+        ],
+        "success": false,
+      },
+      "string": {
+        "data": "text",
+        "success": true,
+      },
+      "string array": {
+        "data": [
+          "a",
+          "b",
+        ],
+        "success": true,
+      },
+      "text": {
+        "paths": [
+          "",
+        ],
+        "success": false,
+      },
+      "true": {
+        "data": true,
+        "success": true,
+      },
+      "undefined": {
+        "paths": [
+          "",
+        ],
+        "success": false,
+      },
+      "zero": {
+        "data": 0,
+        "success": true,
+      },
+    },
+    "propertyData": {
+      "decimal": {
+        "data": {},
+        "success": true,
+      },
+      "default": {
+        "data": {},
+        "success": true,
+      },
+      "empty": {
+        "data": {},
+        "success": true,
+      },
+      "options": {
+        "data": {},
+        "success": true,
+      },
+    },
+    "rawValue": {
+      "empty": {
+        "data": "",
+        "success": true,
+      },
+      "empty array": {
+        "data": [],
+        "success": true,
+      },
+      "false": {
+        "data": false,
+        "success": true,
+      },
+      "infinity": {
+        "data": Infinity,
+        "success": true,
+      },
+      "minus infinity": {
+        "data": -Infinity,
+        "success": true,
+      },
+      "negative": {
+        "data": -1,
+        "success": true,
+      },
+      "not a number": {
+        "data": NaN,
+        "success": true,
+      },
+      "null": {
+        "data": null,
+        "success": true,
+      },
+      "number": {
+        "data": 0.5,
+        "success": true,
+      },
+      "number array": {
+        "data": [
+          1,
+        ],
+        "success": true,
+      },
+      "object": {
+        "data": {
+          "a": 1,
+        },
+        "success": true,
+      },
+      "string": {
+        "data": "text",
+        "success": true,
+      },
+      "string array": {
+        "data": [
+          "a",
+          "b",
+        ],
+        "success": true,
+      },
+      "text": {
+        "data": {
+          "$text": {
+            "$yText": [
+              {
+                "insert": "t",
+              },
+            ],
+          },
+        },
+        "success": true,
+      },
+      "true": {
+        "data": true,
+        "success": true,
+      },
+      "undefined": {
+        "data": undefined,
+        "success": true,
+      },
+      "zero": {
+        "data": 0,
+        "success": true,
+      },
+    },
+  },
   "imageColumnConfig": {
     "jsonValue": {
       "empty": {

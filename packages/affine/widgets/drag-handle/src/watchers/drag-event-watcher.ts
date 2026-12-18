@@ -465,7 +465,9 @@ export class DragEventWatcher {
         this.widget.anchorBlockId.peek()!
       )
     ) {
-      this.widget.selectionHelper.setSelectedBlocks([hoverBlock]);
+      this.widget.selectionHelper.setSelectedBlocks(
+        this.widget.featuredPassage.peek() ?? [hoverBlock]
+      );
     }
 
     const collapsedBlock: BlockComponent[] = [];

@@ -16,6 +16,7 @@ import { classMap } from 'lit/directives/class-map.js';
 import { styleMap } from '@labre/global/lit';
 
 import type { AFFINE_DRAG_HANDLE_WIDGET } from './consts.js';
+import { featuredPassageOf } from './helpers/featured-passage.js';
 import { RectHelper } from './helpers/rect-helper.js';
 import { SelectionHelper } from './helpers/selection-helper.js';
 import { styles } from './styles.js';
@@ -71,6 +72,21 @@ export class AffineDragHandleWidget extends WidgetComponent<RootBlockModel> {
     return edgelessElement;
   });
 
+  /**
+   * The featured passage the anchor belongs to, page view only (a passage
+   * of blocks is marked in the page view alone): the handle spans it, takes
+   * the featured blue and drags it. `null` for an ordinary block.
+   */
+  featuredPassage = computed<BlockComponent[] | null>(() => {
+    const id = this.anchorBlockId.value;
+    if (!id || this.mode !== 'page') return null;
+    const blocks = (featuredPassageOf(this.std, id) ?? []).flatMap(blockId => {
+      const block = this.std.view.getBlock(blockId);
+      return block ? [block] : [];
+    });
+    return blocks.length > 0 ? blocks : null;
+  });
+
   // Single block: drag handle should show on the vertical middle of the first line of element
   center: IVec = [0, 0];
 
@@ -118,6 +134,7 @@ export class AffineDragHandleWidget extends WidgetComponent<RootBlockModel> {
 
     if (this.dragHandleContainer) {
       this.dragHandleContainer.removeAttribute('style');
+      this.dragHandleContainer.removeAttribute('data-featured');
       this.dragHandleContainer.style.display = 'none';
     }
     if (this.dragHandleGrabber) {

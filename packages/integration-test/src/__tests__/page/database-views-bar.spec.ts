@@ -170,7 +170,7 @@ describe('the views bar', () => {
     expectLayout(mounted.block);
   });
 
-  test('"+" offers the four creatable layouts, gallery and list included', async () => {
+  test('"+" offers the six creatable layouts, gallery, list, feed and chart included', async () => {
     const mounted = await mount();
     cleanup = mounted.cleanup;
     bar(mounted.block)
@@ -188,6 +188,9 @@ describe('the views bar', () => {
       'Kanban View',
       'Gallery View',
       'List View',
+      // ADR 0064.
+      'Feed View',
+      'Chart View',
     ]);
 
     // Picking one closes the menu and adds that view, current and a tab.

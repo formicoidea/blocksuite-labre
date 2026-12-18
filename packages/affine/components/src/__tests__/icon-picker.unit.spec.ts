@@ -3,7 +3,8 @@
  * glyphs or the framework glyphs missing from the list, a struck logo still
  * offered or no longer painted, a framework glyph that a host rule on `svg`
  * can resize or whose shapes parse outside the SVG namespace (drawn blank in
- * a browser), two instances sharing a gradient id.
+ * a browser), two instances sharing a gradient id, a chart glyph offered twice
+ * or not found under the label of the chart type.
  *
  * The picker's elements, mounted on their own: the tabbed `affine-icon-picker`,
  * its emoji half (emoji-mart's picker, the callout's since the picker was
@@ -105,6 +106,65 @@ describe('icon data', () => {
     expect(filterIcons(getIcons(), 'base').map(icon => icon.name)).toContain(
       'Table'
     );
+  });
+
+  test('groups the chart glyphs under their stable ids and keeps them scalable', () => {
+    const icons = getIcons();
+    const figures = filterIcons(icons, 'graphique');
+    expect(filterIcons(icons, 'Diagrammes')).toEqual(figures);
+    const names = figures.map(icon => icon.name);
+    expect(names).toEqual([
+      'Number',
+      'ChartBar',
+      'ChartBarHorizontal',
+      'ChartLine',
+      'ChartBoxplot',
+      'ChartDonut',
+      'ChartPanel',
+      'ChartTreemap',
+      'ChartScatter',
+      'ChartQuadrant',
+      'MapPanel',
+      'ChartMapClusters',
+      'ChartMapPies',
+      'ChartSankey',
+      'ChartGraph',
+      'ChartChord',
+    ]);
+    const host = document.createElement('span');
+    for (const { name } of figures) {
+      expect(
+        icons.filter(icon => icon.name === name),
+        name
+      ).toHaveLength(1);
+      render(renderAffineIcon(name, { width: '100%', height: '100%' }), host);
+      const svg = host.querySelector('svg');
+      expect(svg?.getAttribute('width'), name).toBe('100%');
+      expect(svg?.getAttribute('height'), name).toBe('100%');
+      expect(svg?.firstElementChild?.namespaceURI, name).toBe(
+        'http://www.w3.org/2000/svg'
+      );
+      expect(svg?.outerHTML, name).toContain('currentColor');
+    }
+  });
+
+  test.each([
+    [' Boîte à moustaches ', 'ChartBoxplot'],
+    ['boite a moustache', 'ChartBoxplot'],
+    ['box plot', 'ChartBoxplot'],
+    ['Diagramme de Sankey', 'ChartSankey'],
+    ['évolution', 'ChartLine'],
+    ['carte proportionnelle', 'ChartTreemap'],
+    ['diagramme en cordes', 'ChartChord'],
+    ['graphe circulaire', 'ChartGraph'],
+    ['camembert', 'ChartPanel'],
+    ['indicateur', 'Number'],
+    ['carte de points', 'MapPanel'],
+    ['points agrégés', 'ChartMapClusters'],
+    ['nuage de points', 'ChartScatter'],
+  ])('finds %s by its chart label', (query, expected) => {
+    const names = filterIcons(getIcons(), query).map(icon => icon.name);
+    expect(names).toContain(expected);
   });
 
   test('offers the struck logo variants no more, yet still paints them', () => {

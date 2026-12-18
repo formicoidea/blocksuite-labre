@@ -58,9 +58,23 @@ type DataViewComponent = UniComponent<
 export interface DataViewRendererConfig {
   mobileView?: DataViewComponent;
   icon: UniComponent;
+  /**
+   * The icon of one view of this preset, when its stored data calls for another
+   * than {@link icon} (a chart's type). Read in a render, so the signals it
+   * reads redraw the tab. Return the same component for the same drawing, or
+   * the icon remounts on every redraw; `undefined` falls back to `icon`.
+   */
+  viewIcon?: (data: DataViewDataType) => UniComponent | undefined;
   pcLogic: (view: SingleView) => DataViewUILogicBaseConstructor;
   mobileLogic?: (view: SingleView) => DataViewUILogicBaseConstructor;
 }
+
+/** A view's icon: its preset's drawing for it, else the preset's own icon. */
+export const viewIconOf = (
+  meta: Pick<ViewMeta, 'renderer'> | undefined,
+  data: DataViewDataType | undefined
+): UniComponent | undefined =>
+  (data && meta?.renderer.viewIcon?.(data)) ?? meta?.renderer.icon;
 
 export type ViewMeta<
   Type extends string = DataViewMode,

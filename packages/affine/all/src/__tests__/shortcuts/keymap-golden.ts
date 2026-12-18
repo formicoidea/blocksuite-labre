@@ -77,6 +77,13 @@ export const KEYMAP_GOLDEN = {
       other: ['Mod-Alt-l'],
     },
     {
+      id: 'featured.feature',
+      owner: 'core',
+      scope: 'global',
+      mac: ['Mod-Alt-f'],
+      other: ['Mod-Alt-f'],
+    },
+    {
       id: 'redo',
       owner: 'core',
       scope: 'global',
@@ -495,6 +502,7 @@ export const KEYMAP_GOLDEN = {
       global: {
         'Mod-z': 'undo',
         'Shift-Mod-z': 'redo',
+        'Mod-Alt-f': 'featured.feature',
         'Mod-Alt-l': 'doc.copyLink',
       },
       page: {},
@@ -564,6 +572,7 @@ export const KEYMAP_GOLDEN = {
       global: {
         'Mod-z': 'undo',
         'Shift-Mod-z': 'redo',
+        'Mod-Alt-f': 'featured.feature',
         'Mod-Alt-l': 'doc.copyLink',
         'Control-y': 'redo-windows',
       },

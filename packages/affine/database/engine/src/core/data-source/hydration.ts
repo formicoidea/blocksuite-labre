@@ -18,6 +18,9 @@ export type CellStatus = 'ready' | 'pending' | 'error';
 
 export type ValuesStatus = 'loading' | 'ready' | 'error';
 
+/** A source can finish loading the visible cells before it can answer a total. */
+export type CalculationStatus = ValuesStatus | 'incomplete' | 'unavailable';
+
 export interface ValuesState {
   readonly status: ValuesStatus;
   /** `Date.now()` when the source entered `status`. */
@@ -25,6 +28,14 @@ export interface ValuesState {
 }
 
 export interface DataSourceHydration {
+  /** Hosted sources expose absence separately from an empty set of rows. */
+  readonly sourceMissing$?: ReadonlySignal<boolean>;
+  /**
+   * Read signals for the entire authorized source and any derived inputs.
+   * An empty list still requires all row ids. Unavailable includes revocation.
+   * Without a provider, the ordinary values state applies (inline sources).
+   */
+  calculationStatus?(propertyIds: readonly string[]): CalculationStatus;
   cellStatus?(rowId: string, propertyId: string): CellStatus;
   valuesState$?: ReadonlySignal<ValuesState>;
   /** Present when the source can try again after an `error`. */

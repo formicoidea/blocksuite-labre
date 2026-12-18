@@ -40,6 +40,7 @@ import {
   tableViewStyle,
   tableWrapperStyle,
 } from './table-view-style';
+import { readonlyTableDividers } from '../styles.js';
 import { DATA_VIEW_GROUP_NEW } from '../../../translations.js';
 import { wordingFrom } from '../../../core/utils/wording.js';
 
@@ -211,6 +212,7 @@ export class TableViewUI extends DataViewUIBase<TableViewUILogic> {
       'data-page-layout',
       !!this.logic.view.serviceGet(PageLayoutKey)?.value
     );
+    readonlyTableDividers(this, this.logic.view.readonly$.value);
     const vPadding = this.logic.root.config.virtualPadding$.value;
     const wrapperStyle = styleMap({
       marginLeft: `-${vPadding}px`,

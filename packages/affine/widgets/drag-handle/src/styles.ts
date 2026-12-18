@@ -36,6 +36,25 @@ export const styles = css`
     transition: width 0.25s ease;
   }
 
+  /*
+   * A featured passage's handle (labre P6): the featured widget's blue, the
+   * host's first (same chain as there), laid exactly over that widget's bar,
+   * which carries the halo at rest. The hover only strengthens the halo.
+   */
+  .affine-drag-handle-container[data-featured] .affine-drag-handle-grabber {
+    --featured-accent: var(
+      --labre-featured-color,
+      var(--affine-focus-ring-color, var(--affine-primary-color))
+    );
+    background: var(--featured-accent);
+  }
+
+  .affine-drag-handle-container[data-featured]:hover
+    .affine-drag-handle-grabber {
+    box-shadow: 0 0 12px
+      color-mix(in srgb, var(--featured-accent) 75%, transparent);
+  }
+
   .affine-drag-handle-grabber.dots {
     width: 14px;
     height: 26px;

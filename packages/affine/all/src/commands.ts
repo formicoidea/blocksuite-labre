@@ -32,6 +32,7 @@ import { edgyCommands } from '@labre/affine-gfx-edgy';
 import { shapeCommands } from '@labre/affine-gfx-shape';
 import { templateCommands } from '@labre/affine-gfx-template';
 import { umlCommands } from '@labre/affine-gfx-uml';
+import { featuredCommands } from '@labre/affine-widget-thread-marks';
 import { wardleyCommands } from '@labre/affine-gfx-wardley';
 import {
   type AnyCommandDescriptor,
@@ -127,6 +128,7 @@ export function getCommands(flags?: LabreFlags): AnyCommandDescriptor[] {
   return buildCommandRegistry(
     [
       ...coreCommands,
+      ...featuredCommands,
       ...copyLinkCommands,
       ...pageExportCommands,
       ...invisibleCharactersCommands,

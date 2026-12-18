@@ -1,11 +1,25 @@
 import { propertyPresets } from '@labre/affine-database-engine/property-presets';
 
 import { createdTimeColumnConfig } from './created-time/cell-renderer.js';
+import { formulaColumnConfig } from './formula/cell-renderer.js';
 import { linkColumnConfig } from './link/cell-renderer.js';
 import { richTextColumnConfig } from './rich-text/cell-renderer.js';
 import { titleColumnConfig } from './title/cell-renderer.js';
 
+export { formulaUsesSeries } from '@labre/affine-database-engine';
 export * from './converts.js';
+export { formulaColumnConfig } from './formula/cell-renderer.js';
+export { openFormulaEditor } from './formula/menu.js';
+export {
+  evaluateFormulaCell,
+  formulaCalculationStatus,
+  formulaInputsOf,
+  FORMULA_TYPE,
+  formulaPropertiesOf,
+  type FormulaPropertyData,
+  FormulaReaderKey,
+  readFormulaDefinition,
+} from './formula/values.js';
 export { hostedRelationColumnConfig } from './relation/cell-renderer.js';
 export {
   readRelationLinks,
@@ -53,4 +67,5 @@ export const databaseBlockProperties = {
   richTextColumnConfig,
   titleColumnConfig,
   createdTimeColumnConfig,
+  formulaColumnConfig,
 };

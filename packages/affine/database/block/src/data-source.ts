@@ -10,6 +10,7 @@ import {
   type InsertToPosition,
 } from '@labre/affine-shared/utils';
 import {
+  type CalculationStatus,
   type PropertyMetaConfig,
   type TypeInstance,
   viewDefaultName,
@@ -21,6 +22,7 @@ import { computed, signal } from '@preact/signals-core';
 
 import { getIcon } from './block-icons.js';
 import { HostedDataSourceBase } from './external-data-source.js';
+import { formulaCalculationStatus } from './properties/formula/values.js';
 import {
   databaseBlockProperties,
   databasePropertyConverts,
@@ -332,11 +334,20 @@ export class DatabaseBlockDataSource extends HostedDataSourceBase {
 
   override propertyReadonlyGet(propertyId: string): boolean {
     if (propertyId === 'type') return true;
-    return false;
+    return super.propertyReadonlyGet(propertyId);
   }
 
   propertyMetaGet(type: string): PropertyMetaConfig | undefined {
     return DatabaseBlockDataSource.propertiesMap.value[type];
+  }
+
+  /**
+   * A measure (statistic, chart) over a formula column is not definitive
+   * while one of its rows fails. Inline only: a host source answers its own
+   * status with `formulaCalculationStatus` and `formulaInputsOf`.
+   */
+  calculationStatus(propertyIds: readonly string[]): CalculationStatus {
+    return formulaCalculationStatus(this, propertyIds);
   }
 
   // --- data contract (mutations) ------------------------------------------

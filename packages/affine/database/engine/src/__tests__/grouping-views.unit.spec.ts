@@ -454,10 +454,10 @@ describe('where a view opens its pages (openIn)', () => {
 });
 
 describe('a layout switch', () => {
-  it.each(['table', 'kanban', 'gallery', 'list'])(
-    'from %s into a gallery or a list keeps the grouping',
+  it.each(['table', 'kanban', 'gallery', 'list', 'feed', 'chart'])(
+    'from %s into every other flat preset keeps the grouping',
     from => {
-      for (const to of ['gallery', 'list']) {
+      for (const to of ['gallery', 'list', 'feed', 'chart']) {
         if (from === to) continue;
         const convert = viewConverts.find(c => c.from === from && c.to === to);
         expect(convert, `${from} → ${to}`).toBeDefined();

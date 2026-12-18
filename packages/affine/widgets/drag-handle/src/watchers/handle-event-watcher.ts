@@ -1,7 +1,9 @@
 import {
   DRAG_HANDLE_CONTAINER_PADDING,
   DRAG_HANDLE_GRABBER_BORDER_RADIUS,
+  DRAG_HANDLE_GRABBER_WIDTH,
   DRAG_HANDLE_GRABBER_WIDTH_HOVERED,
+  DRAG_HOVER_RECT_PADDING,
 } from '../config.js';
 import type { AffineDragHandleWidget } from '../drag-handle.js';
 
@@ -22,13 +24,20 @@ export class HandleEventWatcher {
       const block = this.widget.anchorBlockComponent;
       if (!block) return;
 
-      const padding = DRAG_HANDLE_CONTAINER_PADDING * this.widget.scale.peek();
+      // A featured passage's handle keeps its locked height and width: only
+      // its halo answers the hover (styles.ts).
+      const featured = !!this.widget.featuredPassage.peek();
+      const padding =
+        (featured ? DRAG_HOVER_RECT_PADDING : DRAG_HANDLE_CONTAINER_PADDING) *
+        this.widget.scale.peek();
       container.style.paddingTop = `${padding}px`;
       container.style.paddingBottom = `${padding}px`;
       container.style.transition = `padding 0.25s ease`;
 
       grabber.style.width = `${
-        DRAG_HANDLE_GRABBER_WIDTH_HOVERED * this.widget.scaleInNote.peek()
+        (featured
+          ? DRAG_HANDLE_GRABBER_WIDTH
+          : DRAG_HANDLE_GRABBER_WIDTH_HOVERED) * this.widget.scaleInNote.peek()
       }px`;
       grabber.style.borderRadius = `${
         DRAG_HANDLE_GRABBER_BORDER_RADIUS * this.widget.scaleInNote.peek()

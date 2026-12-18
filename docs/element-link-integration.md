@@ -20,6 +20,14 @@ provider contracts already used by other features, so wiring is typically
   context menu (`packages/affine/blocks/root/.../toolbar/more.ts`).
 - **Hover arrow** — `edgeless-element-link` widget, registered with the
   `edgeless-selected-rect` view extension.
+- **Frame preview** — a frame, group or canvas content shown in a page
+  (`affine:surface-ref`) draws a transparent button over each element of it
+  that carries a `linkedDocId` and is not hidden for everyone (a Wardley
+  component: its group, which is what `Link` links). Its name is the
+  element's own label (`com.labre.surface-ref.open-linked-page-named`), never
+  the target's title. A click or Enter opens the page and does nothing else:
+  no block or element is selected, the framing stays as it is, the document
+  stays in page mode. `externalLink` gets no button there (`link-targets.ts`).
 
 > **Not to be confused with `pivotDocId`.** A third doc-id-shaped field now sits
 > on the same class, and it is a different concept: `linkedDocId` is a
@@ -50,14 +58,14 @@ Behaviour when absent:
 - No `QuickSearchProvider` → `Link` / `Edit link` are **hidden** (they would
   no-op). `Remove link` stays available. Nothing breaks.
 - No `RefNodeSlotsProvider` → clicking the arrow on a doc link does nothing; URL
-  links still open via `window.open`.
+  links still open via `window.open`. A frame preview draws no button.
 
 ## Data flow
 
 1. **Set** — menu item calls `QuickSearchProvider.openQuickSearch()`. Result:
    - `{ docId, params? }` → store `{ linkedDocId: docId }`
    - `{ externalUrl }` → store `{ externalLink: url }`
-2. **Open** (hover arrow click / Enter / Space):
+2. **Open** (hover arrow, or a frame preview's button: click / Enter / Space):
    - `linkedDocId` → `RefNodeSlotsProvider.docLinkClicked.next({ pageId, host })`
      — the host routes this to wherever it opens doc references.
    - `externalLink` → `window.open(url, '_blank')`.
@@ -71,6 +79,9 @@ Behaviour when absent:
       UX. Our event carries `{ pageId, params?, host }` — same shape as every
       other doc link, so the existing handler should cover it unchanged.
 - [ ] External-URL links open in a new tab.
+- [ ] A frame shown in a page: the linked component opens its page in the same
+      side-view, and the handler resolves whether this reader may read it
+      (the library sends an id and nothing about the page).
 
 > Note: the standalone playground does **not** register `QuickSearchProvider`,
 > so the menu items are hidden there by design. Test the full pick→open flow in

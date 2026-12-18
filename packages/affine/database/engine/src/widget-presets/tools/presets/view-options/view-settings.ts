@@ -65,6 +65,29 @@ export type ViewSettingKey =
   | 'open-in'
   | 'color-rules';
 
+/**
+ * What a preset's logic may declare about its view settings, read
+ * structurally so a preset without it changes nothing (the chart's,
+ * `chart-view.ts`): the settings it draws nothing with, never offered, and
+ * entries of its own, drawn after "Layout".
+ */
+export type PresetViewSettings = {
+  readonly unusedSettings?: readonly ViewSettingKey[];
+  viewSettingItems?(
+    target: PopupTarget,
+    reopen: () => void,
+    wording: Wording
+  ): MenuConfig[];
+};
+
+/** Whether the view's preset draws anything with `key`. */
+export function presetUses(
+  dataViewLogic: DataViewUILogicBase,
+  key: ViewSettingKey
+): boolean {
+  return !(dataViewLogic as PresetViewSettings).unusedSettings?.includes(key);
+}
+
 /** The three places a row's page opens, in the stored order (ADR 0035 §8). */
 const OPEN_IN_CHOICES: readonly {
   mode: DatabaseViewOpenIn;
@@ -89,6 +112,7 @@ export function viewSettingAvailable(
 ): boolean {
   const view = dataViewLogic.view;
   if (view.readonly$.value || view.shownAsFallback$.value) return false;
+  if (!presetUses(dataViewLogic, key)) return false;
   switch (key) {
     case 'group':
       return !!view.traitGet(groupTraitKey);

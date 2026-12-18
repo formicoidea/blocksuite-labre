@@ -13,7 +13,10 @@
  *   rows;
  * - the counts the host's dialog shows ("2 filters removed") not matching
  *   what the copy lost;
- * - a template keeping the filters and sorts REQ-DB-4 leaves to one view.
+ * - a template keeping the filters and sorts REQ-DB-4 leaves to one view;
+ * - a chart other than number, bar, donut, line and map (pie, treemap,
+ *   scatter, quadrant, boxplot, graph, chord, sankey, a map's display)
+ *   keeping the other database's property ids.
  */
 import type { DataSourcePickerProperty } from '@labre/affine-shared/services';
 import { describe, expect, test } from 'vitest';
@@ -108,6 +111,342 @@ const mapping = {
   's-cost': 't-cost',
   's-owner': null,
 };
+
+describe('remapView chart references', () => {
+  const origin = [
+    ...from,
+    { id: 's-date', name: 'Day', type: 'date' },
+    { id: 's-other', name: 'Other', type: 'number' },
+  ];
+  const destination = [
+    ...to,
+    { id: 't-date', name: 'Day', type: 'date' },
+    { id: 't-other', name: 'Other', type: 'number' },
+  ];
+  const bindings = { ...mapping, 's-date': 't-date', 's-other': 't-other' };
+  const sum = { operation: 'sum', propertyId: 's-cost' };
+  const boundSum = { operation: 'sum', propertyId: 't-cost' };
+  const copy = (
+    chart: Record<string, unknown>,
+    map: Record<string, string | null> = bindings
+  ) => remapView({ mode: 'chart', chart }, origin, destination, map);
+
+  test.each(['bar', 'donut'])(
+    'a copied %s rebinds both the measure and category without mutating the source',
+    type => {
+      const chart = {
+        version: 1,
+        type,
+        measure: sum,
+        groupBy: 's-status',
+        legend: true,
+      };
+      const { data, dropped } = copy(chart);
+      expect(data.chart).toEqual({
+        ...chart,
+        measure: boundSum,
+        groupBy: 't-state',
+      });
+      expect(chart.groupBy).toBe('s-status');
+      expect(chart.measure.propertyId).toBe('s-cost');
+      expect(dropped.chart).toBeUndefined();
+    }
+  );
+
+  test('remaps dates and coordinates but leaves a reading axis and a count intact', () => {
+    const line = {
+      version: 1,
+      type: 'line',
+      measure: sum,
+      axis: {
+        kind: 'date',
+        propertyId: 's-date',
+        timeZone: 'UTC',
+        period: 'day',
+      },
+    };
+    expect(copy(line).data.chart).toEqual({
+      ...line,
+      measure: boundSum,
+      axis: { ...line.axis, propertyId: 't-date' },
+    });
+    const reading = { ...line, axis: { kind: 'readings' } };
+    expect(copy(reading).data.chart).toEqual({ ...reading, measure: boundSum });
+    const chart = {
+      version: 1,
+      type: 'map',
+      latitudeId: 's-cost',
+      longitudeId: 's-other',
+    };
+    expect(copy(chart).data.chart).toEqual({
+      ...chart,
+      latitudeId: 't-cost',
+      longitudeId: 't-other',
+    });
+    const count = {
+      version: 1,
+      type: 'number',
+      measure: { operation: 'count-all' },
+    };
+    expect(copy(count, {}).data.chart).toEqual(count);
+  });
+
+  test('an unresolved, mistyped or collapsed axis invalidates the settings and reports it', () => {
+    const point = {
+      version: 1,
+      type: 'map',
+      latitudeId: 's-cost',
+      longitudeId: 's-other',
+    };
+    for (const result of [
+      copy(point, { ...bindings, 's-other': 't-cost' }),
+      copy(point, { ...bindings, 's-other': 'unknown' }),
+      copy(
+        { version: 1, type: 'number', measure: sum },
+        { ...bindings, 's-cost': 't-state' }
+      ),
+      copy(
+        { version: 1, type: 'bar', measure: sum, groupBy: 's-status' },
+        { ...bindings, 's-status': null }
+      ),
+      copy(
+        {
+          version: 1,
+          type: 'line',
+          measure: sum,
+          axis: { kind: 'date', propertyId: 's-date' },
+        },
+        { ...bindings, 's-date': null }
+      ),
+    ]) {
+      expect(result.data).toEqual({ mode: 'chart' });
+      expect(result.dropped.chart).toBe(true);
+    }
+  });
+
+  describe('every v1 chart type', () => {
+    const extra = (prefix: string): DataSourcePickerProperty[] => [
+      { id: prefix + '-kind', name: 'Kind', type: 'select' },
+      { id: prefix + '-link', name: 'Link', type: 'relation' },
+      { id: prefix + '-size', name: 'Size', type: 'number' },
+    ];
+    const origins = [...origin, ...extra('s')];
+    const destinations = [...destination, ...extra('t')];
+    const all = {
+      ...bindings,
+      's-kind': 't-kind',
+      's-link': 't-link',
+      's-size': 't-size',
+    };
+    const remap = (
+      chart: Record<string, unknown>,
+      map: Record<string, string | null> = all
+    ) => remapView({ mode: 'chart', chart }, origins, destinations, map);
+    const count = { operation: 'count-all' };
+    // [label, stored chart, the same chart rebound, a required reference]
+    const cases: [
+      string,
+      Record<string, unknown>,
+      Record<string, unknown>,
+      string,
+    ][] = [
+      [
+        'pie',
+        { type: 'pie', measure: sum, groupBy: 's-status' },
+        { type: 'pie', measure: boundSum, groupBy: 't-state' },
+        's-status',
+      ],
+      [
+        'treemap',
+        {
+          type: 'treemap',
+          measure: sum,
+          groupBy: 's-status',
+          subGroupBy: 's-kind',
+        },
+        {
+          type: 'treemap',
+          measure: boundSum,
+          groupBy: 't-state',
+          subGroupBy: 't-kind',
+        },
+        's-cost',
+      ],
+      [
+        'scatter',
+        { type: 'scatter', xId: 's-cost', yId: 's-other' },
+        { type: 'scatter', xId: 't-cost', yId: 't-other' },
+        's-other',
+      ],
+      [
+        'quadrant',
+        { type: 'quadrant', xId: 's-cost', yId: 's-other' },
+        { type: 'quadrant', xId: 't-cost', yId: 't-other' },
+        's-cost',
+      ],
+      [
+        'boxplot',
+        { type: 'boxplot', groupBy: 's-status', propertyId: 's-cost' },
+        { type: 'boxplot', groupBy: 't-state', propertyId: 't-cost' },
+        's-cost',
+      ],
+      [
+        'graph',
+        { type: 'graph', relationId: 's-link' },
+        { type: 'graph', relationId: 't-link' },
+        's-link',
+      ],
+      [
+        'chord',
+        { type: 'chord', relationId: 's-link' },
+        { type: 'chord', relationId: 't-link' },
+        's-link',
+      ],
+      [
+        'sankey between two categories',
+        { type: 'sankey', measure: sum, fromId: 's-status', toId: 's-kind' },
+        {
+          type: 'sankey',
+          measure: boundSum,
+          fromId: 't-state',
+          toId: 't-kind',
+        },
+        's-kind',
+      ],
+      [
+        'sankey over a tracked stage',
+        { type: 'sankey', measure: count, stageId: 's-status' },
+        { type: 'sankey', measure: count, stageId: 't-state' },
+        's-status',
+      ],
+      [
+        'map with a display',
+        {
+          type: 'map',
+          latitudeId: 's-cost',
+          longitudeId: 's-other',
+          mapDisplay: {
+            mode: 'pies',
+            zoneId: 'FR',
+            categoryId: 's-status',
+            weightId: 's-size',
+          },
+        },
+        {
+          type: 'map',
+          latitudeId: 't-cost',
+          longitudeId: 't-other',
+          mapDisplay: {
+            mode: 'pies',
+            zoneId: 'FR',
+            categoryId: 't-state',
+            weightId: 't-size',
+          },
+        },
+        's-status',
+      ],
+    ];
+
+    test.each(cases)(
+      'a copied %s rebinds every reference',
+      (_, chart, bound) => {
+        const { data, dropped } = remap({ version: 1, ...chart });
+        expect(data.chart).toEqual({ version: 1, ...bound });
+        expect(dropped.chart).toBeUndefined();
+      }
+    );
+
+    // The old reader kept these ids as they were: the copy bound to nothing,
+    // or to a destination column that happened to share the id.
+    test.each(cases)(
+      'a copied %s without a required reference asks for configuration',
+      (_, chart, __, required) => {
+        const result = remap(
+          { version: 1, ...chart },
+          { ...all, [required]: null }
+        );
+        expect(result.data).toEqual({ mode: 'chart' });
+        expect(result.dropped.chart).toBe(true);
+      }
+    );
+
+    test('an optional reference without a counterpart leaves, the chart stays', () => {
+      expect(
+        remap(
+          {
+            version: 1,
+            type: 'treemap',
+            measure: sum,
+            groupBy: 's-status',
+            subGroupBy: 's-kind',
+          },
+          { ...all, 's-kind': null }
+        ).data.chart
+      ).toEqual({
+        version: 1,
+        type: 'treemap',
+        measure: boundSum,
+        groupBy: 't-state',
+      });
+      expect(
+        remap(
+          {
+            version: 1,
+            type: 'map',
+            latitudeId: 's-cost',
+            longitudeId: 's-other',
+            mapDisplay: {
+              mode: 'clusters',
+              zoneId: 'FR',
+              categoryId: 's-status',
+              weightId: 's-size',
+            },
+          },
+          { ...all, 's-status': null, 's-size': null }
+        ).data.chart
+      ).toEqual({
+        version: 1,
+        type: 'map',
+        latitudeId: 't-cost',
+        longitudeId: 't-other',
+        mapDisplay: { mode: 'clusters', zoneId: 'FR' },
+      });
+    });
+
+    test('two references landing on one property, or a type this reader does not know, ask for configuration', () => {
+      [
+        remap(
+          { version: 1, type: 'scatter', xId: 's-cost', yId: 's-other' },
+          { ...all, 's-other': 't-cost' }
+        ),
+        remap(
+          {
+            version: 1,
+            type: 'sankey',
+            measure: count,
+            fromId: 's-status',
+            toId: 's-kind',
+          },
+          { ...all, 's-kind': 't-state' }
+        ),
+        remap({ version: 1, type: 'radar', groupBy: 's-status' }),
+      ].forEach(result => {
+        expect(result.data).toEqual({ mode: 'chart' });
+        expect(result.dropped.chart).toBe(true);
+      });
+    });
+  });
+
+  test('unrecognized chart versions remain intact', () => {
+    const future = {
+      version: 2,
+      type: 'bar',
+      groupBy: 's-status',
+      future: true,
+    };
+    expect(copy(future, {}).data.chart).toEqual(future);
+  });
+});
 
 describe('remapView', () => {
   const { data, dropped } = remapView(stored, from, to, mapping);

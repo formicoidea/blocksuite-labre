@@ -16,6 +16,7 @@ import {
   DRAG_HANDLE_GRABBER_BORDER_RADIUS,
   DRAG_HANDLE_GRABBER_HEIGHT,
   DRAG_HANDLE_GRABBER_WIDTH,
+  DRAG_HOVER_RECT_PADDING,
 } from '../config.js';
 import { AFFINE_DRAG_HANDLE_WIDGET } from '../consts.js';
 import type { AffineDragHandleWidget } from '../drag-handle.js';
@@ -92,7 +93,9 @@ export class PointerEventWatcher {
       this.showDragHandleOnHoverBlock();
     }
 
-    this.widget.selectionHelper.setSelectedBlocks([block]);
+    this.widget.selectionHelper.setSelectedBlocks(
+      this.widget.featuredPassage.peek() ?? [block]
+    );
   };
 
   // Need to consider block padding and scale
@@ -124,12 +127,20 @@ export class PointerEventWatcher {
     const rowPaddingY =
       ((containerHeight - DRAG_HANDLE_GRABBER_HEIGHT) / 2 + 2) * scaleInNote;
 
+    // A featured passage's handle is locked at its full height, exactly over
+    // the featured widget's bar: one stroke, never a short one beside it.
+    const featuredPadding = this.widget.featuredPassage.value
+      ? DRAG_HOVER_RECT_PADDING * scaleInNote
+      : null;
+
     // use padding to control grabber's height
-    const paddingTop = rowPaddingY + posTop - draggingAreaRect.top;
+    const paddingTop =
+      featuredPadding ?? rowPaddingY + posTop - draggingAreaRect.top;
     const paddingBottom =
+      featuredPadding ??
       draggingAreaRect.height -
-      paddingTop -
-      DRAG_HANDLE_GRABBER_HEIGHT * scaleInNote;
+        paddingTop -
+        DRAG_HANDLE_GRABBER_HEIGHT * scaleInNote;
 
     return {
       paddingTop: `${paddingTop}px`,
@@ -336,6 +347,10 @@ export class PointerEventWatcher {
 
       container.style.transition = transition ? 'padding 0.25s ease' : 'none';
       Object.assign(container.style, containerStyle);
+      container.toggleAttribute(
+        'data-featured',
+        !!this.widget.featuredPassage.peek()
+      );
 
       container.style.display = 'flex';
     };

@@ -18,6 +18,7 @@ import {
   type ViewManager,
   ViewManagerBase,
   type ViewMeta,
+  type FormulaResult,
 } from '@labre/affine-database-engine';
 import { DisposableGroup } from '@labre/global/disposable';
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
@@ -28,6 +29,10 @@ import {
   moveViewTo,
   updateView,
 } from './utils/block-utils.js';
+import {
+  evaluateFormulaCell,
+  FORMULA_TYPE,
+} from './properties/formula/values.js';
 import type { RelationHost } from './properties/relation/host.js';
 import { viewDatabaseId } from './view-database.js';
 import { deleteViewThroughHost } from './view-deletion.js';
@@ -360,7 +365,20 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
    * A subclass that overrides this calls `super`.
    */
   override propertyReadonlyGet(propertyId: string): boolean {
-    return this.propertyTypeGet(propertyId) === 'rollup';
+    const type = this.propertyTypeGet(propertyId);
+    return type === 'rollup' || type === FORMULA_TYPE;
+  }
+
+  /**
+   * A formula cell, computed at read from the row's other cells and never
+   * stored, so every view, the detail panel and the statistics read the
+   * same value. A host that computes it elsewhere overrides this.
+   */
+  protected formulaResultGet(
+    rowId: string,
+    propertyId: string
+  ): FormulaResult | undefined {
+    return evaluateFormulaCell(this, propertyId, rowId);
   }
 
   /** Each row is a document (ADR 0035 §9a, §9f). Read-only. */
@@ -433,6 +451,9 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
 
   cellValueGet(rowId: string, propertyId: string): unknown {
     void this.revision.value;
+    if (this.getPropertyType(propertyId) === FORMULA_TYPE) {
+      return this.formulaResultGet(rowId, propertyId);
+    }
     if (this.rowsAreDocuments && this.getPropertyType(propertyId) === 'title') {
       const title = this.titleOf(rowId);
       if (title !== undefined) return title;

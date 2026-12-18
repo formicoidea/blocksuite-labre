@@ -67,6 +67,8 @@ import {
   openInOptions,
   openViewSetting,
   popViewSetting,
+  type PresetViewSettings,
+  presetUses,
   type ViewSettingKey,
   viewSettingAvailable,
 } from './view-settings.js';
@@ -315,7 +317,7 @@ const createSettingMenus = (
     );
   }
   const groupTrait = view.traitGet(groupTraitKey);
-  if (groupTrait) {
+  if (groupTrait && presetUses(dataViewLogic, 'group')) {
     settingItems.push(
       menu.action({
         name: wording(DATA_VIEW_GROUP),
@@ -409,6 +411,11 @@ export const popViewOptions = (
           reopen,
           wording,
         }) ?? []),
+        ...((dataViewLogic as PresetViewSettings).viewSettingItems?.(
+          target,
+          reopen,
+          wording
+        ) ?? []),
       ],
     })
   );

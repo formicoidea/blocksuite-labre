@@ -182,6 +182,7 @@
     "./blocks/table/store": "./src/blocks/table/store.ts",
     "./blocks/table/view": "./src/blocks/table/view.ts",
     "./data-view": "./src/data-view/index.ts",
+    "./data-view/calculations": "./src/data-view/calculations.ts",
     "./data-view/effects": "./src/data-view/effects.ts",
     "./inlines/link": "./src/inlines/link/index.ts",
     "./inlines/link/store": "./src/inlines/link/store.ts",

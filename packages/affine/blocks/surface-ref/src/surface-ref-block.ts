@@ -20,6 +20,7 @@ import {
   type OpenDocMode,
   ThemeProvider,
   ToolbarRegistryIdentifier,
+  translateKey,
   ViewportElementExtension,
 } from '@labre/affine-shared/services';
 import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
@@ -47,8 +48,14 @@ import { css, html, nothing } from 'lit';
 import { query } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { guard } from 'lit/directives/guard.js';
+import { repeat } from 'lit/directives/repeat.js';
 import { styleMap } from '@labre/global/lit';
 
+import { linkTargets, type SurfaceRefLinkTarget } from './link-targets.js';
+import {
+  SURFACE_REF_OPEN_LINKED_PAGE,
+  SURFACE_REF_OPEN_LINKED_PAGE_NAMED,
+} from './translations.js';
 import { holdsReference } from './utils.js';
 
 @Peekable({
@@ -116,6 +123,25 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
       position: absolute;
       inset: 0;
     }
+
+    .ref-link-target {
+      position: absolute;
+      margin: 0;
+      padding: 0;
+      border: none;
+      border-radius: 4px;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .ref-link-target:hover {
+      outline: 1px solid ${unsafeCSSVarV2('edgeless/frame/border/active')};
+    }
+
+    .ref-link-target:focus-visible {
+      outline: 2px solid var(--affine-focus-ring-color, ${unsafeCSSVarV2('edgeless/frame/border/active')});
+      outline-offset: 2px;
+    }
   `;
 
   private _previewDoc: Store | null = null;
@@ -137,6 +163,9 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
 
   // since the xywh of edgeless element is not a signal, we need to use a signal to store the xywh
   private readonly _referenceXYWH$ = signal<SerializedXYWH | null>(null);
+
+  // The page links drawn in the preview, in its CSS px (`link-targets.ts`).
+  private readonly _linkTargets$ = signal<SurfaceRefLinkTarget[]>([]);
 
   private get _shouldRender() {
     return (
@@ -309,6 +338,7 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
 
     const referenceId = this.model.props.reference;
     const referenceXYWH$ = this._referenceXYWH$;
+    const linkTargets$ = this._linkTargets$;
     class SurfaceRefViewportWatcher extends LifeCycleWatcher {
       static override readonly key = 'surface-ref-viewport-watcher';
 
@@ -332,6 +362,26 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
         const { _disposable } = this;
         refreshViewport();
         _disposable.add(viewport.sizeUpdated.subscribe(refreshViewport));
+
+        // The page links over the preview follow the framing, the elements
+        // and their visibility; the framing never follows them (I2: the
+        // preview keeps its frame, a click opens a page, nothing moves).
+        const refreshLinkTargets = () => {
+          const xywh = referenceXYWH$.peek();
+          if (!xywh) return;
+          const linked = gfx
+            .getElementsByBound(Bound.deserialize(xywh), { type: 'canvas' })
+            .filter(el => el.linkedDocId && !gfx.localVisibility.isHidden(el));
+          linkTargets$.value = linkTargets(linked, viewport);
+        };
+        refreshLinkTargets();
+        _disposable.add(viewport.viewportUpdated.subscribe(refreshLinkTargets));
+        _disposable.add(surface.elementAdded.subscribe(refreshLinkTargets));
+        _disposable.add(surface.elementUpdated.subscribe(refreshLinkTargets));
+        _disposable.add(surface.elementRemoved.subscribe(refreshLinkTargets));
+        _disposable.add(() => {
+          linkTargets$.value = [];
+        });
 
         if (referenceElement instanceof GfxBlockElementModel) {
           _disposable.add(
@@ -430,8 +480,64 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
             : nothing;
         })}
         <div class="ref-viewport-event-mask"></div>
+        ${this._renderLinkTargets()}
       </div>
     </div>`;
+  }
+
+  /**
+   * A drawing element linked to a page is a button over the preview: it opens
+   * the page through the host's `docLinkClicked` (a side panel in Labre),
+   * without selecting this block, the element or anything on the canvas, and
+   * without moving the framing. Whether the reader may read the page is the
+   * host's to resolve when it opens it; the button names the element, never
+   * the page. Without `RefNodeSlotsProvider` there is nowhere to open it, so
+   * no button.
+   */
+  private _renderLinkTargets() {
+    const targets = this._linkTargets$.value;
+    if (!targets.length) return nothing;
+    const slots = this.std.getOptional(RefNodeSlotsProvider);
+    if (!slots) return nothing;
+    // Keep presses and editing keys out of the editor. The link keeps
+    // focus when the host opens a preview, so Escape must reach the host.
+    const keep = (event: Event) => {
+      if (event instanceof KeyboardEvent && event.key === 'Escape') return;
+      event.stopPropagation();
+    };
+    return repeat(
+      targets,
+      target => target.id,
+      target => {
+        const label = target.name
+          ? translateKey(this.std, ...SURFACE_REF_OPEN_LINKED_PAGE_NAMED, {
+              name: target.name,
+            })
+          : translateKey(this.std, ...SURFACE_REF_OPEN_LINKED_PAGE);
+        return html`<button
+          type="button"
+          class="ref-link-target"
+          data-element-id=${target.id}
+          aria-label=${label}
+          title=${label}
+          style=${styleMap({
+            left: `${target.left}px`,
+            top: `${target.top}px`,
+            width: `${target.width}px`,
+            height: `${target.height}px`,
+          })}
+          @pointerdown=${keep}
+          @keydown=${keep}
+          @click=${(event: MouseEvent) => {
+            event.stopPropagation();
+            slots.docLinkClicked.next({
+              pageId: target.pageId,
+              host: this.host,
+            });
+          }}
+        ></button>`;
+      }
+    );
   }
 
   readonly open = ({

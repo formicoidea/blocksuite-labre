@@ -24,6 +24,8 @@ import type {
 import { propertyPresets } from '@labre/affine-database-engine/property-presets';
 import { propertyModelPresets } from '@labre/affine-database-engine/property-pure-presets';
 import {
+  ChartSingleView,
+  FeedSingleView,
   type FlatViewDataType,
   GallerySingleView,
   ListSingleView,
@@ -95,9 +97,9 @@ function createDatabase(views: FlatViewDataType[] = []) {
   return { doc, yDoc, model, status, notes };
 }
 
-describe('the gallery and list presets in the database block', () => {
+describe('the flat presets in the database block', () => {
   test('are registered with the block, drawn and creatable', () => {
-    for (const mode of ['gallery', 'list']) {
+    for (const mode of ['gallery', 'list', 'feed', 'chart']) {
       // Drawn: a stored view of this mode is not a table fallback.
       expect(databaseBlockRenderableViews.map(view => view.type)).toContain(
         mode
@@ -159,6 +161,51 @@ describe('the gallery and list presets in the database block', () => {
     expect(model.props.views).toEqual(before);
   });
 
+  test.each(['chart', 'feed'] as const)(
+    'a stored %s opens on real rows without a document write',
+    mode => {
+      const stored = {
+        id: 'flat',
+        name: 'Flat',
+        mode,
+        columns: [],
+        filter: { type: 'group' as const, op: 'and' as const, conditions: [] },
+        ...(mode === 'chart'
+          ? {
+              chart: {
+                version: 1,
+                type: 'number',
+                measure: { operation: 'count-all' },
+              },
+            }
+          : {}),
+      };
+      const { model, yDoc } = createDatabase([stored]);
+      const before = JSON.parse(JSON.stringify(model.props.views));
+      const changed = vi.fn();
+      yDoc.spaceDoc.on('update', changed);
+      try {
+        const source = new DatabaseBlockDataSource(model);
+        const view = source.viewManager.viewGet('flat');
+        expect(view).toBeInstanceOf(
+          mode === 'chart' ? ChartSingleView : FeedSingleView
+        );
+        expect(view?.shownAsFallback$.value).toBe(false);
+        expect(view?.rows$.value).toHaveLength(2);
+        if (view instanceof ChartSingleView) {
+          expect(view.result$.value).toMatchObject({
+            status: 'ready',
+            points: [{ value: 2 }],
+          });
+        }
+      } finally {
+        yDoc.spaceDoc.off('update', changed);
+      }
+      expect(changed).not.toHaveBeenCalled();
+      expect(model.props.views).toEqual(before);
+    }
+  );
+
   test('a new gallery shows its title only, in the columns[].hide shape', () => {
     const { model, status, notes } = createDatabase();
     const dataSource = new DatabaseBlockDataSource(model);
@@ -193,41 +240,42 @@ describe('the gallery and list presets in the database block', () => {
     );
   });
 
-  test('a table becomes a gallery with its filter and sort', () => {
-    const { model, status } = createDatabase();
-    const dataSource = new DatabaseBlockDataSource(model);
-    const id = dataSource.viewManager.viewAdd('table');
-    const filter = {
-      type: 'group' as const,
-      op: 'and' as const,
-      conditions: [
-        {
-          type: 'filter' as const,
-          left: { type: 'ref' as const, name: status },
-          function: 'isNotEmpty',
-          args: [],
-        },
-      ],
-    };
-    const sort = {
-      manuallySort: [],
-      sortBy: [{ ref: { type: 'ref' as const, name: status }, desc: true }],
-    };
-    dataSource.viewDataUpdate(
-      id,
-      () => ({ filter, sort }) as Partial<FlatViewDataType>
-    );
-    expect(
-      databaseBlockViewConverts.some(
-        c => c.from === 'table' && c.to === 'gallery'
-      )
-    ).toBe(true);
-    dataSource.viewManager.viewChangeType(id, 'gallery');
-    const data = dataSource.viewDataGet(id) as FlatViewDataType;
-    expect(data.mode).toBe('gallery');
-    expect(data.filter).toEqual(filter);
-    expect(data.sort).toEqual(sort);
-  });
+  test.each(['gallery', 'list', 'feed', 'chart'])(
+    'a table becomes a %s with its filter and sort',
+    mode => {
+      const { model, status } = createDatabase();
+      const dataSource = new DatabaseBlockDataSource(model);
+      const id = dataSource.viewManager.viewAdd('table');
+      const filter = {
+        type: 'group' as const,
+        op: 'and' as const,
+        conditions: [
+          {
+            type: 'filter' as const,
+            left: { type: 'ref' as const, name: status },
+            function: 'isNotEmpty',
+            args: [],
+          },
+        ],
+      };
+      const sort = {
+        manuallySort: [],
+        sortBy: [{ ref: { type: 'ref' as const, name: status }, desc: true }],
+      };
+      dataSource.viewDataUpdate(
+        id,
+        () => ({ filter, sort }) as Partial<FlatViewDataType>
+      );
+      expect(
+        databaseBlockViewConverts.some(c => c.from === 'table' && c.to === mode)
+      ).toBe(true);
+      dataSource.viewManager.viewChangeType(id, mode);
+      const data = dataSource.viewDataGet(id) as FlatViewDataType;
+      expect(data.mode).toBe(mode);
+      expect(data.filter).toEqual(filter);
+      expect(data.sort).toEqual(sort);
+    }
+  );
 });
 
 /** A hosted source whose rows are documents, titled from its own store. */
@@ -299,8 +347,8 @@ class DocumentRowsSource extends HostedDataSourceBase {
   }
 }
 
-describe('the gallery and list presets over a hosted source', () => {
-  test.each(['gallery', 'list'] as const)(
+describe('the flat presets over a hosted source', () => {
+  test.each(['gallery', 'list', 'feed', 'chart'] as const)(
     'a %s titles document rows with titleOf and refuses a write over a value still loading',
     mode => {
       const { model } = createDatabase([
@@ -317,6 +365,8 @@ describe('the gallery and list presets over a hosted source', () => {
       ]);
       const source = new DocumentRowsSource(model);
       const view = source.viewManager.viewGet('view-1') as
+        | ChartSingleView
+        | FeedSingleView
         | GallerySingleView
         | ListSingleView;
       expect(view.rows$.value.map(row => row.rowId)).toEqual(['d1', 'd2']);

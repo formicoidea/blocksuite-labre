@@ -145,6 +145,8 @@ export class Tooltip extends LitElement {
         let arrowStyles: StyleInfo = {};
         let tooltipStyles: StyleInfo = {};
         return {
+          // The portal sets its stacking level inline, overriding :host rules.
+          portalStyles: { zIndex: this.zIndex },
           template: ({ positionSlot, updatePortal }) => {
             positionSlot.subscribe(data => {
               // The tooltip placement may change,
@@ -228,7 +230,6 @@ export class Tooltip extends LitElement {
     return css`
       ${styles}
       :host {
-        z-index: ${unsafeCSS(this.zIndex)};
         opacity: 0;
         // All the styles are applied to the portal element
         ${unsafeCSS(this.style.cssText)}

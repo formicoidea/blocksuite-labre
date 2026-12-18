@@ -1,4 +1,14 @@
+import { CHART_DETAIL_WORDINGS } from './view-presets/chart/chart-details.js';
+import { FEED_WORDINGS } from './view-presets/feed/translations.js';
 import type { ChromeWording } from '@labre/affine-shared/services';
+
+import { MAP_CONFIG_WORDINGS } from './view-presets/chart/map-config-wordings.js';
+import { MAP_DATA_WORDINGS } from './view-presets/chart/map-data-wordings.js';
+import { CHART_NUMBER_DISPLAY_WORDINGS } from './view-presets/chart/number-display-translations.js';
+import { CHART_VIEW_WORDINGS } from './view-presets/chart/translations.js';
+
+/** « Load more », one chrome word: the feed's, also under the formula preview's rows. */
+export { FEED_LOAD_MORE } from './view-presets/feed/translations.js';
 
 /**
  * The view engine's own wordings. The data-view's chrome was a deferred
@@ -1043,6 +1053,7 @@ export const DATA_VIEW_SORT_DESC: ChromeWording = [
 ];
 
 export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
+  ...FEED_WORDINGS,
   DATA_VIEW_CHANGE_ROW_ICON,
   VIEW_SHOWN_AS_TABLE,
   VIEW_DUPLICATE_AS_TABLE,
@@ -1224,4 +1235,9 @@ export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   DATA_VIEW_SORT_INVALID,
   DATA_VIEW_SORT_ASC,
   DATA_VIEW_SORT_DESC,
+  ...CHART_VIEW_WORDINGS,
+  ...CHART_NUMBER_DISPLAY_WORDINGS,
+  ...MAP_CONFIG_WORDINGS,
+  ...Object.values(MAP_DATA_WORDINGS),
+  ...CHART_DETAIL_WORDINGS,
 ];

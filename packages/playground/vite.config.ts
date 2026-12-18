@@ -104,6 +104,26 @@ export default defineConfig(async ({ mode }) => {
             import.meta.dirname,
             'examples/canvas-viewer/strict.html'
           ),
+          'examples/p0-recette': resolve(
+            import.meta.dirname,
+            'examples/p0-recette/index.html'
+          ),
+          'examples/p2-recette': resolve(
+            import.meta.dirname,
+            'examples/p2-recette/index.html'
+          ),
+          'examples/p3-graphiques': resolve(
+            import.meta.dirname,
+            'examples/p3-graphiques/index.html'
+          ),
+          'examples/p3-courbes': resolve(
+            import.meta.dirname,
+            'examples/p3-courbes/index.html'
+          ),
+          'examples/p6-recette': resolve(
+            import.meta.dirname,
+            'examples/p6-recette/index.html'
+          ),
         },
         treeshake: true,
         output: {

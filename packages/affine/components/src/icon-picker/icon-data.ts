@@ -1,6 +1,7 @@
 import * as allIcons from '@blocksuite/icons/lit';
 import { nothing, type TemplateResult } from 'lit';
 
+import { chartPickerIcons } from './chart-icons.js';
 import { frameworkIcons } from './framework-icons.js';
 import { labreIcon } from './labre-icon.js';
 
@@ -76,12 +77,20 @@ let cachedIcons: PickerIcon[] | null = null;
 export const getIcons = (): PickerIcon[] => {
   if (cachedIcons) return cachedIcons;
 
+  const charts = chartPickerIcons();
+  const chartNames = new Set(charts.map(icon => icon.name));
   const icons: PickerIcon[] = [];
   for (const [exportName, value] of Object.entries(allIcons)) {
     if (!exportName.endsWith('Icon') || !isIconFactory(value)) continue;
 
     const name = exportName.slice(0, -'Icon'.length);
-    if (!name || RETIRED.has(name) || name in DEFAULT_GLYPHS) continue;
+    if (
+      !name ||
+      RETIRED.has(name) ||
+      chartNames.has(name) ||
+      name in DEFAULT_GLYPHS
+    )
+      continue;
 
     icons.push({ name, keywords: toKeywords(name), render: value });
   }
@@ -104,6 +113,7 @@ export const getIcons = (): PickerIcon[] => {
     },
     ...defaults,
     ...frameworkIcons(),
+    ...charts,
     ...icons.sort((a, b) => a.name.localeCompare(b.name)),
   ];
   return cachedIcons;
@@ -134,7 +144,13 @@ export const filterIcons = (
   icons: PickerIcon[],
   keyword: string
 ): PickerIcon[] => {
-  const needle = keyword.trim().toLowerCase();
+  // Keywords are indexed without accents. Match the French chart labels
+  // whether pasted from the menu or entered on a keyboard without accents.
+  const needle = keyword
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '');
   if (!needle) return icons;
 
   return icons.filter(icon =>

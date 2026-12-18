@@ -13,7 +13,13 @@ import type { ExtensionType } from '@labre/store';
  *   selected cell expects;
  * - `blockId`: the `affine:database` block that hosts the view, so the host
  *   can tell a base's own page from an inline view of it;
- * - `viewId`: the view the gesture came from.
+ * - `viewId`: the view the gesture came from;
+ * - `newReading`: present when the view tracks its source over time and the
+ *   viewer may add a reading (labre PRD lot J). Draw it as one entry of the
+ *   menu, named `label` (resolved by the library), and call `open()` when it
+ *   is chosen, after the menu has closed: the library opens « New reading »
+ *   under `anchor`. Absent, the menu has nothing to add for it; the series
+ *   capsule's own menu offers it in every view.
  *
  * Only widens: a new field is optional.
  */
@@ -21,6 +27,7 @@ export interface DatabaseNewRowMenuRequest {
   anchor: HTMLElement;
   blockId: string;
   viewId: string;
+  newReading?: { readonly label: string; open(): void };
 }
 
 /**
@@ -45,7 +52,7 @@ export interface DatabaseNewRowMenuService {
 /** Which "New" asks: the request without its anchor, not drawn yet. */
 export type DatabaseNewRowMenuTarget = Omit<
   DatabaseNewRowMenuRequest,
-  'anchor'
+  'anchor' | 'newReading'
 >;
 
 export const DatabaseNewRowMenuProvider =
