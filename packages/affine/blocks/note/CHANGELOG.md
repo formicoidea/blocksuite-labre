@@ -1,5 +1,26 @@
 # @labre/affine-block-note
 
+## 5.5.0
+
+### Patch Changes
+
+- Updated dependencies [633bd04]
+- Updated dependencies [633bd04]
+  - @labre/affine-shared@5.5.0
+  - @labre/affine-components@5.5.0
+  - @labre/affine-fragment-doc-title@5.5.0
+  - @labre/affine-block-embed@5.5.0
+  - @labre/affine-block-surface@5.5.0
+  - @labre/affine-inline-preset@5.5.0
+  - @labre/affine-rich-text@5.5.0
+  - @labre/affine-widget-slash-menu@5.5.0
+  - @labre/affine-ext-loader@5.5.0
+  - @labre/affine-gfx-turbo-renderer@5.5.0
+  - @labre/affine-model@5.5.0
+  - @labre/global@5.5.0
+  - @labre/std@5.5.0
+  - @labre/store@5.5.0
+
 ## 5.4.0
 
 ### Patch Changes

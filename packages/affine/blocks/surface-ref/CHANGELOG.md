@@ -1,5 +1,40 @@
 # @labre/affine-block-surface-ref
 
+## 5.5.0
+
+### Minor Changes
+
+- 633bd04: Add calculated properties and chart and feed views for databases. Expose
+  formula and time-series calculations to hosts without loading an editor.
+  Support authorized features on blocks and frames, reading controls for time
+  series, and linked page activation from a read-only surface preview.
+  Hosts can expose a reading action in the new-record menu and set the
+  featured marker colour. Charts share the view toolbar and maps support
+  local pinch zoom, panning, Equal Earth and explicit coordinate selection.
+  Reading charts can draw one line per record, with editable thresholds.
+  The formula and time-series pickers use the editor menus.
+  An editor can toggle the exact shared highlight, with a single handle
+  for a highlighted group and discussion controls above frame outlines.
+  Readings accept direct edits and explicit inclusion of an existing row in
+  an earlier period. Charts add pie, treemap, scatter, quadrant, box plot,
+  circular network, chord and Sankey views using the editor palette.
+
+### Patch Changes
+
+- Updated dependencies [633bd04]
+- Updated dependencies [633bd04]
+  - @labre/affine-shared@5.5.0
+  - @labre/affine-components@5.5.0
+  - @labre/affine-block-frame@5.5.0
+  - @labre/affine-block-surface@5.5.0
+  - @labre/affine-inline-reference@5.5.0
+  - @labre/affine-widget-slash-menu@5.5.0
+  - @labre/affine-ext-loader@5.5.0
+  - @labre/affine-model@5.5.0
+  - @labre/global@5.5.0
+  - @labre/std@5.5.0
+  - @labre/store@5.5.0
+
 ## 5.4.0
 
 ### Patch Changes
