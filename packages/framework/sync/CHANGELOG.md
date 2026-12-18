@@ -1,5 +1,11 @@
 # @labre/sync
 
+## 5.5.0
+
+### Patch Changes
+
+- @labre/global@5.5.0
+
 ## 5.4.0
 
 ### Patch Changes

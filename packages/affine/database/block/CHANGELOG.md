@@ -1,5 +1,69 @@
 # @labre/affine-block-database
 
+## 5.5.0
+
+### Minor Changes
+
+- 633bd04: Add calculated properties and chart and feed views for databases. Expose
+  formula and time-series calculations to hosts without loading an editor.
+  Support authorized features on blocks and frames, reading controls for time
+  series, and linked page activation from a read-only surface preview.
+  Hosts can expose a reading action in the new-record menu and set the
+  featured marker colour. Charts share the view toolbar and maps support
+  local pinch zoom, panning, Equal Earth and explicit coordinate selection.
+  Reading charts can draw one line per record, with editable thresholds.
+  The formula and time-series pickers use the editor menus.
+  An editor can toggle the exact shared highlight, with a single handle
+  for a highlighted group and discussion controls above frame outlines.
+  Readings accept direct edits and explicit inclusion of an existing row in
+  an earlier period. Charts add pie, treemap, scatter, quadrant, box plot,
+  circular network, chord and Sankey views using the editor palette.
+- 633bd04: Group map markers into proportional circles or pie charts by continent, country
+  or region. The map fits the data, follows the zoom and loads local boundaries on
+  demand. Hosts can use the same geography for chart calculations.
+
+  Edit a number chart's target, unit and caption in place. Compare readings in one
+  read-only table and return to view settings from the tracking panel.
+
+  Hosts can now let editors change the tracking interval, track another property,
+  pause tracking and resume it with the original readings. Information buttons
+  use the editor tooltip, which now honors the requested stacking order.
+
+  Calculate previous values, changes, rolling averages and cumulative flows on
+  tracked numeric properties. The formula preview reports window coverage. A
+  host supplies the authorized reading history up to the selected period.
+
+  Use the same chart glyphs in the document icon picker, tabs, view menu and
+  configuration controls. Find them by their French and English names. Box plots
+  have a horizontal glyph and a lighter hover. Read flows by their labels and
+  edit indicator text without a cell outline. Read-only tables keep the editor's
+  spacing without vertical lines. Open the contributing rows from the title cell.
+  Circular graphs show links without endpoint discs. In a circular graph or
+  chord diagram, click a label to open its document with current permissions.
+
+  Feed cards can follow a page already open in the host, including its first
+  edit and a return to an empty page. The initial snapshot remains sufficient
+  for hosts that do not supply live updates.
+
+### Patch Changes
+
+- Updated dependencies [633bd04]
+- Updated dependencies [633bd04]
+- Updated dependencies [633bd04]
+  - @labre/affine-database-engine@5.5.0
+  - @labre/affine-shared@5.5.0
+  - @labre/affine-widget-drag-handle@5.5.0
+  - @labre/affine-components@5.5.0
+  - @labre/affine-inline-preset@5.5.0
+  - @labre/affine-inline-reference@5.5.0
+  - @labre/affine-rich-text@5.5.0
+  - @labre/affine-widget-slash-menu@5.5.0
+  - @labre/affine-ext-loader@5.5.0
+  - @labre/affine-model@5.5.0
+  - @labre/global@5.5.0
+  - @labre/std@5.5.0
+  - @labre/store@5.5.0
+
 ## 5.4.0
 
 ### Patch Changes
