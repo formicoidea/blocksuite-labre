@@ -3437,7 +3437,7 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/playground
       metadata {
         path 'packages/playground'
-        files '52'
+        files '41'
       }
       apps_ = folder 'apps/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/playground/apps
@@ -3450,7 +3450,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/playground/examples
         metadata {
           path 'packages/playground/examples'
-          files '13'
+          files '2'
         }
       }
       scripts = folder 'scripts/' {
@@ -4293,13 +4293,12 @@ model {
   model_.model_ -[uses]-> framework.std '48 imports, 9 type-only'
   model_.model_ -[uses]-> framework.store '36 imports, 1 type-only'
   tooling.integration-test -[uses]-> assembly.all '10 imports, 2 type-only'
-  tooling.playground -[uses]-> assembly.all '118 imports, 23 type-only'
-  tooling.playground -[uses]-> features.components '2 imports'
-  tooling.playground -[uses]-> features.database.engine '10 imports, 4 type-only'
-  tooling.playground -[uses]-> features.shared '5 imports, 1 type-only'
+  tooling.playground -[uses]-> assembly.all '103 imports, 20 type-only'
+  tooling.playground -[uses]-> features.database.engine '3 imports'
+  tooling.playground -[uses]-> features.shared '4 imports, 1 type-only'
   tooling.playground -[uses]-> framework.sync '1 import, 1 type-only'
   tooling.playground -[uses]-> model_.model_ '2 imports'
-  tooling.playground -[uses]-> tooling.integration-test '30 imports, 13 type-only'
+  tooling.playground -[uses]-> tooling.integration-test '18 imports, 10 type-only'
 
   // Folder to folder: imports that cross a src/* folder.
   assembly.all.blocks -[imports]-> features.blocks.attachment.src '3 imports'
@@ -7804,17 +7803,7 @@ model {
   tooling.playground.apps_ -[imports]-> framework.sync.src '1 import, 1 type-only'
   tooling.playground.apps_ -[imports]-> model_.model_.src '2 imports'
   tooling.playground.apps_ -[imports]-> tooling.integration-test.src '18 imports, 10 type-only'
-  tooling.playground.examples -[imports]-> assembly.all.blocks '5 imports, 1 type-only'
-  tooling.playground.examples -[imports]-> assembly.all.model_ '2 imports, 2 type-only'
-  tooling.playground.examples -[imports]-> assembly.all.shared '1 import'
   tooling.playground.examples -[imports]-> assembly.all.src '1 import'
-  tooling.playground.examples -[imports]-> assembly.all.std '4 imports'
-  tooling.playground.examples -[imports]-> assembly.all.store '7 imports'
-  tooling.playground.examples -[imports]-> features.components.context-menu '1 import'
-  tooling.playground.examples -[imports]-> features.components.icons_ '1 import'
-  tooling.playground.examples -[imports]-> features.database.engine.property-presets '1 import'
-  tooling.playground.examples -[imports]-> features.database.engine.src '3 imports, 2 type-only'
-  tooling.playground.examples -[imports]-> features.database.engine.view-presets '3 imports, 2 type-only'
-  tooling.playground.examples -[imports]-> features.shared.services '1 import'
-  tooling.playground.examples -[imports]-> tooling.integration-test.src '12 imports, 3 type-only'
+  tooling.playground.examples -[imports]-> assembly.all.std '3 imports'
+  tooling.playground.examples -[imports]-> assembly.all.store '1 import'
 }
