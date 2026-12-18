@@ -5,7 +5,10 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { ChartPoint, ChartResult } from '../core/chart/types.js';
 import { chartPalette } from '../view-presets/chart/chart-palette.js';
 import { loadChartEngine } from '../view-presets/chart/echarts-loader.js';
-import { chordArrowAngles } from '../view-presets/chart/echarts-extended.js';
+import {
+  attachChordArrowFocus,
+  chordArrowAngles,
+} from '../view-presets/chart/echarts-extended.js';
 import {
   chartEventPointIndex,
   chartOption,
@@ -644,6 +647,83 @@ describe('extended charts', () => {
 
   it('lays no arrow out for a chord with nothing to draw', () => {
     expect(chordArrowAngles(0, [])).toEqual([]);
+  });
+
+  /**
+   * The PO's capture (recette 2026-12-18): hovering a node faded its
+   * neighbours' ribbons but left every arrow lit. The arrows are a series of
+   * their own; they follow the chord's focus or this fails.
+   */
+  it('lights only the hovered ribbon or node arrows', async () => {
+    const option = chartOption({
+      ...inputOf(ready('chord', links)),
+      arrows: true,
+    });
+    if (!option) throw new Error('no option');
+    const instance = init(null, undefined, {
+      renderer: 'svg',
+      ssr: true,
+      ...SIZE,
+    });
+    try {
+      instance.setOption({ ...option, animation: false }, true);
+      attachChordArrowFocus(
+        instance as unknown as Parameters<typeof attachChordArrowFocus>[0],
+        () => option
+      );
+      const zr = instance.getZr() as unknown as Zr;
+      zr.flush();
+      const model = (instance as unknown as { getModel(): Model }).getModel();
+      const chord = model.getSeriesByIndex(0);
+      const arrows = model.getSeriesByIndex(1).getData() as SeriesData & {
+        getItemGraphicEl(index: number): Drawn;
+      };
+      const move = (x: number, y: number) =>
+        zr.handler.dispatch('mousemove', {
+          zrX: x,
+          zrY: y,
+          stop: () => {},
+          preventDefault: () => {},
+        });
+      /** Points the pointer at the element, then lets the focus land. */
+      const hover = async (dataType: 'node' | 'edge', index: number) => {
+        const el = (
+          chord.getData(dataType) as SeriesData & {
+            getItemGraphicEl(index: number): Drawn;
+          }
+        ).getItemGraphicEl(index);
+        const rect = screenRect(el);
+        const spot = STEPS.flatMap(across =>
+          STEPS.map(down => [
+            rect.x + rect.width * across,
+            rect.y + rect.height * down,
+          ])
+        ).find(([x = 0, y = 0]) => owns(el, zr.handler.findHover(x, y).target));
+        if (!spot) throw new Error('unreachable ' + dataType);
+        move(0, 0);
+        move(spot[0] ?? 0, spot[1] ?? 0);
+        await Promise.resolve();
+        return Array.from(
+          { length: arrows.count() },
+          (_, at) => arrows.getItemGraphicEl(at).hoverState
+        );
+      };
+      const [NORMAL, BLUR, EMPHASIS] = [0, 1, 2];
+      // Edges: n1 to n2, n2 to n3, n3 to itself.
+      expect(await hover('edge', 0)).toEqual([EMPHASIS, BLUR, BLUR]);
+      expect(await hover('node', 0)).toEqual([EMPHASIS, BLUR, BLUR]);
+      expect(await hover('node', 2)).toEqual([BLUR, EMPHASIS, EMPHASIS]);
+      move(0, 0);
+      await Promise.resolve();
+      expect(
+        Array.from(
+          { length: arrows.count() },
+          (_, at) => arrows.getItemGraphicEl(at).hoverState ?? NORMAL
+        )
+      ).toEqual([NORMAL, NORMAL, NORMAL]);
+    } finally {
+      instance.dispose();
+    }
   });
 
   it.each(['graph', 'chord'] as const)(

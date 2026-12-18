@@ -19,7 +19,7 @@ export interface ChartInstance {
   dispatchAction(payload: Record<string, unknown>): void;
   // ECharts always reports a series item's index; narrower than ChartEvent.
   on(
-    event: 'click',
+    event: 'click' | 'mouseover' | 'mouseout',
     handler: (params: ChartEvent & { dataIndex: number }) => void
   ): void;
 }

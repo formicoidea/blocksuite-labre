@@ -75,8 +75,8 @@ const instance = {
   dispose: vi.fn(),
   dispatchAction: vi.fn(),
   click: undefined as ClickHandler | undefined,
-  on(_event: 'click', handler: ClickHandler) {
-    this.click = handler;
+  on(event: string, handler: ClickHandler) {
+    if (event === 'click') this.click = handler;
   },
 };
 const loadWorldMap = vi.fn(async () => ({

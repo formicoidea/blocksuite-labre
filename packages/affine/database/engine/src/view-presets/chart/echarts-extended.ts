@@ -1,5 +1,10 @@
 import type { ChartPoint, ChartQuery } from '../../core/chart/types.js';
-import type { ChartColors, ChartOptionInput } from './echarts-option.js';
+import type { ChartInstance } from './echarts-loader.js';
+import type {
+  ChartColors,
+  ChartEvent,
+  ChartOptionInput,
+} from './echarts-option.js';
 
 /**
  * The eight shapes beyond bar, line, donut and map. Every drawn item that
@@ -574,13 +579,19 @@ export function chordArrowAngles(
  */
 const chordArrows = (
   angles: readonly number[],
+  links: readonly ChordLink[],
   colors: readonly (string | undefined)[]
 ) => ({
   type: 'custom',
   coordinateSystem: 'none',
   silent: true,
   tooltip: { show: false },
-  data: angles.map(angle => [angle]),
+  // The ribbon's ends ride along for the hover (attachChordArrowFocus).
+  data: angles.map((angle, index) => [
+    angle,
+    links[index]?.source ?? -1,
+    links[index]?.target ?? -1,
+  ]),
   renderItem: (
     params: { dataIndex: number },
     api: {
@@ -612,6 +623,9 @@ const chordArrows = (
         ],
       },
       style: { fill: colors[params.dataIndex] },
+      // A highlight fades the other arrows, only them.
+      focus: 'self',
+      blurScope: 'series',
     };
   },
 });
@@ -643,6 +657,7 @@ const chord: Builder = input => {
         ? [
             chordArrows(
               chordArrowAngles(nodes.length, links),
+              links,
               links.map(link => nodes[link.source]?.itemStyle.color)
             ),
           ]
@@ -650,6 +665,60 @@ const chord: Builder = input => {
     ],
   };
 };
+
+/**
+ * The chord's adjacency focus stops at its own series: the arrows are
+ * another. Once ECharts has drawn the hover (hence the microtask: its handler
+ * runs after ours), this highlights the hovered item's arrows, a ribbon's own
+ * or each ribbon a node starts or ends, which fades the others. A highlight
+ * action first clears every blur, so one batch replays the chord's focus
+ * before the arrows'. Not a global blur scope on the chord: ECharts would
+ * then light the arrows whose index matches a neighbour node's.
+ */
+export function attachChordArrowFocus(
+  instance: Pick<ChartInstance, 'on' | 'dispatchAction'>,
+  current: () => Record<string, unknown> | undefined
+) {
+  const arrowsOf = (event: ChartEvent) => {
+    const index = event.seriesIndex ?? -1;
+    const series = current()?.series;
+    if (!Array.isArray(series) || series[index]?.type !== 'chord') return;
+    const arrows = series[index + 1] as { type?: string; data?: number[][] };
+    if (arrows?.type !== 'custom' || !arrows.data) return;
+    const edge = event.dataType === 'edge';
+    const lifted = arrows.data.flatMap((item, at) =>
+      (
+        edge
+          ? at === event.dataIndex
+          : item.slice(1).includes(event.dataIndex ?? -1)
+      )
+        ? [at]
+        : []
+    );
+    return { seriesIndex: index + 1, dataIndex: lifted };
+  };
+  instance.on('mouseover', event => {
+    const arrows = arrowsOf(event);
+    if (!arrows) return;
+    const { seriesIndex, dataType, dataIndex } = event;
+    queueMicrotask(() =>
+      instance.dispatchAction({
+        type: 'highlight',
+        batch: [{ seriesIndex, dataType, dataIndex }, arrows],
+      })
+    );
+  });
+  instance.on('mouseout', event => {
+    const arrows = arrowsOf(event);
+    if (!arrows) return;
+    queueMicrotask(() =>
+      instance.dispatchAction({
+        type: 'downplay',
+        seriesIndex: arrows.seriesIndex,
+      })
+    );
+  });
+}
 
 const sankey: Builder = input => {
   const { nodes, edges, totals } = network(input);

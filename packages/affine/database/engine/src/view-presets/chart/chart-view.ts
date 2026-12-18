@@ -47,6 +47,7 @@ import {
   FlatViewUILogic,
 } from '../flat/flat-view-ui.js';
 import { chartPalette } from './chart-palette.js';
+import { attachChordArrowFocus } from './echarts-extended.js';
 import { chartSettingsEntry } from './chart-config.js';
 import {
   CHART_BOX_POINT,
@@ -792,6 +793,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   private drawn: unknown[] = [];
   /** What the canvas shows: a click's series and index are read against it. */
   private shown: Ready | undefined;
+  private shownOption: Record<string, unknown> | undefined;
   private names: { result: Ready; labels: Map<string, string> } | undefined;
   private resizeObserver: ResizeObserver | undefined;
   private readonly renderFailed$ = signal(false);
@@ -1115,6 +1117,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     if (!option) return;
     if (this.instanceHost !== host) {
       const instance = engine.init(host);
+      attachChordArrowFocus(instance, () => this.shownOption);
       instance.on('click', event => {
         const shown = this.shown;
         if (!shown) return;
@@ -1140,6 +1143,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     if (result !== this.shown && result.type === 'map')
       this.logic.activeIndex$.value = undefined;
     this.shown = result;
+    this.shownOption = option;
     this.instance?.setOption(option, true);
     if (scene?.map && this.instance) {
       if (!this.detachMapZoom || this.zoomBottom !== this.session?.bottom) {
