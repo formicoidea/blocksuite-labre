@@ -8,7 +8,7 @@ import {
   ThreadMarksExtension,
 } from '@labre/affine/shared/services';
 import type { NoteBlockModel } from '@labre/affine/model';
-import { BlockSelection } from '@labre/std';
+import { BlockSelection, TextSelection } from '@labre/std';
 import { Text } from '@labre/store';
 import { signal } from '@preact/signals-core';
 import { userEvent } from 'vitest/browser';
@@ -607,8 +607,25 @@ test("in a canvas note, a featured group's handle selects and drags the whole gr
   // Dragged out onto the canvas, the two lines leave together, in order.
   await root.updateComplete;
   await hoverBlock(handle, ids[1]!);
-  await pointerMoveTo('.affine-drag-handle-grabber', 0.5, 0.5, 3);
+  await dragHandleOut(root, handle, noteId, ids);
+});
+
+/**
+ * Drag the hovered handle out onto the canvas: the passage leaves together.
+ * Pressed on the stroke's lower part, beside the second line, so the handle
+ * stays anchored on that line (its centre lies on the first).
+ */
+async function dragHandleOut(
+  root: ReturnType<typeof getDocRootBlock>,
+  handle: { anchorBlockId: { peek(): string | null } },
+  noteId: string,
+  ids: string[]
+) {
+  await pointerMoveTo('.affine-drag-handle-grabber', 0.5, 0.8, 3);
   await wait(50);
+  expect(handle.anchorBlockId.peek(), 'pressed beside the second line').toBe(
+    ids[1]
+  );
   await pointerDown();
   root.dataset.gestureCanvas = 'current';
   await pointerMoveTo('[data-gesture-canvas="current"]', 0.85, 0.5, 12);
@@ -624,6 +641,188 @@ test("in a canvas note, a featured group's handle selects and drags the whole gr
       expect(
         window.doc.getModelById(noteId)?.children.map(child => child.id)
       ).toEqual([ids[2]]);
+    },
+    { timeout: 5000 }
+  );
+}
+
+/**
+ * #914: with the caret in a featured line, the handle and its drag covered
+ * that line alone. The text selection outranked the passage as soon as it
+ * held the hovered line, so a caret (or a range kept inside the passage)
+ * split it. A selection reaching beyond the passage still wins.
+ */
+async function placeCaret(id: string) {
+  await pointerMoveTo(`[data-block-id="${id}"] .inline-editor`, 0.3, 0.5, 3);
+  await pointerDown();
+  await pointerUp();
+  await vi.waitFor(
+    () =>
+      expect(
+        window.editor.std.selection.find(TextSelection)?.from.blockId
+      ).toBe(id),
+    { timeout: 5000 }
+  );
+}
+
+function expectOnBar(
+  container: HTMLElement,
+  grabber: HTMLElement,
+  bar: HTMLElement | null
+) {
+  assert(bar, 'the bar is drawn');
+  expect(container.hasAttribute('data-featured')).toBe(true);
+  const a = grabber.getBoundingClientRect();
+  const b = bar.getBoundingClientRect();
+  expect(Math.abs(a.left - b.left)).toBeLessThan(1);
+  expect(Math.abs(a.width - b.width)).toBeLessThan(1);
+  expect(Math.abs(a.top - b.top)).toBeLessThan(1);
+  expect(Math.abs(a.bottom - b.bottom)).toBeLessThan(1);
+}
+
+async function mountPagePassage(first: 'text' | 'list' = 'text') {
+  const { ids, shadow, root } = await mountPassages(
+    ['Decision: ship on the 15th', 'Owner: Léa', 'Not featured'],
+    ([a, b]) => [
+      { id: 'group', target: { kind: 'blocks', blockIds: [a!, b!] } },
+    ],
+    first
+  );
+  const handle = root.widgetComponents['affine-drag-handle-widget'] as
+    | (HTMLElement & { anchorBlockId: { peek(): string | null } })
+    | undefined;
+  assert(handle?.shadowRoot);
+  const container = handle.shadowRoot.querySelector<HTMLElement>(
+    '.affine-drag-handle-container'
+  );
+  const grabber = handle.shadowRoot.querySelector<HTMLElement>(
+    '.affine-drag-handle-grabber'
+  );
+  assert(container && grabber);
+  const bar = () =>
+    shadow('affine-featured-marks-widget').querySelector<HTMLElement>(
+      '.featured-bar'
+    );
+  await vi.waitFor(() => assert(bar()), { timeout: 5000 });
+  return { ids, handle, container, grabber, bar };
+}
+
+test('a caret in a featured line keeps the handle on the whole passage', async () => {
+  const { ids, handle, container, grabber, bar } = await mountPagePassage();
+  await placeCaret(ids[1]!);
+  // From another line: the handle reads the selection when it re-anchors.
+  await hoverBlock(handle, ids[0]!);
+  await hoverBlock(handle, ids[1]!);
+  await vi.waitFor(() => expectOnBar(container, grabber, bar()), {
+    timeout: 5000,
+  });
+
+  // Its click selects the passage, and a second one, from the same line,
+  // clears it: the passage is one unit, not a first line and the rest.
+  const selected = () =>
+    window.editor.std.selection.filter(BlockSelection).map(s => s.blockId);
+  const clickHandle = async () => {
+    await pointerMoveTo('.affine-drag-handle-grabber', 0.5, 0.8, 3);
+    await wait(50);
+    expect(handle.anchorBlockId.peek()).toBe(ids[1]);
+    await pointerDown();
+    await pointerUp();
+  };
+  await clickHandle();
+  await vi.waitFor(() => expect(selected()).toEqual([ids[0], ids[1]]), {
+    timeout: 5000,
+  });
+  await clickHandle();
+  await vi.waitFor(() => expect(selected()).toEqual([]), { timeout: 5000 });
+});
+
+test('a click from a later line widens a block selection of the first line to the passage', async () => {
+  const { ids, handle } = await mountPagePassage();
+  // Escape turns the caret into a block selection of the first line alone.
+  await placeCaret(ids[0]!);
+  await userEvent.keyboard('{Escape}');
+  const selected = () =>
+    window.editor.std.selection.filter(BlockSelection).map(s => s.blockId);
+  await vi.waitFor(() => expect(selected()).toEqual([ids[0]]), {
+    timeout: 5000,
+  });
+  await hoverBlock(handle, ids[1]!);
+  await pointerMoveTo('.affine-drag-handle-grabber', 0.5, 0.8, 3);
+  await wait(50);
+  expect(handle.anchorBlockId.peek()).toBe(ids[1]);
+  await pointerDown();
+  await pointerUp();
+  await vi.waitFor(() => expect(selected()).toEqual([ids[0], ids[1]]), {
+    timeout: 5000,
+  });
+});
+
+test('in a canvas note, a caret in a featured line keeps the handle and the drag on the passage', async () => {
+  const { root, noteId, ids, handle, container, grabber, show, bar } =
+    await mountNotePassage();
+  await show(1);
+  await placeCaret(ids[1]!);
+  // From another line: the handle reads the selection when it re-anchors.
+  await hoverBlock(handle, ids[0]!);
+  await hoverBlock(handle, ids[1]!);
+  await vi.waitFor(() => expectOnBar(container, grabber, bar()), {
+    timeout: 5000,
+  });
+  await dragHandleOut(root, handle, noteId, ids);
+});
+
+test("a range from a passage line's child stays inside the passage", async () => {
+  // The first line is a list holding a child, Detail: a range starting there
+  // resolves to Detail, which is the passage's as much as its list is.
+  const { ids, handle, container, grabber, bar } =
+    await mountPagePassage('list');
+  const detail = window.doc.getModelById(ids[0]!)?.children[0]?.id;
+  assert(detail);
+  await pointerMoveTo(`[data-block-id="${detail}"] .inline-editor`, 0.3, 0.5);
+  await pointerDown();
+  await pointerMoveTo(`[data-block-id="${ids[1]}"] .inline-editor`, 0.5, 0.5);
+  await pointerUp();
+  await vi.waitFor(
+    () => {
+      const text = window.editor.std.selection.find(TextSelection);
+      expect(text?.from.blockId).toBe(detail);
+      expect(text?.to?.blockId).toBe(ids[1]);
+    },
+    { timeout: 5000 }
+  );
+  await hoverBlock(handle, ids[2]!);
+  await hoverBlock(handle, ids[1]!);
+  await vi.waitFor(() => expectOnBar(container, grabber, bar()), {
+    timeout: 5000,
+  });
+});
+
+test('a text selection reaching beyond the passage keeps the handle on the selection', async () => {
+  const { ids, handle, grabber } = await mountPagePassage();
+  // A real drag from the featured second line into the ordinary third one.
+  await pointerMoveTo(`[data-block-id="${ids[1]}"] .inline-editor`, 0.3, 0.5);
+  await pointerDown();
+  await pointerMoveTo(`[data-block-id="${ids[2]}"] .inline-editor`, 0.5, 0.5);
+  await pointerUp();
+  await vi.waitFor(
+    () =>
+      expect(window.editor.std.selection.find(TextSelection)?.to?.blockId).toBe(
+        ids[2]
+      ),
+    { timeout: 5000 }
+  );
+  await hoverBlock(handle, ids[0]!);
+  await hoverBlock(handle, ids[1]!);
+  const rectOf = (id: string) => {
+    const block = window.editor.std.view.getBlock(id);
+    assert(block);
+    return block.getBoundingClientRect();
+  };
+  await vi.waitFor(
+    () => {
+      const stroke = grabber.getBoundingClientRect();
+      expect(Math.abs(stroke.top - rectOf(ids[1]!).top)).toBeLessThan(2);
+      expect(Math.abs(stroke.bottom - rectOf(ids[2]!).bottom)).toBeLessThan(2);
     },
     { timeout: 5000 }
   );

@@ -7,11 +7,8 @@ import {
   DRAG_HOVER_RECT_PADDING,
 } from '../config.js';
 import type { AffineDragHandleWidget } from '../drag-handle.js';
-import {
-  containBlock,
-  getDragHandleLeftPadding,
-  includeTextSelection,
-} from '../utils.js';
+import { getDragHandleLeftPadding, includeTextSelection } from '../utils.js';
+import { handleTargetBlocks } from './featured-passage.js';
 
 export class RectHelper {
   private readonly _getHoveredBlocks = (): BlockComponent[] => {
@@ -38,16 +35,11 @@ export class RectHelper {
       blocks = this.widget.selectionHelper.selectedBlockComponents;
     }
 
-    if (
-      containBlock(
-        blocks.map(block => block.blockId),
-        this.widget.anchorBlockId.peek()!
-      )
-    ) {
-      return blocks;
-    }
-
-    return this.widget.featuredPassage.value ?? [hoverBlock];
+    return handleTargetBlocks(
+      hoverBlock,
+      this.widget.featuredPassage.value,
+      blocks
+    );
   };
 
   getDraggingAreaRect = (): Rect | null => {

@@ -20,6 +20,7 @@ import {
 } from '../config.js';
 import { AFFINE_DRAG_HANDLE_WIDGET } from '../consts.js';
 import type { AffineDragHandleWidget } from '../drag-handle.js';
+import { handleTargetBlocks } from '../helpers/featured-passage.js';
 import {
   getClosestBlockByPoint,
   getClosestNoteBlock,
@@ -66,18 +67,25 @@ export class PointerEventWatcher {
     const insideDragHandle = !!element?.closest(AFFINE_DRAG_HANDLE_WIDGET);
     if (!insideDragHandle) return;
 
-    const anchorBlockId = this.widget.anchorBlockId.peek();
-
-    if (!anchorBlockId) return;
+    const block = this.widget.anchorBlockComponent.peek();
+    if (!block) return;
 
     const { selection } = this.widget.std;
     const selectedBlocks = this.widget.selectionHelper.selectedBlocks;
+    // A click selects the handle's own unit, whatever is selected: the
+    // hovered block, or its featured passage whole from any of its lines
+    // (#914), so the second click clears it from any line too.
+    const unit = handleTargetBlocks(block, this.widget.featuredPassage.peek());
 
-    // Should clear selection if current block is the first selected block
+    // Should clear selection if it already starts with the whole unit; a
+    // part of a passage (its first line alone) widens to it instead.
     if (
       selectedBlocks.length > 0 &&
       !includeTextSelection(selectedBlocks) &&
-      selectedBlocks[0].blockId === anchorBlockId
+      selectedBlocks[0].blockId === unit[0]?.blockId &&
+      unit.every(line =>
+        selectedBlocks.some(selected => selected.blockId === line.blockId)
+      )
     ) {
       selection.clear(['block']);
       this.widget.dragHoverRect = null;
@@ -85,17 +93,11 @@ export class PointerEventWatcher {
       return;
     }
 
-    // Should select the block if current block is not selected
-    const block = this.widget.anchorBlockComponent.peek();
-    if (!block) return;
-
     if (selectedBlocks.length > 1) {
       this.showDragHandleOnHoverBlock();
     }
 
-    this.widget.selectionHelper.setSelectedBlocks(
-      this.widget.featuredPassage.peek() ?? [block]
-    );
+    this.widget.selectionHelper.setSelectedBlocks(unit);
   };
 
   // Need to consider block padding and scale

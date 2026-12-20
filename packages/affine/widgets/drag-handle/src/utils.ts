@@ -74,10 +74,6 @@ export const containChildBlock = (
   });
 };
 
-export const containBlock = (blockIDs: string[], targetID: string) => {
-  return blockIDs.some(blockID => blockID === targetID);
-};
-
 export const extractIdsFromSnapshot = (snapshot: SliceSnapshot) => {
   const ids: string[] = [];
   const extractFromBlock = (block: BlockSnapshot) => {

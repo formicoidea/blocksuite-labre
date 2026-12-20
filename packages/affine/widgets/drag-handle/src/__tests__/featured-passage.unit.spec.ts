@@ -11,6 +11,9 @@
  * - A block no longer in the document counted, or a frame taken for a
  *   passage of blocks.
  * - A handle turned blue with no seam registered.
+ * - #914: a caret or a range kept inside the passage splitting it, the
+ *   handle and its drag covering the selected line alone; or, the other
+ *   way, a selection reaching beyond the passage no longer winning.
  */
 import {
   type FeaturedEntry,
@@ -19,7 +22,10 @@ import {
 import { signal } from '@preact/signals-core';
 import { describe, expect, it } from 'vitest';
 
-import { featuredPassageOf } from '../helpers/featured-passage.js';
+import {
+  featuredPassageOf,
+  handleTargetBlocks,
+} from '../helpers/featured-passage.js';
 
 function scope(entries: FeaturedEntry[] | null, present: string[]) {
   const featured$ = signal<readonly FeaturedEntry[]>(entries ?? []);
@@ -62,5 +68,40 @@ describe('featuredPassageOf', () => {
 
   it('is null without the seam', () => {
     expect(featuredPassageOf(scope(null, ['a']), 'a')).toBeNull();
+  });
+});
+
+describe('handleTargetBlocks', () => {
+  // Real elements: a passage holds its lines' children too (Node.contains).
+  const block = (blockId: string) =>
+    Object.assign(document.createElement('div'), { blockId });
+  const [a, b, c, detail] = ['a', 'b', 'c', 'detail'].map(block);
+  a!.append(detail!);
+  const passage = [a!, b!];
+
+  it('takes the whole passage for a selection kept inside it', () => {
+    expect(handleTargetBlocks(b!, passage, [b!])).toBe(passage);
+    expect(handleTargetBlocks(b!, passage, [a!, b!])).toBe(passage);
+    expect(handleTargetBlocks(b!, passage)).toBe(passage);
+  });
+
+  it('counts a child of a passage line as inside the passage', () => {
+    expect(handleTargetBlocks(b!, passage, [detail!, b!])).toBe(passage);
+  });
+
+  it('keeps a selection reaching beyond the passage', () => {
+    const selected = [b!, c!];
+    expect(handleTargetBlocks(b!, passage, selected)).toBe(selected);
+  });
+
+  it('takes the passage when the selection is elsewhere', () => {
+    expect(handleTargetBlocks(b!, passage, [c!])).toBe(passage);
+  });
+
+  it('leaves an ordinary block as it was', () => {
+    const selected = [b!, c!];
+    expect(handleTargetBlocks(c!, null, selected)).toBe(selected);
+    expect(handleTargetBlocks(c!, null, [a!])).toEqual([c]);
+    expect(handleTargetBlocks(c!, null)).toEqual([c]);
   });
 });
