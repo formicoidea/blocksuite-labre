@@ -22,7 +22,8 @@ export const multiSelectPropertyModelConfig =
     },
     jsonValue: {
       schema: zod.array(zod.string()),
-      isEmpty: ({ value }) => value.length === 0,
+      // The statistics hand it a raw json value, `undefined` for a cell never set (#878).
+      isEmpty: ({ value }) => !value?.length,
       type: ({ data }) => t.array.instance(t.tag.instance(data.options)),
     },
     rawValue: {
