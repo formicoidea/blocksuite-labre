@@ -15,6 +15,7 @@ import { nanoid } from '@labre/store';
 import { generateKeyBetween } from 'fractional-indexing';
 
 import { CanvasActiveLayer } from './active-layer.js';
+import { userLayerRecord } from './layer-record.js';
 import { LAYER_SEED_NAME } from './translations.js';
 
 /**
@@ -69,7 +70,7 @@ function seedName(std: BlockStdScope, n: number): string {
  * recorded only by a gesture that needs the record.
  */
 export function userLayerName(std: BlockStdScope, id: string): string | null {
-  const record = surfaceOf(std)?.props.layers?.[id];
+  const record = userLayerRecord(surfaceOf(std), id);
   if (record) return record.name;
   return id === DEFAULT_LAYER_ID ? seedName(std, 1) : null;
 }
@@ -156,7 +157,7 @@ export function renameUserLayer(
 ): boolean {
   if (std.store.readonly) return false;
   const surface = surfaceOf(std);
-  const record = surface?.props.layers?.[id];
+  const record = userLayerRecord(surface, id);
   const shown = userLayerName(std, id);
   const next = name.trim();
   if (!surface || shown === null || !next || next === shown) return false;
@@ -224,7 +225,7 @@ export function setUserLayersHiddenForEveryone(
   if (!surface) return 0;
   const layers = surface.props.layers;
   const targets = ids
-    .map(id => layers?.[id])
+    .map(id => userLayerRecord(surface, id))
     .filter(
       (record): record is SurfaceLayerRecord =>
         !!record && (record.hidden === true) !== hidden
@@ -265,7 +266,7 @@ export function deleteUserLayer(std: BlockStdScope, id: string): number | null {
   if (id === DEFAULT_LAYER_ID) return null;
   const surface = surfaceOf(std);
   const layers = surface?.props.layers;
-  if (!surface || !layers?.[id]) return null;
+  if (!surface || !layers || !userLayerRecord(surface, id)) return null;
 
   const gfx = std.get(GfxControllerIdentifier);
   const members = gfx.gfxElements.filter(
@@ -318,7 +319,7 @@ export function moveModelsToUserLayer(
   if (std.store.readonly) return 0;
   const surface = surfaceOf(std);
   if (!surface) return 0;
-  if (layerId !== DEFAULT_LAYER_ID && !surface.props.layers?.[layerId]) {
+  if (layerId !== DEFAULT_LAYER_ID && !userLayerRecord(surface, layerId)) {
     return 0;
   }
 

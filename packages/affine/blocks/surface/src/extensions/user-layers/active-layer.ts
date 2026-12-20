@@ -6,6 +6,8 @@ import {
 } from '@labre/std/gfx';
 import { signal } from '@preact/signals-core';
 
+import { userLayerRecord } from './layer-record.js';
+
 /**
  * The layer new elements land in, for THIS viewer (ADR 0031 §6): the one
  * selected in the selection pane, or the default layer.
@@ -29,7 +31,7 @@ export class CanvasActiveLayer extends LifeCycleWatcher {
   resolve(): string {
     const chosen = this.chosen$.value;
     if (chosen === DEFAULT_LAYER_ID) return DEFAULT_LAYER_ID;
-    return this._surface?.props.layers?.[chosen] ? chosen : DEFAULT_LAYER_ID;
+    return userLayerRecord(this._surface, chosen) ? chosen : DEFAULT_LAYER_ID;
   }
 
   /** Make `id` the active layer for this viewer. */

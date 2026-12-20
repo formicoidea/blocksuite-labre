@@ -179,8 +179,11 @@ export class CanvasLocalVisibility extends LifeCycleWatcher {
       pruned = true;
       const layers = surface.props.layers ?? {};
       // The default layer exists with or without its record (ADR 0031
-      // amendments): a hide of it is never a layer the document lost.
-      const kept = stored.filter(id => id === DEFAULT_LAYER_ID || id in layers);
+      // amendments): a hide of it is never a layer the document lost. An OWN
+      // key only (#896): `in` would keep `constructor`.
+      const kept = stored.filter(
+        id => id === DEFAULT_LAYER_ID || Object.hasOwn(layers, id)
+      );
       if (kept.length === stored.length) {
         this._hiddenLayerIds$.value = new Set(kept);
       } else {
