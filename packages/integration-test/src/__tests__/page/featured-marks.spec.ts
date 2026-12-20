@@ -1,10 +1,13 @@
+import { DefaultTool } from '@labre/affine/blocks/surface';
 import {
+  EditorSettingExtension,
   type FeaturedEntry,
   FeaturedExtension,
   revealFeaturedTarget,
   type ThreadMark,
   ThreadMarksExtension,
 } from '@labre/affine/shared/services';
+import type { NoteBlockModel } from '@labre/affine/model';
 import { BlockSelection } from '@labre/std';
 import { Text } from '@labre/store';
 import { signal } from '@preact/signals-core';
@@ -13,7 +16,7 @@ import { afterEach, assert, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';
 import { addNote, getDocRootBlock, getSurface } from '../utils/edgeless.js';
-import { pointerMoveTo } from '../utils/pointer.js';
+import { pointerDown, pointerMoveTo, pointerUp } from '../utils/pointer.js';
 import { setupEditor } from '../utils/setup.js';
 
 /**
@@ -479,4 +482,149 @@ test('a passage in a canvas note keeps its bar and flag, and is revealed there',
   expect(
     window.editor.std.selection.filter(BlockSelection).map(s => s.blockId)
   ).toEqual([id]);
+});
+
+/**
+ * #905: in a canvas note, the handle of a featured line stayed grey on the
+ * blue bar. `featuredPassage` answered in the page view alone, so in a note
+ * the handle neither took the blue nor spanned, selected or dragged the
+ * passage; and the bar kept a fixed 4px while the grabber scales with the
+ * note's rendered zoom, so even a blue handle stood wider or narrower than
+ * the bar at a zoom other than 100%. In a note of its own scale, the handle
+ * left the bar once hovered: its padding followed the zoom alone.
+ */
+async function mountNotePassage(noteScale = 1) {
+  const featured$ = signal<readonly FeaturedEntry[]>([]);
+  cleanup = await setupEditor('edgeless', [
+    FeaturedExtension({ featured$, feature: () => {} }),
+    // The drag image reads the editor settings.
+    EditorSettingExtension({ setting$: signal({}) }),
+  ]);
+  const root = getDocRootBlock(window.doc, window.editor, 'edgeless');
+  root.std.event.active = true;
+  window.editor.style.setProperty('--labre-featured-color', BLUE);
+  const noteId = window.doc.addBlock(
+    'affine:note',
+    { xywh: '[0,0,400,200]', index: root.gfx.layer.generateIndex() },
+    window.doc.root!
+  );
+  const note = window.doc.getModelById(noteId) as NoteBlockModel;
+  window.doc.updateBlock(note, {
+    edgeless: { ...note.props.edgeless, scale: noteScale },
+  });
+  const ids = ['Decision: ship on the 15th', 'Owner: Léa', 'Not featured'].map(
+    text =>
+      window.doc.addBlock('affine:paragraph', { text: new Text(text) }, noteId)
+  );
+  featured$.value = [
+    { id: 'group', target: { kind: 'blocks', blockIds: [ids[0]!, ids[1]!] } },
+  ];
+  root.gfx.tool.setTool(DefaultTool);
+  const handle = root.widgetComponents['affine-drag-handle-widget'] as
+    | (HTMLElement & { anchorBlockId: { peek(): string | null } })
+    | undefined;
+  const featured = root.widgetComponents['affine-featured-marks-widget'] as
+    | HTMLElement
+    | undefined;
+  assert(handle?.shadowRoot && featured?.shadowRoot);
+  const container = handle.shadowRoot.querySelector<HTMLElement>(
+    '.affine-drag-handle-container'
+  );
+  const grabber = handle.shadowRoot.querySelector<HTMLElement>(
+    '.affine-drag-handle-grabber'
+  );
+  assert(container && grabber);
+  const show = async (zoom: number) => {
+    root.gfx.viewport.setZoom(zoom);
+    // A scaled note pushes its lines down: keep them in view.
+    root.gfx.viewport.setCenter(200, 100 + 200 * (noteScale - 1));
+    root.gfx.selection.set({ elements: [noteId], editing: true });
+    await root.updateComplete;
+    await wait(100);
+  };
+  return {
+    root,
+    noteId,
+    ids,
+    handle,
+    container,
+    grabber,
+    show,
+    bar: () => featured.shadowRoot!.querySelector<HTMLElement>('.featured-bar'),
+  };
+}
+
+test.each([
+  [1, 1],
+  [1.5, 1],
+  [0.5, 1],
+  [1, 1.5],
+])(
+  "in a canvas note at zoom %s, of scale %s, a featured group's handle lies on its bar",
+  async (zoom, noteScale) => {
+    const { ids, handle, container, grabber, show, bar } =
+      await mountNotePassage(noteScale);
+    await show(zoom);
+    const onBar = () => {
+      const drawn = bar();
+      assert(drawn, 'the bar is drawn in the note');
+      expect(container.hasAttribute('data-featured')).toBe(true);
+      expect(getComputedStyle(grabber).backgroundColor).toBe(BLUE);
+      const a = grabber.getBoundingClientRect();
+      const b = drawn.getBoundingClientRect();
+      expect(Math.abs(a.left - b.left)).toBeLessThan(1);
+      expect(Math.abs(a.width - b.width)).toBeLessThan(1);
+      expect(Math.abs(a.top - b.top)).toBeLessThan(1);
+      expect(Math.abs(a.height - b.height)).toBeLessThan(1);
+    };
+    await hoverBlock(handle, ids[1]!);
+    await vi.waitFor(onBar, { timeout: 5000 });
+    // On the handle itself, it stays on the bar (its padding eases in).
+    await pointerMoveTo('.affine-drag-handle-grabber', 0.5, 0.5, 3);
+    await wait(300);
+    await vi.waitFor(onBar, { timeout: 5000 });
+  }
+);
+
+test("in a canvas note, a featured group's handle selects and drags the whole group", async () => {
+  const { root, noteId, ids, handle, show } = await mountNotePassage();
+  await show(1);
+  await hoverBlock(handle, ids[1]!);
+
+  // A click on the handle selects the passage, not the hovered line alone.
+  await pointerMoveTo('.affine-drag-handle-grabber', 0.5, 0.5, 3);
+  await wait(50);
+  await pointerDown();
+  await pointerUp();
+  await vi.waitFor(
+    () =>
+      expect(
+        root.std.selection.filter(BlockSelection).map(s => s.blockId)
+      ).toEqual([ids[0], ids[1]]),
+    { timeout: 5000 }
+  );
+
+  // Dragged out onto the canvas, the two lines leave together, in order.
+  await root.updateComplete;
+  await hoverBlock(handle, ids[1]!);
+  await pointerMoveTo('.affine-drag-handle-grabber', 0.5, 0.5, 3);
+  await wait(50);
+  await pointerDown();
+  root.dataset.gestureCanvas = 'current';
+  await pointerMoveTo('[data-gesture-canvas="current"]', 0.85, 0.5, 12);
+  await wait(50);
+  await pointerUp();
+  await vi.waitFor(
+    () => {
+      const created = window.doc
+        .getModelsByFlavour('affine:note')
+        .find(note => note.id !== noteId);
+      assert(created, 'the drop wrapped the passage in a new note');
+      expect(created.children.map(child => child.id)).toEqual([ids[0], ids[1]]);
+      expect(
+        window.doc.getModelById(noteId)?.children.map(child => child.id)
+      ).toEqual([ids[2]]);
+    },
+    { timeout: 5000 }
+  );
 });

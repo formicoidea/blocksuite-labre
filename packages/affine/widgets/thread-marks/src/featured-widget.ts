@@ -49,6 +49,11 @@ export type FeaturedMarkPlace =
       x: number;
       top: number;
       height: number;
+      /**
+       * The bar's width, scaled as the grabber it lies under (a canvas note
+       * is drawn zoomed, #905); 4px when absent.
+       */
+      width?: number;
       /** The badge's right edge: its name grows from there, leftwards. */
       badgeX: number;
       /** Set when the badge is not at the passage's top (below a thread mark). */
@@ -63,8 +68,10 @@ export interface PlacedFeaturedMark {
   place: FeaturedMarkPlace;
 }
 
+/** The drag handle's grabber width, the bar's at scale 1. */
+const BAR_WIDTH = 4;
 /** Outer edge of a 4px grabber centred in the 16px handle container. */
-const GRABBER_INSET = (16 + 4) / 2;
+const GRABBER_INSET = (16 + BAR_WIDTH) / 2;
 /**
  * Least offset of the badge from a block's right edge: past a one-digit
  * thread mark (a pill at `right + 8`, about 38px wide). A wider counter
@@ -200,7 +207,7 @@ export class FeaturedMarksWidget extends WidgetComponent {
 
     /* The halo is the bar's and the outline's alone, never the badge's. */
     .featured-bar {
-      width: 4px;
+      width: var(--featured-bar-width, 4px);
       border-radius: 2px;
       background: var(--featured-accent);
       box-shadow: 0 0 6px var(--featured-halo);
@@ -281,9 +288,9 @@ export class FeaturedMarksWidget extends WidgetComponent {
 
     /* The badge comes first, so its state reaches its own bar or outline. */
     .featured-badge:is(:hover, :focus-visible) + .featured-bar {
-      width: 6px;
+      width: calc(var(--featured-bar-width, 4px) * 1.5);
       /* Grows away from the text. */
-      margin-left: -2px;
+      margin-left: calc(var(--featured-bar-width, 4px) * -0.5);
     }
 
     .featured-badge:is(:hover, :focus-visible)
@@ -385,6 +392,7 @@ export class FeaturedMarksWidget extends WidgetComponent {
           scale,
       top: top - origin.top,
       height: bottom - top,
+      width: BAR_WIDTH * scale,
     } as const;
     if (isInsideEdgelessEditor(this.std.host)) {
       return { ...bar, badgeX: bar.x - FRAME_GAP, compact: true };
@@ -512,6 +520,8 @@ export class FeaturedMarksWidget extends WidgetComponent {
     }
     const badge = `translate(${place.badgeX}px, ${place.badgeTop ?? place.top}px)`;
     const bar = styleMap({
+      '--featured-bar-width':
+        place.width === undefined ? undefined : `${place.width}px`,
       height: `${place.height}px`,
       transform: `translate(${place.x}px, ${place.top}px)`,
     });

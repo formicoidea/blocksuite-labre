@@ -73,13 +73,15 @@ export class AffineDragHandleWidget extends WidgetComponent<RootBlockModel> {
   });
 
   /**
-   * The featured passage the anchor belongs to, page view only (a passage
-   * of blocks is marked in the page view alone): the handle spans it, takes
-   * the featured blue and drags it. `null` for an ordinary block.
+   * The featured passage the anchor belongs to: the handle spans it, takes
+   * the featured blue and drags it. `null` for an ordinary block. Marked in
+   * every view the featured widget draws the passage in, the page and a
+   * canvas note alike: kept to the page, the handle stayed grey on a note's
+   * blue bar and dragged one line of the group (#905).
    */
   featuredPassage = computed<BlockComponent[] | null>(() => {
     const id = this.anchorBlockId.value;
-    if (!id || this.mode !== 'page') return null;
+    if (!id) return null;
     const blocks = (featuredPassageOf(this.std, id) ?? []).flatMap(blockId => {
       const block = this.std.view.getBlock(blockId);
       return block ? [block] : [];
