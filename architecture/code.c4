@@ -7285,7 +7285,7 @@ model {
   features.widgets.drag-handle.watchers -[imports]-> features.shared.consts '1 import'
   features.widgets.drag-handle.watchers -[imports]-> features.shared.services '2 imports'
   features.widgets.drag-handle.watchers -[imports]-> features.shared.utils '3 imports'
-  features.widgets.drag-handle.watchers -[imports]-> features.widgets.drag-handle.helpers '1 import'
+  features.widgets.drag-handle.watchers -[imports]-> features.widgets.drag-handle.helpers '3 imports'
   features.widgets.drag-handle.watchers -[imports]-> features.widgets.drag-handle.middleware '5 imports'
   features.widgets.drag-handle.watchers -[imports]-> features.widgets.drag-handle.src '12 imports, 6 type-only'
   features.widgets.drag-handle.watchers -[imports]-> framework.global_.gfx '3 imports'

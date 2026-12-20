@@ -76,6 +76,7 @@ import groupBy from 'lodash-es/groupBy';
 import last from 'lodash-es/last';
 
 import type { AffineDragHandleWidget } from '../drag-handle.js';
+import { handleTargetBlocks } from '../helpers/featured-passage.js';
 import { PreviewHelper } from '../helpers/preview-helper.js';
 import { gfxBlocksFilter } from '../middleware/blocks-filter.js';
 import { cardStyleUpdater } from '../middleware/card-style-updater.js';
@@ -83,7 +84,6 @@ import { creationLayer } from '../middleware/creation-layer.js';
 import { newIdCrossDoc } from '../middleware/new-id-cross-doc.js';
 import { reorderList } from '../middleware/reorder-list';
 import {
-  containBlock,
   extractIdsFromSnapshot,
   getParentNoteBlock,
   getSnapshotRect,
@@ -436,7 +436,7 @@ export class DragEventWatcher {
   private readonly _getSnapshotFromHoveredBlocks = () => {
     const hoverBlock = this.widget.anchorBlockComponent.peek()!;
 
-    let selections = this.widget.selectionHelper.selectedBlocks;
+    const selections = this.widget.selectionHelper.selectedBlocks;
 
     // When current selection is TextSelection
     // Should set BlockSelection for the blocks in native range
@@ -451,23 +451,19 @@ export class DragEventWatcher {
           mode: 'highest',
         });
         this.widget.selectionHelper.setSelectedBlocks(blocks);
-        selections = this.widget.selectionHelper.selectedBlocks;
       }
     }
 
-    // When there is no selected blocks
-    // Or selected blocks not including current hover block
-    // Set current hover block as selected
-    if (
-      selections.length === 0 ||
-      !containBlock(
-        selections.map(selection => selection.blockId),
-        this.widget.anchorBlockId.peek()!
-      )
-    ) {
-      this.widget.selectionHelper.setSelectedBlocks(
-        this.widget.featuredPassage.peek() ?? [hoverBlock]
-      );
+    // Drag what the handle covers: the selection when it holds the hovered
+    // block, else that block, a featured passage whole (#914).
+    const selected = this.widget.selectionHelper.selectedBlockComponents;
+    const target = handleTargetBlocks(
+      hoverBlock,
+      this.widget.featuredPassage.peek(),
+      selected
+    );
+    if (target !== selected) {
+      this.widget.selectionHelper.setSelectedBlocks(target);
     }
 
     const collapsedBlock: BlockComponent[] = [];

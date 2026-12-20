@@ -26,3 +26,26 @@ export function featuredPassageOf(
       null
     );
 }
+
+/**
+ * The blocks the handle acts on (its rect, its click, its drag), given the
+ * selected blocks: the selection when it holds the anchor, else the anchor.
+ * A featured passage is one unit (#914): a selection kept inside it (a caret,
+ * a range or blocks within its lines) does not split it, the handle takes the
+ * whole passage; a selection reaching beyond it still wins, the reader chose
+ * it. One rule for the three paths, so they never disagree.
+ */
+export function handleTargetBlocks<T extends Node & { blockId: string }>(
+  anchor: T,
+  passage: T[] | null,
+  selected: T[] = []
+): T[] {
+  const holdsAnchor = selected.some(block => block.blockId === anchor.blockId);
+  if (!passage) return holdsAnchor ? selected : [anchor];
+  // A line's children are the passage's too: a range starting in a list
+  // line's child resolves to that child, never to the line.
+  const inPassage = selected.every(block =>
+    passage.some(line => line.contains(block))
+  );
+  return holdsAnchor && !inPassage ? selected : passage;
+}
