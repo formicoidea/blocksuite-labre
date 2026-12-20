@@ -1,5 +1,20 @@
 # @labre/data-view
 
+## 5.5.1
+
+### Patch Changes
+
+- f9b9010: A data-view cell that was never set no longer breaks the view: an empty multi-select or progress cell used to throw in the view's search, the table copy, the detail panel and the "Count empty" statistics. Nothing is written to the document.
+- Updated dependencies [4aa60d2]
+- Updated dependencies [b0d7aa6]
+- Updated dependencies [910f591]
+  - @labre/affine-shared@5.5.1
+  - @labre/affine-components@5.5.1
+  - @labre/affine-model@5.5.1
+  - @labre/global@5.5.1
+  - @labre/std@5.5.1
+  - @labre/store@5.5.1
+
 ## 5.5.0
 
 ### Minor Changes

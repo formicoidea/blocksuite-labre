@@ -1,5 +1,21 @@
 # @labre/affine-block-surface
 
+## 5.5.1
+
+### Patch Changes
+
+- 4aa60d2: A layer id is now checked as an own key of the surface's layers: a pasted or dropped block asking for `constructor` or `toString` lands in the active layer, and the `canvas.layer.*` commands refuse such an id instead of writing it or throwing.
+- Updated dependencies [4aa60d2]
+- Updated dependencies [b0d7aa6]
+- Updated dependencies [910f591]
+  - @labre/affine-shared@5.5.1
+  - @labre/affine-components@5.5.1
+  - @labre/affine-ext-loader@5.5.1
+  - @labre/affine-model@5.5.1
+  - @labre/global@5.5.1
+  - @labre/std@5.5.1
+  - @labre/store@5.5.1
+
 ## 5.5.0
 
 ### Patch Changes

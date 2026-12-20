@@ -1,5 +1,13 @@
 # @labre/affine-gfx-turbo-renderer
 
+## 5.5.1
+
+### Patch Changes
+
+- @labre/global@5.5.1
+- @labre/std@5.5.1
+- @labre/store@5.5.1
+
 ## 5.5.0
 
 ### Patch Changes

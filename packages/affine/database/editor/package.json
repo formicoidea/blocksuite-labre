@@ -37,7 +37,7 @@
     "!src/__tests__",
     "!dist/__tests__"
   ],
-  "version": "5.5.0",
+  "version": "5.5.1",
   "devDependencies": {
     "@labre/affine-model": "workspace:*",
     "@typescript/native": "catalog:",

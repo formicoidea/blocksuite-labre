@@ -47,5 +47,5 @@
     "!dist/__tests__",
     "shim.d.ts"
   ],
-  "version": "5.5.0"
+  "version": "5.5.1"
 }

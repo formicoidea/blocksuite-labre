@@ -1,5 +1,46 @@
 # @labre/affine-block-root
 
+## 5.5.1
+
+### Patch Changes
+
+- Updated dependencies [f9b9010]
+- Updated dependencies [1dfd1bd]
+- Updated dependencies [4aa60d2]
+- Updated dependencies [b0d7aa6]
+- Updated dependencies [910f591]
+  - @labre/affine-database-engine@5.5.1
+  - @labre/affine-block-bookmark@5.5.1
+  - @labre/affine-block-surface@5.5.1
+  - @labre/affine-shared@5.5.1
+  - @labre/affine-components@5.5.1
+  - @labre/affine-block-image@5.5.1
+  - @labre/affine-block-attachment@5.5.1
+  - @labre/affine-database-block@5.5.1
+  - @labre/affine-gfx-note@5.5.1
+  - @labre/affine-block-edgeless-text@5.5.1
+  - @labre/affine-block-embed@5.5.1
+  - @labre/affine-block-frame@5.5.1
+  - @labre/affine-block-note@5.5.1
+  - @labre/affine-gfx-brush@5.5.1
+  - @labre/affine-gfx-connector@5.5.1
+  - @labre/affine-gfx-group@5.5.1
+  - @labre/affine-gfx-mindmap@5.5.1
+  - @labre/affine-gfx-pointer@5.5.1
+  - @labre/affine-gfx-shape@5.5.1
+  - @labre/affine-gfx-text@5.5.1
+  - @labre/affine-widget-edgeless-toolbar@5.5.1
+  - @labre/affine-block-paragraph@5.5.1
+  - @labre/affine-inline-link@5.5.1
+  - @labre/affine-inline-preset@5.5.1
+  - @labre/affine-rich-text@5.5.1
+  - @labre/affine-widget-linked-doc@5.5.1
+  - @labre/affine-ext-loader@5.5.1
+  - @labre/affine-model@5.5.1
+  - @labre/global@5.5.1
+  - @labre/std@5.5.1
+  - @labre/store@5.5.1
+
 ## 5.5.0
 
 ### Patch Changes
