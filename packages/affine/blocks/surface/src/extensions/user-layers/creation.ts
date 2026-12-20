@@ -8,6 +8,7 @@ import {
 } from '@labre/std/gfx';
 
 import { CanvasActiveLayer } from './active-layer.js';
+import { userLayerRecord } from './layer-record.js';
 
 /**
  * The layer to REQUEST for a model derived from `source` — the note an
@@ -39,10 +40,12 @@ export function resolveCreationLayer(
   std: BlockStdScope,
   requested: unknown
 ): string | undefined {
-  const layers = std.get(GfxControllerIdentifier).surface?.props.layers;
-  if (!layers) return undefined;
+  const surface = std.get(GfxControllerIdentifier).surface;
+  if (!surface?.props.layers) return undefined;
   if (requested === DEFAULT_LAYER_ID) return undefined;
-  if (typeof requested === 'string' && layers[requested]) return requested;
+  if (typeof requested === 'string' && userLayerRecord(surface, requested)) {
+    return requested;
+  }
   const active =
     std.getOptional(CanvasActiveLayer)?.resolve() ?? DEFAULT_LAYER_ID;
   return active === DEFAULT_LAYER_ID ? undefined : active;
