@@ -27,9 +27,11 @@ export class HandleEventWatcher {
       // A featured passage's handle keeps its locked height and width: only
       // its halo answers the hover (styles.ts).
       const featured = !!this.widget.featuredPassage.peek();
-      const padding =
-        (featured ? DRAG_HOVER_RECT_PADDING : DRAG_HANDLE_CONTAINER_PADDING) *
-        this.widget.scale.peek();
+      // Scaled as `_containerStyle` does, the note's own scale included, or
+      // a scaled note's handle leaves the bar on hover (#905).
+      const padding = featured
+        ? DRAG_HOVER_RECT_PADDING * this.widget.scaleInNote.peek()
+        : DRAG_HANDLE_CONTAINER_PADDING * this.widget.scale.peek();
       container.style.paddingTop = `${padding}px`;
       container.style.paddingBottom = `${padding}px`;
       container.style.transition = `padding 0.25s ease`;
