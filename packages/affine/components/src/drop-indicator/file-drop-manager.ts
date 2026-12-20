@@ -10,14 +10,18 @@ import {
 import { typeUntypedImages } from '@labre/affine-shared/untyped-images';
 import { createIdentifier } from '@labre/global/di';
 import type { IVec } from '@labre/global/gfx';
-import { Point } from '@labre/global/gfx';
+import { Bound, getCommonBound, Point } from '@labre/global/gfx';
 import {
   type BlockComponent,
   type BlockStdScope,
   type EditorHost,
   LifeCycleWatcher,
 } from '@labre/std';
-import { SurfaceBlockModel } from '@labre/std/gfx';
+import {
+  GfxBlockElementModel,
+  GfxControllerIdentifier,
+  SurfaceBlockModel,
+} from '@labre/std/gfx';
 import type { BlockModel, ExtensionType } from '@labre/store';
 import { computed, signal } from '@preact/signals-core';
 import throttle from 'lodash-es/throttle';
@@ -34,8 +38,23 @@ export type DropProps = {
 
 export type FileDropOptions = {
   flavour: string;
-  onDrop?: (props: DropProps) => boolean;
+  /**
+   * Which dropped files the option takes. It is offered only those, among
+   * the files no option took before it, and the drop goes on with the rest:
+   * one drop of an image and a PDF lands both (#887). Absent, the option is
+   * offered every file left, and taking them ends the drop.
+   */
+  accept?: (file: File) => boolean;
+  /**
+   * `false` leaves the files to the next option. `true` takes them; so do
+   * the ids of the blocks placed for them, and the next option's files then
+   * land beside those: after them in the page, to their right on the canvas.
+   */
+  onDrop?: (props: DropProps) => boolean | Promise<string[]>;
 };
+
+/** Between two groups of one drop on the canvas, as within a group. */
+const GROUP_GAP = 32;
 
 /**
  * Handles resources from outside.
@@ -175,6 +194,78 @@ export class FileDropExtension extends LifeCycleWatcher {
     this.updatePoint(event);
   };
 
+  /**
+   * Offers the dropped files to the options in registration order, each the
+   * files it accepts, one group after the other: a group waits for the
+   * blocks of the one before, so it lands beside them, in an order that does
+   * not depend on which upload ends first (#887).
+   */
+  private async _offer(props: DropProps) {
+    const { std } = props;
+    let remaining = props.files;
+    let next = props;
+    let placedBound: Bound | null = null;
+
+    for (const ext of std.provider
+      .getAll(FileDropConfigExtensionIdentifier)
+      .values()) {
+      // Every await leaves room for the store to turn readonly.
+      if (std.store.readonly || std.store.disposed) return;
+      if (!ext.onDrop) continue;
+
+      const files = ext.accept ? remaining.filter(ext.accept) : remaining;
+      if (!files.length) continue;
+
+      const taken = ext.onDrop({ ...next, files });
+      if (!taken) continue;
+      remaining = remaining.filter(file => !files.includes(file));
+
+      const ids = taken === true ? [] : await taken.catch(this._logDropError);
+      if (ids.length && !std.store.readonly && !std.store.disposed) {
+        const target = next.targetModel;
+        if (target && !matchModels(target, [SurfaceBlockModel])) {
+          const last = this.doc.getBlock(ids.at(-1)!)?.model;
+          if (last) next = { ...next, targetModel: last, placement: 'after' };
+        } else {
+          placedBound = this._placeBeside(ids, placedBound);
+        }
+      }
+      if (!remaining.length) return;
+    }
+  }
+
+  private readonly _logDropError = (error: unknown): string[] => {
+    console.error(error);
+    return [];
+  };
+
+  /**
+   * Moves the canvas blocks `ids` to the right of `beside`, when there is
+   * one: each group is laid out around the drop point on its own. Answers
+   * the bound of everything placed so far.
+   */
+  private _placeBeside(ids: string[], beside: Bound | null): Bound | null {
+    const gfx = this.std.get(GfxControllerIdentifier);
+    const models = ids
+      .map(id => gfx.getElementById(id))
+      .filter(model => model instanceof GfxBlockElementModel);
+    const bound = getCommonBound(models.map(model => model.elementBound));
+    if (!bound || !beside) return bound ?? beside;
+
+    // ponytail: placed, then moved: a second write, so a second undo step and
+    // the last group alone selected. Lay a group out beside the previous one
+    // directly (a point or a bound in `DropProps`) if that shows.
+    const dx = beside.maxX + GROUP_GAP - bound.x;
+    this.doc.transact(() => {
+      models.forEach(model => {
+        this.doc.updateBlock(model, {
+          xywh: model.elementBound.moveDelta(dx, 0).serialize(),
+        });
+      });
+    });
+    return beside.unite(bound.moveDelta(dx, 0));
+  }
+
   get doc() {
     return this.std.store;
   }
@@ -300,27 +391,9 @@ export class FileDropExtension extends LifeCycleWatcher {
         // and an untyped photo went to the attachment option (#853). The
         // target is read above, while the drop line still points at it.
         typeUntypedImages([...droppedFiles])
-          .then(files => {
-            // The await above leaves room for the store to turn readonly.
-            if (std.store.readonly) return;
-            const values = std.provider
-              .getAll(FileDropConfigExtensionIdentifier)
-              .values();
-
-            for (const ext of values) {
-              if (!ext.onDrop) continue;
-
-              const options = {
-                std,
-                files,
-                targetModel,
-                placement,
-                point: [x, y],
-              } satisfies DropProps;
-
-              if (ext.onDrop(options)) break;
-            }
-          })
+          .then(files =>
+            this._offer({ std, files, targetModel, placement, point: [x, y] })
+          )
           .catch(console.error);
       })
     );
