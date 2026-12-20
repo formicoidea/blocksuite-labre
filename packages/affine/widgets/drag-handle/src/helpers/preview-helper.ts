@@ -4,6 +4,7 @@ import {
   DocModeProvider,
   EditorSettingExtension,
   EditorSettingProvider,
+  GeneralSettingSchema,
 } from '@labre/affine-shared/services';
 import {
   holdPreviewStore,
@@ -83,7 +84,6 @@ export class PreviewHelper {
     blockIds = blockIds.slice();
 
     const docModeService = std.get(DocModeProvider);
-    const editorSetting = std.get(EditorSettingProvider);
     const query = this._calculateQuery(blockIds as string[]);
     const hold = holdPreviewStore(widget.store.doc, { query });
     this._previewHolds.add(hold);
@@ -91,7 +91,11 @@ export class PreviewHelper {
     let previewSpec = widget.std
       .get(ViewExtensionManagerIdentifier)
       .get('preview-page');
-    const settingSignal = signal({ ...editorSetting.setting$.peek() });
+    // A host seam (#895): without it the preview takes the schema defaults.
+    const settingSignal = signal({
+      ...(std.getOptional(EditorSettingProvider)?.setting$.peek() ??
+        GeneralSettingSchema.parse({})),
+    });
     const extensions = [
       DocModeExtension(docModeService),
       EditorSettingExtension({ setting$: settingSignal }),
