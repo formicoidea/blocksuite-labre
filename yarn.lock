@@ -3886,8 +3886,6 @@ __metadata:
     "@labre/sync": "workspace:*"
     "@preact/signals-core": "npm:^1.8.0"
     "@shoelace-style/shoelace": "npm:2.20.1"
-    "@toeverything/pdf-viewer": "npm:^0.1.1"
-    "@toeverything/pdfium": "npm:^0.1.1"
     "@tweakpane/core": "npm:^2.0.4"
     "@types/micromatch": "npm:^4.0.9"
     "@vanilla-extract/vite-plugin": "npm:5.2.6"
@@ -4674,30 +4672,6 @@ __metadata:
   peerDependencies:
     "@testing-library/dom": ">=7.21.4"
   checksum: 10/3b6e40885d6321d544ea956e88fefe00de65681b45506299e79eafa0088ca81ad8d1cd9bc5d07bde40241d45d25410f3fbb4594ca019ab921d117c28dd526d52
-  languageName: node
-  linkType: hard
-
-"@toeverything/pdf-viewer-types@npm:0.1.1":
-  version: 0.1.1
-  resolution: "@toeverything/pdf-viewer-types@npm:0.1.1"
-  checksum: 10/cd7e7785097924778899febaaffecb893451aa9eb0117a5b28047004f788efb6ec1facab74e93d6ac3464033d9a4ad57f09f83c6f45ab3ebf67ceedf2180fd23
-  languageName: node
-  linkType: hard
-
-"@toeverything/pdf-viewer@npm:^0.1.1":
-  version: 0.1.1
-  resolution: "@toeverything/pdf-viewer@npm:0.1.1"
-  dependencies:
-    "@toeverything/pdf-viewer-types": "npm:0.1.1"
-    "@toeverything/pdfium": "npm:0.1.1"
-  checksum: 10/7fc4ac3156504467517ed4d99d5ba5ccd3beae0759464a6a9a3a62f2fc09acff44fbee9c2451cc437d97313c51746a631fb0d367b365f19469079588ba7c5ce0
-  languageName: node
-  linkType: hard
-
-"@toeverything/pdfium@npm:0.1.1, @toeverything/pdfium@npm:^0.1.1":
-  version: 0.1.1
-  resolution: "@toeverything/pdfium@npm:0.1.1"
-  checksum: 10/3d832eaef3ea4aba142561ed8529e216ed739026e7680e5d4fcd05d56fdd458a06273d6b18f1dbc0af9edcc538fa6fd0246757ebb4957a048a8d69bbf579549a
   languageName: node
   linkType: hard
 
