@@ -88,8 +88,14 @@ export class CellBase<
     if (!toString) {
       return;
     }
+    // A cell never set has no string: a source may hand it over as
+    // `undefined` (`BlockQueryDataSource.cellValueGet`, #878), and a column's
+    // `toString` only takes its own shape. Normalised at the read, never
+    // written: a default stored here would land on every row at a type change.
+    const value = this.value$.value;
+    if (value === undefined) return undefined;
     return toString({
-      value: this.value$.value,
+      value,
       data: this.property.data$.value,
       dataSource: this.dataSource,
     });
