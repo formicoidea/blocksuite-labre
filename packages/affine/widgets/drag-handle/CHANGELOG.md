@@ -1,5 +1,32 @@
 # @labre/affine-widget-drag-handle
 
+## 5.5.1
+
+### Patch Changes
+
+- 1dfd1bd: A host that registers no `EditorSettingExtension` can drag blocks again and insert a doc picked in quick search: both now fall back to the `GeneralSettingSchema` defaults the seams table promises, instead of throwing `Service [AffineEditorSettingProvider] not found`.
+- f4c611a: In a canvas note, the drag handle of a featured passage now behaves as in the page: it takes the passage's blue, lies exactly over the featured bar at any zoom or note scale, and a click or a drag selects or moves the whole passage. The featured bar now scales its width with the note's rendered zoom.
+- 3f92ebf: A caret or a selection kept inside a featured passage no longer splits it: the drag handle, its click and its drag take the whole passage, in the page and in a canvas note. A selection reaching beyond the passage still wins.
+
+  Removed: `containBlock`, an unused export of `@labre/affine-widget-drag-handle` (no replacement; `Array.prototype.some` does it).
+
+- Updated dependencies [4aa60d2]
+- Updated dependencies [b0d7aa6]
+- Updated dependencies [910f591]
+  - @labre/affine-block-surface@5.5.1
+  - @labre/affine-shared@5.5.1
+  - @labre/affine-components@5.5.1
+  - @labre/affine-block-embed@5.5.1
+  - @labre/affine-block-note@5.5.1
+  - @labre/affine-block-callout@5.5.1
+  - @labre/affine-block-list@5.5.1
+  - @labre/affine-block-paragraph@5.5.1
+  - @labre/affine-ext-loader@5.5.1
+  - @labre/affine-model@5.5.1
+  - @labre/global@5.5.1
+  - @labre/std@5.5.1
+  - @labre/store@5.5.1
+
 ## 5.5.0
 
 ### Patch Changes

@@ -1,5 +1,26 @@
 # @labre/affine-block-bookmark
 
+## 5.5.1
+
+### Patch Changes
+
+- 1dfd1bd: A host that registers no `EditorSettingExtension` can drag blocks again and insert a doc picked in quick search: both now fall back to the `GeneralSettingSchema` defaults the seams table promises, instead of throwing `Service [AffineEditorSettingProvider] not found`.
+- Updated dependencies [4aa60d2]
+- Updated dependencies [b0d7aa6]
+- Updated dependencies [910f591]
+  - @labre/affine-block-surface@5.5.1
+  - @labre/affine-shared@5.5.1
+  - @labre/affine-components@5.5.1
+  - @labre/affine-block-attachment@5.5.1
+  - @labre/affine-block-embed@5.5.1
+  - @labre/affine-block-embed-doc@5.5.1
+  - @labre/affine-widget-slash-menu@5.5.1
+  - @labre/affine-ext-loader@5.5.1
+  - @labre/affine-model@5.5.1
+  - @labre/global@5.5.1
+  - @labre/std@5.5.1
+  - @labre/store@5.5.1
+
 ## 5.5.0
 
 ### Patch Changes

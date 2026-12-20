@@ -1,5 +1,19 @@
 # @labre/affine-components
 
+## 5.5.1
+
+### Patch Changes
+
+- b0d7aa6: A drop holding images and other files now inserts all of them, the images as images and the rest as attachments, next to each other in the page and side by side on the canvas; before, the images were silently lost. A host's drop option can declare the files it takes with the new optional `FileDropOptions.accept`; an option without it behaves as before.
+- 910f591: A file dragged over a read-only document now shows the no-drop cursor and dropping it does nothing: it no longer throws "cannot modify data in readonly mode" on a page with no note, and the browser does not open the file in the tab.
+- Updated dependencies [4aa60d2]
+  - @labre/affine-shared@5.5.1
+  - @labre/affine-model@5.5.1
+  - @labre/global@5.5.1
+  - @labre/std@5.5.1
+  - @labre/store@5.5.1
+  - @labre/sync@5.5.1
+
 ## 5.5.0
 
 ### Patch Changes

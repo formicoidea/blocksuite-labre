@@ -1,5 +1,17 @@
 # @labre/affine-widget-page-dragging-area
 
+## 5.5.1
+
+### Patch Changes
+
+- Updated dependencies [4aa60d2]
+  - @labre/affine-shared@5.5.1
+  - @labre/affine-ext-loader@5.5.1
+  - @labre/affine-model@5.5.1
+  - @labre/global@5.5.1
+  - @labre/std@5.5.1
+  - @labre/store@5.5.1
+
 ## 5.5.0
 
 ### Patch Changes

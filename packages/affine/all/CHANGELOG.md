@@ -1,5 +1,99 @@
 # @labre/affine
 
+## 5.5.1
+
+### Patch Changes
+
+- Updated dependencies [f9b9010]
+- Updated dependencies [1dfd1bd]
+- Updated dependencies [f4c611a]
+- Updated dependencies [3f92ebf]
+- Updated dependencies [4aa60d2]
+- Updated dependencies [b0d7aa6]
+- Updated dependencies [910f591]
+  - @labre/affine-database-engine@5.5.1
+  - @labre/affine-widget-drag-handle@5.5.1
+  - @labre/affine-block-bookmark@5.5.1
+  - @labre/affine-widget-thread-marks@5.5.1
+  - @labre/affine-block-surface@5.5.1
+  - @labre/affine-shared@5.5.1
+  - @labre/affine-components@5.5.1
+  - @labre/affine-block-image@5.5.1
+  - @labre/affine-block-attachment@5.5.1
+  - @labre/affine-block-root@5.5.1
+  - @labre/affine-database-block@5.5.1
+  - @labre/affine-database-editor@5.5.1
+  - @labre/affine-database-view-block@5.5.1
+  - @labre/affine-foundation@5.5.1
+  - @labre/affine-fragment-doc-title@5.5.1
+  - @labre/affine-widget-keyboard-toolbar@5.5.1
+  - @labre/affine-gfx-note@5.5.1
+  - @labre/affine-block-edgeless-text@5.5.1
+  - @labre/affine-block-embed@5.5.1
+  - @labre/affine-block-embed-doc@5.5.1
+  - @labre/affine-block-frame@5.5.1
+  - @labre/affine-block-note@5.5.1
+  - @labre/affine-block-surface-ref@5.5.1
+  - @labre/affine-fragment-frame-panel@5.5.1
+  - @labre/affine-gfx-bpmn@5.5.1
+  - @labre/affine-gfx-brush@5.5.1
+  - @labre/affine-gfx-c4@5.5.1
+  - @labre/affine-gfx-connector@5.5.1
+  - @labre/affine-gfx-cynefin-estuarine@5.5.1
+  - @labre/affine-gfx-ddd-aggregate@5.5.1
+  - @labre/affine-gfx-ddd-context-map@5.5.1
+  - @labre/affine-gfx-ddd-core-domain@5.5.1
+  - @labre/affine-gfx-ddd-event-storming@5.5.1
+  - @labre/affine-gfx-ddd-shared@5.5.1
+  - @labre/affine-gfx-edgy@5.5.1
+  - @labre/affine-gfx-group@5.5.1
+  - @labre/affine-gfx-link@5.5.1
+  - @labre/affine-gfx-mindmap@5.5.1
+  - @labre/affine-gfx-pointer@5.5.1
+  - @labre/affine-gfx-shape@5.5.1
+  - @labre/affine-gfx-template@5.5.1
+  - @labre/affine-gfx-text@5.5.1
+  - @labre/affine-gfx-uml@5.5.1
+  - @labre/affine-gfx-wardley@5.5.1
+  - @labre/affine-widget-edgeless-auto-connect@5.5.1
+  - @labre/affine-widget-edgeless-dragging-area@5.5.1
+  - @labre/affine-widget-edgeless-selected-rect@5.5.1
+  - @labre/affine-widget-edgeless-toolbar@5.5.1
+  - @labre/affine-widget-edgeless-zoom-toolbar@5.5.1
+  - @labre/affine-widget-frame-title@5.5.1
+  - @labre/affine-widget-note-slicer@5.5.1
+  - @labre/affine-widget-remote-selection@5.5.1
+  - @labre/affine-widget-toolbar@5.5.1
+  - @labre/affine-block-callout@5.5.1
+  - @labre/affine-block-code@5.5.1
+  - @labre/affine-block-divider@5.5.1
+  - @labre/affine-block-latex@5.5.1
+  - @labre/affine-block-list@5.5.1
+  - @labre/affine-block-paragraph@5.5.1
+  - @labre/affine-block-table@5.5.1
+  - @labre/affine-fragment-adapter-panel@5.5.1
+  - @labre/affine-fragment-outline@5.5.1
+  - @labre/affine-inline-comment@5.5.1
+  - @labre/affine-inline-footnote@5.5.1
+  - @labre/affine-inline-latex@5.5.1
+  - @labre/affine-inline-link@5.5.1
+  - @labre/affine-inline-mention@5.5.1
+  - @labre/affine-inline-preset@5.5.1
+  - @labre/affine-inline-reference@5.5.1
+  - @labre/affine-rich-text@5.5.1
+  - @labre/affine-widget-linked-doc@5.5.1
+  - @labre/affine-widget-page-dragging-area@5.5.1
+  - @labre/affine-widget-scroll-anchoring@5.5.1
+  - @labre/affine-widget-slash-menu@5.5.1
+  - @labre/affine-widget-viewport-overlay@5.5.1
+  - @labre/affine-ext-loader@5.5.1
+  - @labre/affine-gfx-turbo-renderer@5.5.1
+  - @labre/affine-model@5.5.1
+  - @labre/global@5.5.1
+  - @labre/std@5.5.1
+  - @labre/store@5.5.1
+  - @labre/sync@5.5.1
+
 ## 5.5.0
 
 ### Minor Changes
