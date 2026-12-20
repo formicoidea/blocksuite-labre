@@ -145,6 +145,17 @@ export class FileDropExtension extends LifeCycleWatcher {
       return;
     }
 
+    // A read-only document takes no drop (#888): no drop line, and a
+    // no-drop cursor. The drag over is still cancelled, with an effect of
+    // 'none', so the browser neither fires the drop nor opens a dropped
+    // file in the tab, its default when no page handles the drag.
+    if (this.std.store.readonly) {
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
+      this.onDragLeave();
+      return;
+    }
+
     event.preventDefault();
     // The host's drag allows 'move' only: say so, or the drop never fires.
     if (verdict === 'accept' && event.dataTransfer) {
@@ -259,6 +270,14 @@ export class FileDropExtension extends LifeCycleWatcher {
     std.event.disposables.add(
       std.event.add('nativeDrop', context => {
         const event = context.get('dndState').raw;
+        // Before anything else: picking the target below may add a note and
+        // a paragraph to host the files (#888). Cancelled, so a drop that
+        // fires anyway does not open the file in the tab.
+        if (this.std.store.readonly) {
+          event.preventDefault();
+          this.onDragLeave();
+          return;
+        }
         const { x, y, dataTransfer } = event;
         const droppedFiles = dataTransfer?.files;
 

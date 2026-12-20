@@ -10,7 +10,9 @@
  * - an accepted page whose drag allows 'move' only, left on the browser's
  *   default effect, so the drop never fires;
  * - any change for a drag the host ignores, or with no host at all (the file
- *   drop and every foreign drag behave as before).
+ *   drop and every foreign drag behave as before);
+ * - a file drag on a read-only document still shown as droppable, or left
+ *   uncancelled, so the browser opens the dropped file in the tab (#888).
  */
 import { PageDropProvider } from '@labre/affine-shared/services';
 import type { BlockStdScope } from '@labre/std';
@@ -65,6 +67,17 @@ describe('FileDropExtension and the page-drop verdict', () => {
     extension.onDragOver(event);
 
     expect(preventDefault).not.toHaveBeenCalled();
+  });
+
+  it('shows a file drag on a read-only document as not droppable', () => {
+    const extension = extensionFor(undefined, true);
+    const { event, dataTransfer, preventDefault } = dragOver();
+
+    extension.onDragOver(event);
+
+    expect(preventDefault).toHaveBeenCalled();
+    expect(dataTransfer.dropEffect).toBe('none');
+    expect(extension.point$.peek()).toBeNull();
   });
 
   it('accepts a page the host accepts, as a move, with its drop line', () => {
