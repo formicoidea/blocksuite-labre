@@ -74,7 +74,10 @@ function widgetOn(store: Store) {
     [ViewExtensionManagerIdentifier, { get: () => [] }],
   ]);
   return {
-    std: { get: (id: unknown) => services.get(id) },
+    std: {
+      get: (id: unknown) => services.get(id),
+      getOptional: (id: unknown) => services.get(id),
+    },
     store,
     host: { querySelector: () => null },
   } as unknown as AffineDragHandleWidget;

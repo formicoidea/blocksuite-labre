@@ -8,6 +8,7 @@ import {
 import {
   DocModeProvider,
   EditorSettingProvider,
+  GeneralSettingSchema,
   QuickSearchProvider,
 } from '@labre/affine-shared/services';
 import type { Command } from '@labre/std';
@@ -32,11 +33,13 @@ export const insertLinkByQuickSearchCommand: Command<
       // add linked doc
       if ('docId' in result) {
         const editorMode = std.get(DocModeProvider).getEditorMode();
-        const editorSettings = std.get(EditorSettingProvider);
         let flavour: LinkableFlavour = 'affine:embed-linked-doc';
         if (editorMode === 'edgeless') {
-          flavour =
-            editorSettings.setting$.value.docCanvasPreferView ?? flavour;
+          // A host seam (#895): without it, the schema default applies.
+          const setting =
+            std.getOptional(EditorSettingProvider)?.setting$.value ??
+            GeneralSettingSchema.parse({});
+          flavour = setting.docCanvasPreferView ?? flavour;
         }
 
         const insertCommand =
