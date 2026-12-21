@@ -110,6 +110,10 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
   private readonly failed = signal(false);
   private picker?: AbortController;
 
+  protected override get view(): MiniAppSingleView {
+    return this.logic.view;
+  }
+
   override connectedCallback() {
     super.connectedCallback();
     const view = this.view;
