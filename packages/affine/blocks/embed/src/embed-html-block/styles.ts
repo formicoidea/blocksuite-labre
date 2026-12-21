@@ -57,8 +57,14 @@ export const styles = css`
   .affine-mini-app-header button:focus-visible {
     outline: 2px solid var(--affine-focus-ring-color, var(--affine-primary-color));
   }
+  .affine-mini-app-header:has(.affine-mini-app-fullscreen) {
+    padding-inline-end: 8px;
+  }
   .affine-mini-app-header button.affine-mini-app-fullscreen {
     display: flex;
+    flex: none;
+    width: 28px;
+    height: 28px;
     align-items: center;
     justify-content: center;
     padding: 0;
@@ -76,7 +82,8 @@ export const styles = css`
   }
   @media (pointer: coarse) {
     .affine-mini-app-header button.affine-mini-app-fullscreen {
-      min-width: 44px;
+      width: 44px;
+      height: 44px;
     }
   }
   .affine-mini-app-body {
