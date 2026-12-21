@@ -1,0 +1,294 @@
+/**
+ * ADR 0065. A view is an independent import, never a link to the original
+ * file. A late dialog must not bind a different source or reopen a frame.
+ */
+import { effects as menuEffects } from '@labre/affine-components/context-menu';
+import { DataViewRootUILogic } from '@labre/affine-database-engine';
+import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
+import {
+  MiniAppSingleView,
+  type MiniAppViewData,
+} from '@labre/affine-database-engine/view-presets';
+import {
+  type DatabaseBlockModel,
+  DatabaseBlockSchemaExtension,
+  type MiniAppImport,
+  NoteBlockSchemaExtension,
+  ParagraphBlockSchemaExtension,
+  RootBlockSchemaExtension,
+} from '@labre/affine-model';
+import {
+  FeatureFlagService,
+  type MiniAppConfig,
+} from '@labre/affine-shared/services';
+import { Text } from '@labre/store';
+import {
+  TestWorkspace,
+  createAutoIncrementIdGenerator,
+} from '@labre/store/test';
+import { afterEach, beforeAll, expect, test, vi } from 'vitest';
+
+import { DatabaseBlockDataSource } from '../data-source.js';
+import { configureMiniAppView } from '../views/index.js';
+
+const app: MiniAppImport = {
+  version: 1,
+  title: 'Poll',
+  importId: 'original',
+  fingerprint: 'a'.repeat(64),
+  html: '<script>privateCode()</script>',
+  manifest: {
+    version: 1,
+    slots: [
+      { key: 'scores', kind: 'read', from: 'source', properties: [] },
+      { key: 'votes', kind: 'write', operations: ['add'], properties: [] },
+    ],
+  },
+  bindings: [
+    { slot: 'scores', baseId: 'base', sourceId: 'source', properties: {} },
+    { slot: 'votes', baseId: 'another', sourceId: 'target', properties: {} },
+  ],
+};
+
+beforeAll(() => {
+  if (!customElements.get('affine-data-view-renderer')) dataViewEffects();
+  if (!customElements.get('affine-menu')) menuEffects();
+});
+
+afterEach(() => document.body.replaceChildren());
+
+function setup(config?: MiniAppConfig, miniApp?: unknown) {
+  const workspace = new TestWorkspace({
+    id: 'mini-app-views',
+    idGenerator: createAutoIncrementIdGenerator(),
+  });
+  workspace.meta.initialize();
+  const doc = workspace.createDoc('doc');
+  doc.load();
+  const store = doc.getStore({
+    extensions: [
+      RootBlockSchemaExtension,
+      NoteBlockSchemaExtension,
+      DatabaseBlockSchemaExtension,
+      ParagraphBlockSchemaExtension,
+      FeatureFlagService,
+    ],
+  });
+  const page = store.addBlock('affine:page', { title: new Text('Page') });
+  const note = store.addBlock('affine:note', {}, page);
+  const id = store.addBlock('affine:database', {}, note);
+  const model = store.getModelById<DatabaseBlockModel>(id)!;
+  const source = new DatabaseBlockDataSource(model, ds =>
+    configureMiniAppView(ds, model, config)
+  );
+  const manager = source.viewManager;
+  const viewId = manager.viewAdd('mini-app');
+  source.viewDataUpdate<MiniAppViewData>(viewId, () => ({
+    sourceId: 'source',
+    databaseId: 'base',
+    ...(miniApp === undefined ? {} : { miniApp: miniApp as MiniAppImport }),
+  }));
+  const eventTrace = vi.fn();
+  const root = new DataViewRootUILogic({
+    dataSource: source,
+    eventTrace,
+  } as never);
+  const view = root.currentView$.value!.view as MiniAppSingleView;
+  store.captureSync();
+  store.resetHistory();
+  const mount = async () => {
+    const ui = document.createElement('dv-mini-app-view-ui');
+    ui.logic = root.currentView$.value as never;
+    document.body.append(ui);
+    await ui.updateComplete;
+    return ui;
+  };
+  return { model, store, manager, source, root, view, eventTrace, mount };
+}
+
+test('the add menu creates one translated preset and reports only the existing event', async () => {
+  const { root, manager, eventTrace, store } = setup({
+    views: true,
+    pick: vi.fn(),
+    renderBody: () => null,
+  });
+  const bar = document.createElement('data-view-header-views');
+  bar.dataViewLogic = root.currentView$.value!;
+  const anchor = document.createElement('button');
+  document.body.append(anchor);
+  bar._addViewMenu({ currentTarget: anchor } as never);
+  const item = await vi.waitUntil(() =>
+    [
+      ...document.querySelectorAll<HTMLElement>(
+        '[data-testid="database-add-view-preset"]'
+      ),
+    ].find(el => el.textContent?.trim() === 'Mini app')
+  );
+  item.click();
+  expect(manager.currentView$.value).toBeInstanceOf(MiniAppSingleView);
+  expect(manager.views$.value).toHaveLength(2);
+  expect(eventTrace).toHaveBeenCalledExactlyOnceWith('DatabaseViewAdded', {
+    viewType: 'mini-app',
+    source: 'existing',
+  });
+  store.undo();
+  expect(manager.views$.value).toHaveLength(1);
+  store.redo();
+  expect(manager.views$.value).toHaveLength(2);
+});
+
+test('pick stores both sources in one undo step and detaches the host copy', async () => {
+  const chosen = structuredClone(app);
+  const pick = vi.fn(async () => chosen);
+  const renderBody = vi.fn(() => document.createElement('article'));
+  const { view, store, model, mount } = setup({
+    views: true,
+    pick,
+    renderBody,
+  });
+  const ui = await mount();
+  expect(ui.textContent).toContain('No mini app selected');
+  ui.querySelector('button')!.click();
+  await vi.waitUntil(() => view.data$.value?.miniApp);
+  await ui.updateComplete;
+  const context = {
+    blockId: model.id,
+    viewId: view.id,
+    databaseId: 'base',
+    sourceId: 'source',
+  };
+  expect(pick).toHaveBeenCalledWith({ docId: store.id, view: context });
+  expect(renderBody).toHaveBeenCalledWith({
+    miniApp: app,
+    docId: store.id,
+    blockId: model.id,
+    view: context,
+    scripts: false,
+  });
+  chosen.bindings[1].sourceId = 'changed';
+  expect(view.data$.value?.miniApp).toEqual(app);
+  store.undo();
+  expect(view.data$.value?.miniApp).toBeUndefined();
+  store.redo();
+  expect(view.data$.value?.miniApp).toEqual(app);
+});
+
+test('rename, duplicate, order and delete are independent undo steps', () => {
+  const { manager, view, store } = setup(
+    { views: true, renderBody: () => null },
+    app
+  );
+  view.nameSet('Results');
+  view.duplicate();
+  const copy = manager.currentView$.value as MiniAppSingleView;
+  expect(copy.id).not.toBe(view.id);
+  const copied = copy.data$.value!.miniApp!;
+  expect(copied).toEqual({ ...app, importId: expect.any(String) });
+  expect(copied.importId).not.toBe(app.importId);
+  manager.moveTo(copy.id, 'start');
+  expect(manager.views$.value).toEqual([copy.id, view.id]);
+  copy.delete();
+  expect(manager.views$.value).toEqual([view.id]);
+  store.undo();
+  expect(manager.views$.value).toEqual([copy.id, view.id]);
+  store.undo();
+  expect(manager.views$.value).toEqual([view.id, copy.id]);
+  store.undo();
+  expect(manager.views$.value).toEqual([view.id]);
+  expect(view.name$.value).toBe('Results');
+  store.undo();
+  expect(view.name$.value).toBe('Mini app');
+  for (let i = 0; i < 4; i++) store.redo();
+  expect(manager.views$.value).toEqual([view.id]);
+  expect(view.name$.value).toBe('Results');
+});
+
+test.each(['missing', 'block only', 'future', 'decline', 'throw'])(
+  'inert fallback without a write: %s',
+  async mode => {
+    const renderBody = vi.fn(() => {
+      if (mode === 'throw') throw Error('unavailable');
+      return null;
+    });
+    const { mount, store, source } = setup(
+      mode === 'missing'
+        ? undefined
+        : { views: mode !== 'block only', renderBody },
+      mode === 'future' ? { ...app, version: 2 } : app
+    );
+    const changed = vi.fn();
+    store.doc.spaceDoc.on('update', changed);
+    const ui = await mount();
+    expect(ui.textContent).toContain('Poll');
+    expect(ui.textContent).toContain('unavailable');
+    expect(ui.textContent).not.toContain('privateCode');
+    expect(ui.querySelector('button, iframe, script')).toBeNull();
+    expect(source.viewMetas.some(meta => meta.type === 'mini-app')).toBe(false);
+    expect(renderBody).toHaveBeenCalledTimes(
+      ['decline', 'throw'].includes(mode) ? 1 : 0
+    );
+    expect(changed).not.toHaveBeenCalled();
+    store.doc.spaceDoc.off('update', changed);
+  }
+);
+
+test('only Interact starts scripts and a source change invalidates the session', async () => {
+  const resume = vi.fn();
+  const renderBody = vi.fn(() => {
+    const body = document.createElement('article');
+    body.addEventListener('labre:mini-app-interact', resume);
+    return body;
+  });
+  const { mount, view, source } = setup({ views: true, renderBody }, app);
+  const ui = await mount();
+  const toggle = ui.querySelector<HTMLButtonElement>('[aria-pressed]')!;
+  expect(ui.querySelector('[inert] article')).toBeTruthy();
+  toggle.click();
+  await ui.updateComplete;
+  expect(renderBody).toHaveBeenLastCalledWith(
+    expect.objectContaining({ scripts: true })
+  );
+  const body = ui.querySelector('article');
+  view.nameSet('New name');
+  await ui.updateComplete;
+  expect(ui.querySelector('article')).toBe(body);
+  toggle.click();
+  await ui.updateComplete;
+  toggle.click();
+  await ui.updateComplete;
+  expect(resume).toHaveBeenCalledOnce();
+  source.viewDataUpdate<MiniAppViewData>(view.id, () => ({
+    sourceId: 'other',
+  }));
+  await ui.updateComplete;
+  expect(ui.querySelector('article')).not.toBe(body);
+  expect(renderBody).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      scripts: false,
+      view: expect.objectContaining({ sourceId: 'other' }),
+    })
+  );
+});
+
+test.each(['source', 'locked', 'removed', 'cancel'])(
+  'a late pick cannot overwrite a view: %s',
+  async mode => {
+    const pick = vi.fn(async () => (mode === 'cancel' ? null : app));
+    const { mount, source, view } = setup({
+      views: true,
+      pick,
+      renderBody: () => null,
+    });
+    const ui = await mount();
+    ui.querySelector('button')!.click();
+    if (mode === 'source')
+      source.viewDataUpdate<MiniAppViewData>(view.id, () => ({
+        sourceId: 'other',
+      }));
+    if (mode === 'locked') source.locked$.value = true;
+    if (mode === 'removed') ui.remove();
+    await ui.updateComplete;
+    expect(pick).toHaveBeenCalledOnce();
+    expect(view.data$.value?.miniApp).toBeUndefined();
+  }
+);
