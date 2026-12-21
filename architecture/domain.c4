@@ -603,6 +603,12 @@ model {
       domain_canvas '1.00'
     }
   }
+  extend features.blocks.root.page {
+    metadata {
+      domain ['document']
+      domain_document '1.00'
+    }
+  }
   extend features.blocks.surface {
     metadata {
       domain ['canvas', 'file', 'layer']
