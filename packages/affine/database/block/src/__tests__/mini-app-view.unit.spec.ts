@@ -15,7 +15,8 @@ import {
   type TableSingleView,
 } from '@labre/affine-database-engine/view-presets';
 import {
-  type DatabaseBlockModel,
+  DatabaseBlockModel,
+  DatabaseBlockSchema,
   DatabaseBlockSchemaExtension,
   type MiniAppImport,
   NoteBlockSchemaExtension,
@@ -26,7 +27,8 @@ import {
   FeatureFlagService,
   type MiniAppConfig,
 } from '@labre/affine-shared/services';
-import { Text } from '@labre/store';
+import { BlockSchemaExtension, Text } from '@labre/store';
+import { applyUpdate, encodeStateAsUpdate, Map as YMap } from 'yjs';
 import {
   TestWorkspace,
   createAutoIncrementIdGenerator,
@@ -127,7 +129,17 @@ function setup(config?: MiniAppConfig, miniApp?: unknown) {
     await ui.updateComplete;
     return ui;
   };
-  return { model, store, manager, source, root, view, eventTrace, mount };
+  return {
+    workspace,
+    model,
+    store,
+    manager,
+    source,
+    root,
+    view,
+    eventTrace,
+    mount,
+  };
 }
 
 test('a width change stays below 2 KiB with a 256 KiB mini app', () => {
@@ -145,6 +157,151 @@ test('a width change stays below 2 KiB with a 256 KiB mini app', () => {
   expect(column.width$.value).toBe(320);
   expect(updates).toHaveLength(1);
   expect(updates[0]).toBeLessThan(2048);
+});
+
+test('one Yjs transaction per pick, duplicate, replacement, deletion and undo/redo', async () => {
+  const replacement = { ...app, importId: 'next', html: 'another app' };
+  const pick = vi
+    .fn()
+    .mockResolvedValueOnce(app)
+    .mockResolvedValueOnce(replacement);
+  const { model, view, store, manager } = setup({
+    views: true,
+    pick,
+    renderBody: () => null,
+  });
+  const updates: Uint8Array[] = [];
+  store.doc.spaceDoc.on('update', update => updates.push(update));
+  const once = () => expect(updates.splice(0)).toHaveLength(1);
+  const contents = () => Object.keys(model.props.miniAppContents ?? {});
+  expect(model.yBlock.has('prop:miniAppContents')).toBe(false);
+  await view.pick(new AbortController().signal);
+  once();
+  const original = view.data$.value!.miniAppRef!;
+  const map = model.yBlock.get('prop:miniAppContents') as YMap<string>;
+  expect(map).toBeInstanceOf(YMap);
+  expect(JSON.parse(map.get(original.contentId)!)).toEqual(
+    expect.objectContaining({ html: app.html })
+  );
+  expect(JSON.parse(map.get(original.contentId)!)).not.toHaveProperty(
+    'importId'
+  );
+  expect(JSON.stringify(model.props.views)).not.toContain('privateCode');
+  view.duplicate();
+  once();
+  const copy = manager.currentView$.value as MiniAppSingleView;
+  expect(copy.data$.value?.miniAppRef?.contentId).toBe(original.contentId);
+  expect(contents()).toEqual([original.contentId]);
+  manager.setCurrentView(view.id);
+  await view.pick(new AbortController().signal);
+  once();
+  expect(view.miniApp$.value).toEqual(replacement);
+  expect(contents()).toHaveLength(2);
+  expect(model.yBlock.get('prop:miniAppContents')).toBe(map);
+  store.undo();
+  once();
+  expect(contents()).toEqual([original.contentId]);
+  expect(view.miniApp$.value).toEqual(app);
+  store.redo();
+  once();
+  expect(view.miniApp$.value).toEqual(replacement);
+  copy.delete();
+  once();
+  expect(contents()).toEqual([view.data$.value!.miniAppRef!.contentId]);
+  store.undo();
+  once();
+  expect(contents()).toHaveLength(2);
+  store.redo();
+  once();
+  view.delete();
+  once();
+  expect(contents()).toEqual([]);
+  store.undo();
+  once();
+  expect(view.miniApp$.value).toEqual(replacement);
+});
+
+test('a late entry replaces the inert fallback, ignoring an inline payload', async () => {
+  const renderBody = vi.fn(() => document.createElement('article'));
+  const { model, view, source, mount, store } = setup({
+    views: true,
+    renderBody,
+  });
+  const { importId, ...content } = app;
+  store.transact(() => {
+    model.props.miniAppContents = {};
+  });
+  source.viewDataUpdate<MiniAppViewData>(view.id, () => ({
+    miniAppRef: { contentId: 'late', importId },
+    miniApp: app,
+  }));
+  const ui = await mount();
+  expect(ui.textContent).toContain('unavailable');
+  expect(renderBody).not.toHaveBeenCalled();
+  const map = model.yBlock.get('prop:miniAppContents') as YMap<string>;
+  store.doc.spaceDoc.transact(
+    () => map.set('late', JSON.stringify(content)),
+    'remote-peer'
+  );
+  await ui.updateComplete;
+  expect(renderBody).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ miniApp: app, scripts: false })
+  );
+  expect(ui.querySelector('article')).toBeTruthy();
+});
+
+test('a peer with the previous schema and no preset edits views without erasing the content map', () => {
+  const { workspace, model, store, view, manager } = setup(undefined, app);
+  const tableId = manager.viewAdd('table');
+  const peer = new TestWorkspace({
+    id: 'mini-app-views',
+    idGenerator: createAutoIncrementIdGenerator(),
+  });
+  applyUpdate(peer.doc, encodeStateAsUpdate(workspace.doc));
+  const doc = peer.getDoc('doc')!;
+  applyUpdate(
+    doc.spaceDoc,
+    encodeStateAsUpdate(store.doc.spaceDoc),
+    'remote-peer'
+  );
+  const previous = BlockSchemaExtension({
+    version: DatabaseBlockSchema.version,
+    model: {
+      ...DatabaseBlockSchema.model,
+      props(internal) {
+        const { miniAppContents: _omitted, ...props } =
+          DatabaseBlockSchema.model.props(internal);
+        return props;
+      },
+    },
+  });
+  const oldStore = doc.getStore({
+    extensions: [
+      RootBlockSchemaExtension,
+      NoteBlockSchemaExtension,
+      previous,
+      ParagraphBlockSchemaExtension,
+      FeatureFlagService,
+    ],
+  });
+  doc.load();
+  const oldModel = oldStore.getModelById<DatabaseBlockModel>(model.id)!;
+  const oldSource = new DatabaseBlockDataSource(oldModel);
+  const meta = oldSource.viewMetaGet.bind(oldSource);
+  oldSource.viewMetaGet = mode => meta(mode === 'mini-app' ? 'table' : mode);
+  expect(oldSource.viewManager.viewGet(view.id)?.shownAsFallback$.value).toBe(
+    true
+  );
+  const map = oldModel.yBlock.get('prop:miniAppContents');
+  doc.spaceDoc.on('update', update =>
+    applyUpdate(store.doc.spaceDoc, update, 'remote-peer')
+  );
+  oldSource.viewManager.viewGet(tableId)!.nameSet('From the previous version');
+  expect(oldModel.yBlock.get('prop:miniAppContents')).toBe(map);
+  expect(manager.viewGet(tableId)?.name$.value).toBe(
+    'From the previous version'
+  );
+  expect(view.miniApp$.value).toEqual(app);
 });
 
 test('the add menu creates one translated preset and reports only the existing event', async () => {
