@@ -7,7 +7,12 @@ import type { ChromeWording } from './translation-service/chrome.js';
 export interface MiniAppConfig {
   /** Return an isolated preview, or null for the inert card. Never run scripts
    * unless scripts is true. Dispose the frame and bridge on disconnection.
-   * Omit the extension on public surfaces (ADR 0048). */
+   * Omit the extension on public surfaces (ADR 0048).
+   *
+   * The first Interact click requests a new body with scripts enabled.
+   * Only subsequent Interact clicks dispatch `labre:mini-app-interact` on
+   * that same body before it becomes interactive again. Dragging and
+   * resizing can also change inert, but never dispatch this event. */
   renderBody(request: {
     miniApp: MiniAppImport;
     docId: string;

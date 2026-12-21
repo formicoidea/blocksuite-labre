@@ -93,6 +93,11 @@ export class EmbedHtmlBlockComponent extends EmbedBlockComponent<EmbedHtmlModel>
           @click=${(event: MouseEvent) => {
             event.stopPropagation();
             if (session !== this._session.peek()) return;
+            if (!active && session.started.peek()) {
+              session.body
+                .peek()
+                ?.dispatchEvent(new Event('labre:mini-app-interact'));
+            }
             session.started.value = true;
             session.interactive.value = !active;
           }}>
