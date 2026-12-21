@@ -167,7 +167,7 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
 
   override render() {
     const view = this.view;
-    const value = view.data$.value?.miniApp;
+    const value = view.data$.value?.miniAppRef;
     const session = view.binding.value?.session;
     const body = session?.body.value;
     const active = session?.interactive.value;
@@ -179,7 +179,7 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
         : nothing;
     const unavailable = this.wording(MINI_APP_UNAVAILABLE);
     const fullscreen = this.wording(HTML_FULLSCREEN);
-    const title = miniAppTitle(value);
+    const title = miniAppTitle(view.miniApp$.value);
     return html`${this.renderHeaderWidget()}
       <section class="dv-mini-app" @keydown=${this.escape} aria-busy=${this.pending.value}>
         ${

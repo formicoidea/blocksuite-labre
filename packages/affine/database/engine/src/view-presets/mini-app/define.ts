@@ -1,6 +1,6 @@
 import {
   type DatabaseBlockModel,
-  type MiniAppImport,
+  decodeMiniAppContent,
   parseMiniAppImport,
   type ViewBasicDataType,
 } from '@labre/affine-model';
@@ -23,9 +23,7 @@ import {
 export const miniAppViewType = viewType('mini-app');
 
 export type MiniAppViewData = FlatViewDataType<typeof miniAppViewType.type> &
-  Pick<ViewBasicDataType, 'sourceId' | 'databaseId'> & {
-    miniApp?: MiniAppImport;
-  };
+  Pick<ViewBasicDataType, 'sourceId' | 'databaseId' | 'miniAppRef'>;
 
 // Per database, never a global reference to the current editor.
 export const MiniAppViewHostKey = createIdentifier<{
@@ -42,6 +40,21 @@ export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
     return this.serviceGet(MiniAppViewHostKey);
   }
 
+  // Subscribe to the entry separately. Replacing views or writing another
+  // key must not parse this HTML again or restart a running session.
+  private readonly content$ = computed(() => {
+    const ref = this.data$.value?.miniAppRef;
+    return ref && this.host?.model.miniAppContent(ref.contentId);
+  });
+  private readonly importId$ = computed(
+    () => this.data$.value?.miniAppRef?.importId
+  );
+  readonly miniApp$ = computed(() => {
+    const id = this.importId$.value;
+    if (id) return decodeMiniAppContent(this.content$.value, id);
+    return;
+  });
+
   // The store replaces the entire views array on rename and reorder. Only
   // a different import or source should discard a running frame or a pick.
   private readonly binding$ = computed(() => {
@@ -54,16 +67,15 @@ export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
       databaseId: data.databaseId ?? host.model.props.externalSourceId$?.value,
       sourceId: data.sourceId,
     };
-    return JSON.stringify({ view, miniApp: data.miniApp });
+    return JSON.stringify({ view, ref: data.miniAppRef });
   });
 
   readonly binding = computed(() => {
     const value = this.binding$.value;
     const host = this.host;
     if (!value || !host?.config) return;
-    const { view, miniApp }: { view: MiniAppViewContext; miniApp?: unknown } =
-      JSON.parse(value);
-    const parsed = parseMiniAppImport(miniApp);
+    const { view }: { view: MiniAppViewContext } = JSON.parse(value);
+    const parsed = parseMiniAppImport(this.miniApp$.value);
     const docId = host.model.store.id;
     return {
       view,
@@ -112,7 +124,12 @@ export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
     const miniApp = parseMiniAppImport(picked);
     if (!miniApp) throw new Error('Invalid mini app import');
     model.store.captureSync();
-    this.dataUpdate(() => ({ miniApp }));
+    model.store.transact(() => {
+      const previous = this.data$.peek()?.miniAppRef;
+      const miniAppRef = model.storeMiniApp(miniApp);
+      this.dataUpdate(() => ({ miniAppRef }));
+      model.releaseMiniApp(previous);
+    });
   }
 }
 
