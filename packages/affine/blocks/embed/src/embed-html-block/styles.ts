@@ -57,6 +57,28 @@ export const styles = css`
   .affine-mini-app-header button:focus-visible {
     outline: 2px solid var(--affine-focus-ring-color, var(--affine-primary-color));
   }
+  .affine-mini-app-header button.affine-mini-app-fullscreen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    color: var(--affine-icon-color);
+  }
+  .affine-mini-app-header button.affine-mini-app-fullscreen:hover:enabled {
+    background: var(--affine-hover-color);
+  }
+  .affine-mini-app-header button.affine-mini-app-fullscreen:disabled {
+    color: var(--affine-text-disable-color);
+    cursor: not-allowed;
+  }
+  @media (pointer: coarse) {
+    .affine-mini-app-header button.affine-mini-app-fullscreen {
+      min-width: 44px;
+    }
+  }
   .affine-mini-app-body {
     flex: 1;
     min-height: 0;

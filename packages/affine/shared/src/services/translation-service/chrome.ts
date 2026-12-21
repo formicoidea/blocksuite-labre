@@ -1035,6 +1035,11 @@ export const HTML_STOP_INTERACTING: ChromeWording = [
   'Stop interacting',
 ];
 
+export const HTML_FULLSCREEN: ChromeWording = [
+  'com.labre.attachment.html.fullscreen',
+  'Full screen',
+];
+
 export const TOOLBAR_CAPTION: ChromeWording = [
   'com.labre.toolbar.caption',
   'Caption',
@@ -1498,6 +1503,7 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   CHROME_CLIPBOARD_SIZE_LIMIT,
   HTML_INTERACT,
   HTML_STOP_INTERACTING,
+  HTML_FULLSCREEN,
   TOOLBAR_CAPTION,
   TOOLBAR_DOWNLOAD,
   TOOLBAR_RELOAD,

@@ -20,6 +20,10 @@ export interface MiniAppConfig {
     scripts: boolean;
   }): HTMLElement | null;
 
+  /** Show the full screen button and handle its click synchronously.
+   * The host owns entry, exit and focus restoration. Keep the frame isolated. */
+  requestFullscreen?(body: HTMLElement, trigger: HTMLButtonElement): void;
+
   /** The host supplies a new identity and checks its limits before insertion. */
   pick?(request: { docId: string }): Promise<MiniAppImport | null | undefined>;
 }

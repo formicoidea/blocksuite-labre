@@ -118,14 +118,10 @@ export const ATTACHMENT_BUTTON_DOWNLOAD: ChromeWording = [
  * lets the pointer into the preview; a press outside ends it.
  */
 export {
+  HTML_FULLSCREEN as ATTACHMENT_HTML_FULLSCREEN,
   HTML_INTERACT as ATTACHMENT_HTML_INTERACT,
   HTML_STOP_INTERACTING as ATTACHMENT_HTML_STOP_INTERACTING,
 } from '@labre/affine-shared/services';
-
-export const ATTACHMENT_HTML_FULLSCREEN: ChromeWording = [
-  'com.labre.attachment.html.fullscreen',
-  'Full screen',
-];
 
 export const ATTACHMENT_HTML_RESIZE: ChromeWording = [
   'com.labre.attachment.html.resize',
@@ -160,7 +156,6 @@ export const ATTACHMENT_WORDINGS: readonly ChromeWording[] = [
   ATTACHMENT_BUTTON_RETRY,
   ATTACHMENT_BUTTON_RELOAD,
   ATTACHMENT_BUTTON_DOWNLOAD,
-  ATTACHMENT_HTML_FULLSCREEN,
   ATTACHMENT_HTML_EXIT_FULLSCREEN,
   ATTACHMENT_HTML_RESIZE,
 ];
