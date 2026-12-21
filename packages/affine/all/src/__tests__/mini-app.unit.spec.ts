@@ -11,6 +11,7 @@ import {
 import { EmbedViewExtension } from '@labre/affine-block-embed/view';
 import { ViewExtensionManager } from '@labre/affine-ext-loader';
 import type {
+  DatabaseBlockModel,
   EmbedHtmlModel,
   MiniAppImport,
   MiniAppManifest,
@@ -287,6 +288,35 @@ test('internal snapshot markers inside opaque imports stay ordinary JSON', async
   expect(result?.props).toMatchObject({
     miniApp: { ...value, importId: expect.any(String) },
   });
+});
+
+test('a pasted database renews the view import and preserves opaque fields', async () => {
+  const { store, parent } = page(app);
+  const miniApp = {
+    ...extended,
+    extra: { '$blocksuite:internal:text$': 'literal' },
+  };
+  const views = [
+    { id: 'other', name: 'Other', mode: 'future', extra: 1 },
+    { id: 'app', name: 'Poll', mode: 'mini-app', miniApp },
+  ];
+  const id = store.addBlock('affine:database', { views }, parent);
+  const model = store.getModelById<DatabaseBlockModel>(id)!;
+  const job = store.getTransformer();
+  const snapshot = job.blockToSnapshot(model)!;
+  const copy = await job.snapshotToModelData(snapshot);
+  expect(copy?.props.views).toEqual([
+    views[0],
+    {
+      ...views[1],
+      miniApp: {
+        ...miniApp,
+        importId: expect.not.stringMatching(/^original$/),
+      },
+    },
+  ]);
+  expect(model.props.views).toEqual(views);
+  expect(snapshot.props.views).toEqual(views);
 });
 
 test('each pasted block and copied page gets an independent import', async () => {

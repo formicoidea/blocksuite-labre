@@ -1,3 +1,4 @@
+import { copyMiniApp } from '@labre/affine-model';
 import type {
   CellDataType,
   ColumnDataType,
@@ -85,16 +86,18 @@ export function deleteView(model: DatabaseBlockModel, id: string) {
 }
 
 export function duplicateView(model: DatabaseBlockModel, id: string): string {
+  if (model.store.readonly) return id;
   const newId = model.store.workspace.idGenerator();
+  model.store.captureSync();
   model.store.transact(() => {
     const index = model.props.views.findIndex(v => v.id === id);
     const view = model.props.views[index];
     if (view) {
-      model.props.views.splice(
-        index + 1,
-        0,
-        JSON.parse(JSON.stringify({ ...view, id: newId }))
-      );
+      const copy = JSON.parse(JSON.stringify({ ...view, id: newId }));
+      if (copy.mode === 'mini-app' && copy.miniApp !== undefined) {
+        copy.miniApp = copyMiniApp(copy.miniApp);
+      }
+      model.props.views.splice(index + 1, 0, copy);
     }
   });
   return newId;
@@ -133,6 +136,8 @@ export function moveViewTo(
   id: string,
   position: InsertToPosition
 ) {
+  if (model.store.readonly) return;
+  model.store.captureSync();
   model.store.transact(() => {
     model.props.views = arrayMove(
       model.props.views,
