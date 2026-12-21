@@ -4,6 +4,7 @@
  */
 import {
   effects as menuEffects,
+  type PopupTarget,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
 import { DataViewRootUILogic } from '@labre/affine-database-engine';
@@ -33,6 +34,23 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { DatabaseBlockDataSource } from '../data-source.js';
 import { configureMiniAppView } from '../views/index.js';
+
+// The engine registers these elements via effects but does not export their
+// classes. Only the public gestures we exercise are needed here.
+type ViewLogic = NonNullable<DataViewRootUILogic['currentView$']['value']>;
+type ViewsBar = HTMLElement & {
+  dataViewLogic: ViewLogic;
+  _addViewMenu(event: MouseEvent): void;
+  openViewOption(target: PopupTarget, id: string): void;
+};
+type ViewOptions = HTMLElement & {
+  dataViewLogic: ViewLogic;
+  openMoreAction(target: PopupTarget): void;
+};
+type ViewElement = HTMLElement & {
+  logic: ViewLogic;
+  readonly updateComplete: Promise<boolean>;
+};
 
 const app: MiniAppImport = {
   version: 1,
@@ -100,8 +118,8 @@ function setup(config?: MiniAppConfig, miniApp?: unknown) {
   store.captureSync();
   store.resetHistory();
   const mount = async () => {
-    const ui = document.createElement('dv-mini-app-view-ui');
-    ui.logic = root.currentView$.value as never;
+    const ui = document.createElement('dv-mini-app-view-ui') as ViewElement;
+    ui.logic = root.currentView$.value!;
     document.body.append(ui);
     await ui.updateComplete;
     return ui;
@@ -115,7 +133,7 @@ test('the add menu creates one translated preset and reports only the existing e
     pick: vi.fn(),
     renderBody: () => null,
   });
-  const bar = document.createElement('data-view-header-views');
+  const bar = document.createElement('data-view-header-views') as ViewsBar;
   bar.dataViewLogic = root.currentView$.value!;
   const anchor = document.createElement('button');
   document.body.append(anchor);
@@ -168,7 +186,7 @@ test('pick stores both sources in one undo step and detaches the host copy', asy
     view: context,
     scripts: false,
   });
-  chosen.bindings[1].sourceId = 'changed';
+  chosen.bindings[1]!.sourceId = 'changed';
   expect(view.data$.value?.miniApp).toEqual(app);
   store.undo();
   expect(view.data$.value?.miniApp).toBeUndefined();
@@ -184,13 +202,13 @@ test.each(['tab', 'settings'])(
     document.body.append(anchor);
     const target = popupTargetFromElement(anchor);
     if (entry === 'tab') {
-      const bar = document.createElement('data-view-header-views');
+      const bar = document.createElement('data-view-header-views') as ViewsBar;
       bar.dataViewLogic = root.currentView$.value!;
       bar.openViewOption(target, view.id);
     } else {
       const tool = document.createElement(
         'data-view-header-tools-view-options'
-      );
+      ) as ViewOptions;
       tool.dataViewLogic = root.currentView$.value!;
       tool.openMoreAction(target);
     }
