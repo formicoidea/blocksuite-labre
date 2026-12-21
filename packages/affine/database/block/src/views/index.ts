@@ -18,6 +18,7 @@ export const databaseBlockRenderableViews: ViewMeta[] = [
   viewPresets.listViewMeta,
   viewPresets.feedViewMeta,
   viewPresets.chartViewMeta,
+  viewPresets.miniAppViewMeta,
 ];
 
 /**
@@ -32,6 +33,7 @@ export const databaseBlockViews: ViewMeta[] = [
   viewPresets.listViewMeta,
   viewPresets.feedViewMeta,
   viewPresets.chartViewMeta,
+  viewPresets.miniAppViewMeta,
 ];
 
 /** The preset a mode with none of its own is drawn with. */
