@@ -49,7 +49,7 @@ const manifest: MiniAppManifest = {
     {
       key: 'vote',
       kind: 'write',
-      operations: ['add', 'updateOwn'],
+      operations: ['add', 'updateOwn', 'removeOwn'],
       properties: [{ key: 'score', type: 'number' }],
     },
     { key: 'me', kind: 'viewer' },
