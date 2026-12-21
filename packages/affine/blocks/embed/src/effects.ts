@@ -16,18 +16,20 @@ import { EmbedEdgelessLoomBlockComponent } from './embed-loom-block/embed-edgele
 import { EmbedYoutubeBlockComponent } from './embed-youtube-block';
 import { EmbedEdgelessYoutubeBlockComponent } from './embed-youtube-block/embed-edgeless-youtube-block';
 
+export function htmlEffects() {
+  customElements.define('affine-embed-html-block', EmbedHtmlBlockComponent);
+  customElements.define(
+    'affine-embed-edgeless-html-block',
+    EmbedEdgelessHtmlBlockComponent
+  );
+}
+
 export function effects() {
   customElements.define(
     'affine-embed-edgeless-figma-block',
     EmbedEdgelessBlockComponent
   );
   customElements.define('affine-embed-figma-block', EmbedFigmaBlockComponent);
-
-  customElements.define('affine-embed-html-block', EmbedHtmlBlockComponent);
-  customElements.define(
-    'affine-embed-edgeless-html-block',
-    EmbedEdgelessHtmlBlockComponent
-  );
 
   customElements.define(
     'affine-embed-edgeless-github-block',

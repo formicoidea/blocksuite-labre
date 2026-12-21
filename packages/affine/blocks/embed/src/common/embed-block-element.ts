@@ -150,13 +150,14 @@ export class EmbedBlockComponent<
       { global: true }
     );
 
-    this.handleEvent(
-      'dragEnd',
-      () => {
-        this.isDraggingOnHost$.value = false;
-      },
-      { global: true }
-    );
+    // A native drag takes over from the pointer controller without a dragEnd.
+    // Leaving the overlay up would block the next interaction (ADR 0048).
+    const endDrag = () => {
+      this.isDraggingOnHost$.value = false;
+    };
+    this.handleEvent('dragEnd', endDrag, { global: true });
+    this.handleEvent('nativeDragEnd', endDrag, { global: true });
+    this.handleEvent('nativeDrop', endDrag, { global: true });
   }
 
   override disconnectedCallback(): void {

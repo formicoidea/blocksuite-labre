@@ -1025,6 +1025,16 @@ export const CHROME_CLIPBOARD_SIZE_LIMIT: ChromeWording = [
  * those packages stays declared in that package's own `translations.ts`.
  */
 
+export const HTML_INTERACT: ChromeWording = [
+  'com.labre.attachment.html.interact',
+  'Interact',
+];
+
+export const HTML_STOP_INTERACTING: ChromeWording = [
+  'com.labre.attachment.html.stop-interacting',
+  'Stop interacting',
+];
+
 export const TOOLBAR_CAPTION: ChromeWording = [
   'com.labre.toolbar.caption',
   'Caption',
@@ -1486,6 +1496,8 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   CHROME_DELETED_DOC,
   CHROME_CLIPBOARD_FILE_TOO_LARGE,
   CHROME_CLIPBOARD_SIZE_LIMIT,
+  HTML_INTERACT,
+  HTML_STOP_INTERACTING,
   TOOLBAR_CAPTION,
   TOOLBAR_DOWNLOAD,
   TOOLBAR_RELOAD,

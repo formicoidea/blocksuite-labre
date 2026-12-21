@@ -3,13 +3,23 @@ import { insertLinkByQuickSearchCommand } from '@labre/affine-block-bookmark';
 import { pickAndAddImages } from '@labre/affine-block-image';
 import { DefaultTool } from '@labre/affine-block-surface';
 import { MAX_IMAGE_WIDTH } from '@labre/affine-model';
-import { TelemetryProvider, translateKey } from '@labre/affine-shared/services';
+import {
+  MiniAppTool,
+  MiniAppConfigExtension,
+  TelemetryProvider,
+  translateKey,
+} from '@labre/affine-shared/services';
 import type { NoteChildrenFlavour } from '@labre/affine-shared/types';
 import { EdgelessToolbarToolMixin } from '@labre/affine-widget-edgeless-toolbar';
-import { AttachmentIcon, ImageIcon, LinkIcon } from '@blocksuite/icons/lit';
+import {
+  FileIconHtmlIcon,
+  AttachmentIcon,
+  ImageIcon,
+  LinkIcon,
+} from '@blocksuite/icons/lit';
 import type { ToolOptions } from '@labre/std/gfx';
 import { effect } from '@preact/signals-core';
-import { css, html, LitElement } from 'lit';
+import { css, html, LitElement, nothing } from 'lit';
 import { property, state } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 
@@ -107,6 +117,8 @@ export class EdgelessNoteMenu extends EdgelessToolbarToolMixin(LitElement) {
 
   override render() {
     const { childType } = this;
+    const { std } = this.edgeless;
+    const miniApp = std.getOptional(MiniAppTool);
 
     return html`
       <edgeless-slide-menu>
@@ -162,6 +174,20 @@ export class EdgelessNoteMenu extends EdgelessToolbarToolMixin(LitElement) {
             >
               ${AttachmentIcon()}
             </edgeless-tool-icon-button>
+            ${
+              miniApp &&
+              !std.store.readonly &&
+              std.getOptional(MiniAppConfigExtension.identifier)?.pick
+                ? html`<edgeless-tool-icon-button
+                  .activeMode=${'background'}
+                  .tooltip=${translateKey(std, ...miniApp.wording)}
+                  @click=${() => {
+                    miniApp.insertOnCanvas(std).catch(console.error);
+                  }}>
+                  ${FileIconHtmlIcon()}
+                </edgeless-tool-icon-button>`
+                : nothing
+            }
           </div>
 
           <div class="divider"></div>

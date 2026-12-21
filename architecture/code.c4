@@ -298,13 +298,13 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/model
       metadata {
         path 'packages/affine/model'
-        files '154'
+        files '155'
       }
       blocks = folder 'blocks/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/model/src/blocks
         metadata {
           path 'packages/affine/model/src/blocks'
-          files '63'
+          files '64'
         }
       }
       consts = folder 'consts/' {
@@ -572,7 +572,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/embed
         metadata {
           path 'packages/affine/blocks/embed'
-          files '126'
+          files '128'
         }
         common = folder 'common/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/embed/src/common
@@ -606,7 +606,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/blocks/embed/src/embed-html-block
           metadata {
             path 'packages/affine/blocks/embed/src/embed-html-block'
-            files '7'
+            files '9'
           }
         }
         embed-iframe-block = folder 'embed-iframe-block/' {
@@ -2816,7 +2816,7 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/shared
       metadata {
         path 'packages/affine/shared'
-        files '264'
+        files '265'
       }
       adapters = folder 'adapters/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/shared/src/adapters
@@ -2850,7 +2850,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/shared/src/services
         metadata {
           path 'packages/affine/shared/src/services'
-          files '89'
+          files '90'
         }
       }
       src = folder 'src/' {
@@ -3609,15 +3609,15 @@ model {
   features.blocks.edgeless-text -[uses]-> framework.std '4 imports'
   features.blocks.edgeless-text -[uses]-> framework.store '2 imports, 2 type-only'
   features.blocks.edgeless-text -[uses]-> model_.model_ '5 imports'
-  features.blocks.embed -[uses]-> features.blocks.surface '18 imports'
+  features.blocks.embed -[uses]-> features.blocks.surface '20 imports'
   features.blocks.embed -[uses]-> features.components '17 imports'
   features.blocks.embed -[uses]-> features.ext-loader '2 imports'
-  features.blocks.embed -[uses]-> features.shared '91 imports, 6 type-only'
-  features.blocks.embed -[uses]-> features.widgets.slash-menu '10 imports, 5 type-only'
-  features.blocks.embed -[uses]-> framework.global_ '21 imports, 2 type-only'
-  features.blocks.embed -[uses]-> framework.std '41 imports, 10 type-only'
-  features.blocks.embed -[uses]-> framework.store '24 imports, 19 type-only'
-  features.blocks.embed -[uses]-> model_.model_ '57 imports, 14 type-only'
+  features.blocks.embed -[uses]-> features.shared '93 imports, 6 type-only'
+  features.blocks.embed -[uses]-> features.widgets.slash-menu '11 imports, 5 type-only'
+  features.blocks.embed -[uses]-> framework.global_ '22 imports, 2 type-only'
+  features.blocks.embed -[uses]-> framework.std '43 imports, 11 type-only'
+  features.blocks.embed -[uses]-> framework.store '26 imports, 20 type-only'
+  features.blocks.embed -[uses]-> model_.model_ '59 imports, 13 type-only'
   features.blocks.embed-doc -[uses]-> features.blocks.embed '10 imports'
   features.blocks.embed-doc -[uses]-> features.blocks.surface '7 imports'
   features.blocks.embed-doc -[uses]-> features.components '10 imports'
@@ -4134,10 +4134,10 @@ model {
   features.rich-text -[uses]-> framework.std '8 imports, 5 type-only'
   features.rich-text -[uses]-> framework.store '4 imports, 2 type-only'
   features.rich-text -[uses]-> model_.model_ '1 import'
-  features.shared -[uses]-> framework.global_ '97 imports, 18 type-only'
-  features.shared -[uses]-> framework.std '91 imports, 43 type-only'
+  features.shared -[uses]-> framework.global_ '98 imports, 18 type-only'
+  features.shared -[uses]-> framework.std '92 imports, 43 type-only'
   features.shared -[uses]-> framework.store '119 imports, 87 type-only'
-  features.shared -[uses]-> model_.model_ '48 imports, 17 type-only'
+  features.shared -[uses]-> model_.model_ '49 imports, 18 type-only'
   features.widgets.drag-handle -[uses]-> features.blocks.callout '1 import, 1 type-only'
   features.widgets.drag-handle -[uses]-> features.blocks.embed '1 import'
   features.widgets.drag-handle -[uses]-> features.blocks.list '1 import'
@@ -4945,13 +4945,18 @@ model {
   features.blocks.embed.embed-github-block -[imports]-> framework.std.src '3 imports'
   features.blocks.embed.embed-github-block -[imports]-> framework.store.src '3 imports, 3 type-only'
   features.blocks.embed.embed-github-block -[imports]-> model_.model_.src '9 imports, 2 type-only'
-  features.blocks.embed.embed-html-block -[imports]-> features.blocks.embed.common '3 imports'
-  features.blocks.embed.embed-html-block -[imports]-> features.blocks.embed.src '1 import'
+  features.blocks.embed.embed-html-block -[imports]-> features.blocks.embed.common '4 imports'
+  features.blocks.embed.embed-html-block -[imports]-> features.blocks.embed.src '3 imports'
+  features.blocks.embed.embed-html-block -[imports]-> features.blocks.surface.src '2 imports'
   features.blocks.embed.embed-html-block -[imports]-> features.shared.adapters '1 import'
-  features.blocks.embed.embed-html-block -[imports]-> features.shared.services '2 imports'
-  features.blocks.embed.embed-html-block -[imports]-> framework.std.src '3 imports'
-  features.blocks.embed.embed-html-block -[imports]-> framework.store.src '2 imports, 2 type-only'
-  features.blocks.embed.embed-html-block -[imports]-> model_.model_.src '5 imports, 1 type-only'
+  features.blocks.embed.embed-html-block -[imports]-> features.shared.consts '1 import'
+  features.blocks.embed.embed-html-block -[imports]-> features.shared.services '3 imports'
+  features.blocks.embed.embed-html-block -[imports]-> features.widgets.slash-menu.src '1 import'
+  features.blocks.embed.embed-html-block -[imports]-> framework.global_.gfx '1 import'
+  features.blocks.embed.embed-html-block -[imports]-> framework.std.gfx '1 import'
+  features.blocks.embed.embed-html-block -[imports]-> framework.std.src '4 imports, 1 type-only'
+  features.blocks.embed.embed-html-block -[imports]-> framework.store.src '4 imports, 3 type-only'
+  features.blocks.embed.embed-html-block -[imports]-> model_.model_.src '7 imports'
   features.blocks.embed.embed-iframe-block -[imports]-> features.blocks.embed.common '5 imports'
   features.blocks.embed.embed-iframe-block -[imports]-> features.blocks.embed.src '7 imports'
   features.blocks.embed.embed-iframe-block -[imports]-> features.blocks.surface.src '6 imports'
@@ -5006,7 +5011,7 @@ model {
   features.blocks.embed.embed-youtube-block -[imports]-> model_.model_.src '9 imports, 2 type-only'
   features.blocks.embed.src -[imports]-> features.blocks.embed.embed-figma-block '6 imports'
   features.blocks.embed.src -[imports]-> features.blocks.embed.embed-github-block '6 imports'
-  features.blocks.embed.src -[imports]-> features.blocks.embed.embed-html-block '5 imports'
+  features.blocks.embed.src -[imports]-> features.blocks.embed.embed-html-block '6 imports'
   features.blocks.embed.src -[imports]-> features.blocks.embed.embed-iframe-block '11 imports'
   features.blocks.embed.src -[imports]-> features.blocks.embed.embed-loom-block '6 imports'
   features.blocks.embed.src -[imports]-> features.blocks.embed.embed-youtube-block '6 imports'
@@ -7197,7 +7202,7 @@ model {
   features.shared.services -[imports]-> features.shared.selection '1 import'
   features.shared.services -[imports]-> features.shared.types '2 imports, 2 type-only'
   features.shared.services -[imports]-> features.shared.utils '9 imports, 2 type-only'
-  features.shared.services -[imports]-> framework.global_.di '45 imports, 1 type-only'
+  features.shared.services -[imports]-> framework.global_.di '46 imports, 1 type-only'
   features.shared.services -[imports]-> framework.global_.disposable '4 imports, 1 type-only'
   features.shared.services -[imports]-> framework.global_.env '1 import'
   features.shared.services -[imports]-> framework.global_.exceptions '3 imports'
@@ -7206,9 +7211,9 @@ model {
   features.shared.services -[imports]-> framework.global_.utils '4 imports, 2 type-only'
   features.shared.services -[imports]-> framework.std.gfx '8 imports, 2 type-only'
   features.shared.services -[imports]-> framework.std.inline '1 import'
-  features.shared.services -[imports]-> framework.std.src '37 imports, 11 type-only'
+  features.shared.services -[imports]-> framework.std.src '38 imports, 11 type-only'
   features.shared.services -[imports]-> framework.store.src '52 imports, 39 type-only'
-  features.shared.services -[imports]-> model_.model_.src '18 imports, 11 type-only'
+  features.shared.services -[imports]-> model_.model_.src '19 imports, 12 type-only'
   features.shared.styles -[imports]-> features.shared.theme '1 import'
   features.shared.styles -[imports]-> features.shared.types '1 import, 1 type-only'
   features.shared.styles -[imports]-> framework.global_.lit '1 import, 1 type-only'

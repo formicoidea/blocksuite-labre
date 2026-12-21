@@ -3,7 +3,9 @@ import {
   ViewExtensionProvider,
 } from '@labre/affine-ext-loader';
 
-import { effects } from './effects';
+import { effects, htmlEffects } from './effects.js';
+import { EdgelessClipboardMiniAppConfig } from './embed-html-block/edgeless-clipboard-config.js';
+import { miniAppTools } from './embed-html-block/insert.js';
 import {
   EdgelessClipboardEmbedFigmaConfig,
   EmbedFigmaViewExtensions,
@@ -15,7 +17,6 @@ import {
 } from './embed-github-block';
 import { EmbedGithubBlockInteraction } from './embed-github-block/embed-edgeless-github-block';
 import { EmbedHtmlViewExtensions } from './embed-html-block';
-import { EmbedEdgelessHtmlBlockInteraction } from './embed-html-block/embed-edgeless-html-block';
 import {
   EdgelessClipboardEmbedIframeConfig,
   EmbedIframeViewExtensions,
@@ -46,7 +47,9 @@ export class EmbedViewExtension extends ViewExtensionProvider {
     context.register(EmbedGithubViewExtensions);
     context.register(EmbedLoomViewExtensions);
     context.register(EmbedYoutubeViewExtensions);
-    context.register(EmbedHtmlViewExtensions);
+    // Hosts can also mount this provider directly, outside the assembly.
+    new EmbedHtmlRenderViewExtension().setup(context);
+    context.register(miniAppTools);
     context.register(EmbedIframeViewExtensions);
     const isEdgeless = this.isEdgeless(context.scope);
     if (isEdgeless) {
@@ -58,11 +61,25 @@ export class EmbedViewExtension extends ViewExtensionProvider {
         EdgelessClipboardEmbedIframeConfig,
         EmbedFigmaBlockInteraction,
         EmbedGithubBlockInteraction,
-        EmbedEdgelessHtmlBlockInteraction,
         EmbedLoomBlockInteraction,
         EmbedYoutubeBlockInteraction,
         EmbedIframeInteraction,
       ]);
     }
+  }
+}
+
+/** A stored card and its copies survive even with the embed tool off. */
+export class EmbedHtmlRenderViewExtension extends ViewExtensionProvider {
+  override name = 'affine-embed-html-render';
+  override effect() {
+    super.effect();
+    htmlEffects();
+  }
+  override setup(context: ViewExtensionContext) {
+    super.setup(context);
+    context.register(EmbedHtmlViewExtensions);
+    if (this.isEdgeless(context.scope))
+      context.register(EdgelessClipboardMiniAppConfig);
   }
 }

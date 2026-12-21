@@ -1,6 +1,8 @@
 import { isFrameBlock } from '@labre/affine-block-frame';
 import { getSurfaceBlock, isNoteBlock } from '@labre/affine-block-surface';
 import {
+  copyMiniApp,
+  EmbedHtmlModel,
   type FrameBlockModel,
   type NoteBlockModel,
   NoteDisplayMode,
@@ -84,6 +86,13 @@ export function createLinkedDocFromEdgelessElements(
               .catch(console.error);
           }
         } else {
+          // A direct canvas child bypasses the note snapshot transformer.
+          if (
+            model instanceof EmbedHtmlModel &&
+            blockProps.miniApp !== undefined
+          ) {
+            blockProps.miniApp = copyMiniApp(blockProps.miniApp);
+          }
           if (isFrameBlock(model)) {
             mapFrameIds(blockProps as FrameBlockModel['props'], ids);
           }

@@ -19,7 +19,10 @@ import {
 } from '@labre/affine-database-editor/view';
 import { DividerViewExtension } from '@labre/affine-block-divider/view';
 import { EdgelessTextViewExtension } from '@labre/affine-block-edgeless-text/view';
-import { EmbedViewExtension } from '@labre/affine-block-embed/view';
+import {
+  EmbedHtmlRenderViewExtension,
+  EmbedViewExtension,
+} from '@labre/affine-block-embed/view';
 import { EmbedDocViewExtension } from '@labre/affine-block-embed-doc/view';
 import { FrameViewExtension } from '@labre/affine-block-frame/view';
 import { ImageViewExtension } from '@labre/affine-block-image/view';
@@ -217,7 +220,7 @@ export function getInternalViewExtensions(flags?: LabreFlags) {
     ...(on('database') ? [DatabaseViewExtension] : []),
     ...(on('divider') ? [DividerViewExtension] : []),
     ...(on('edgeless-text') ? [EdgelessTextViewExtension] : []),
-    ...(on('embed') ? [EmbedViewExtension] : []),
+    on('embed') ? EmbedViewExtension : EmbedHtmlRenderViewExtension,
     ...(on('embed-doc') ? [EmbedDocViewExtension] : []),
     ...(on('frame') ? [FrameViewExtension] : []),
     ...(on('image') ? [ImageViewExtension] : []),
