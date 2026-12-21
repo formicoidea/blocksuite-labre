@@ -12,6 +12,7 @@ import { effects as dataViewEffects } from '@labre/affine-database-engine/effect
 import {
   MiniAppSingleView,
   type MiniAppViewData,
+  type TableSingleView,
 } from '@labre/affine-database-engine/view-presets';
 import {
   type DatabaseBlockModel,
@@ -126,6 +127,23 @@ function setup(config?: MiniAppConfig, miniApp?: unknown) {
   };
   return { model, store, manager, source, root, view, eventTrace, mount };
 }
+
+test('a width change stays below 2 KiB with a 256 KiB mini app', () => {
+  const { manager, store } = setup(undefined, {
+    ...app,
+    html: 'a'.repeat(256 * 1024),
+  });
+  const table = manager.viewGet(manager.viewAdd('table')) as TableSingleView;
+  const column = table.properties$.value[0]!;
+  const updates: number[] = [];
+  const record = (update: Uint8Array) => updates.push(update.byteLength);
+  store.doc.spaceDoc.on('update', record);
+  column.updateWidth(320);
+  store.doc.spaceDoc.off('update', record);
+  expect(column.width$.value).toBe(320);
+  expect(updates).toHaveLength(1);
+  expect(updates[0]).toBeLessThan(2048);
+});
 
 test('the add menu creates one translated preset and reports only the existing event', async () => {
   const { root, manager, eventTrace, store } = setup({
