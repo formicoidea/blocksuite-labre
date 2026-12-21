@@ -30,7 +30,7 @@ export type MiniAppViewData = FlatViewDataType<typeof miniAppViewType.type> &
 // Per database, never a global reference to the current editor.
 export const MiniAppViewHostKey = createIdentifier<{
   model: DatabaseBlockModel;
-  config: MiniAppConfig;
+  config: MiniAppConfig | undefined;
 }>('mini-app-view-host');
 
 export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
@@ -47,7 +47,7 @@ export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
   private readonly binding$ = computed(() => {
     const data = this.data$.value;
     const host = this.host;
-    if (!host || data?.mode !== miniAppViewType.type) return;
+    if (!host?.config || data?.mode !== miniAppViewType.type) return;
     const view: MiniAppViewContext = {
       blockId: host.model.id,
       viewId: this.id,
@@ -60,7 +60,7 @@ export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
   readonly binding = computed(() => {
     const value = this.binding$.value;
     const host = this.host;
-    if (!value || !host) return;
+    if (!value || !host?.config) return;
     const { view, miniApp }: { view: MiniAppViewContext; miniApp?: unknown } =
       JSON.parse(value);
     const parsed = parseMiniAppImport(miniApp);
@@ -80,7 +80,12 @@ export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
   });
 
   override nameSet(name: string) {
-    if (this.readonly$.peek() || name === this.name$.peek()) return;
+    if (
+      this.readonly$.peek() ||
+      this.data$.peek()?.mode !== miniAppViewType.type ||
+      name === this.name$.peek()
+    )
+      return;
     this.host?.model.store.captureSync();
     super.nameSet(name);
   }
@@ -88,7 +93,7 @@ export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
   async pick(signal: AbortSignal) {
     const host = this.host;
     const current = this.binding.peek();
-    if (!current || !host?.config.pick || this.readonly$.peek()) return;
+    if (!current || !host?.config?.pick || this.readonly$.peek()) return;
     const { model } = host;
     const picked = await host.config.pick({
       docId: current.docId,

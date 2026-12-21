@@ -62,6 +62,7 @@ import {
 } from '../../../../translations.js';
 import { viewColorRules } from '../../../../core/view/color-rules.js';
 import { viewPresetName } from '../../../../core/view/default-name.js';
+import { viewNameInput } from '../../../view-name-input.js';
 import {
   openInCurrent,
   openInOptions,
@@ -377,17 +378,16 @@ export const popViewOptions = (
   const reopen = () => {
     popViewOptions(target, dataViewLogic, undefined, wording, std);
   };
-  const currentLayout = view.manager.viewMetas.find(
-    meta => meta.type === view.type
-  );
+  const rename = viewNameInput(view);
+  const currentLayout =
+    view.manager.viewMetas.find(meta => meta.type === view.type) ?? view.meta;
   const items: MenuConfig[] = [];
   items.push(
     menu.input({
       initialValue: view.name$.value,
       placeholder: wording(VIEWS_BAR_VIEW_NAME),
-      onChange: text => {
-        view.nameSet(text);
-      },
+      onChange: rename.onChange,
+      onBlur: rename.commit,
     })
   );
   items.push(
@@ -452,7 +452,10 @@ export const popViewOptions = (
         text: wording(DATA_VIEW_VIEW_SETTINGS),
       },
       items,
-      onClose: onClose,
+      onClose: () => {
+        rename.commit();
+        onClose?.();
+      },
       testId: 'dv-view-settings',
     },
   });

@@ -30,3 +30,9 @@ The views bar owns names, ordering, deletion and database telemetry.
 Authoring may disappear without hiding the stored view. An import or source
 change invalidates the running session. An unknown import remains opaque.
 The host must decline stale bindings and revalidate them before execution.
+
+The store replaces the views array on edits, including the embedded HTML.
+The host must enforce its import size limit before insertion. Both rename
+menus commit once per edit to avoid rewriting the payload on every key.
+Session invalidation compares the complete stored import, since an edit to
+bindings or code may keep both the import id and the claimed fingerprint.

@@ -2,7 +2,10 @@
  * ADR 0065. A view is an independent import, never a link to the original
  * file. A late dialog must not bind a different source or reopen a frame.
  */
-import { effects as menuEffects } from '@labre/affine-components/context-menu';
+import {
+  effects as menuEffects,
+  popupTargetFromElement,
+} from '@labre/affine-components/context-menu';
 import { DataViewRootUILogic } from '@labre/affine-database-engine';
 import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import {
@@ -172,6 +175,46 @@ test('pick stores both sources in one undo step and detaches the host copy', asy
   store.redo();
   expect(view.data$.value?.miniApp).toEqual(app);
 });
+
+test.each(['tab', 'settings'])(
+  'a whole name is committed once from the %s menu',
+  async entry => {
+    const { root, view, store } = setup(undefined, app);
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+    const target = popupTargetFromElement(anchor);
+    if (entry === 'tab') {
+      const bar = document.createElement('data-view-header-views');
+      bar.dataViewLogic = root.currentView$.value!;
+      bar.openViewOption(target, view.id);
+    } else {
+      const tool = document.createElement(
+        'data-view-header-tools-view-options'
+      );
+      tool.dataViewLogic = root.currentView$.value!;
+      tool.openMoreAction(target);
+    }
+    const input = await vi.waitUntil(() =>
+      document.querySelector<HTMLInputElement>('affine-menu-input input')
+    );
+    input.focus();
+    for (const name of ['R', 'Re', 'Res', 'Results']) {
+      input.value = name;
+      input.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    }
+    expect(view.name$.value).toBe('Mini app');
+    if (entry === 'tab')
+      input.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
+      );
+    else input.blur();
+    expect(view.name$.value).toBe('Results');
+    store.undo();
+    expect(view.name$.value).toBe('Mini app');
+    store.redo();
+    expect(view.name$.value).toBe('Results');
+  }
+);
 
 test('rename, duplicate, order and delete are independent undo steps', () => {
   const { manager, view, store } = setup(
