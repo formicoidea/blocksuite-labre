@@ -1,10 +1,23 @@
 import type { MiniAppImport } from '@labre/affine-model';
 import { createIdentifier } from '@labre/global/di';
 import { type BlockStdScope, ConfigExtensionFactory } from '@labre/std';
+import { computed, signal } from '@preact/signals-core';
 
 import type { ChromeWording } from './translation-service/chrome.js';
 
+/** Stored source coordinates. An absent sourceId means the implicit source.
+ * The host resolves these coordinates before accepting any bindings. */
+export interface MiniAppViewContext {
+  blockId: string;
+  viewId: string;
+  databaseId?: string;
+  sourceId?: string;
+}
+
 export interface MiniAppConfig {
+  /** Opt into database views only when the host understands their source. */
+  views?: boolean;
+
   /** Return an isolated preview, or null for the inert card. Never run scripts
    * unless scripts is true. Dispose the frame and bridge on disconnection.
    * Omit the extension on public surfaces (ADR 0048).
@@ -18,6 +31,7 @@ export interface MiniAppConfig {
     docId: string;
     blockId: string;
     scripts: boolean;
+    view?: MiniAppViewContext;
   }): HTMLElement | null;
 
   /** Show the full screen button and handle its click synchronously.
@@ -25,11 +39,45 @@ export interface MiniAppConfig {
   requestFullscreen?(body: HTMLElement, trigger: HTMLButtonElement): void;
 
   /** The host supplies a new identity and checks its limits before insertion. */
-  pick?(request: { docId: string }): Promise<MiniAppImport | null | undefined>;
+  pick?(request: {
+    docId: string;
+    view?: MiniAppViewContext;
+  }): Promise<MiniAppImport | null | undefined>;
 }
 
 export const MiniAppConfigExtension =
   ConfigExtensionFactory<MiniAppConfig>('affine:mini-app');
+
+/** One host element per preview or running session, shared by both surfaces.
+ * A resume must reach the running element without rebuilding the frame. */
+export function createMiniAppSession(
+  config: MiniAppConfig,
+  request: Omit<Parameters<MiniAppConfig['renderBody']>[0], 'scripts'>,
+  blocked?: () => boolean
+) {
+  const started = signal(false);
+  const interactive = signal(false);
+  const body = computed(() => {
+    try {
+      return config.renderBody({
+        ...structuredClone(request),
+        scripts: started.value,
+      });
+    } catch {
+      return null;
+    }
+  });
+  const inert = computed(() => !interactive.value || !!blocked?.());
+  const toggle = () => {
+    const active = interactive.peek();
+    if (!active && started.peek()) {
+      body.peek()?.dispatchEvent(new Event('labre:mini-app-interact'));
+    }
+    started.value = true;
+    interactive.value = !active;
+  };
+  return { body, started, interactive, inert, config, toggle };
+}
 
 // The gated embed extension contributes this action to the note menu.
 export const MiniAppTool = createIdentifier<{

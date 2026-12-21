@@ -1,7 +1,8 @@
 import type { EmbedHtmlModel, EmbedHtmlStyles } from '@labre/affine-model';
 import { parseMiniAppImport, miniAppTitle } from '@labre/affine-model';
-import { computed, signal } from '@preact/signals-core';
+import { computed } from '@preact/signals-core';
 import {
+  createMiniAppSession,
   HTML_FULLSCREEN,
   HTML_INTERACT,
   HTML_STOP_INTERACTING,
@@ -40,27 +41,11 @@ export class EmbedHtmlBlockComponent extends EmbedBlockComponent<EmbedHtmlModel>
     if (!config) return;
     const parsed = parseMiniAppImport(miniApp);
     if (!parsed) return;
-    const started = signal(false);
-    const interactive = signal(false);
-    const body = computed(() => {
-      try {
-        return config.renderBody({
-          miniApp: structuredClone(parsed),
-          docId: this.model.store.id,
-          blockId: this.blockId,
-          scripts: started.value,
-        });
-      } catch {
-        return null;
-      }
-    });
-    const inert = computed(
-      () =>
-        !interactive.value ||
-        this.isDraggingOnHost$.value ||
-        this.isResizing$.value
+    return createMiniAppSession(
+      config,
+      { miniApp: parsed, docId: this.model.store.id, blockId: this.blockId },
+      () => this.isDraggingOnHost$.value || this.isResizing$.value
     );
-    return { body, started, interactive, inert, config };
   });
 
   override connectedCallback() {
@@ -104,13 +89,7 @@ export class EmbedHtmlBlockComponent extends EmbedBlockComponent<EmbedHtmlModel>
           @click=${(event: MouseEvent) => {
             event.stopPropagation();
             if (session !== this._session.peek()) return;
-            if (!active && session.started.peek()) {
-              session.body
-                .peek()
-                ?.dispatchEvent(new Event('labre:mini-app-interact'));
-            }
-            session.started.value = true;
-            session.interactive.value = !active;
+            session.toggle();
           }}>
           ${translateKey(this.std, ...(active ? HTML_STOP_INTERACTING : HTML_INTERACT))}
         </button>
