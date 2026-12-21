@@ -270,6 +270,47 @@ test('only Interact starts scripts and a source change invalidates the session',
   );
 });
 
+test('a locked view allows interaction and full screen, but no replacement', async () => {
+  const requestFullscreen = vi.fn();
+  const { mount, source } = setup(
+    {
+      views: true,
+      pick: vi.fn(),
+      renderBody: () => document.createElement('article'),
+      requestFullscreen,
+    },
+    app
+  );
+  source.locked$.value = true;
+  const ui = await mount();
+  const toggle = ui.querySelector<HTMLButtonElement>('[aria-pressed]')!;
+  const full = ui.querySelector<HTMLButtonElement>('button[aria-label]')!;
+  expect(ui.querySelectorAll('button')).toHaveLength(2);
+  expect(full.disabled).toBe(true);
+  toggle.click();
+  await ui.updateComplete;
+  full.click();
+  expect(requestFullscreen).toHaveBeenCalledExactlyOnceWith(
+    ui.querySelector('article'),
+    full
+  );
+  full.focus();
+  full.dispatchEvent(
+    new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+  );
+  await ui.updateComplete;
+  expect(document.activeElement).toBe(toggle);
+  expect(full.disabled).toBe(true);
+  expect(ui.querySelector('[inert] article')).toBeTruthy();
+  toggle.click();
+  await ui.updateComplete;
+  document.body.dispatchEvent(
+    new PointerEvent('pointerdown', { bubbles: true })
+  );
+  await ui.updateComplete;
+  expect(toggle.getAttribute('aria-pressed')).toBe('false');
+});
+
 test.each(['source', 'locked', 'removed', 'cancel'])(
   'a late pick cannot overwrite a view: %s',
   async mode => {
