@@ -2,6 +2,7 @@
  * ADR 0048. A snapshot paste must renew import IDs even inside a whole page.
  * A Yjs reopen must never do so. These guards also catch a flag hiding the
  * card, legacy HTML reaching a host, or an export leaking the stored code.
+ * A strict editor schema once rejected the host's baseId and relation fields.
  */
 import {
   type EmbedHtmlBlockComponent,
@@ -9,7 +10,11 @@ import {
 } from '@labre/affine-block-embed';
 import { EmbedViewExtension } from '@labre/affine-block-embed/view';
 import { ViewExtensionManager } from '@labre/affine-ext-loader';
-import type { EmbedHtmlModel, MiniAppImport } from '@labre/affine-model';
+import type {
+  EmbedHtmlModel,
+  MiniAppImport,
+  MiniAppManifest,
+} from '@labre/affine-model';
 import { HtmlAdapter, MarkdownAdapter } from '@labre/affine-shared/adapters';
 import {
   type MiniAppConfig,
@@ -29,29 +34,59 @@ import { openHeadless } from './utils/open-headless.js';
 import { createJob } from './utils/create-job.js';
 
 const flavour = 'affine:embed-html';
+const manifest: MiniAppManifest = {
+  version: 1,
+  slots: [
+    {
+      key: 'results',
+      kind: 'read',
+      from: 'view',
+      properties: [
+        { key: 'score', type: 'number' },
+        { key: 'team', type: 'relation' },
+      ],
+    },
+    {
+      key: 'vote',
+      kind: 'write',
+      operations: ['add', 'updateOwn'],
+      properties: [{ key: 'score', type: 'number' }],
+    },
+    { key: 'me', kind: 'viewer' },
+  ],
+};
+const source = {
+  baseId: '00000000-0000-4000-8000-000000000001',
+  sourceId: '00000000-0000-4000-8000-000000000002',
+};
 const app: MiniAppImport = {
   version: 1,
   title: 'Poll',
   importId: 'original',
-  fingerprint: 'b'.repeat(64),
-  html: '<script>danger()</script>',
-  manifest: {
-    version: 1,
-    slots: [
-      {
-        key: 'results',
-        kind: 'read',
-        from: 'source',
-        properties: [{ key: 'score', type: 'number' }],
-      },
-    ],
-  },
+  fingerprint:
+    'afa98dd25a585a5fdc5c301eb2c5245bacc1085494131d43d2d02187b3b655d8',
+  html: `<script id="labre-mini-app" type="application/json">${JSON.stringify(manifest)}</script><script>danger()</script>`,
+  manifest,
   bindings: [
-    { slot: 'results', sourceId: 'secret', properties: { score: 'column' } },
+    {
+      slot: 'results',
+      ...source,
+      viewId: 'secret',
+      properties: { score: 'column', team: 'members' },
+    },
+    { slot: 'vote', ...source, properties: { score: 'column' } },
   ],
 };
+const extended = {
+  ...app,
+  extra: { unknown: [1, 2] },
+  manifest: { ...manifest, extra: true },
+  bindings: app.bindings.map(binding => ({ ...binding, extra: { id: 'new' } })),
+};
 const future = { ...app, version: 9, extra: { unknown: [1, 2] } };
-const invalid = { ...app, manifest: { version: 1, slots: [null] } };
+const missingId: Partial<MiniAppImport> = { ...app };
+delete missingId.importId;
+const badHtml = { ...app, html: 42 };
 
 function page(value: unknown, canvas = false) {
   const { store } = openHeadless(null);
@@ -138,7 +173,7 @@ describe.each(['page', 'edgeless'] as const)('mini app on %s', mode => {
     return { container, paint, store, id };
   }
 
-  test('only a supported import reaches the host, closed until Interact', () => {
+  test('the host receives a bound import with a relation, closed until Interact', () => {
     const renderBody = vi.fn(() => document.createElement('article'));
     const { container, paint, store, id } = card(app, { renderBody });
     expect(container.textContent).toContain(app.title);
@@ -165,6 +200,31 @@ describe.each(['page', 'edgeless'] as const)('mini app on %s', mode => {
     );
   });
 
+  test('the host decides which properties and binding details it supports', () => {
+    const renderBody = vi.fn(() => document.createElement('article'));
+    const value = {
+      ...extended,
+      manifest: {
+        version: 1,
+        slots: [
+          {
+            ...manifest.slots[0],
+            properties: [{ key: 'score', type: 'future' }],
+          },
+        ],
+      },
+      bindings: [{ slot: 'results', sourceId: 'source' }],
+    };
+    for (const miniApp of [extended, value]) {
+      expect(
+        card(miniApp, { renderBody }).container.querySelector('article')
+      ).toBeTruthy();
+      expect(renderBody).toHaveBeenLastCalledWith(
+        expect.objectContaining({ miniApp })
+      );
+    }
+  });
+
   test('the original HTML stays retired even with a configured host', () => {
     const renderBody = vi.fn(() => document.createElement('article'));
     const { container } = card(undefined, { renderBody });
@@ -184,7 +244,8 @@ describe.each(['page', 'edgeless'] as const)('mini app on %s', mode => {
         },
       }),
       card(app, { renderBody }, false),
-      card(invalid, { renderBody }),
+      card(missingId, { renderBody }),
+      card(badHtml, { renderBody }),
       card(future, { renderBody }),
     ]) {
       expect(container.textContent).toContain(app.title);
@@ -195,8 +256,8 @@ describe.each(['page', 'edgeless'] as const)('mini app on %s', mode => {
   });
 });
 
-test.each([app, future, invalid])(
-  'reopen and resave preserve the import and old fields ($version)',
+test.each([app, extended, future, missingId, badHtml])(
+  'reopen and resave preserve the import and old fields (#$#)',
   value => {
     const { store, id } = page(value);
     let reader = openHeadless(Y.encodeStateAsUpdate(store.spaceDoc)).store;
@@ -229,7 +290,7 @@ test('internal snapshot markers inside opaque imports stay ordinary JSON', async
 });
 
 test('each pasted block and copied page gets an independent import', async () => {
-  const { store, id } = page(app);
+  const { store, id } = page(extended);
   const job = store.getTransformer();
   const snapshot = job.blockToSnapshot(store.getModelById(id)!)!;
   const first = (await job.snapshotToModelData(snapshot))!.props as {
@@ -245,9 +306,10 @@ test('each pasted block and copied page gets an independent import', async () =>
       .size
   ).toBe(4);
   first.miniApp.bindings[0].properties.score = 'different';
-  expect(second.miniApp.bindings).toEqual(app.bindings);
-  expect(copied.bindings).toEqual(app.bindings);
-  expect(snapshot.props.miniApp).toEqual(app);
+  for (const copy of [second.miniApp, copied]) {
+    expect(copy).toEqual({ ...extended, importId: expect.any(String) });
+  }
+  expect(snapshot.props.miniApp).toEqual(extended);
 });
 
 test('slash picks once, inserts a detached value and leaves a cancelled pick alone', async () => {
@@ -285,10 +347,12 @@ test('slash picks once, inserts a detached value and leaves a cancelled pick alo
   item.action(ctx);
   await vi.waitFor(() => expect(store.hasBlock(model.id)).toBe(false));
   expect(store.getModelsByFlavour(flavour)).toHaveLength(2);
-  const input = structuredClone(app);
+  const input = structuredClone(extended);
   const id = insertMiniApp(std, input, { parentId: parent })!;
   input.bindings[0].properties.score = 'other';
-  expect(store.getModelById<EmbedHtmlModel>(id)!.props.miniApp).toEqual(app);
+  expect(store.getModelById<EmbedHtmlModel>(id)!.props.miniApp).toEqual(
+    extended
+  );
 });
 
 test('both text exports escape the title and omit the HTML and connections', async () => {

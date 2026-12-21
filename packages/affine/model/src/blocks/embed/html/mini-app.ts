@@ -1,75 +1,76 @@
 import { z } from 'zod';
 
-const key = z.string().min(1);
-const properties = z
-  .array(
-    z.strictObject({
-      key,
-      type: z.enum([
-        'title',
-        'text',
-        'link',
-        'number',
-        'checkbox',
-        'date',
-        'select',
-        'multi-select',
-      ]),
-    })
-  )
-  .min(1);
+// The host defines the v1 contract. These types describe what it writes,
+// not what an editor can trust when reading an existing document (ADR 0048).
+type MiniAppProperty = {
+  key: string;
+  type:
+    | 'title'
+    | 'text'
+    | 'number'
+    | 'checkbox'
+    | 'date'
+    | 'select'
+    | 'multi-select'
+    | 'link'
+    | 'relation';
+};
 
-const manifest = z.strictObject({
-  version: z.literal(1),
-  slots: z
-    .array(
-      z.discriminatedUnion('kind', [
-        z.strictObject({ key, kind: z.literal('viewer') }),
-        z.strictObject({
-          key,
-          kind: z.literal('read'),
-          from: z.enum(['source', 'view']),
-          properties,
-        }),
-        z.strictObject({
-          key,
-          kind: z.literal('write'),
-          operations: z
-            .array(z.enum(['add', 'updateOwn']))
-            .min(1)
-            .max(2),
-          properties,
-        }),
-      ])
-    )
-    .min(1),
-});
+export type MiniAppManifest = {
+  version: 1;
+  slots: Array<
+    | { key: string; kind: 'viewer' }
+    | {
+        key: string;
+        kind: 'read';
+        from: 'source' | 'view';
+        properties: MiniAppProperty[];
+      }
+    | {
+        key: string;
+        kind: 'write';
+        operations: ('add' | 'updateOwn')[];
+        properties: MiniAppProperty[];
+      }
+  >;
+};
 
-const miniApp = z.strictObject({
+export type MiniAppImport = {
+  version: 1;
+  importId: string;
+  title: string;
+  html: string;
+  manifest: MiniAppManifest | null;
+  fingerprint: string;
+  bindings: Array<{
+    slot: string;
+    baseId: string;
+    sourceId: string;
+    viewId?: string;
+    properties: Record<string, string>;
+  }>;
+};
+
+const id = z.string().min(1);
+const importShape = z.object({
   version: z.literal(1),
-  importId: key,
+  importId: id,
   title: z.string(),
   html: z.string(),
-  manifest: manifest.nullable(),
-  fingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-  bindings: z.array(
-    z.strictObject({
-      slot: key,
-      sourceId: key,
-      viewId: key.optional(),
-      properties: z.record(key, key),
-    })
-  ),
+  manifest: z.object({}).nullable(),
+  fingerprint: id,
+  bindings: z.array(z.object({ slot: id, sourceId: id })),
 });
 
-export type MiniAppManifest = z.infer<typeof manifest>;
-export type MiniAppImport = z.infer<typeof miniApp>;
-
-// Only a shape check at the view boundary. Never parse on load or use this
-// as authority for the HTML, fingerprint or bindings (ADR 0048).
+// Detach Yjs proxies and keep the original JSON. Zod's parsed output would
+// discard fields that only the host understands.
 export function parseMiniAppImport(value: unknown): MiniAppImport | undefined {
-  const result = miniApp.safeParse(value);
-  return result.success ? result.data : undefined;
+  if (!importShape.safeParse(value).success) return;
+  try {
+    return JSON.parse(JSON.stringify(value));
+  } catch {
+    return undefined;
+  }
 }
 
 export function miniAppTitle(value: unknown): string | undefined {
