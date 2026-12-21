@@ -61,10 +61,7 @@ import {
   uniMap,
   ViewCreationOffKey,
 } from '@labre/affine-database-engine';
-import {
-  MiniAppViewHostKey,
-  miniAppViewType,
-} from '@labre/affine-database-engine/view-presets';
+import { miniAppViewType } from '@labre/affine-database-engine/view-presets';
 import { widgetPresets } from '@labre/affine-database-engine/widget-presets';
 import { Rect } from '@labre/global/gfx';
 import {
@@ -85,6 +82,7 @@ import { DatabaseConfigExtension } from './config.js';
 import { DatabaseCreationMenuIdentifier } from './creation-menu.js';
 import { EditorHostKey } from './context/host-context.js';
 import { DatabaseBlockDataSource } from './data-source.js';
+import { configureMiniAppView } from './views/index.js';
 import { HostedDataSourceBase } from './external-data-source.js';
 import { FormulaReaderKey } from './properties/formula/values.js';
 import { localTimeZone } from './time-series/format.js';
@@ -262,19 +260,11 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     const initFn = (dataSource: DataSourceBase) => {
       dataSource.serviceSet(EditorHostKey, this.host);
       dataSource.serviceSet(DataViewEventTraceKey, this.traceDatabaseEvent);
-      const miniApps = this.std.getOptional(MiniAppConfigExtension.identifier);
-      if (miniApps?.views) {
-        dataSource.serviceSet(MiniAppViewHostKey, {
-          model: this.model,
-          config: miniApps,
-        });
-      }
-      // Creation needs a picker. The renderer remains registered for every reader.
-      if (!miniApps?.views || !miniApps.pick) {
-        dataSource.viewMetas = dataSource.viewMetas.filter(
-          meta => meta.type !== miniAppViewType.type
-        );
-      }
+      configureMiniAppView(
+        dataSource,
+        this.model,
+        this.std.getOptional(MiniAppConfigExtension.identifier)
+      );
       dataSource.serviceSet(PageLayoutKey, this.standalone$);
       dataSource.serviceSet(FormulaReaderKey, {
         locale: formatLocale(this.std),
