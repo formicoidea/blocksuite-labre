@@ -29,7 +29,7 @@ export type MiniAppManifest = {
     | {
         key: string;
         kind: 'write';
-        operations: ('add' | 'updateOwn')[];
+        operations: ('add' | 'updateOwn' | 'removeOwn')[];
         properties: MiniAppProperty[];
       }
   >;
