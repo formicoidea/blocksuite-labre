@@ -1025,6 +1025,15 @@ export const CHROME_CLIPBOARD_SIZE_LIMIT: ChromeWording = [
  * those packages stays declared in that package's own `translations.ts`.
  */
 
+export const MINI_APP_NAME: ChromeWording = [
+  'com.labre.embed.mini-app.name',
+  'Mini app',
+];
+export const MINI_APP_UNAVAILABLE: ChromeWording = [
+  'com.labre.embed.mini-app.unavailable',
+  'This mini app is unavailable here.',
+];
+
 export const HTML_INTERACT: ChromeWording = [
   'com.labre.attachment.html.interact',
   'Interact',
@@ -1501,6 +1510,8 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   CHROME_DELETED_DOC,
   CHROME_CLIPBOARD_FILE_TOO_LARGE,
   CHROME_CLIPBOARD_SIZE_LIMIT,
+  MINI_APP_NAME,
+  MINI_APP_UNAVAILABLE,
   HTML_INTERACT,
   HTML_STOP_INTERACTING,
   HTML_FULLSCREEN,

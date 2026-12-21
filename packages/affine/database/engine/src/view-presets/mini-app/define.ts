@@ -1,0 +1,119 @@
+import {
+  type DatabaseBlockModel,
+  type MiniAppImport,
+  parseMiniAppImport,
+  type ViewBasicDataType,
+} from '@labre/affine-model';
+import {
+  createMiniAppSession,
+  type MiniAppConfig,
+  type MiniAppViewContext,
+  MINI_APP_NAME,
+} from '@labre/affine-shared/services';
+import { createIdentifier } from '@labre/global/di';
+import { computed } from '@preact/signals-core';
+
+import { viewType } from '../../core/view/data-view.js';
+import {
+  FlatSingleView,
+  type FlatViewDataType,
+  flatViewDefaultData,
+} from '../flat/flat-view-manager.js';
+
+export const miniAppViewType = viewType('mini-app');
+
+export type MiniAppViewData = FlatViewDataType<typeof miniAppViewType.type> &
+  Pick<ViewBasicDataType, 'sourceId' | 'databaseId'> & {
+    miniApp?: MiniAppImport;
+  };
+
+// Per database, never a global reference to the current editor.
+export const MiniAppViewHostKey = createIdentifier<{
+  model: DatabaseBlockModel;
+  config: MiniAppConfig;
+}>('mini-app-view-host');
+
+export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
+  override get type() {
+    return this.data$.value?.mode ?? miniAppViewType.type;
+  }
+
+  get host() {
+    return this.serviceGet(MiniAppViewHostKey);
+  }
+
+  // The store replaces the entire views array on rename and reorder. Only
+  // a different import or source should discard a running frame or a pick.
+  private readonly binding$ = computed(() => {
+    const data = this.data$.value;
+    const host = this.host;
+    if (!host || data?.mode !== miniAppViewType.type) return;
+    const view: MiniAppViewContext = {
+      blockId: host.model.id,
+      viewId: this.id,
+      databaseId: data.databaseId ?? host.model.props.externalSourceId$?.value,
+      sourceId: data.sourceId,
+    };
+    return JSON.stringify({ view, miniApp: data.miniApp });
+  });
+
+  readonly binding = computed(() => {
+    const value = this.binding$.value;
+    const host = this.host;
+    if (!value || !host) return;
+    const { view, miniApp }: { view: MiniAppViewContext; miniApp?: unknown } =
+      JSON.parse(value);
+    const parsed = parseMiniAppImport(miniApp);
+    const docId = host.model.store.id;
+    return {
+      view,
+      docId,
+      session: parsed
+        ? createMiniAppSession(host.config, {
+            docId,
+            blockId: view.blockId,
+            view,
+            miniApp: parsed,
+          })
+        : undefined,
+    };
+  });
+
+  override nameSet(name: string) {
+    if (this.readonly$.peek() || name === this.name$.peek()) return;
+    this.host?.model.store.captureSync();
+    super.nameSet(name);
+  }
+
+  async pick(signal: AbortSignal) {
+    const host = this.host;
+    const current = this.binding.peek();
+    if (!current || !host?.config.pick || this.readonly$.peek()) return;
+    const { model } = host;
+    const picked = await host.config.pick({
+      docId: current.docId,
+      view: { ...current.view },
+    });
+    if (
+      signal.aborted ||
+      picked == null ||
+      model.store.disposed ||
+      model.store.readonly ||
+      this.readonly$.peek() ||
+      this.manager.currentViewId$.peek() !== this.id ||
+      this.binding.peek() !== current
+    )
+      return;
+    const miniApp = parseMiniAppImport(picked);
+    if (!miniApp) throw new Error('Invalid mini app import');
+    model.store.captureSync();
+    this.dataUpdate(() => ({ miniApp }));
+  }
+}
+
+export const miniAppViewModel = miniAppViewType.createModel<MiniAppViewData>({
+  defaultName: MINI_APP_NAME[1],
+  defaultNameKey: MINI_APP_NAME[0],
+  dataViewManager: MiniAppSingleView,
+  defaultData: flatViewDefaultData,
+});

@@ -3,6 +3,7 @@ import { feedViewMeta } from './feed/index.js';
 import { galleryViewMeta } from './gallery/index.js';
 import { kanbanViewMeta } from './kanban/index.js';
 import { listViewMeta } from './list/index.js';
+export * from './mini-app/define.js';
 import { tableViewMeta } from './table/index.js';
 
 export * from './chart/index.js';
