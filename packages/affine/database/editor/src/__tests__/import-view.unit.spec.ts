@@ -142,6 +142,20 @@ describe('requestViewImport', () => {
 });
 
 describe('addImportedView', () => {
+  test('renews a mini app even when the imported layout is currently a table', () => {
+    const { source, views } = hostedSource();
+    const miniApp = { importId: 'original', extra: 'opaque' };
+    const id = addImportedView(source, undefined, {
+      ...theirs,
+      view: { ...theirs.view, miniApp },
+    });
+    expect(views.find(view => view.id === id)?.miniApp).toEqual({
+      importId: expect.not.stringMatching(/^original$/),
+      extra: 'opaque',
+    });
+    expect(miniApp.importId).toBe('original');
+  });
+
   test('adds a copy on this source, shows it and reports an import', () => {
     const { source, views, trace, current } = hostedSource({ sourceId: 's2' });
     const id = addImportedView(source, 's2', theirs);

@@ -21,8 +21,9 @@ view and source coordinates, resolves the implicit source, checks every
 binding and permission, and owns the frame, consent and bridge. The editor
 never guesses a write destination. Choosing the preset creates an empty
 view. Choosing an import is a separate, cancellable gesture with one undo
-step. A duplicate or pasted database renews the import identity. Reopening
-the document keeps it.
+step. Duplicating, importing or pasting renews the import identity, even
+when another layout is active and the import is dormant. Reopening the
+document keeps it.
 
 ## Consequences
 
