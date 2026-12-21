@@ -214,6 +214,8 @@ a blob reference and has no access to the host's data.
   would disappear on that reader. Neither reader executes the legacy fields.
 - The import holds its own version, identity, title, HTML, manifest,
   fingerprint and bindings. Preserve unknown versions and malformed values.
+  The host owns the manifest and binding rules. The library checks only the
+  outer shape and preserves unknown fields on insertion, reload, save and copy.
   Yjs reload and sync keep the identity. Importing a block or document snapshot
   makes a fresh copy, as do the page toolbar and canvas clipboard. Hosts that
   clone raw Yjs bytes must renew import IDs themselves on the destination.
