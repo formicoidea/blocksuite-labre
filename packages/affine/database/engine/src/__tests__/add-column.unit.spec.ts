@@ -1,4 +1,5 @@
 import { signal } from '@preact/signals-core';
+import { render } from 'lit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { popMenu } = vi.hoisted(() => ({ popMenu: vi.fn() }));
@@ -20,6 +21,7 @@ import {
 import { RecordDetail } from '../core/detail/detail.js';
 import type { SingleView } from '../core/view-manager/single-view.js';
 import { DatabaseColumnHeader } from '../view-presets/table/pc/header/column-header.js';
+import { VirtualTableHeader } from '../view-presets/table/pc-virtual/group/top/header/column-header.js';
 
 /**
  * The table's "+" column and the gestures that add a property then open its
@@ -181,6 +183,38 @@ describe('the record detail "Add property"', () => {
       type: 'number',
       name: 'Number',
     });
+  });
+});
+
+describe.each([
+  ['classic', class extends DatabaseColumnHeader {}],
+  ['virtual', class extends VirtualTableHeader {}],
+] as const)('the %s table header', (kind, Header) => {
+  it('only shows the add-property button on a writable, unlocked base', () => {
+    const tag = `test-${kind}-table-header`;
+    if (!customElements.get(tag)) customElements.define(tag, Header);
+    const header = document.createElement(tag) as
+      | DatabaseColumnHeader
+      | VirtualTableHeader;
+    const readonly$ = signal(false);
+    const propertiesLocked$ = signal(false);
+    header.tableViewLogic = {
+      view: { readonly$, propertiesLocked$, properties$: signal([]) },
+    } as never;
+    const container = document.createElement('div');
+    const button = () => {
+      render(header.render(), container);
+      return container.querySelector('[data-testid="dv-table-add-column"]');
+    };
+    expect(button()?.querySelector('svg')).toBeTruthy();
+    readonly$.value = true;
+    expect(button()).toBeNull();
+    expect(container.querySelector('svg')).toBeNull();
+    readonly$.value = false;
+    propertiesLocked$.value = true;
+    expect(button()).toBeNull();
+    propertiesLocked$.value = false;
+    expect(button()).toBeTruthy();
   });
 });
 

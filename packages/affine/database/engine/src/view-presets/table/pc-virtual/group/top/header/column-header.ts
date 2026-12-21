@@ -87,7 +87,7 @@ export class VirtualTableHeader extends SignalWatcher(
           }
         )}
         ${
-          this.tableViewManager.propertiesLocked$.value
+          this.readonly || this.tableViewManager.propertiesLocked$.value
             ? // The column keeps its place, so the header stays aligned.
               html`<div class="${styles.headerAddColumnButton}"></div>`
             : html`<div
