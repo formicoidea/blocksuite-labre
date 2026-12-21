@@ -111,6 +111,9 @@
     "packages/affine/blocks/root/src/edgeless/": {
       "canvas": 1
     },
+    "packages/affine/blocks/root/src/page/": {
+      "document": 1
+    },
     "packages/affine/blocks/surface-ref/": {
       "presentation": 0.5,
       "document": 0.5
