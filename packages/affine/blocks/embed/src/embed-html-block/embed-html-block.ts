@@ -135,7 +135,7 @@ export class EmbedHtmlBlockComponent extends EmbedBlockComponent<EmbedHtmlModel>
                 event.currentTarget as HTMLButtonElement
               );
             }}>
-            ${ExpandFullIcon({ width: '24px', height: '24px' })}
+            ${ExpandFullIcon({ width: '16px', height: '16px' })}
           </button>
         `
         }

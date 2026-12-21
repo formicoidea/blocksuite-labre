@@ -126,7 +126,9 @@ describe.each([
     const button = header.querySelector('button + button') as HTMLButtonElement;
     expect(button.title).toBe('Full screen');
     expect(button.getAttribute('aria-label')).toBe(button.title);
-    expect(button.querySelector('svg')).toBeTruthy();
+    const icon = button.querySelector('svg')!;
+    expect(icon.getAttribute('width')).toBe('16px');
+    expect(icon.getAttribute('height')).toBe('16px');
     const expectDisabled = () => {
       expect(button.disabled).toBe(true);
       button.click();
