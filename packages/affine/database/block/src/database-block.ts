@@ -22,6 +22,7 @@ import {
   DocModeProvider,
   type EventTraceFn,
   formatLocale,
+  MiniAppConfigExtension,
   NotificationProvider,
   panelFor,
   PropertiesPanelProvider,
@@ -60,6 +61,10 @@ import {
   uniMap,
   ViewCreationOffKey,
 } from '@labre/affine-database-engine';
+import {
+  MiniAppViewHostKey,
+  miniAppViewType,
+} from '@labre/affine-database-engine/view-presets';
 import { widgetPresets } from '@labre/affine-database-engine/widget-presets';
 import { Rect } from '@labre/global/gfx';
 import {
@@ -257,6 +262,19 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     const initFn = (dataSource: DataSourceBase) => {
       dataSource.serviceSet(EditorHostKey, this.host);
       dataSource.serviceSet(DataViewEventTraceKey, this.traceDatabaseEvent);
+      const miniApps = this.std.getOptional(MiniAppConfigExtension.identifier);
+      if (miniApps?.views) {
+        dataSource.serviceSet(MiniAppViewHostKey, {
+          model: this.model,
+          config: miniApps,
+        });
+      }
+      // Creation needs a picker. The renderer remains registered for every reader.
+      if (!miniApps?.views || !miniApps.pick) {
+        dataSource.viewMetas = dataSource.viewMetas.filter(
+          meta => meta.type !== miniAppViewType.type
+        );
+      }
       dataSource.serviceSet(PageLayoutKey, this.standalone$);
       dataSource.serviceSet(FormulaReaderKey, {
         locale: formatLocale(this.std),
@@ -617,6 +635,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
   };
 
   private readonly toolsWidget: DataViewWidget = widgetPresets.createTools({
+    [miniAppViewType.type]: [widgetPresets.tools.viewOptions],
     chart: [
       widgetPresets.tools.filter,
       widgetPresets.tools.sort,

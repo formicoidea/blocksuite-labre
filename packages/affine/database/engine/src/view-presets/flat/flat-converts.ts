@@ -8,6 +8,7 @@ import { feedViewModel } from '../feed/define.js';
 import { galleryViewModel } from '../gallery/define.js';
 import { kanbanViewModel } from '../kanban/define.js';
 import { listViewModel } from '../list/define.js';
+import { miniAppViewModel } from '../mini-app/define.js';
 import { tableViewModel } from '../table/define.js';
 
 /**
@@ -38,6 +39,7 @@ const flatModels = [
   listViewModel,
   feedViewModel,
   chartViewModel,
+  miniAppViewModel,
 ];
 
 const convert = (from: string, to: string): ViewConvertConfig => ({

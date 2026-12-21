@@ -170,7 +170,7 @@ describe('the views bar', () => {
     expectLayout(mounted.block);
   });
 
-  test('"+" offers the six creatable layouts, gallery, list, feed and chart included', async () => {
+  test('"+" offers the six standard layouts without a mini app host', async () => {
     const mounted = await mount();
     cleanup = mounted.cleanup;
     bar(mounted.block)

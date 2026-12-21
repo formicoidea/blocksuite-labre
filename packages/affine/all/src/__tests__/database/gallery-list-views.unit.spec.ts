@@ -99,7 +99,7 @@ function createDatabase(views: FlatViewDataType[] = []) {
 
 describe('the flat presets in the database block', () => {
   test('are registered with the block, drawn and creatable', () => {
-    for (const mode of ['gallery', 'list', 'feed', 'chart']) {
+    for (const mode of ['gallery', 'list', 'feed', 'chart', 'mini-app']) {
       // Drawn: a stored view of this mode is not a table fallback.
       expect(databaseBlockRenderableViews.map(view => view.type)).toContain(
         mode
