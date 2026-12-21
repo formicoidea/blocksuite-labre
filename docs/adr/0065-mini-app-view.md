@@ -11,8 +11,8 @@ another source. A block host cannot be assumed to understand this distinction.
 ## Decision
 
 Append `mini-app` to the modes of an `affine:database` view. Keep the flat
-view shape and its source coordinates. The optional `miniApp` field holds
-one detached `MiniAppImport`, exactly as on an HTML block. No migration or
+view shape and its source coordinates. Each configured view refers to
+one detached import stored on its database block. No migration or
 load-time write. An older client draws its usual fallback table. A reader
 without a configured host sees an inert message, never raw HTML.
 
@@ -32,8 +32,27 @@ Authoring may disappear without hiding the stored view. An import or source
 change invalidates the running session. An unknown import remains opaque.
 The host must decline stale bindings and revalidate them before execution.
 
-The store replaces the views array on edits, including the embedded HTML.
-The host must enforce its import size limit before insertion. Both rename
-menus commit once per edit to avoid rewriting the payload on every key.
-Session invalidation compares the complete stored import, since an edit to
-bindings or code may keep both the import id and the claimed fingerprint.
+## Amendment, 2026-12-22 · Immutable contents
+
+The store replaces the views array on edits. Storing HTML there sent over
+256 KiB for a single column resize. The initial proposal shipped no data.
+Use this format for both the editor and server writers.
+
+- A view in `prop:views` carries only `miniAppRef?: { contentId: string,
+  importId: string }` for its app, including while another layout is active.
+- The optional block property `prop:miniAppContents` is a Y.Map keyed by
+  content UUID. Each value is one immutable JSON **string** encoding
+  `Omit<MiniAppImport, 'importId'>`, including HTML, manifest, bindings,
+  fingerprint, title, version and opaque fields. No Y.Text or nested markers.
+- Resolve an own key on the same block, parse the string, overlay the
+  reference's importId and validate before use. Never execute an inline
+  field on a view. A missing entry draws an inert message until it arrives.
+- A pick writes a fresh content UUID and the identity supplied by the
+  host. Duplicating a view shares bytes and renews only importId. A pasted
+  block owns its own map. Copies and transfers renew import identities.
+  Remove a displaced entry only when no remaining view cites it. Leave
+  unrelated entries alone because references may be arriving separately.
+- Write the reference and contents in the same store transaction and undo
+  step. Ordinary view edits never replace the map. This bounds subsequent
+  updates, but the initial import still needs the host's size limit and
+  transport support.
