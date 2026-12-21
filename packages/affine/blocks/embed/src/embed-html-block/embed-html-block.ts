@@ -2,6 +2,7 @@ import type { EmbedHtmlModel, EmbedHtmlStyles } from '@labre/affine-model';
 import { parseMiniAppImport, miniAppTitle } from '@labre/affine-model';
 import { computed, signal } from '@preact/signals-core';
 import {
+  HTML_FULLSCREEN,
   HTML_INTERACT,
   HTML_STOP_INTERACTING,
   MiniAppTool,
@@ -9,8 +10,8 @@ import {
   translateKey,
 } from '@labre/affine-shared/services';
 import { BlockSelection } from '@labre/std';
-import { FileIconHtmlIcon } from '@blocksuite/icons/lit';
-import { html } from 'lit';
+import { ExpandFullIcon, FileIconHtmlIcon } from '@blocksuite/icons/lit';
+import { html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 
 import { EmbedBlockComponent } from '../common/embed-block-element.js';
@@ -53,7 +54,13 @@ export class EmbedHtmlBlockComponent extends EmbedBlockComponent<EmbedHtmlModel>
         return null;
       }
     });
-    return { body, started, interactive };
+    const inert = computed(
+      () =>
+        !interactive.value ||
+        this.isDraggingOnHost$.value ||
+        this.isResizing$.value
+    );
+    return { body, started, interactive, inert, config };
   });
 
   override connectedCallback() {
@@ -84,6 +91,10 @@ export class EmbedHtmlBlockComponent extends EmbedBlockComponent<EmbedHtmlModel>
   private _renderMiniApp(title: string, body: HTMLElement) {
     const session = this._session.value!;
     const active = session.interactive.value;
+    const inert = session.inert.value;
+    const fullscreenLabel = session.config.requestFullscreen
+      ? translateKey(this.std, ...HTML_FULLSCREEN)
+      : undefined;
     return html`<div class="affine-mini-app" @click=${this._handleClick}>
       <div class="affine-mini-app-header">
         ${FileIconHtmlIcon({ width: '20px', height: '20px' })}
@@ -103,8 +114,33 @@ export class EmbedHtmlBlockComponent extends EmbedBlockComponent<EmbedHtmlModel>
           }}>
           ${translateKey(this.std, ...(active ? HTML_STOP_INTERACTING : HTML_INTERACT))}
         </button>
+        ${
+          fullscreenLabel === undefined
+            ? nothing
+            : html`
+          <button type="button" class="affine-mini-app-fullscreen"
+            aria-label=${fullscreenLabel} title=${fullscreenLabel}
+            ?disabled=${inert}
+            @pointerdown=${stopEvent} @mousedown=${stopEvent} @dblclick=${stopEvent}
+            @click=${(event: MouseEvent) => {
+              event.stopPropagation();
+              if (
+                session !== this._session.peek() ||
+                session.inert.peek() ||
+                session.body.peek() !== body
+              )
+                return;
+              session.config.requestFullscreen?.(
+                body,
+                event.currentTarget as HTMLButtonElement
+              );
+            }}>
+            ${ExpandFullIcon({ width: '24px', height: '24px' })}
+          </button>
+        `
+        }
       </div>
-      <div class="affine-mini-app-body" ?inert=${!active || this.isDraggingOnHost$.value || this.isResizing$.value}>${body}</div>
+      <div class="affine-mini-app-body" ?inert=${inert}>${body}</div>
     </div>`;
   }
 

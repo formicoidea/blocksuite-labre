@@ -225,6 +225,9 @@ a blob reference and has no access to the host's data.
   Only Interact on this import requests scripts. An outside press makes the
   body inert again without discarding the running session. A changed import
   needs another gesture. HTML and Markdown exports carry text only.
+- An optional full screen button hands the active body and trigger to the
+  host. The host manages entry, exit and focus without granting full screen
+  to the isolated frame.
 
 **Deviation from AFFiNE:** the registered HTML block carries an optional,
 versioned mini app copy. Only a host can render its body, independently
