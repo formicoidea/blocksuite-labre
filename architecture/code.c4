@@ -3280,7 +3280,7 @@ model {
       link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/all
       metadata {
         path 'packages/affine/all'
-        files '237'
+        files '226'
       }
       blocks = folder 'blocks/' {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/all/src/blocks
@@ -3293,7 +3293,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/all/src/components
         metadata {
           path 'packages/affine/all/src/components'
-          files '35'
+          files '30'
         }
       }
       data-view = folder 'data-view/' {
@@ -3405,7 +3405,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/all/src/widgets
         metadata {
           path 'packages/affine/all/src/widgets'
-          files '32'
+          files '26'
         }
       }
     }
@@ -3482,7 +3482,7 @@ model {
   assembly.all -[uses]-> features.blocks.surface '11 imports'
   assembly.all -[uses]-> features.blocks.surface-ref '6 imports'
   assembly.all -[uses]-> features.blocks.table '6 imports'
-  assembly.all -[uses]-> features.components '50 imports, 13 type-only'
+  assembly.all -[uses]-> features.components '45 imports, 13 type-only'
   assembly.all -[uses]-> features.database.block '6 imports'
   assembly.all -[uses]-> features.database.editor '2 imports'
   assembly.all -[uses]-> features.database.engine '4 imports'
@@ -3526,13 +3526,13 @@ model {
   assembly.all -[uses]-> features.widgets.drag-handle '4 imports'
   assembly.all -[uses]-> features.widgets.edgeless-auto-connect '4 imports'
   assembly.all -[uses]-> features.widgets.edgeless-dragging-area '3 imports'
-  assembly.all -[uses]-> features.widgets.edgeless-selected-rect '4 imports'
+  assembly.all -[uses]-> features.widgets.edgeless-selected-rect '2 imports'
   assembly.all -[uses]-> features.widgets.edgeless-toolbar '5 imports'
-  assembly.all -[uses]-> features.widgets.edgeless-zoom-toolbar '4 imports'
+  assembly.all -[uses]-> features.widgets.edgeless-zoom-toolbar '2 imports'
   assembly.all -[uses]-> features.widgets.frame-title '4 imports'
   assembly.all -[uses]-> features.widgets.keyboard-toolbar '3 imports'
   assembly.all -[uses]-> features.widgets.linked-doc '4 imports'
-  assembly.all -[uses]-> features.widgets.note-slicer '3 imports'
+  assembly.all -[uses]-> features.widgets.note-slicer '1 import'
   assembly.all -[uses]-> features.widgets.page-dragging-area '3 imports'
   assembly.all -[uses]-> features.widgets.remote-selection '4 imports'
   assembly.all -[uses]-> features.widgets.scroll-anchoring '3 imports'
@@ -4330,9 +4330,6 @@ model {
   assembly.all.components -[imports]-> features.components.context-menu '1 import'
   assembly.all.components -[imports]-> features.components.date-picker '1 import'
   assembly.all.components -[imports]-> features.components.drop-indicator '1 import'
-  assembly.all.components -[imports]-> features.components.edgeless-line-styles-panel '1 import'
-  assembly.all.components -[imports]-> features.components.edgeless-line-width-panel '1 import'
-  assembly.all.components -[imports]-> features.components.edgeless-shape-color-picker '1 import'
   assembly.all.components -[imports]-> features.components.embed-card-modal '1 import'
   assembly.all.components -[imports]-> features.components.filterable-list '1 import'
   assembly.all.components -[imports]-> features.components.highlight-dropdown-menu '1 import'
@@ -4344,11 +4341,9 @@ model {
   assembly.all.components -[imports]-> features.components.link-preview '1 import'
   assembly.all.components -[imports]-> features.components.linked-doc-title '1 import'
   assembly.all.components -[imports]-> features.components.notification '1 import'
-  assembly.all.components -[imports]-> features.components.open-doc-dropdown-menu '1 import'
   assembly.all.components -[imports]-> features.components.peek '1 import'
   assembly.all.components -[imports]-> features.components.portal '1 import'
   assembly.all.components -[imports]-> features.components.resource '1 import'
-  assembly.all.components -[imports]-> features.components.size-dropdown-menu '1 import'
   assembly.all.components -[imports]-> features.components.smooth-corner '1 import'
   assembly.all.components -[imports]-> features.components.toast '1 import'
   assembly.all.components -[imports]-> features.components.toggle-button '1 import'
@@ -4572,13 +4567,10 @@ model {
   assembly.all.widgets -[imports]-> features.widgets.drag-handle.src '2 imports'
   assembly.all.widgets -[imports]-> features.widgets.edgeless-auto-connect.src '2 imports'
   assembly.all.widgets -[imports]-> features.widgets.edgeless-dragging-area.src '2 imports'
-  assembly.all.widgets -[imports]-> features.widgets.edgeless-selected-rect.src '2 imports'
   assembly.all.widgets -[imports]-> features.widgets.edgeless-toolbar.src '2 imports'
-  assembly.all.widgets -[imports]-> features.widgets.edgeless-zoom-toolbar.src '2 imports'
   assembly.all.widgets -[imports]-> features.widgets.frame-title.src '2 imports'
   assembly.all.widgets -[imports]-> features.widgets.keyboard-toolbar.src '2 imports'
   assembly.all.widgets -[imports]-> features.widgets.linked-doc.src '2 imports'
-  assembly.all.widgets -[imports]-> features.widgets.note-slicer.src '2 imports'
   assembly.all.widgets -[imports]-> features.widgets.page-dragging-area.src '2 imports'
   assembly.all.widgets -[imports]-> features.widgets.remote-selection.src '2 imports'
   assembly.all.widgets -[imports]-> features.widgets.scroll-anchoring.src '2 imports'
