@@ -106,7 +106,7 @@ export function addImportedView(
       ? imported.view.name
       : dataSource.viewMetaGet(mode).model.defaultName;
   const id = nanoid();
-  if (mode === 'mini-app' && data.miniApp !== undefined) {
+  if (data.miniApp !== undefined) {
     data.miniApp = copyMiniApp(data.miniApp);
   }
   // Never an own `sourceId: undefined` key: absent is the stored reading.

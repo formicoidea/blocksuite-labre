@@ -246,6 +246,25 @@ test('rename, duplicate, order and delete are independent undo steps', () => {
   expect(view.name$.value).toBe('Results');
 });
 
+test('duplicate while shown as a table renews the dormant import', () => {
+  const { manager, view } = setup(
+    { views: true, pick: vi.fn(), renderBody: () => null },
+    app
+  );
+  manager.viewChangeType(view.id, 'table');
+  manager.viewDuplicate(view.id);
+  const copyId = manager.currentViewId$.value!;
+  manager.viewChangeType(copyId, 'mini-app');
+  manager.viewChangeType(view.id, 'mini-app');
+  const copy = manager.viewGet(copyId) as MiniAppSingleView;
+  expect(copy.data$.value?.miniApp).toEqual({
+    ...app,
+    importId: expect.any(String),
+  });
+  expect(copy.data$.value?.miniApp?.importId).not.toBe(app.importId);
+  expect(view.data$.value?.miniApp).toEqual(app);
+});
+
 test.each(['missing', 'block only', 'future', 'decline', 'throw'])(
   'inert fallback without a write: %s',
   async mode => {

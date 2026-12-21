@@ -35,7 +35,7 @@ class DatabaseTransformer extends BaseBlockTransformer<DatabaseBlockProps> {
     if (!Array.isArray(json.views)) return super._propsFromSnapshot(json);
     const imports = new Map<number, unknown>();
     const views = json.views.map((view, index) => {
-      if (view?.mode !== 'mini-app' || view.miniApp === undefined) return view;
+      if (view?.miniApp === undefined) return view;
       const { miniApp, ...rest } = view;
       imports.set(index, copyMiniApp(miniApp));
       return rest;

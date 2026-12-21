@@ -94,7 +94,8 @@ export function duplicateView(model: DatabaseBlockModel, id: string): string {
     const view = model.props.views[index];
     if (view) {
       const copy = JSON.parse(JSON.stringify({ ...view, id: newId }));
-      if (copy.mode === 'mini-app' && copy.miniApp !== undefined) {
+      // Changing layout keeps the previous preset's data for a return trip.
+      if (copy.miniApp !== undefined) {
         copy.miniApp = copyMiniApp(copy.miniApp);
       }
       model.props.views.splice(index + 1, 0, copy);
