@@ -11,6 +11,7 @@ export * from './comment-service';
 export * from './data-source-picker-service';
 export * from './doc-display-meta-service';
 export * from './html-file-config';
+export * from './mini-app-config.js';
 export * from './doc-mode-service';
 export * from './drag-handle-config';
 export * from './edit-props-store';

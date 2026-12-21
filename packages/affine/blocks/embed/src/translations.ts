@@ -33,6 +33,15 @@ export const EMBED_DOC_CREATED_UNDO_MESSAGE: ChromeWording = [
 
 /* ── The HTML embed (`embed-html-block/`) ─────────────────────────────── */
 
+export const MINI_APP_NAME: ChromeWording = [
+  'com.labre.embed.mini-app.name',
+  'Mini app',
+];
+export const MINI_APP_UNAVAILABLE: ChromeWording = [
+  'com.labre.embed.mini-app.unavailable',
+  'This mini app is unavailable here.',
+];
+
 /** What is left of a stored html block (ADR 0048, amendment of 2026-11-04). */
 export const EMBED_HTML_RETIRED_TITLE: ChromeWording = [
   'com.labre.embed.html.retired-title',
@@ -223,6 +232,8 @@ export const EMBED_YOUTUBE_SLASH_CAPTION: ChromeWording = [
 export const EMBED_WORDINGS: readonly ChromeWording[] = [
   EMBED_PROMPT_TITLE_MESSAGE,
   EMBED_DOC_CREATED_UNDO_MESSAGE,
+  MINI_APP_NAME,
+  MINI_APP_UNAVAILABLE,
   EMBED_HTML_RETIRED_TITLE,
   EMBED_HTML_RETIRED_DESCRIPTION,
   EMBED_IFRAME_SLASH_NAME,

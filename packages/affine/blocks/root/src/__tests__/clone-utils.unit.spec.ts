@@ -34,6 +34,8 @@ import type {
 } from '@labre/affine-model';
 import {
   ConnectorMode,
+  EmbedHtmlBlockSchemaExtension,
+  type EmbedHtmlModel,
   FrameBlockSchemaExtension,
   type FrameBlockModel,
   RootBlockSchemaExtension,
@@ -71,6 +73,7 @@ function createWorkspace() {
   });
   collection.storeExtensions = [
     RootBlockSchemaExtension,
+    EmbedHtmlBlockSchemaExtension,
     SurfaceBlockSchemaExtension,
     FrameBlockSchemaExtension,
     ...manager.get('store'),
@@ -147,6 +150,40 @@ describe('turning a partial selection into a linked doc', () => {
 
   beforeEach(() => {
     collection = createWorkspace();
+  });
+
+  it('renews a canvas import in the linked document (ADR 0048)', () => {
+    const { store, surface } = authorSourceDoc(
+      collection,
+      ConnectorMode.Orthogonal
+    );
+    const miniApp = {
+      version: 1,
+      title: 'Poll',
+      html: '<p>Poll</p>',
+      fingerprint: 'a'.repeat(64),
+      importId: 'original',
+      manifest: null,
+      bindings: [],
+    };
+    const id = store.addBlock(
+      'affine:embed-html',
+      { miniApp, xywh: INSIDE_XYWH },
+      surface.id
+    );
+    const source = store.getModelById<EmbedHtmlModel>(id)!;
+    const linked = createLinkedDocFromEdgelessElements(hostFor(store), [
+      source,
+    ]);
+    const [copy] = linked.getModelsByFlavour(
+      'affine:embed-html'
+    ) as EmbedHtmlModel[];
+    expect(copy.props.miniApp).toEqual({
+      ...miniApp,
+      importId: expect.any(String),
+    });
+    expect(copy.props.miniApp!.importId).not.toBe(miniApp.importId);
+    expect(source.props.miniApp).toEqual(miniApp);
   });
 
   it('gives the endpoint left behind an absolute position, not a dangling id', async () => {

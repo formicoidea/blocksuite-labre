@@ -199,3 +199,31 @@ decision 5's `srcdoc` exception and decision 12's paragraph on the block.
   owner's.
 - `@labre/affine-block-bookmark` now depends on `@labre/affine-block-attachment`, for the
   default view of an html file. Nothing goes the other way.
+
+## Amendment of 2026-12-21 · Mini app imports
+
+Proposed, red zone (stored block schema). The November retirement still
+applies to every block without `miniApp`, including its canvas copy behaviour.
+A host can now place an independent copy of a small application in a note or
+on a surface. The HTML file extension cannot do this job. Its preview takes
+a blob reference and has no access to the host's data.
+
+- Keep version 1 of `affine:embed-html` and add a single optional JSON prop,
+  `miniApp`, defaulting to undefined. No load-time writes or migration.
+  A 5.5.0 reader with embeds enabled shows its retired card. A new flavour
+  would disappear on that reader. Neither reader executes the legacy fields.
+- The import holds its own version, identity, title, HTML, manifest,
+  fingerprint and bindings. Preserve unknown versions and malformed values.
+  Yjs reload and sync keep the identity. Importing a block or document snapshot
+  makes a fresh copy, as do the page toolbar and canvas clipboard. Hosts that
+  clone raw Yjs bytes must renew import IDs themselves on the destination.
+- Always register the card and copy path. The embed tool and the optional
+  host extension together enable the picker and a preview. Public hosts omit
+  the extension. The host checks content and permissions and isolates its frame.
+  Only Interact on this import requests scripts. An outside press makes the
+  body inert again without discarding the running session. A changed import
+  needs another gesture. HTML and Markdown exports carry text only.
+
+**Deviation from AFFiNE:** the registered HTML block carries an optional,
+versioned mini app copy. Only a host can render its body, independently
+of the retired HTML fields and of attachment previews.
