@@ -46,7 +46,10 @@ export function configureMiniAppView(
   model: DatabaseBlockModel,
   config: MiniAppConfig | null | undefined
 ) {
-  if (config?.views) source.serviceSet(MiniAppViewHostKey, { model, config });
+  source.serviceSet(MiniAppViewHostKey, {
+    model,
+    config: config?.views ? config : undefined,
+  });
   if (!config?.views || !config.pick) {
     source.viewMetas = source.viewMetas.filter(
       meta => meta.type !== miniAppViewType.type

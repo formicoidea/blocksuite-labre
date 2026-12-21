@@ -73,7 +73,7 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
       background: transparent;
       color: var(--affine-text-secondary-color);
       border: none;
-      border-radius: 5px;
+      border-radius: 4px;
       font: inherit;
       cursor: pointer;
     }
@@ -172,7 +172,7 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
     const body = session?.body.value;
     const active = session?.interactive.value;
     const pick =
-      view.host?.config.pick && !view.readonly$.value
+      view.host?.config?.pick && !view.readonly$.value
         ? html`<button type="button" ?disabled=${this.pending.value} @click=${this.choose}>
         ${this.wording(value === undefined ? MINI_APP_VIEW_CHOOSE : MINI_APP_VIEW_REPLACE)}
       </button>`
