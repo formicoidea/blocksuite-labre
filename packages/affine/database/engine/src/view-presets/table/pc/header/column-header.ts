@@ -146,7 +146,7 @@ export class DatabaseColumnHeader extends SignalWatcher(
           }
         )}
         ${
-          this.tableViewManager.propertiesLocked$.value
+          this.readonly || this.tableViewManager.propertiesLocked$.value
             ? // The column keeps its place, so the header stays aligned.
               html`<div class="header-add-column-button"></div>`
             : html`<div
