@@ -6,15 +6,18 @@ import {
   defineBlockSchema,
 } from '@labre/store';
 
-import { copyMiniApp } from '../embed/html/mini-app.js';
+import type { MiniAppImport } from '../embed/html/mini-app.js';
 import type {
   ColumnDataType,
+  MiniAppRef,
   SerializedCells,
   ViewBasicDataType,
 } from './types.js';
 
 export type DatabaseBlockProps = {
   views: ViewBasicDataType[];
+  /** One Y.Map entry per immutable JSON payload, never part of views. */
+  miniAppContents?: Record<string, string>;
   title: Text;
   cells: SerializedCells;
   columns: Array<ColumnDataType>;
@@ -26,23 +29,78 @@ export type DatabaseBlockProps = {
   externalSourceId?: string;
 };
 
-export class DatabaseBlockModel extends BlockModel<DatabaseBlockProps> {}
+export function copyMiniAppRef(ref: MiniAppRef): MiniAppRef {
+  return { ...ref, importId: crypto.randomUUID() };
+}
 
-// A snapshot creates a database. Keep the host's opaque JSON out of the
-// store's Text/Boxed marker decoder, just like a standalone mini app.
+export function decodeMiniAppContent(
+  json: string | undefined,
+  importId: string
+): unknown {
+  if (typeof json !== 'string' || typeof importId !== 'string' || !importId)
+    return;
+  try {
+    const data: unknown = JSON.parse(json);
+    if (data && typeof data === 'object' && !Array.isArray(data)) {
+      return { ...data, importId };
+    }
+  } catch {
+    // A corrupt or newer encoding is never a reason to rewrite the block.
+  }
+  return;
+}
+
+export class DatabaseBlockModel extends BlockModel<DatabaseBlockProps> {
+  miniAppContent(contentId: string) {
+    const contents = this.props.miniAppContents$?.value;
+    if (
+      typeof contentId !== 'string' ||
+      !contents ||
+      !Object.hasOwn(contents, contentId)
+    )
+      return;
+    return contents[contentId];
+  }
+
+  /** Called in the same transaction as the view write. Never replace a live map. */
+  addMiniAppContent(json: string, importId: string): MiniAppRef {
+    const contentId = crypto.randomUUID();
+    const contents = this.props.miniAppContents;
+    if (contents) contents[contentId] = json;
+    else this.props.miniAppContents = { [contentId]: json };
+    return { contentId, importId };
+  }
+
+  storeMiniApp({ importId, ...content }: MiniAppImport): MiniAppRef {
+    return this.addMiniAppContent(JSON.stringify(content), importId);
+  }
+
+  /** Only the displaced key can be collected. Peers may still be sending
+   * references for other entries. Dormant layouts also own a reference. */
+  releaseMiniApp(ref: MiniAppRef | undefined) {
+    const contents = this.props.miniAppContents;
+    if (!ref || !contents || !Object.hasOwn(contents, ref.contentId)) return;
+    if (
+      !this.props.views.some(
+        view => view.miniAppRef?.contentId === ref.contentId
+      )
+    ) {
+      delete contents[ref.contentId];
+    }
+  }
+}
+
+// Pasted blocks have their own map. Its immutable strings stay opaque even
+// when an import contains the store's internal Text or Boxed markers.
 class DatabaseTransformer extends BaseBlockTransformer<DatabaseBlockProps> {
   protected override _propsFromSnapshot(json: Record<string, unknown>) {
-    if (!Array.isArray(json.views)) return super._propsFromSnapshot(json);
-    const imports = new Map<number, unknown>();
-    const views = json.views.map((view, index) => {
-      if (view?.miniApp === undefined) return view;
-      const { miniApp, ...rest } = view;
-      imports.set(index, copyMiniApp(miniApp));
-      return rest;
-    });
-    const props = super._propsFromSnapshot({ ...json, views });
-    for (const [index, miniApp] of imports) {
-      Object.assign(props.views[index], { miniApp });
+    const props = super._propsFromSnapshot(json);
+    if (Array.isArray(props.views)) {
+      props.views = props.views.map(view =>
+        view?.miniAppRef
+          ? { ...view, miniAppRef: copyMiniAppRef(view.miniAppRef) }
+          : view
+      );
     }
     return props;
   }
@@ -52,6 +110,7 @@ export const DatabaseBlockSchema = defineBlockSchema({
   flavour: 'affine:database',
   props: (internal): DatabaseBlockProps => ({
     views: [],
+    miniAppContents: undefined,
     title: internal.Text(),
     cells: Object.create(null),
     columns: [],

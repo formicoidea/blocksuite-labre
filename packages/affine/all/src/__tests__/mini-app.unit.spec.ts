@@ -298,11 +298,18 @@ test.each(['mini-app', 'table'])(
       ...extended,
       extra: { '$blocksuite:internal:text$': 'literal' },
     };
+    const { importId, ...content } = miniApp;
+    const miniAppContents = { payload: JSON.stringify(content) };
+    const miniAppRef = { contentId: 'payload', importId };
     const views = [
       { id: 'other', name: 'Other', mode: 'future', extra: 1 },
-      { id: 'app', name: 'Poll', mode, miniApp },
+      { id: 'app', name: 'Poll', mode, miniAppRef },
     ];
-    const id = store.addBlock('affine:database', { views }, parent);
+    const id = store.addBlock(
+      'affine:database',
+      { views, miniAppContents },
+      parent
+    );
     const model = store.getModelById<DatabaseBlockModel>(id)!;
     const job = store.getTransformer();
     const snapshot = job.blockToSnapshot(model)!;
@@ -311,12 +318,13 @@ test.each(['mini-app', 'table'])(
       views[0],
       {
         ...views[1],
-        miniApp: {
-          ...miniApp,
+        miniAppRef: {
+          ...miniAppRef,
           importId: expect.not.stringMatching(/^original$/),
         },
       },
     ]);
+    expect(copy?.props.miniAppContents).toEqual(miniAppContents);
     expect(model.props.views).toEqual(views);
     expect(snapshot.props.views).toEqual(views);
   }

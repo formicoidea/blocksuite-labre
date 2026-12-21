@@ -1,3 +1,9 @@
+/** Immutable bytes are shared inside a block. Each copy owns its identity. */
+export interface MiniAppRef {
+  contentId: string;
+  importId: string;
+}
+
 export interface ColumnDataType<
   Data extends Record<string, unknown> = Record<string, unknown>,
 > {
@@ -69,6 +75,7 @@ export type DatabaseViewColorRule = {
  * Held by `view-basic-data.unit.spec.ts`.
  */
 export type ViewBasicDataType = {
+  miniAppRef?: MiniAppRef;
   id: string;
   name: string;
   mode: string;

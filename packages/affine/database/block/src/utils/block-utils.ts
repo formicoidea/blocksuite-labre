@@ -1,4 +1,4 @@
-import { copyMiniApp } from '@labre/affine-model';
+import { copyMiniAppRef } from '@labre/affine-model';
 import type {
   CellDataType,
   ColumnDataType,
@@ -81,7 +81,9 @@ export function deleteRows(model: DatabaseBlockModel, rowIds: string[]) {
 export function deleteView(model: DatabaseBlockModel, id: string) {
   model.store.captureSync();
   model.store.transact(() => {
+    const ref = model.props.views.find(v => v.id === id)?.miniAppRef;
     model.props.views = model.props.views.filter(v => v.id !== id);
+    if (ref) model.releaseMiniApp(ref);
   });
 }
 
@@ -95,8 +97,8 @@ export function duplicateView(model: DatabaseBlockModel, id: string): string {
     if (view) {
       const copy = JSON.parse(JSON.stringify({ ...view, id: newId }));
       // Changing layout keeps the previous preset's data for a return trip.
-      if (copy.miniApp !== undefined) {
-        copy.miniApp = copyMiniApp(copy.miniApp);
+      if (copy.miniAppRef) {
+        copy.miniAppRef = copyMiniAppRef(copy.miniAppRef);
       }
       model.props.views.splice(index + 1, 0, copy);
     }

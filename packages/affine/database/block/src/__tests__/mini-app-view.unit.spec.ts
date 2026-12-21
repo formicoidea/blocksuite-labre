@@ -108,7 +108,9 @@ function setup(config?: MiniAppConfig, miniApp?: unknown) {
   source.viewDataUpdate<MiniAppViewData>(viewId, () => ({
     sourceId: 'source',
     databaseId: 'base',
-    ...(miniApp === undefined ? {} : { miniApp: miniApp as MiniAppImport }),
+    ...(miniApp === undefined
+      ? {}
+      : { miniAppRef: model.storeMiniApp(miniApp as MiniAppImport) }),
   }));
   const eventTrace = vi.fn();
   const root = new DataViewRootUILogic({
@@ -188,7 +190,7 @@ test('pick stores both sources in one undo step and detaches the host copy', asy
   const ui = await mount();
   expect(ui.textContent).toContain('No mini app selected');
   ui.querySelector('button')!.click();
-  await vi.waitUntil(() => view.data$.value?.miniApp);
+  await vi.waitUntil(() => view.miniApp$.value);
   await ui.updateComplete;
   const context = {
     blockId: model.id,
@@ -205,11 +207,12 @@ test('pick stores both sources in one undo step and detaches the host copy', asy
     scripts: false,
   });
   chosen.bindings[1]!.sourceId = 'changed';
-  expect(view.data$.value?.miniApp).toEqual(app);
+  expect(view.miniApp$.value).toEqual(app);
   store.undo();
-  expect(view.data$.value?.miniApp).toBeUndefined();
+  expect(view.data$.value?.miniAppRef).toBeUndefined();
+  expect(model.props.miniAppContents).toBeUndefined();
   store.redo();
-  expect(view.data$.value?.miniApp).toEqual(app);
+  expect(view.miniApp$.value).toEqual(app);
 });
 
 test.each(['tab', 'settings'])(
@@ -261,7 +264,7 @@ test('rename, duplicate, order and delete are independent undo steps', () => {
   view.duplicate();
   const copy = manager.currentView$.value as MiniAppSingleView;
   expect(copy.id).not.toBe(view.id);
-  const copied = copy.data$.value!.miniApp!;
+  const copied = copy.miniApp$.value as MiniAppImport;
   expect(copied).toEqual({ ...app, importId: expect.any(String) });
   expect(copied.importId).not.toBe(app.importId);
   manager.moveTo(copy.id, 'start');
@@ -293,12 +296,12 @@ test('duplicate while shown as a table renews the dormant import', () => {
   manager.viewChangeType(copyId, 'mini-app');
   manager.viewChangeType(view.id, 'mini-app');
   const copy = manager.viewGet(copyId) as MiniAppSingleView;
-  expect(copy.data$.value?.miniApp).toEqual({
+  expect(copy.miniApp$.value).toEqual({
     ...app,
     importId: expect.any(String),
   });
-  expect(copy.data$.value?.miniApp?.importId).not.toBe(app.importId);
-  expect(view.data$.value?.miniApp).toEqual(app);
+  expect(copy.data$.value?.miniAppRef?.importId).not.toBe(app.importId);
+  expect(view.miniApp$.value).toEqual(app);
 });
 
 test.each(['missing', 'block only', 'future', 'decline', 'throw'])(
@@ -428,6 +431,6 @@ test.each(['source', 'locked', 'removed', 'cancel'])(
     if (mode === 'removed') ui.remove();
     await ui.updateComplete;
     expect(pick).toHaveBeenCalledOnce();
-    expect(view.data$.value?.miniApp).toBeUndefined();
+    expect(view.data$.value?.miniAppRef).toBeUndefined();
   }
 );
