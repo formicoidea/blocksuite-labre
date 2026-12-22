@@ -250,6 +250,67 @@ test('a late entry replaces the inert fallback, ignoring an inline payload', asy
   expect(ui.querySelector('article')).toBeTruthy();
 });
 
+test('disconnected peers replacing different imports converge without dangling references', async () => {
+  const first = { ...app, html: 'new first', importId: 'first' };
+  const second = { ...app, html: 'new second', importId: 'second' };
+  const config = {
+    views: true,
+    pick: vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second),
+    renderBody: () => null,
+  };
+  const { workspace, store, view, manager, model, source } = setup(config, app);
+  const id = manager.viewAdd('mini-app');
+  store.transact(() => {
+    const miniAppRef = model.storeMiniApp({
+      ...app,
+      importId: 'other',
+      html: 'other',
+    });
+    source.viewDataUpdate<MiniAppViewData>(id, () => ({ miniAppRef }));
+  });
+  const peer = new TestWorkspace({
+    id: 'mini-app-views',
+    idGenerator: createAutoIncrementIdGenerator(),
+  });
+  applyUpdate(peer.doc, encodeStateAsUpdate(workspace.doc));
+  const doc = peer.getDoc('doc')!;
+  applyUpdate(
+    doc.spaceDoc,
+    encodeStateAsUpdate(store.doc.spaceDoc),
+    'remote-peer'
+  );
+  const otherStore = doc.getStore({
+    extensions: [
+      RootBlockSchemaExtension,
+      NoteBlockSchemaExtension,
+      DatabaseBlockSchemaExtension,
+      ParagraphBlockSchemaExtension,
+      FeatureFlagService,
+    ],
+  });
+  doc.load();
+  const other = otherStore.getModelById<DatabaseBlockModel>(model.id)!;
+  const otherSource = new DatabaseBlockDataSource(other, ds =>
+    configureMiniAppView(ds, other, config)
+  );
+  manager.setCurrentView(view.id);
+  otherSource.viewManager.setCurrentView(id);
+  const target = otherSource.viewManager.viewGet(id) as MiniAppSingleView;
+  await view.pick(new AbortController().signal);
+  await target.pick(new AbortController().signal);
+  const left = encodeStateAsUpdate(store.doc.spaceDoc);
+  const right = encodeStateAsUpdate(doc.spaceDoc);
+  applyUpdate(store.doc.spaceDoc, right, 'remote-peer');
+  applyUpdate(doc.spaceDoc, left, 'remote-peer');
+  for (const data of [source, otherSource]) {
+    const result = (key: string) =>
+      (data.viewManager.viewGet(key) as MiniAppSingleView).miniApp$.value;
+    expect(result(view.id)).toEqual(first);
+    expect(result(id)).toEqual(second);
+    expect(Object.keys(data.hostModel.props.miniAppContents!)).toHaveLength(2);
+  }
+});
+
 test('a peer with the previous schema and no preset edits views without erasing the content map', () => {
   const { workspace, model, store, view, manager } = setup(undefined, app);
   const tableId = manager.viewAdd('table');
@@ -296,7 +357,15 @@ test('a peer with the previous schema and no preset edits views without erasing 
   doc.spaceDoc.on('update', update =>
     applyUpdate(store.doc.spaceDoc, update, 'remote-peer')
   );
-  oldSource.viewManager.viewGet(tableId)!.nameSet('From the previous version');
+  // The old writer replaces the whole array even if a newer client has
+  // added a prop it doesn't understand. Do not call today's updateView.
+  oldStore.transact(() => {
+    oldModel.props.views = oldModel.props.views.map(item =>
+      item.id === tableId
+        ? { ...item, name: 'From the previous version' }
+        : item
+    );
+  });
   expect(oldModel.yBlock.get('prop:miniAppContents')).toBe(map);
   expect(manager.viewGet(tableId)?.name$.value).toBe(
     'From the previous version'

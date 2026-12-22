@@ -557,7 +557,10 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
   viewDataAdd(viewData: DataViewDataType): string {
     this._model.store.captureSync();
     this._model.store.transact(() => {
-      this._model.props.views = [...this._model.props.views, viewData];
+      const props = this._model.props;
+      if (props.miniAppContents)
+        props.views.splice(props.views.length, 0, viewData);
+      else props.views = [...props.views, viewData];
     });
     return viewData.id;
   }
