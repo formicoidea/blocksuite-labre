@@ -314,17 +314,21 @@ test.each(['mini-app', 'table'])(
     const job = store.getTransformer();
     const snapshot = job.blockToSnapshot(model)!;
     const copy = await job.snapshotToModelData(snapshot);
-    expect(copy?.props.views).toEqual([
-      views[0],
-      {
-        ...views[1],
-        miniAppRef: {
-          ...miniAppRef,
-          importId: expect.not.stringMatching(/^original$/),
-        },
-      },
-    ]);
-    expect(copy?.props.miniAppContents).toEqual(miniAppContents);
+    expect(copy?.props).toEqual(
+      expect.objectContaining({
+        views: [
+          views[0],
+          {
+            ...views[1],
+            miniAppRef: {
+              ...miniAppRef,
+              importId: expect.not.stringMatching(/^original$/),
+            },
+          },
+        ],
+        miniAppContents,
+      })
+    );
     store.captureSync();
     const changed = vi.fn();
     store.doc.spaceDoc.on('update', changed);

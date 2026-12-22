@@ -409,7 +409,7 @@ test.each(['add', 'convert', 'duplicate'] as const)(
     }
     const copy = manager.currentView$.value as MiniAppSingleView;
     const expected = copy.miniApp$.value;
-    expect(expected?.html).toBe(app.html);
+    expect(expected).toMatchObject({ html: app.html });
     applyUpdate(
       store.doc.spaceDoc,
       encodeStateAsUpdate(doc.spaceDoc),
