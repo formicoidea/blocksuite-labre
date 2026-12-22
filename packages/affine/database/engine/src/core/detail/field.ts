@@ -92,6 +92,7 @@ export class RecordField extends SignalWatcher(
       padding: 6px 8px;
       border-radius: 4px;
       flex: 1;
+      min-width: 0;
       cursor: pointer;
       display: flex;
       align-items: center;
