@@ -11,7 +11,11 @@ import {
   translateKey,
 } from '@labre/affine-shared/services';
 import { BlockSelection } from '@labre/std';
-import { ExpandFullIcon, FileIconHtmlIcon } from '@blocksuite/icons/lit';
+import {
+  EmbedWebIcon,
+  ExpandFullIcon,
+  FileIconHtmlIcon,
+} from '@blocksuite/icons/lit';
 import { html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 
@@ -82,7 +86,7 @@ export class EmbedHtmlBlockComponent extends EmbedBlockComponent<EmbedHtmlModel>
       : undefined;
     return html`<div class="affine-mini-app" @click=${this._handleClick}>
       <div class="affine-mini-app-header">
-        ${FileIconHtmlIcon({ width: '20px', height: '20px' })}
+        ${EmbedWebIcon({ width: '20px', height: '20px' })}
         <span title=${title}>${title}</span>
         <button type="button" aria-pressed=${active}
           @pointerdown=${stopEvent} @mousedown=${stopEvent} @dblclick=${stopEvent}
@@ -157,7 +161,7 @@ export class EmbedHtmlBlockComponent extends EmbedBlockComponent<EmbedHtmlModel>
           @click=${this._handleClick}
         >
           <div class="affine-embed-html-retired-icon">
-            ${FileIconHtmlIcon({ width: '24px', height: '24px' })}
+            ${(retired ? FileIconHtmlIcon : EmbedWebIcon)({ width: '24px', height: '24px' })}
           </div>
           <div class="affine-embed-html-retired-text">
             <div class="affine-embed-html-retired-title">

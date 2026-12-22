@@ -123,6 +123,9 @@ describe.each([
       },
     });
     const header = card.querySelector('.affine-mini-app-header')!;
+    expect(
+      header.querySelector(':scope > svg path')?.getAttribute('fill')
+    ).toBe('currentColor');
     const button = header.querySelector('button + button') as HTMLButtonElement;
     expect(button.title).toBe('Full screen');
     expect(button.getAttribute('aria-label')).toBe(button.title);

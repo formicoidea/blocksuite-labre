@@ -6,7 +6,7 @@ import { MiniAppViewUILogic } from './mini-app-view.js';
 const logic = () =>
   MiniAppViewUILogic as unknown as DataViewUILogicBaseConstructor;
 export const miniAppViewMeta = miniAppViewModel.createMeta({
-  icon: createIcon('FileIconHtmlIcon'),
+  icon: createIcon('EmbedWebIcon'),
   pcLogic: logic,
   mobileLogic: logic,
 });
