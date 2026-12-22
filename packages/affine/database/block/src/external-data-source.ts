@@ -558,6 +558,11 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
     this._model.store.captureSync();
     this._model.store.transact(() => {
       const props = this._model.props;
+      // Share the map before two peers can configure different empty views.
+      // Databases without this preset never need the extra property.
+      if (viewData.mode === 'mini-app' && !props.miniAppContents) {
+        props.miniAppContents = {};
+      }
       if (props.miniAppContents)
         props.views.splice(props.views.length, 0, viewData);
       else props.views = [...props.views, viewData];
