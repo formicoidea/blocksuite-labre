@@ -184,6 +184,52 @@ export function chartPointPosition(result: Plotted, index: number) {
 }
 
 const LEGEND_SPACE = 40;
+// Absolute positions already encode the source calendar and its time zone.
+// ECharts' time scale invents intermediate dates, even for one bucket.
+// Keep elapsed distances on a numeric scale and tick only actual periods.
+function lineAxis(input: ChartOptionInput) {
+  const { result, colors } = input;
+  const style = axisStyle(colors);
+  const axisLabel = { ...style.axisLabel, hideOverlap: true };
+  if (result.axisKind === 'relative') {
+    return {
+      type: 'value',
+      ...style,
+      axisLabel: { ...axisLabel, formatter: input.formatX },
+    };
+  }
+  const ticks: number[] = [];
+  const labels = new Map<number, string>();
+  const seen = new Set<string>();
+  // Split curves share the positions of their first series, gaps included.
+  for (const point of result.points.slice(0, seriesLength(result))) {
+    if (point.x === undefined) continue;
+    ticks.push(point.x);
+    const text = input.labelOf(point);
+    if (seen.has(text)) continue;
+    seen.add(text);
+    labels.set(point.x, text);
+  }
+  const first = ticks[0];
+  const last = ticks.at(-1);
+  // Give a lone point a symmetric extent without creating extra ticks.
+  const padding = ticks.length === 1 ? 1 : 0;
+  return {
+    type: 'value',
+    ...style,
+    scale: true,
+    min: first === undefined ? undefined : first - padding,
+    max: last === undefined ? undefined : last + padding,
+    axisLine: { ...style.axisLine, show: true, onZero: false },
+    axisTick: { show: true, customValues: ticks },
+    axisLabel: {
+      ...axisLabel,
+      customValues: [...labels.keys()],
+      formatter: (x: number) => labels.get(x) ?? '',
+    },
+  };
+}
+
 const LINE_SYMBOLS = ['circle', 'rect', 'triangle', 'diamond', 'roundRect'];
 function lineSeries(input: ChartOptionInput) {
   const { result, colors } = input;
@@ -276,15 +322,7 @@ const BUILD: Record<
   },
   donut: round('donut'),
   line: input => ({
-    xAxis: {
-      type: input.result.axisKind === 'relative' ? 'value' : 'time',
-      ...axisStyle(input.colors),
-      axisLabel: {
-        color: input.colors.secondaryText,
-        formatter: input.formatX,
-        hideOverlap: true,
-      },
-    },
+    xAxis: lineAxis(input),
     yAxis: {
       ...thresholdExtent(input),
       type: 'value',
