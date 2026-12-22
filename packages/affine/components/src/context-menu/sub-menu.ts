@@ -15,7 +15,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 
 import { MenuFocusable } from './focusable.js';
 import { Menu, type MenuOptions, type SubMenuSide } from './menu.js';
-import { fitToWindowHeight } from './fit-window.js';
+import { fitToWindowHeight, WINDOW_PADDING } from './fit-window.js';
 import {
   POPUP_STRATEGY,
   popMenu,
@@ -38,7 +38,17 @@ export const subMenuOffset = offset({
 export const subMenuPlacements = autoPlacement({
   allowedPlacements: ['right-start', 'left-start', 'right-end', 'left-end'],
 });
-export const subMenuMiddleware = [subMenuOffset, subMenuPlacements];
+// For left/right placements the default shift only corrects y. When
+// neither side fits, let the child overlap its parent inside the window.
+const fitSubMenu = [
+  shift({ crossAxis: true, padding: WINDOW_PADDING }),
+  fitToWindowHeight(),
+];
+export const subMenuMiddleware = [
+  subMenuOffset,
+  subMenuPlacements,
+  ...fitSubMenu,
+];
 
 /**
  * Where a nested sub-menu opens: on the side its parent opened on, right for
@@ -58,8 +68,7 @@ export function nestedSubMenuPosition(parentSide: SubMenuSide | undefined) {
       flip({
         fallbackPlacements: [`${other}-start`, `${side}-end`, `${other}-end`],
       }),
-      shift({ padding: 8 }),
-      fitToWindowHeight(),
+      ...fitSubMenu,
     ],
   };
 }
