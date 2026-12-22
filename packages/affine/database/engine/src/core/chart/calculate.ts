@@ -2,6 +2,7 @@ import type { ViewMeasure } from '../statistics/view-calculation.js';
 import { Measure } from '../statistics/measure.js';
 import {
   checkSeriesPosition,
+  startOfCalendarDay,
   startOfSeriesBucket,
 } from '../time-series/calendar.js';
 import { SeriesError } from '../time-series/errors.js';
@@ -226,7 +227,9 @@ function curve(
   result.timeZone = axis.timeZone;
   const groups = new Map<number, Measure>();
   for (const rowId of rows.rowIds) {
-    const timestamp = rows.cell(rowId, axis.propertyId);
+    const date = rows.cell(rowId, axis.propertyId);
+    const timestamp =
+      typeof date === 'string' ? startOfCalendarDay(date, axis.timeZone) : date;
     if (
       typeof timestamp !== 'number' ||
       !Number.isSafeInteger(timestamp) ||
