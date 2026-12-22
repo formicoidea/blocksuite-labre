@@ -26,7 +26,7 @@ import { css, html, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 
-import { fitToWindowHeight } from './fit-window.js';
+import { fitToWindowHeight, WINDOW_PADDING } from './fit-window.js';
 import type { MenuFocusable } from './focusable.js';
 import { Menu, type MenuConfig, type MenuOptions } from './menu.js';
 import type { MenuComponentInterface } from './types.js';
@@ -55,6 +55,9 @@ export class MenuComponent
       flex-direction: column;
       user-select: none;
       min-width: 180px;
+      /* A menu wider than the window cannot be shifted into view. */
+      max-width: calc(100vw - ${2 * WINDOW_PADDING}px);
+      overflow-wrap: anywhere;
       box-shadow: ${unsafeCSSVar('overlayPanelShadow')};
       border-radius: 4px;
       background-color: ${unsafeCSSVarV2('layer/background/overlayPanel')};
