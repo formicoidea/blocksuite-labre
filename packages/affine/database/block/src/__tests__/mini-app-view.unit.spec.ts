@@ -81,7 +81,12 @@ beforeAll(() => {
 
 afterEach(() => document.body.replaceChildren());
 
-function setup(config?: MiniAppConfig, miniApp?: unknown, mode = 'mini-app') {
+function setup(
+  config?: MiniAppConfig,
+  miniApp?: unknown,
+  mode = 'mini-app',
+  schema = DatabaseBlockSchemaExtension
+) {
   const workspace = new TestWorkspace({
     id: 'mini-app-views',
     idGenerator: createAutoIncrementIdGenerator(),
@@ -93,7 +98,7 @@ function setup(config?: MiniAppConfig, miniApp?: unknown, mode = 'mini-app') {
     extensions: [
       RootBlockSchemaExtension,
       NoteBlockSchemaExtension,
-      DatabaseBlockSchemaExtension,
+      schema,
       ParagraphBlockSchemaExtension,
       FeatureFlagService,
     ],
@@ -524,6 +529,40 @@ test.each([true, false])(
   }
 );
 
+function previousDatabaseSchema() {
+  return BlockSchemaExtension({
+    version: DatabaseBlockSchema.version,
+    model: {
+      ...DatabaseBlockSchema.model,
+      props(internal) {
+        const { miniAppContents: _omitted, ...props } =
+          DatabaseBlockSchema.model.props(internal);
+        return props;
+      },
+    },
+  });
+}
+
+test('opening, editing and saving a legacy table never adds a content map', () => {
+  const legacy = setup(undefined, undefined, 'table', previousDatabaseSchema());
+  const key = 'prop:miniAppContents';
+  expect(legacy.model.yBlock.has(key)).toBe(false);
+  const { otherSource, doc } = connectPeer(legacy, {
+    views: true,
+    renderBody: () => null,
+  });
+  expect(otherSource.hostModel.yBlock.has(key)).toBe(false);
+  otherSource.viewManager.viewGet(legacy.view.id)!.nameSet('Renamed');
+  expect(otherSource.hostModel.yBlock.has(key)).toBe(false);
+  applyUpdate(
+    legacy.store.doc.spaceDoc,
+    encodeStateAsUpdate(doc.spaceDoc),
+    'remote-peer'
+  );
+  expect(legacy.model.props.views[0]?.name).toBe('Renamed');
+  expect(legacy.model.yBlock.has(key)).toBe(false);
+});
+
 test('a peer with the previous schema and no preset edits views without erasing the content map', () => {
   const { workspace, model, store, view, manager } = setup(undefined, app);
   const tableId = manager.viewAdd('table');
@@ -538,22 +577,11 @@ test('a peer with the previous schema and no preset edits views without erasing 
     encodeStateAsUpdate(store.doc.spaceDoc),
     'remote-peer'
   );
-  const previous = BlockSchemaExtension({
-    version: DatabaseBlockSchema.version,
-    model: {
-      ...DatabaseBlockSchema.model,
-      props(internal) {
-        const { miniAppContents: _omitted, ...props } =
-          DatabaseBlockSchema.model.props(internal);
-        return props;
-      },
-    },
-  });
   const oldStore = doc.getStore({
     extensions: [
       RootBlockSchemaExtension,
       NoteBlockSchemaExtension,
-      previous,
+      previousDatabaseSchema(),
       ParagraphBlockSchemaExtension,
       FeatureFlagService,
     ],
