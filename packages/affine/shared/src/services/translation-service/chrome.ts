@@ -1025,6 +1025,11 @@ export const CHROME_CLIPBOARD_SIZE_LIMIT: ChromeWording = [
  * those packages stays declared in that package's own `translations.ts`.
  */
 
+/** Shared by image toolbars and the Mini app view menu. */
+export const REPLACE: ChromeWording = [
+  'com.labre.image.toolbar.replace',
+  'Replace',
+];
 export const MINI_APP_NAME: ChromeWording = [
   'com.labre.embed.mini-app.name',
   'Mini app',
@@ -1510,6 +1515,7 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   CHROME_DELETED_DOC,
   CHROME_CLIPBOARD_FILE_TOO_LARGE,
   CHROME_CLIPBOARD_SIZE_LIMIT,
+  REPLACE,
   MINI_APP_NAME,
   MINI_APP_UNAVAILABLE,
   HTML_INTERACT,

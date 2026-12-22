@@ -3,6 +3,7 @@
 "@labre/affine-model": minor
 "@labre/affine-shared": minor
 "@labre/affine-block-embed": minor
+"@labre/affine-block-image": patch
 "@labre/affine-gfx-note": patch
 "@labre/affine-database-block": minor
 "@labre/affine-database-engine": minor

@@ -1,4 +1,8 @@
-import { type ChromeWording, IMAGE_LABEL } from '@labre/affine-shared/services';
+import {
+  type ChromeWording,
+  IMAGE_LABEL,
+  REPLACE,
+} from '@labre/affine-shared/services';
 
 /**
  * The image's own generic name — the slash-menu item, the block's title
@@ -133,10 +137,7 @@ export const IMAGE_TOAST_READ_SIZE_FAILED: ChromeWording = [
  * shape » (`replace/toolbar.ts`, ADR 0044 amendment of 2026-10-27). Offered
  * with or without a host: without one, the system file chooser.
  */
-export const IMAGE_TOOLBAR_REPLACE: ChromeWording = [
-  'com.labre.image.toolbar.replace',
-  'Replace',
-];
+export { REPLACE as IMAGE_TOOLBAR_REPLACE };
 
 /**
  * « Replace with image » on a shape and « Replace with shape » on a canvas
@@ -196,7 +197,6 @@ export const IMAGE_WORDINGS: readonly ChromeWording[] = [
   IMAGE_TOAST_DOWNLOADING,
   IMAGE_TOAST_COPIED,
   IMAGE_TOAST_READ_SIZE_FAILED,
-  IMAGE_TOOLBAR_REPLACE,
   IMAGE_REPLACE_WITH_ASSET,
   IMAGE_REPLACE_WITH_IMAGE_DESCRIPTION,
   IMAGE_REPLACE_PICTURE_DESCRIPTION,
