@@ -124,7 +124,13 @@ export function connectDatabaseToSource(
   const [first] = model.props.views;
   if (!first) return false;
   const { database, sourceId } = choice;
-  const view = { id: first.id, name: first.name, mode: first.mode };
+  const view = {
+    id: first.id,
+    name: first.name,
+    mode: first.mode,
+    ...(first.miniAppRef && { miniAppRef: { ...first.miniAppRef } }),
+  };
+  const removed = model.props.views.slice(1).map(item => item.miniAppRef);
 
   store.captureSync();
   store.transact(() => {
@@ -139,6 +145,7 @@ export function connectDatabaseToSource(
       columns: [],
       views: [{ ...view, sourceId }],
     });
+    for (const ref of removed) if (ref) model.releaseMiniApp(ref);
     const dataSource = provider.createDataSource(model);
     try {
       dataSource.viewManager.setCurrentView(view.id);
@@ -146,8 +153,7 @@ export function connectDatabaseToSource(
         views: [
           {
             ...defaultViewData(dataSource, view.mode),
-            id: view.id,
-            name: view.name,
+            ...view,
             sourceId,
           },
         ],
@@ -242,7 +248,12 @@ export function reconnectDatabaseView(
     sourceId,
     ...(foreign && !moveBlock ? { databaseId: database.id } : {}),
   };
-  const view = { id: current.id, name: current.name, mode: current.mode };
+  const view = {
+    id: current.id,
+    name: current.name,
+    mode: current.mode,
+    ...(current.miniAppRef && { miniAppRef: { ...current.miniAppRef } }),
+  };
   const withView = (data: ViewBasicDataType) =>
     model.props.views.map((old, i) => (i === index ? data : old));
 
@@ -262,8 +273,7 @@ export function reconnectDatabaseView(
       store.updateBlock(model, {
         views: withView({
           ...defaultViewData(dataSource, view.mode),
-          id: view.id,
-          name: view.name,
+          ...view,
           ...source,
         }),
       });
