@@ -333,6 +333,9 @@ describe('"Move into a database"', () => {
       viewPresets.tableViewMeta.type,
       'Second'
     );
+    // A previous layout can own an import even while shown as a table.
+    const ref = model.addMiniAppContent('{}', 'original');
+    model.props.views[1]!.miniAppRef = ref;
     native.dispose();
     const createDatabaseFrom = vi.fn(
       async (_content: DataSourcePickerContent) => FROM
@@ -350,10 +353,13 @@ describe('"Move into a database"', () => {
       [table, 'src-from'],
       [second, 'src-from'],
     ]);
+    expect(model.props.views[1]?.miniAppRef).toEqual(ref);
+    expect(model.miniAppContent(ref.contentId)).toBe('{}');
     expect(databases(store, noteId)).toHaveLength(1);
 
     store.undo();
     expect(model.props.externalSourceId).toBeUndefined();
     expect(model.children).toHaveLength(2);
+    expect(model.props.views[1]?.miniAppRef).toEqual(ref);
   });
 });

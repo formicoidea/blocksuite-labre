@@ -326,6 +326,7 @@ export function moveDatabaseIntoSource(
     id: view.id,
     name: view.name,
     mode: view.mode,
+    ...(view.miniAppRef && { miniAppRef: { ...view.miniAppRef } }),
   }));
 
   store.captureSync();
@@ -346,6 +347,7 @@ export function moveDatabaseIntoSource(
             ...defaultViewData(dataSource, view.mode),
             id: view.id,
             name: view.name,
+            ...(view.miniAppRef && { miniAppRef: view.miniAppRef }),
             sourceId,
           };
         }),
