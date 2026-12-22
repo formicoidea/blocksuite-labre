@@ -37,7 +37,11 @@ import { signal } from '@preact/signals-core';
 import { describe, expect, test } from 'vitest';
 
 import { DatabaseBlockDataSource } from '../data-source.js';
-import { reconnectDatabaseView, sourceRequirement } from '../linked-view.js';
+import {
+  connectDatabaseToSource,
+  reconnectDatabaseView,
+  sourceRequirement,
+} from '../linked-view.js';
 import { DatabaseDataSourceProvider } from '../service/index.js';
 
 function emptyDatabase(): { store: Store; model: DatabaseBlockModel } {
@@ -136,6 +140,42 @@ describe('sourceRequirement', () => {
 });
 
 describe('reconnectDatabaseView', () => {
+  test('keeps the surviving reference and collects only discarded views on connection', () => {
+    const { store, model } = emptyDatabase();
+    const retained = { contentId: 'retained', importId: 'first' };
+    const removed = { contentId: 'removed', importId: 'second' };
+    store.updateBlock(model, {
+      views: [
+        { id: 'v-1', name: 'First', mode: 'mini-app', miniAppRef: retained },
+        { id: 'v-2', name: 'Next', mode: 'mini-app', miniAppRef: removed },
+      ],
+      miniAppContents: { retained: '{}', removed: '{}' },
+    });
+    const std = stdWith(store, picker(true));
+    const choice = {
+      database: { id: 'host:live', title: 'Live' },
+      sourceId: 'src-1',
+    };
+    expect(connectDatabaseToSource(std, model, choice)).toBe(true);
+    expect(model.props.views[0]?.miniAppRef).toEqual(retained);
+    expect(model.props.miniAppContents).toEqual({ retained: '{}' });
+    expect(
+      reconnectDatabaseView(std, model, {
+        ...choice,
+        sourceId: 'src-2',
+        viewId: 'v-1',
+      })
+    ).toBe(true);
+    expect(model.props.views[0]?.miniAppRef).toEqual(retained);
+    store.undo();
+    store.undo();
+    expect(model.props.miniAppContents).toEqual({
+      retained: '{}',
+      removed: '{}',
+    });
+    expect(model.props.views[1]?.miniAppRef).toEqual(removed);
+  });
+
   function hostedWithTwoViews() {
     const { store, model } = emptyDatabase();
     store.updateBlock(model, {
