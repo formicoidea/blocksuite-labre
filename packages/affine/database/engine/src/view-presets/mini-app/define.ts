@@ -1,6 +1,7 @@
 import {
   type DatabaseBlockModel,
   decodeMiniAppContent,
+  miniAppTitle,
   parseMiniAppImport,
   type ViewBasicDataType,
 } from '@labre/affine-model';
@@ -102,7 +103,7 @@ export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
     super.nameSet(name);
   }
 
-  async pick(signal: AbortSignal) {
+  async pick(signal: AbortSignal, defaultName: string = MINI_APP_NAME[1]) {
     const host = this.host;
     const current = this.binding.peek();
     if (!current || !host?.config?.pick || this.readonly$.peek()) return;
@@ -126,8 +127,16 @@ export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
     model.store.captureSync();
     model.store.transact(() => {
       const previous = this.data$.peek()?.miniAppRef;
+      // Check after the dialog closes so a concurrent rename wins. The
+      // previous title is already in the import, not a second stored field.
+      const automaticName = miniAppTitle(this.miniApp$.peek()) ?? defaultName;
       const miniAppRef = model.storeMiniApp(miniApp);
-      this.dataUpdate(() => ({ miniAppRef }));
+      this.dataUpdate(({ name }) => ({
+        miniAppRef,
+        ...(name === automaticName
+          ? { name: miniAppTitle(miniApp) ?? defaultName }
+          : {}),
+      }));
       model.releaseMiniApp(previous);
     });
   }

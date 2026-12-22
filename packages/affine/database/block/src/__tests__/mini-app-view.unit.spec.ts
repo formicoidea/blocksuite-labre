@@ -159,8 +159,95 @@ test('a width change stays below 2 KiB with a 256 KiB mini app', () => {
   expect(updates[0]).toBeLessThan(2048);
 });
 
+test('two imports give their tabs distinct titles and leave truncation to the views bar', async () => {
+  const longTitle = 'Results of the annual survey '.repeat(5).trim();
+  const { root, view, manager } = setup({
+    views: true,
+    pick: vi
+      .fn()
+      .mockResolvedValueOnce(app)
+      .mockResolvedValueOnce({
+        ...app,
+        importId: 'results',
+        title: '  ' + longTitle + '  ',
+      }),
+    renderBody: () => null,
+  });
+  const signal = new AbortController().signal;
+  await view.pick(signal);
+  const second = manager.viewGet(
+    manager.viewAdd('mini-app')
+  ) as MiniAppSingleView;
+  await second.pick(signal);
+  const bar = document.createElement('data-view-header-views') as ViewsBar;
+  bar.dataViewLogic = root.currentView$.value!;
+  document.body.append(bar);
+  const tabs = await vi.waitUntil(() => {
+    const items = bar.querySelectorAll('[data-testid="database-view-tab"]');
+    return items.length === 2 && items[1]!.querySelector('svg path') && items;
+  });
+  expect([...tabs].map(tab => tab.querySelector('.name')?.textContent)).toEqual(
+    [app.title, longTitle]
+  );
+  expect(tabs[1]!.querySelector('svg path')?.getAttribute('fill')).toBe(
+    'currentColor'
+  );
+});
+
+test('a rename before the first pick or during replacement wins over the import title', async () => {
+  const { view } = setup({
+    views: true,
+    pick: vi
+      .fn()
+      .mockResolvedValueOnce(app)
+      .mockResolvedValueOnce({
+        ...app,
+        importId: 'next',
+        title: 'Next',
+      }),
+    renderBody: () => null,
+  });
+  const signal = new AbortController().signal;
+  view.nameSet('Custom');
+  await view.pick(signal);
+  expect(view.name$.value).toBe('Custom');
+  const pending = view.pick(signal);
+  view.nameSet('Mini app');
+  await pending;
+  expect(view.miniApp$.value).toMatchObject({ title: 'Next' });
+  expect(view.name$.value).toBe('Mini app');
+});
+
+test('a localized default follows the title until a rename during the picker', async () => {
+  const { view } = setup({
+    views: true,
+    pick: vi
+      .fn()
+      .mockResolvedValueOnce(app)
+      .mockResolvedValueOnce({
+        ...app,
+        importId: 'next',
+        title: 'Next',
+      }),
+    renderBody: () => null,
+  });
+  const signal = new AbortController().signal;
+  view.nameSet('Mini application');
+  await view.pick(signal, 'Mini application');
+  expect(view.name$.value).toBe(app.title);
+  const pending = view.pick(signal, 'Mini application');
+  view.nameSet('Results');
+  await pending;
+  expect(view.name$.value).toBe('Results');
+});
+
 test('one Yjs transaction per pick, duplicate, replacement, deletion and undo/redo', async () => {
-  const replacement = { ...app, importId: 'next', html: 'another app' };
+  const replacement = {
+    ...app,
+    title: 'Next',
+    importId: 'next',
+    html: 'another app',
+  };
   const pick = vi
     .fn()
     .mockResolvedValueOnce(app)
@@ -178,6 +265,7 @@ test('one Yjs transaction per pick, duplicate, replacement, deletion and undo/re
   await view.pick(new AbortController().signal);
   once();
   const original = view.data$.value!.miniAppRef!;
+  expect(view.name$.value).toBe(app.title);
   const map = model.yBlock.get('prop:miniAppContents') as YMap<string>;
   expect(map).toBeInstanceOf(YMap);
   expect(JSON.parse(map.get(original.contentId)!)).toEqual(
@@ -196,15 +284,18 @@ test('one Yjs transaction per pick, duplicate, replacement, deletion and undo/re
   await view.pick(new AbortController().signal);
   once();
   expect(view.miniApp$.value).toEqual(replacement);
+  expect(view.name$.value).toBe(replacement.title);
   expect(contents()).toHaveLength(2);
   expect(model.yBlock.get('prop:miniAppContents')).toBe(map);
   store.undo();
   once();
   expect(contents()).toEqual([original.contentId]);
   expect(view.miniApp$.value).toEqual(app);
+  expect(view.name$.value).toBe(app.title);
   store.redo();
   once();
   expect(view.miniApp$.value).toEqual(replacement);
+  expect(view.name$.value).toBe(replacement.title);
   copy.delete();
   once();
   expect(contents()).toEqual([view.data$.value!.miniAppRef!.contentId]);

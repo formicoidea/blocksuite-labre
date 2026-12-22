@@ -3,6 +3,7 @@ import {
   HTML_FULLSCREEN,
   HTML_INTERACT,
   HTML_STOP_INTERACTING,
+  MINI_APP_NAME,
   MINI_APP_UNAVAILABLE,
 } from '@labre/affine-shared/services';
 import { ExpandFullIcon, EmbedWebIcon } from '@blocksuite/icons/lit';
@@ -147,7 +148,7 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
     this.pending.value = true;
     this.failed.value = false;
     try {
-      await this.view.pick(this.picker.signal);
+      await this.view.pick(this.picker.signal, this.wording(MINI_APP_NAME));
     } catch {
       this.failed.value = true;
     } finally {
