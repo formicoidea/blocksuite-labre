@@ -38,6 +38,8 @@ export type ChartColors = {
 };
 
 export type ChartOptionInput = {
+  /** Resolved by the host. A canvas cannot inherit a CSS font family. */
+  fontFamily?: string;
   mapArea?: MapArea;
   mapRadius?: number;
   mapMeridian?: Meridian;
@@ -77,6 +79,7 @@ const WORLD: [[number, number], [number, number]] = [
 ];
 const GRATICULE = { longitude: 60, latitude: 30 };
 const THRESHOLD_WIDTH = 2;
+export const CHART_FONT_SIZE = 12;
 /** The 4px spacing base (DESIGN.md): 8 around, 16 right for the last label, 24 above for value labels. */
 const GRID = { left: 8, right: 16, top: 24, bottom: 8 };
 
@@ -358,16 +361,26 @@ const onGraticule = (input: ChartOptionInput): Option => {
  */
 export function chartOption(input: ChartOptionInput): Option | undefined {
   if (input.result.type === 'number') return;
+  const fontFamily = input.fontFamily || 'sans-serif';
+  const plot = BUILD[input.result.type](input);
   return {
     animation: !input.reducedMotion,
     // Our own label and table describe the chart: ECharts' generated
     // description would be English and say less.
     aria: { enabled: true, label: { enabled: false }, decal: { show: true } },
-    textStyle: { fontFamily: 'inherit' },
+    // Axes, series labels and legends inherit the ECharts text style.
+    textStyle: { fontFamily, fontSize: CHART_FONT_SIZE },
     // What no series colours itself (a treemap, a chord) takes the editor palette.
     color: input.colors.series,
     grid: GRID,
-    ...BUILD[input.result.type](input),
+    ...plot,
+    ...(typeof plot.tooltip === 'object' &&
+      plot.tooltip !== null && {
+        tooltip: {
+          ...plot.tooltip,
+          textStyle: { fontFamily, fontSize: 14 },
+        },
+      }),
   };
 }
 
