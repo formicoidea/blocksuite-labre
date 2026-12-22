@@ -284,6 +284,49 @@ const readings = (values: Record<string, Record<string, number | null>>) => ({
 });
 
 describe('chart view', () => {
+  it('reserves the formatted bar label plus its gap and inset along the value axis', () => {
+    const result = setup(bars).view.result$.value;
+    if (result.status !== 'ready') throw new Error('Expected bars');
+    const measureLabel = vi.fn((text: string) => ({
+      width: text.includes('€') ? 107.25 : 16,
+      height: 15.5,
+    }));
+    const input = {
+      result: {
+        ...result,
+        points: result.points.map((point, index) => ({
+          ...point,
+          value: index === 1 ? 1234567.89 : point.value,
+        })),
+      },
+      colors: {
+        series: ['blue'],
+        threshold: 'red',
+        text: 'black',
+        secondaryText: 'grey',
+        line: 'grey',
+        area: 'white',
+      },
+      labels: true,
+      measureLabel,
+      reducedMotion: true,
+      format: (value: number) =>
+        value === 1234567.89 ? '1 234 567,89 €' : String(value),
+      formatX: String,
+      labelOf: () => '',
+    };
+    expect(chartOption({ ...input, labels: false })?.grid).toMatchObject({
+      right: 16,
+      top: 24,
+    });
+    expect(measureLabel).not.toHaveBeenCalled();
+    expect(
+      chartOption({ ...input, orientation: 'horizontal' })?.grid
+    ).toMatchObject({ right: 121, top: 24 });
+    expect(measureLabel).toHaveBeenCalledWith('1 234 567,89 €');
+    expect(chartOption(input)?.grid).toMatchObject({ right: 16, top: 29 });
+  });
+
   it('paints at 12px and remeasures with the host font when it loads', async () => {
     let ready = false;
     let finish!: () => void;

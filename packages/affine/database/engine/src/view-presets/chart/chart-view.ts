@@ -203,6 +203,20 @@ function unawaitedDraw(ui: { drawOrReport(): Promise<void> }) {
   void ui.drawOrReport();
 }
 
+function barLabelMeasure(host: HTMLElement, family: string) {
+  const ctx = host.ownerDocument.createElement('canvas').getContext('2d');
+  if (!ctx) return;
+  ctx.font = `${CHART_FONT_SIZE}px ${family}`;
+  return (text: string) => {
+    const m = ctx.measureText(text);
+    return {
+      width: m.width,
+      height:
+        m.fontBoundingBoxAscent + m.fontBoundingBoxDescent || CHART_FONT_SIZE,
+    };
+  };
+}
+
 /** What the renderer is asked to draw at most, past which D3 asks for a broader grouping. */
 
 const EXCLUSION_WORDINGS: Record<ChartExclusion['reason'], ChromeWording> = {
@@ -1111,8 +1125,13 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         }
       );
     }
+    const fontFamily = pending ? 'sans-serif' : family;
     const option = chartOption({
-      fontFamily: pending ? 'sans-serif' : family,
+      fontFamily,
+      measureLabel:
+        result.type === 'bar' && settings?.labels
+          ? barLabelMeasure(host, fontFamily)
+          : undefined,
       worldMap: scene?.map?.name,
       mapDisplay: scene?.mapDisplay,
       mapViewport: scene?.mapViewport,
