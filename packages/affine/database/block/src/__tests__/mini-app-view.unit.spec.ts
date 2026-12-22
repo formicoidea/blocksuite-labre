@@ -841,6 +841,58 @@ test('only Interact starts scripts and a source change invalidates the session',
   );
 });
 
+test('a dialog keeps Escape and Tab and closing the view unbinds its local listener', async () => {
+  const { mount } = setup(
+    {
+      views: true,
+      renderBody: () => document.createElement('article'),
+    },
+    app
+  );
+  const ui = await mount();
+  const toggle = ui.querySelector<HTMLButtonElement>('[aria-pressed]')!;
+  toggle.click();
+  await ui.updateComplete;
+  const dialog = document.createElement('dialog');
+  const input = document.createElement('input');
+  dialog.append(input);
+  dialog.open = true;
+  const press = (target: HTMLElement, key: string) => {
+    // Measure what leaves the view before the editor or browser harness
+    // gets a chance to handle the same key at document level.
+    const bubbled = vi.fn((event: KeyboardEvent) => event.defaultPrevented);
+    document.body.addEventListener('keydown', bubbled);
+    try {
+      const event = new KeyboardEvent('keydown', {
+        key,
+        bubbles: true,
+        cancelable: true,
+      });
+      target.dispatchEvent(event);
+      expect(bubbled).toHaveBeenCalledOnce();
+      expect(bubbled).toHaveReturnedWith(false);
+    } finally {
+      document.body.removeEventListener('keydown', bubbled);
+    }
+  };
+  for (const parent of [document.body, ui.querySelector('article')!]) {
+    parent.append(dialog);
+    press(toggle, 'Escape');
+    input.focus();
+    press(input, 'Tab');
+    press(input, 'Escape');
+    expect(document.activeElement).toBe(input);
+    await ui.updateComplete;
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+  }
+  dialog.remove();
+  press(toggle, 'Tab');
+  press(toggle, 'w');
+  const removed = vi.spyOn(ui, 'removeEventListener');
+  ui.remove();
+  expect(removed.mock.calls.some(([type]) => type === 'keydown')).toBe(true);
+});
+
 test('a locked view allows interaction and full screen, but no replacement', async () => {
   const requestFullscreen = vi.fn();
   const { mount, source } = setup(

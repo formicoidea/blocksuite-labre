@@ -424,6 +424,11 @@ const RAW_KEYDOWN_LISTENERS: readonly {
     why: 'arrows, Home, End, page keys and Enter inside a feed post',
   },
   {
+    file: 'packages/affine/database/engine/src/view-presets/mini-app/mini-app-view.ts',
+    letters: [],
+    why: 'Escape alone leaves an interactive mini app and returns focus to its toggle',
+  },
+  {
     file: 'packages/affine/database/engine/src/view-presets/table/mobile/group.ts',
     letters: [],
     why: 'inside a database view, cell or menu that has the focus; no bare letter',
