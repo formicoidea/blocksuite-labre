@@ -101,6 +101,7 @@ exports[`zod format guard — block schemas and surface elements > every block s
       "columns": [],
       "comments": undefined,
       "externalSourceId": undefined,
+      "miniAppContents": undefined,
       "title": {
         "$text": {
           "$yText": [],
