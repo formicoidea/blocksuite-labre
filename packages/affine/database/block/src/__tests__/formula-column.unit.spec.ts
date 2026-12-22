@@ -83,6 +83,7 @@ import {
   EDITOR_MIN_HEIGHT,
   editorAnchor,
   editorHeight,
+  openFormulaEditor,
 } from '../properties/formula/menu.js';
 import {
   FormulaReaderKey,
@@ -524,7 +525,7 @@ describe('the formula editor helpers', () => {
   });
 });
 
-function mount(source: FormulaSource, propertyId = 'total') {
+function formulaProperty(source: FormulaSource, propertyId = 'total') {
   const data$ = signal(source.propertyDataGet(propertyId));
   const dataUpdate = vi.fn(
     (updater: (data: Record<string, unknown>) => Record<string, unknown>) => {
@@ -541,6 +542,11 @@ function mount(source: FormulaSource, propertyId = 'total') {
     data$,
     dataUpdate,
   } as unknown as Property;
+  return { property, dataUpdate };
+}
+
+function mount(source: FormulaSource, propertyId = 'total') {
+  const { property, dataUpdate } = formulaProperty(source, propertyId);
   const editor = new FormulaEditor();
   editor.property = property;
   editor.wording = (wording, params) => fillPlaceholders(wording[1], params);
@@ -912,8 +918,25 @@ describe('the formula editor panel', () => {
     expect(press.defaultPrevented).toBe(true);
   });
 
-  it('picks with the arrows and Enter; Escape closes the list, not the editor', async () => {
-    const { editor, onClose } = mount(withRows(new FormulaSource(), MANY_ROWS));
+  it('picks with the arrows and Enter; successive Escapes close the list then its editor', async ({
+    onTestFinished,
+  }) => {
+    // The popup handles unclaimed Escape at document level. Mount the real
+    // owner so another menu in the shared browser cannot claim this key.
+    const { property } = formulaProperty(
+      withRows(new FormulaSource(), MANY_ROWS)
+    );
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+    const close = openFormulaEditor(
+      popupTargetFromElement(anchor),
+      property,
+      (wording, params) => fillPlaceholders(wording[1], params)
+    );
+    const editor = document.querySelector<FormulaEditor>(EDITOR_TAG)!;
+    onTestFinished(() => {
+      if (anchor.classList.contains('active')) close();
+    });
     const field = await rowField(editor);
     const key = (name: string) => {
       const event = new KeyboardEvent('keydown', {
@@ -955,9 +978,15 @@ describe('the formula editor panel', () => {
     await editor.updateComplete;
     expect(byTestId(editor, 'formula-editor-row-list')).toBeNull();
     expect(field.value).toBe('Row 3');
-    expect(onClose).not.toHaveBeenCalled();
-    // Closed, Escape is the editor's again.
-    expect(key('Escape').defaultPrevented).toBe(false);
+    expect(editor.isConnected).toBe(true);
+    expect(anchor.classList.contains('active')).toBe(true);
+    // The closed list passes Escape through. Only the popup consumes it.
+    const atEditor = vi.fn((event: KeyboardEvent) => event.defaultPrevented);
+    editor.addEventListener('keydown', atEditor, { once: true });
+    expect(key('Escape').defaultPrevented).toBe(true);
+    expect(atEditor).toHaveReturnedWith(false);
+    expect(editor.isConnected).toBe(false);
+    expect(anchor.classList.contains('active')).toBe(false);
   });
 
   it('offers no reading without a tracked measure', async () => {
