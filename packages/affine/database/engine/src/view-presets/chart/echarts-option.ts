@@ -40,6 +40,7 @@ export type ChartColors = {
 export type ChartOptionInput = {
   /** Resolved by the host. A canvas cannot inherit a CSS font family. */
   fontFamily?: string;
+  measureLabel?: (text: string) => { width: number; height: number };
   mapArea?: MapArea;
   mapRadius?: number;
   mapMeridian?: Meridian;
@@ -80,8 +81,24 @@ const WORLD: [[number, number], [number, number]] = [
 const GRATICULE = { longitude: 60, latitude: 30 };
 const THRESHOLD_WIDTH = 2;
 export const CHART_FONT_SIZE = 12;
-/** The 4px spacing base (DESIGN.md): 8 around, 16 right for the last label, 24 above for value labels. */
+/** Minimum insets. Outside bar values need their own room at the axis limit. */
 const GRID = { left: 8, right: 16, top: 24, bottom: 8 };
+const LABEL_DISTANCE = 5;
+const LABEL_INSET = 8;
+
+function barGrid(input: ChartOptionInput, horizontal: boolean) {
+  if (!input.labels || !input.measureLabel) return GRID;
+  let extent = 0;
+  for (const { value } of input.result.points) {
+    if (value == null) continue;
+    const size = input.measureLabel(input.format(value));
+    extent = Math.max(extent, horizontal ? size.width : size.height);
+  }
+  const space = Math.ceil(extent) + LABEL_DISTANCE + LABEL_INSET;
+  return horizontal
+    ? { ...GRID, right: Math.max(GRID.right, space) }
+    : { ...GRID, top: Math.max(GRID.top, space) };
+}
 
 const markThreshold = (
   input: ChartOptionInput,
@@ -128,6 +145,7 @@ function thresholdExtent({ result }: ChartOptionInput) {
 const valueLabel = (input: ChartOptionInput, position: string) => ({
   show: !!input.labels,
   position,
+  distance: LABEL_DISTANCE,
   color: input.colors.text,
   formatter: (params: { value: unknown }) => {
     const value = Array.isArray(params.value) ? params.value[1] : params.value;
@@ -241,6 +259,7 @@ const BUILD: Record<
       },
     };
     return {
+      grid: barGrid(input, horizontal),
       xAxis: horizontal ? value : category,
       yAxis: horizontal ? { ...category, inverse: true } : value,
       series: [
