@@ -55,8 +55,8 @@ export class MiniAppSingleView extends FlatSingleView<MiniAppViewData> {
     return;
   });
 
-  // The store replaces the entire views array on rename and reorder. Only
-  // a different import or source should discard a running frame or a pick.
+  // Even when an older peer replaces all views, only a different import
+  // or source should discard a running frame or a pick.
   private readonly binding$ = computed(() => {
     const data = this.data$.value;
     const host = this.host;

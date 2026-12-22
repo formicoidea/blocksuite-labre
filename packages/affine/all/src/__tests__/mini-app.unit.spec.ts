@@ -325,6 +325,28 @@ test.each(['mini-app', 'table'])(
       },
     ]);
     expect(copy?.props.miniAppContents).toEqual(miniAppContents);
+    store.captureSync();
+    const changed = vi.fn();
+    store.doc.spaceDoc.on('update', changed);
+    const pasted = await job.snapshotToBlock(
+      { ...snapshot, id: 'pasted' },
+      store,
+      parent
+    );
+    expect(changed).toHaveBeenCalledOnce();
+    const readCopy = () =>
+      store.getModelById<DatabaseBlockModel>('pasted')?.props;
+    expect(pasted?.id).toBe('pasted');
+    expect(readCopy()?.miniAppContents).toEqual(miniAppContents);
+    const ref = readCopy()?.views[1]?.miniAppRef;
+    expect(ref?.contentId).toBe('payload');
+    expect(ref?.importId).not.toBe(importId);
+    store.undo();
+    expect(readCopy()).toBeUndefined();
+    store.redo();
+    expect(readCopy()?.views[1]?.miniAppRef).toEqual(ref);
+    expect(readCopy()?.miniAppContents).toEqual(miniAppContents);
+    store.doc.spaceDoc.off('update', changed);
     expect(model.props.views).toEqual(views);
     expect(snapshot.props.views).toEqual(views);
   }
