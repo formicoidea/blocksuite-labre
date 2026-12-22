@@ -30,7 +30,7 @@ export type DatabaseBlockProps = {
 };
 
 export function copyMiniAppRef(ref: MiniAppRef): MiniAppRef {
-  return { ...ref, importId: crypto.randomUUID() };
+  return { contentId: ref.contentId, importId: crypto.randomUUID() };
 }
 
 export function decodeMiniAppContent(

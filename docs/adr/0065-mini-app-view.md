@@ -54,9 +54,12 @@ Use this format for both the editor and server writers.
   unrelated entries alone because references may be arriving separately.
 - For a cross-block import, send the reference in `view` and the cited
   string in the optional `miniAppContents` dictionary alongside `view`
-  on `DataSourcePickerImportedView`. A saved template exports only its own
+  on `DataSourcePickerImportedView`. Reject an incomplete transfer before
+  writing, even if a local key matches. A saved template exports only its own
   entry. Neither `MiniAppConfig` callback deals with these storage details.
 - Write the reference and contents in the same store transaction and undo
-  step. Ordinary view edits never replace the map. This bounds subsequent
+  step. In a block with contents, update the affected view's Y.Map in place
+  so concurrent edits to different views do not resurrect stale references.
+  Ordinary view edits never replace the content map. This bounds subsequent
   updates, but the initial import still needs the host's size limit and
   transport support.

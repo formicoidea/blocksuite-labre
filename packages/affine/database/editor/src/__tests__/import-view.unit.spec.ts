@@ -186,6 +186,13 @@ describe('addImportedView', () => {
     const changed = vi.fn();
     store.resetHistory();
     doc.spaceDoc.on('update', changed);
+    expect(
+      addImportedView(source, undefined, {
+        ...theirs,
+        view: { ...theirs.view, miniAppRef },
+      })
+    ).toBeNull();
+    expect(changed).not.toHaveBeenCalled();
     const id = addImportedView(source, undefined, {
       ...theirs,
       view: { ...theirs.view, miniAppRef },

@@ -124,13 +124,16 @@ export function addImportedView(
       contents && Object.hasOwn(contents, ref.contentId)
         ? contents[ref.contentId]
         : undefined;
+    // A transfer is self-contained. Never resolve a missing foreign
+    // payload against a coincidentally matching local key.
+    if (typeof json !== 'string') return null;
     const copy = copyMiniAppRef(ref);
     model.store.captureSync();
     model.store.transact(() => {
       // Share identical local bytes. A foreign key must never overwrite
       // a different import already present in this block.
       view.miniAppRef =
-        typeof json === 'string' && model.miniAppContent(ref.contentId) !== json
+        model.miniAppContent(ref.contentId) !== json
           ? model.addMiniAppContent(json, copy.importId)
           : copy;
       dataSource.viewDataAdd(view);
