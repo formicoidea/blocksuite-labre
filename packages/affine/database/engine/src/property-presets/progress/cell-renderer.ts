@@ -28,6 +28,8 @@ export class ProgressCell extends BaseCellRenderer<number, number> {
     if (!this.isEditing$.value) return;
 
     const setValue = (x: number) => {
+      // A drag can outlive the edit it began in.
+      if (!this.isEditing$.value) return;
       // Read at each move: the bar's width follows the length of the number,
       // down to nothing, where a position means no value.
       const { left, width } = this._progressBg.getBoundingClientRect();
@@ -99,8 +101,11 @@ export class ProgressCell extends BaseCellRenderer<number, number> {
   }
 
   override beforeExitEditingMode() {
-    const value = this._value;
-    this.valueSetNextTick(value);
+    // Only what the reader changed, and once: the value left here would be
+    // written again by the next edit, over a colleague's.
+    const value = this.tempValue;
+    this.tempValue = undefined;
+    if (value !== undefined) this.valueSetNextTick(value);
   }
 
   override onPaste(_e: ClipboardEvent) {
