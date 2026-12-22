@@ -9,6 +9,7 @@ import {
   HTML_FULLSCREEN,
   HTML_INTERACT,
   HTML_STOP_INTERACTING,
+  REPLACE as MINI_APP_VIEW_REPLACE,
   TOOLBAR_MORE,
   type MiniAppBody,
   MINI_APP_NAME,
@@ -26,7 +27,6 @@ import { createUniComponentFromWebComponent } from '../../core/utils/uni-compone
 import {
   MINI_APP_VIEW_CHOOSE,
   MINI_APP_VIEW_EMPTY,
-  MINI_APP_VIEW_REPLACE,
   MINI_APP_VIEW_WITHDRAW,
 } from '../../translations.js';
 import { FlatViewUI, FlatViewUILogic } from '../flat/flat-view-ui.js';
