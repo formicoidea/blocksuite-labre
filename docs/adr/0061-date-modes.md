@@ -136,3 +136,44 @@ column had.
   and `com.labre.mention.date-remove`; the host's catalogue translates them.
 - Not done: no reminder, no filter or sort by mode, no mode on the
   `created-time` property, no reading of a date typed in prose.
+
+## Amendment, 2026-12-22 · A date without time is a calendar day
+
+The product owner confirmed the rule: a date without time is the same
+calendar day for every reader, whatever their time zone. No stored value is
+rewritten and the format is unchanged.
+
+A cell still holds an instant and no zone. A host that knows the day hands it
+over as the reader's midnight, and the table, the grouping, the colour and the
+formulas read it on the reader's clock, so they already agreed. Two readers
+did not:
+
+- **The chart** cuts its periods in the zone it recorded. An instant that is
+  the first of a day on the reader's clock (`timelessDay`) is now that day in
+  the chart's zone. `ChartRows.cell` also takes a day as `YYYY-MM-DD`, which a
+  headless caller should prefer: it has no reader's clock to guess from. Only
+  the chart takes it; `evalFilter` still wants the instant.
+- **A stored condition** ("before", "after") keeps its author's midnight. Its
+  label, its calendar and its comparison with a date without time now read the
+  day the author picked (`conditionDay`), for authors from UTC-10:45 to UTC+13,
+  except between two zones 24 hours apart (UTC+13 and UTC-11, UTC-10 and
+  UTC+14), where one instant is both midnights. Outside, it is right only for
+  a reader in the author's zone. A date with a
+  time is still compared to the stored instant, so away from the author it may
+  fall on the other side of the day the label shows.
+
+The picker offers every day at its own midnight, also after a clock change
+that skips one.
+
+What the format does not allow, left as it was:
+
+- An instant with a time that falls exactly on the reader's midnight reads as
+  a date without time, in a chart and in a condition.
+- A day picked in a table stored in the document is its author's midnight and
+  says nothing of their zone: a reader elsewhere may see the neighbouring
+  day. Only a stored calendar day, a new format, would settle it. "Today" in
+  the picker stores the current time.
+- A condition written by a host on a round quarter of an hour is read as its
+  author's midnight, so noon may name the next day: a host writes a midnight.
+- The order and the hiding of date groups are stored under the author's
+  midnight, so a reader in another zone does not find them.

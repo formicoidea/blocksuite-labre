@@ -1,3 +1,4 @@
+import { timelessDay } from '@labre/affine-shared/utils';
 import type { ReadonlySignal } from '@preact/signals-core';
 
 import { cellStatusOf } from '../data-source/hydration.js';
@@ -189,8 +190,15 @@ export function calculateChart(
       }
       return;
     },
-    cell: (rowId, id) =>
-      view.propertyGetOrCreate(id).cellGetOrCreate(rowId).jsonValue$.value,
+    cell: (rowId, id) => {
+      const column = view.propertyGetOrCreate(id);
+      const value = column.cellGetOrCreate(rowId).jsonValue$.value;
+      const type = column.dataType$.value;
+      // The chart cuts its periods in its own zone, not in the reader's.
+      return typeof value === 'number' && type && t.date.is(type)
+        ? (timelessDay(value) ?? value)
+        : value;
+    },
     label: (id, tag) => {
       const type = view.propertyGetOrCreate(id).dataType$.value;
       if (!type || !t.tag.is(type)) return;

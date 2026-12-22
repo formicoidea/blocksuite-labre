@@ -191,6 +191,8 @@ export type ChartRows =
         propertyId: string
       ) => readonly { id: string; title: string }[];
       title?: (rowId: string) => string;
+      /** A date is an instant in milliseconds, or `YYYY-MM-DD` when it has no
+       * time: a calendar day belongs to no zone. */
       cell: (rowId: string, propertyId: string) => unknown;
       label?: (propertyId: string, tag: string) => string | undefined;
     };
