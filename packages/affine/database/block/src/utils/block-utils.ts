@@ -259,12 +259,17 @@ export const updateView = <ViewData extends ViewBasicDataType>(
       if (view) Object.assign(view, update(view as ViewData));
       return;
     }
-    model.props.views = model.props.views.map(v => {
-      if (v.id !== id) {
-        return v;
-      }
-      return { ...v, ...update(v as ViewData) };
-    });
+    const view = model.props.views.find(v => v.id === id);
+    if (!view) return;
+    const changes = update(view as ViewData);
+    if (changes.mode === 'mini-app') {
+      model.props.miniAppContents = {};
+      Object.assign(view, changes);
+      return;
+    }
+    model.props.views = model.props.views.map(v =>
+      v.id === id ? { ...v, ...changes } : v
+    );
   });
 };
 export const DATABASE_CONVERT_WHITE_LIST = ['affine:list', 'affine:paragraph'];

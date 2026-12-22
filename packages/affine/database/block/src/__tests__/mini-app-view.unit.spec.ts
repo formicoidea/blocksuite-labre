@@ -81,7 +81,7 @@ beforeAll(() => {
 
 afterEach(() => document.body.replaceChildren());
 
-function setup(config?: MiniAppConfig, miniApp?: unknown) {
+function setup(config?: MiniAppConfig, miniApp?: unknown, mode = 'mini-app') {
   const workspace = new TestWorkspace({
     id: 'mini-app-views',
     idGenerator: createAutoIncrementIdGenerator(),
@@ -106,7 +106,7 @@ function setup(config?: MiniAppConfig, miniApp?: unknown) {
     configureMiniAppView(ds, model, config)
   );
   const manager = source.viewManager;
-  const viewId = manager.viewAdd('mini-app');
+  const viewId = manager.viewAdd(mode);
   source.viewDataUpdate<MiniAppViewData>(viewId, () => ({
     sourceId: 'source',
     databaseId: 'base',
@@ -341,6 +341,96 @@ test('a late entry replaces the inert fallback, ignoring an inline payload', asy
   expect(ui.querySelector('article')).toBeTruthy();
 });
 
+function connectPeer(
+  { workspace, store, model }: ReturnType<typeof setup>,
+  config: MiniAppConfig
+) {
+  const peer = new TestWorkspace({
+    id: 'mini-app-views',
+    idGenerator: createAutoIncrementIdGenerator(),
+  });
+  applyUpdate(peer.doc, encodeStateAsUpdate(workspace.doc));
+  const doc = peer.getDoc('doc')!;
+  const sync = () =>
+    applyUpdate(
+      doc.spaceDoc,
+      encodeStateAsUpdate(store.doc.spaceDoc),
+      'remote-peer'
+    );
+  sync();
+  const otherStore = doc.getStore({
+    extensions: [
+      RootBlockSchemaExtension,
+      NoteBlockSchemaExtension,
+      DatabaseBlockSchemaExtension,
+      ParagraphBlockSchemaExtension,
+      FeatureFlagService,
+    ],
+  });
+  doc.load();
+  const other = otherStore.getModelById<DatabaseBlockModel>(model.id)!;
+  const otherSource = new DatabaseBlockDataSource(other, ds =>
+    configureMiniAppView(ds, other, config)
+  );
+  return { doc, otherSource, sync };
+}
+
+test.each(['add', 'convert', 'duplicate'] as const)(
+  'undo preserves a peer’s import after a remote %s',
+  async gesture => {
+    const config = {
+      views: true,
+      pick: async () => app,
+      renderBody: () => null,
+    };
+    const local = setup(
+      config,
+      undefined,
+      gesture === 'duplicate' ? 'mini-app' : 'table'
+    );
+    const { store, model, view, source } = local;
+    if (gesture === 'add') {
+      local.manager.viewAdd('mini-app');
+    } else if (gesture === 'convert') {
+      local.manager.viewChangeType(view.id, 'mini-app');
+    } else {
+      await view.pick(new AbortController().signal);
+    }
+    expect(model.yBlock.get('prop:miniAppContents')).toBeInstanceOf(YMap);
+    const { otherSource, doc, sync } = connectPeer(local, config);
+    const manager = otherSource.viewManager;
+    if (gesture !== 'duplicate') {
+      const id = manager.viewAdd('mini-app');
+      await (manager.viewGet(id) as MiniAppSingleView).pick(
+        new AbortController().signal
+      );
+    } else {
+      manager.viewDuplicate(view.id);
+    }
+    const copy = manager.currentView$.value as MiniAppSingleView;
+    const expected = copy.miniApp$.value;
+    expect(expected?.html).toBe(app.html);
+    applyUpdate(
+      store.doc.spaceDoc,
+      encodeStateAsUpdate(doc.spaceDoc),
+      'remote-peer'
+    );
+    const updates: Uint8Array[] = [];
+    store.doc.spaceDoc.on('update', update => updates.push(update));
+    for (const action of ['undo', 'redo', 'undo'] as const) {
+      store[action]();
+      expect(updates.splice(0)).toHaveLength(1);
+      sync();
+      for (const data of [source, otherSource]) {
+        const kept = data.viewManager.viewGet(copy.id) as MiniAppSingleView;
+        expect(kept.miniApp$.value).toEqual(expected);
+      }
+    }
+    source.viewManager.viewDelete(copy.id);
+    expect(model.props.miniAppContents).toEqual({});
+  }
+);
+
 test.each([true, false])(
   'disconnected peers converge on different imports (replacement: %s)',
   async replacing => {
@@ -351,10 +441,8 @@ test.each([true, false])(
       pick: vi.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second),
       renderBody: () => null,
     };
-    const { workspace, store, view, manager, model, source } = setup(
-      config,
-      replacing ? app : undefined
-    );
+    const local = setup(config, replacing ? app : undefined);
+    const { store, view, manager, model, source } = local;
     const id = manager.viewAdd('mini-app');
     if (replacing)
       store.transact(() => {
@@ -365,31 +453,7 @@ test.each([true, false])(
         });
         source.viewDataUpdate<MiniAppViewData>(id, () => ({ miniAppRef }));
       });
-    const peer = new TestWorkspace({
-      id: 'mini-app-views',
-      idGenerator: createAutoIncrementIdGenerator(),
-    });
-    applyUpdate(peer.doc, encodeStateAsUpdate(workspace.doc));
-    const doc = peer.getDoc('doc')!;
-    applyUpdate(
-      doc.spaceDoc,
-      encodeStateAsUpdate(store.doc.spaceDoc),
-      'remote-peer'
-    );
-    const otherStore = doc.getStore({
-      extensions: [
-        RootBlockSchemaExtension,
-        NoteBlockSchemaExtension,
-        DatabaseBlockSchemaExtension,
-        ParagraphBlockSchemaExtension,
-        FeatureFlagService,
-      ],
-    });
-    doc.load();
-    const other = otherStore.getModelById<DatabaseBlockModel>(model.id)!;
-    const otherSource = new DatabaseBlockDataSource(other, ds =>
-      configureMiniAppView(ds, other, config)
-    );
+    const { doc, otherSource } = connectPeer(local, config);
     manager.setCurrentView(view.id);
     otherSource.viewManager.setCurrentView(id);
     const target = otherSource.viewManager.viewGet(id) as MiniAppSingleView;
