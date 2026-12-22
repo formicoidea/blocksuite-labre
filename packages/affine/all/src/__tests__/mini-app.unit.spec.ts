@@ -57,8 +57,8 @@ const manifest: MiniAppManifest = {
   ],
 };
 const source = {
-  baseId: '4d0b9385-49df-47db-8156-315047699fe2',
-  sourceId: '9710a10a-aa4d-40c3-8feb-61f39af64a33',
+  baseId: '00000000-0000-4000-8000-000000000001',
+  sourceId: '00000000-0000-4000-8000-000000000002',
 };
 const app: MiniAppImport = {
   version: 1,
@@ -314,17 +314,21 @@ test.each(['mini-app', 'table'])(
     const job = store.getTransformer();
     const snapshot = job.blockToSnapshot(model)!;
     const copy = await job.snapshotToModelData(snapshot);
-    expect(copy?.props.views).toEqual([
-      views[0],
-      {
-        ...views[1],
-        miniAppRef: {
-          ...miniAppRef,
-          importId: expect.not.stringMatching(/^original$/),
-        },
-      },
-    ]);
-    expect(copy?.props.miniAppContents).toEqual(miniAppContents);
+    expect(copy?.props).toEqual(
+      expect.objectContaining({
+        views: [
+          views[0],
+          {
+            ...views[1],
+            miniAppRef: {
+              ...miniAppRef,
+              importId: expect.not.stringMatching(/^original$/),
+            },
+          },
+        ],
+        miniAppContents,
+      })
+    );
     store.captureSync();
     const changed = vi.fn();
     store.doc.spaceDoc.on('update', changed);
