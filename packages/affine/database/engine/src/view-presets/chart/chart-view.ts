@@ -85,6 +85,7 @@ import {
 import type { ChartSettings, ChartSingleView } from './define.js';
 import { type ChartInstance, loadChartEngine } from './echarts-loader.js';
 import {
+  CHART_FONT_SIZE,
   type ChartColors,
   chartOption,
   chartClickTarget,
@@ -1079,7 +1080,8 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       this.session = undefined;
     }
     // Same data, viewport, settings and element: nothing to redraw.
-    const inputs = [result, settings, host, this.session?.revision];
+    const family = getComputedStyle(host).fontFamily || 'sans-serif';
+    const inputs = [result, settings, host, this.session?.revision, family];
     if (inputs.every((input, index) => input === this.drawn[index])) return;
     this.drawn = inputs;
     const engine = await loadChartEngine();
@@ -1091,7 +1093,26 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     if (!host.isConnected || this.drawn !== inputs) return;
     this.mapCredit$.value = scene?.map?.credit;
     this.mapLimited$.value = !!scene?.limited;
+    const fonts = host.ownerDocument.fonts;
+    const font = `${CHART_FONT_SIZE}px ${family}`;
+    const pending = fonts?.check?.(font) === false;
+    if (pending) {
+      // ZRender caches widths by font. Keep fallback measurements under
+      // their own family and repaint only the still-current scene.
+      void fonts.load(font).then(
+        () => {
+          if (host.isConnected && this.drawn === inputs && fonts.check(font)) {
+            this.drawn = [];
+            this.requestUpdate();
+          }
+        },
+        () => {
+          /* Keep the fallback when the font cannot be loaded. */
+        }
+      );
+    }
     const option = chartOption({
+      fontFamily: pending ? 'sans-serif' : family,
       worldMap: scene?.map?.name,
       mapDisplay: scene?.mapDisplay,
       mapViewport: scene?.mapViewport,

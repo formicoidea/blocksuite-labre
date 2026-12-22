@@ -284,6 +284,41 @@ const readings = (values: Record<string, Record<string, number | null>>) => ({
 });
 
 describe('chart view', () => {
+  it('paints at 12px and remeasures with the host font when it loads', async () => {
+    let ready = false;
+    let finish!: () => void;
+    const loading = new Promise<void>(resolve => {
+      finish = resolve;
+    });
+    const load = vi.fn(() => loading);
+    const descriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
+    Object.defineProperty(document, 'fonts', {
+      configurable: true,
+      value: { check: () => ready, load },
+    });
+    const style = document.createElement('style');
+    style.textContent = '.dv-chart-canvas { font-family: Inter, sans-serif }';
+    document.head.append(style);
+    try {
+      const { ui } = await mount(setup(bars));
+      expect(load).toHaveBeenCalledWith('12px Inter, sans-serif');
+      expect(lastOption()).toMatchObject({
+        textStyle: { fontSize: 12, fontFamily: 'sans-serif' },
+      });
+      ready = true;
+      finish();
+      await settle(ui);
+      expect(instance.setOption).toHaveBeenCalledTimes(2);
+      expect(lastOption()).toMatchObject({
+        textStyle: { fontSize: 12, fontFamily: 'Inter, sans-serif' },
+      });
+    } finally {
+      style.remove();
+      if (descriptor) Object.defineProperty(document, 'fonts', descriptor);
+      else Reflect.deleteProperty(document, 'fonts');
+    }
+  });
+
   it('draws the engine’s complete result and writes nothing on mount', async () => {
     const context = setup(bars);
     await mount(context);
