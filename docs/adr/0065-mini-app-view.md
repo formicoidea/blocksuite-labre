@@ -44,6 +44,8 @@ Use this format for both the editor and server writers.
   content UUID. Each value is one immutable JSON **string** encoding
   `Omit<MiniAppImport, 'importId'>`, including HTML, manifest, bindings,
   fingerprint, title, version and opaque fields. No Y.Text or nested markers.
+  Adding an empty Mini app view initializes the map in the same gesture, so
+  peers can later populate different keys. Opening a database writes nothing.
 - Resolve an own key on the same block, parse the string, overlay the
   reference's importId and validate before use. Never execute an inline
   field on a view. A missing entry draws an inert message until it arrives.
