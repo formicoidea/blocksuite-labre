@@ -400,6 +400,9 @@ test('the add menu creates one translated preset and reports only the existing e
       ),
     ].find(el => el.textContent?.trim() === 'Mini app')
   );
+  expect(item.querySelector('svg path')?.getAttribute('fill')).toBe(
+    'currentColor'
+  );
   item.click();
   expect(manager.currentView$.value).toBeInstanceOf(MiniAppSingleView);
   expect(manager.views$.value).toHaveLength(2);

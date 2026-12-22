@@ -5,7 +5,7 @@ import {
   HTML_STOP_INTERACTING,
   MINI_APP_UNAVAILABLE,
 } from '@labre/affine-shared/services';
-import { ExpandFullIcon, FileIconHtmlIcon } from '@blocksuite/icons/lit';
+import { ExpandFullIcon, EmbedWebIcon } from '@blocksuite/icons/lit';
 import { signal } from '@preact/signals-core';
 import { css, html, nothing } from 'lit';
 
@@ -218,7 +218,7 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
         `
             : html`
           <div class="dv-mini-app-state">
-            ${FileIconHtmlIcon({ width: '24px', height: '24px' })}
+            ${EmbedWebIcon({ width: '24px', height: '24px' })}
             ${title ? html`<strong>${title}</strong>` : nothing}
             <span role="status">${value === undefined ? this.wording(MINI_APP_VIEW_EMPTY) : unavailable}</span>
             ${pick}

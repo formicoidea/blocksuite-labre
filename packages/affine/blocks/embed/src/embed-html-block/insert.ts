@@ -17,7 +17,7 @@ import {
   TelemetryProvider,
 } from '@labre/affine-shared/services';
 import { SlashMenuConfigExtension } from '@labre/affine-widget-slash-menu';
-import { FileIconHtmlIcon } from '@blocksuite/icons/lit';
+import { EmbedWebIcon } from '@blocksuite/icons/lit';
 import { Bound } from '@labre/global/gfx';
 import type { BlockStdScope } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
@@ -112,7 +112,7 @@ export const miniAppTools: ExtensionType[] = [
       {
         name: MINI_APP_NAME[1],
         nameWording: MINI_APP_NAME,
-        icon: FileIconHtmlIcon(),
+        icon: EmbedWebIcon(),
         searchAlias: ['miniapp'],
         group: '4_Content & Media@5',
         when: ({ std, model }) =>

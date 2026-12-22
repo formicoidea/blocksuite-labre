@@ -12,7 +12,7 @@ import {
 import type { NoteChildrenFlavour } from '@labre/affine-shared/types';
 import { EdgelessToolbarToolMixin } from '@labre/affine-widget-edgeless-toolbar';
 import {
-  FileIconHtmlIcon,
+  EmbedWebIcon,
   AttachmentIcon,
   ImageIcon,
   LinkIcon,
@@ -184,7 +184,7 @@ export class EdgelessNoteMenu extends EdgelessToolbarToolMixin(LitElement) {
                   @click=${() => {
                     miniApp.insertOnCanvas(std).catch(console.error);
                   }}>
-                  ${FileIconHtmlIcon()}
+                  ${EmbedWebIcon()}
                 </edgeless-tool-icon-button>`
                 : nothing
             }
