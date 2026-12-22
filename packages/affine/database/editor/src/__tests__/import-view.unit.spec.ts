@@ -16,7 +16,21 @@
  *   block's database for a view that reads another one, or the copy of
  *   such a view losing that database.
  */
-import { HostedDataSourceBase } from '@labre/affine-database-block';
+import {
+  DatabaseBlockDataSource,
+  HostedDataSourceBase,
+} from '@labre/affine-database-block';
+import {
+  type DatabaseBlockModel,
+  DatabaseBlockSchemaExtension,
+  RootBlockSchemaExtension,
+  NoteBlockSchemaExtension,
+} from '@labre/affine-model';
+import {
+  TestWorkspace,
+  createAutoIncrementIdGenerator,
+} from '@labre/store/test';
+import { FeatureFlagService } from '@labre/affine-shared/services';
 import type {
   DataSourcePickerImportRequest,
   DataSourcePickerService,
@@ -143,17 +157,52 @@ describe('requestViewImport', () => {
 
 describe('addImportedView', () => {
   test('renews a mini app even when the imported layout is currently a table', () => {
-    const { source, views } = hostedSource();
-    const miniApp = { importId: 'original', extra: 'opaque' };
+    const workspace = new TestWorkspace({
+      id: 'imports',
+      idGenerator: createAutoIncrementIdGenerator(),
+    });
+    workspace.meta.initialize();
+    const doc = workspace.createDoc('doc');
+    doc.load();
+    const store = doc.getStore({
+      extensions: [
+        RootBlockSchemaExtension,
+        NoteBlockSchemaExtension,
+        DatabaseBlockSchemaExtension,
+        FeatureFlagService,
+      ],
+    });
+    const note = store.addBlock(
+      'affine:note',
+      {},
+      store.addBlock('affine:page', {})
+    );
+    const model = store.getModelById<DatabaseBlockModel>(
+      store.addBlock('affine:database', {}, note)
+    )!;
+    const source = new DatabaseBlockDataSource(model);
+    const miniAppRef = { importId: 'original', contentId: 'content' };
+    const content = JSON.stringify({ html: 'private', extra: 'opaque' });
+    const changed = vi.fn();
+    store.resetHistory();
+    doc.spaceDoc.on('update', changed);
     const id = addImportedView(source, undefined, {
       ...theirs,
-      view: { ...theirs.view, miniApp },
+      view: { ...theirs.view, miniAppRef },
+      miniAppContents: { content, other: 'never copied' },
     });
-    expect(views.find(view => view.id === id)?.miniApp).toEqual({
-      importId: expect.not.stringMatching(/^original$/),
-      extra: 'opaque',
-    });
-    expect(miniApp.importId).toBe('original');
+    expect(changed).toHaveBeenCalledOnce();
+    const ref = model.props.views.find(view => view.id === id)!.miniAppRef!;
+    expect(ref.importId).not.toBe('original');
+    expect(model.props.miniAppContents).toEqual({ [ref.contentId]: content });
+    expect(JSON.stringify(model.props.views)).not.toContain('private');
+    store.undo();
+    expect(model.props.views).toEqual([]);
+    expect(model.props.miniAppContents).toBeUndefined();
+    store.redo();
+    expect(model.props.views[0]?.miniAppRef).toEqual(ref);
+    expect(model.miniAppContent(ref.contentId)).toBe(content);
+    expect(miniAppRef.importId).toBe('original');
   });
 
   test('adds a copy on this source, shows it and reports an import', () => {

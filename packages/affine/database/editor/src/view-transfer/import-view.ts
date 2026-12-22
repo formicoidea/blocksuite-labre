@@ -1,4 +1,4 @@
-import { copyMiniApp } from '@labre/affine-model';
+import { copyMiniAppRef, type ViewBasicDataType } from '@labre/affine-model';
 import {
   HostedDataSourceBase,
   viewDatabaseId,
@@ -12,7 +12,6 @@ import type {
 } from '@labre/affine-shared/services';
 import {
   type DataSource,
-  type DataViewDataType,
   DataViewEventTraceKey,
 } from '@labre/affine-database-engine';
 import { nanoid } from '@labre/store';
@@ -106,18 +105,39 @@ export function addImportedView(
       ? imported.view.name
       : dataSource.viewMetaGet(mode).model.defaultName;
   const id = nanoid();
-  if (data.miniApp !== undefined) {
-    data.miniApp = copyMiniApp(data.miniApp);
-  }
+  delete data.miniApp;
   // Never an own `sourceId: undefined` key: absent is the stored reading.
-  dataSource.viewDataAdd({
+  const view: ViewBasicDataType = {
     ...data,
     id,
     name,
     mode,
     ...(sourceId === undefined ? {} : { sourceId }),
     ...(databaseId === undefined ? {} : { databaseId }),
-  } as DataViewDataType);
+  };
+  const ref = view.miniAppRef;
+  if (ref) {
+    if (!(dataSource instanceof HostedDataSourceBase)) return null;
+    const model = dataSource.hostModel;
+    const contents = imported.miniAppContents;
+    const json =
+      contents && Object.hasOwn(contents, ref.contentId)
+        ? contents[ref.contentId]
+        : undefined;
+    const copy = copyMiniAppRef(ref);
+    model.store.captureSync();
+    model.store.transact(() => {
+      // Share identical local bytes. A foreign key must never overwrite
+      // a different import already present in this block.
+      view.miniAppRef =
+        typeof json === 'string' && model.miniAppContent(ref.contentId) !== json
+          ? model.addMiniAppContent(json, copy.importId)
+          : copy;
+      dataSource.viewDataAdd(view);
+    });
+  } else {
+    dataSource.viewDataAdd(view);
+  }
   dataSource.viewManager.setCurrentView(id);
   dataSource.serviceGet(DataViewEventTraceKey)?.('DatabaseViewAdded', {
     viewType: mode,
@@ -184,7 +204,15 @@ export function currentViewTemplate(
   const view = viewId ? dataSource.viewDataGet(viewId) : undefined;
   if (databaseId === undefined || !view) return null;
   const sourceId = currentSourceId(dataSource);
+  const contentId = (view as ViewBasicDataType).miniAppRef?.contentId;
+  const content =
+    contentId && dataSource instanceof HostedDataSourceBase
+      ? dataSource.hostModel.miniAppContent(contentId)
+      : undefined;
   return {
+    ...(contentId && typeof content === 'string'
+      ? { miniAppContents: { [contentId]: content } }
+      : {}),
     databaseId: currentForeignDatabase(dataSource, databaseId) ?? databaseId,
     ...(sourceId === undefined ? {} : { sourceId }),
     name: view.name,
