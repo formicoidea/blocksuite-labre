@@ -44,8 +44,9 @@ Use this format for both the editor and server writers.
   content UUID. Each value is one immutable JSON **string** encoding
   `Omit<MiniAppImport, 'importId'>`, including HTML, manifest, bindings,
   fingerprint, title, version and opaque fields. No Y.Text or nested markers.
-  Adding a Mini app view or switching to that layout initializes the map in the same gesture, so
-  peers can later populate different keys. Opening a database writes nothing.
+  Adding a Mini app view or switching to that layout initializes the map
+  in the same gesture, so peers can later populate different keys. Opening
+  a database writes nothing.
 - Resolve an own key on the same block, parse the string, overlay the
   reference's importId and validate before use. Never execute an inline
   field on a view. A missing entry draws an inert message until it arrives.
@@ -54,9 +55,9 @@ Use this format for both the editor and server writers.
   block owns its own map. Copies and transfers renew import identities.
   Remove a displaced entry only when no remaining view cites it. Leave
   unrelated entries alone because references may be arriving separately.
-  During undo and redo, check the live views after reversing the reference
-  write. Keep entries still cited by a peer and keep the map while it has
-  entries or another Mini app view needs it.
+  During undo and redo, check the live references already received from
+  peers. Keep entries still cited and keep the map while it has entries
+  or another Mini app view needs it.
 - For a cross-block import, send the reference in `view` and the cited
   string in the optional `miniAppContents` dictionary alongside `view`
   on `DataSourcePickerImportedView`. Reject an incomplete transfer before
@@ -68,3 +69,16 @@ Use this format for both the editor and server writers.
   Ordinary view edits never replace the content map. This bounds subsequent
   updates, but the initial import still needs the host's size limit and
   transport support.
+
+## History across clients
+
+Undo protects copies that have reached this client. An offline copy can
+arrive after the last known reference and its content have been removed.
+Likewise, if a peer deletes the last copy between undo and redo, redo can
+restore the reference alone. Both cases use the missing-content fallback.
+The host can offer a new import if the content never arrives.
+
+Independent undo histories can also leave an unreferenced entry, for
+example when both peers undo their respective pick and duplication.
+Do not sweep unknown entries on load. Another client may still hold a
+reference that has yet to synchronize.

@@ -431,6 +431,55 @@ test.each(['add', 'convert', 'duplicate'] as const)(
   }
 );
 
+test('undo keeps the empty map for a peer who has yet to pick an app', () => {
+  const config = { views: true, pick: async () => app, renderBody: () => null };
+  const local = setup(config, undefined, 'table');
+  local.manager.viewAdd('mini-app');
+  const map = local.model.yBlock.get('prop:miniAppContents');
+  const { otherSource, doc } = connectPeer(local, config);
+  otherSource.viewManager.viewAdd('mini-app');
+  applyUpdate(
+    local.store.doc.spaceDoc,
+    encodeStateAsUpdate(doc.spaceDoc),
+    'remote-peer'
+  );
+  local.store.undo();
+  expect(map).toBeInstanceOf(YMap);
+  expect(local.model.yBlock.get('prop:miniAppContents')).toBe(map);
+});
+
+test('redo falls back if a peer has since deleted the last shared copy', async () => {
+  const config = {
+    views: true,
+    pick: async () => app,
+    renderBody: vi.fn(() => null),
+  };
+  const local = setup(config);
+  await local.view.pick(new AbortController().signal);
+  const ref = local.view.data$.value!.miniAppRef!;
+  const { otherSource, doc, sync } = connectPeer(local, config);
+  const manager = otherSource.viewManager;
+  manager.viewDuplicate(local.view.id);
+  const id = manager.currentView$.value!.id;
+  const receive = () =>
+    applyUpdate(
+      local.store.doc.spaceDoc,
+      encodeStateAsUpdate(doc.spaceDoc),
+      'remote-peer'
+    );
+  receive();
+  local.store.undo();
+  sync();
+  manager.viewDelete(id);
+  receive();
+  local.store.redo();
+  expect(local.view.data$.value?.miniAppRef).toEqual(ref);
+  expect(local.model.miniAppContent(ref.contentId)).toBeUndefined();
+  const ui = await local.mount();
+  expect(ui.textContent).toContain('unavailable');
+  expect(config.renderBody).not.toHaveBeenCalled();
+});
+
 test.each([true, false])(
   'disconnected peers converge on different imports (replacement: %s)',
   async replacing => {
