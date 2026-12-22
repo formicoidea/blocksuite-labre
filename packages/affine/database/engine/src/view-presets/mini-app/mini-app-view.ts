@@ -118,6 +118,7 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
   override connectedCallback() {
     super.connectedCallback();
     const view = this.view;
+    this.disposables.addFromEvent(this, 'keydown', this.escape);
     this.disposables.addFromEvent(
       this.ownerDocument,
       'pointerdown',
@@ -157,8 +158,34 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
   };
 
   private readonly escape = (event: KeyboardEvent) => {
+    if (
+      event.key !== 'Escape' ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      this.pending.peek()
+    )
+      return;
+    // Let the host's dialog handle Escape, including while focus is moving
+    // into it. Header widgets and nested menus also own their keyboard input.
+    const section = this.querySelector('.dv-mini-app');
+    const path = event.composedPath();
+    if (
+      !section ||
+      !path.includes(section) ||
+      path.some(
+        target =>
+          target instanceof Element &&
+          target.matches(
+            'dialog, [role="dialog"], [role="alertdialog"], [role="menu"]'
+          )
+      ) ||
+      this.ownerDocument.querySelector(
+        'dialog[open], [aria-modal="true"]:not([hidden]):not([aria-hidden="true"])'
+      )
+    )
+      return;
     const session = this.view.binding.peek()?.session;
-    if (event.key !== 'Escape' || !session?.interactive.peek()) return;
+    if (!session?.interactive.peek()) return;
     event.stopPropagation();
     session.interactive.value = false;
     this.querySelector<HTMLButtonElement>(
@@ -182,7 +209,7 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
     const fullscreen = this.wording(HTML_FULLSCREEN);
     const title = miniAppTitle(view.miniApp$.value);
     return html`${this.renderHeaderWidget()}
-      <section class="dv-mini-app" @keydown=${this.escape} aria-busy=${this.pending.value}>
+      <section class="dv-mini-app" aria-busy=${this.pending.value}>
         ${
           session && body
             ? html`
