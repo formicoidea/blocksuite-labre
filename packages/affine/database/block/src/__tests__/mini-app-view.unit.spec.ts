@@ -25,6 +25,7 @@ import {
 } from '@labre/affine-model';
 import {
   FeatureFlagService,
+  type MiniAppBody,
   type MiniAppConfig,
 } from '@labre/affine-shared/services';
 import { BlockSchemaExtension, Text } from '@labre/store';
@@ -79,7 +80,11 @@ beforeAll(() => {
   if (!customElements.get('affine-menu')) menuEffects();
 });
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  for (const element of document.querySelectorAll('affine-menu'))
+    element.menu.close();
+  document.body.replaceChildren();
+});
 
 function setup(
   config?: MiniAppConfig,
@@ -891,6 +896,120 @@ test('a dialog keeps Escape and Tab and closing the view unbinds its local liste
   const removed = vi.spyOn(ui, 'removeEventListener');
   ui.remove();
   expect(removed.mock.calls.some(([type]) => type === 'keydown')).toBe(true);
+});
+
+const moreButton = (ui: HTMLElement) =>
+  ui.querySelector<HTMLButtonElement>('[aria-haspopup="menu"]');
+const actionButtons = () => [
+  ...document.querySelectorAll<HTMLElement>('affine-menu .affine-menu-button'),
+];
+
+test('a reader can withdraw only while the current body offers it, even in a locked view', async () => {
+  const pick = vi.fn();
+  const { mount, source, view } = setup(
+    {
+      views: true,
+      pick,
+      renderBody: () => document.createElement('article'),
+    },
+    app
+  );
+  source.locked$.value = true;
+  const ui = await mount();
+  const changed = 'labre:mini-app-withdraw-changed';
+  expect(moreButton(ui)).toBeNull();
+  const preview = ui.querySelector('article')!;
+  const removePreview = vi.spyOn(preview, 'removeEventListener');
+  ui.querySelector('button')!.click();
+  await ui.updateComplete;
+  expect(removePreview).toHaveBeenCalledWith(changed, expect.any(Function));
+  const body: MiniAppBody = ui.querySelector('article')!;
+  const remove = vi.spyOn(body, 'removeEventListener');
+  const withdraw = vi.fn();
+  body.withdraw = withdraw;
+  body.dispatchEvent(new Event(changed));
+  await ui.updateComplete;
+  const more = moreButton(ui)!;
+  more.click();
+  await vi.waitUntil(() => actionButtons().length);
+  expect(actionButtons().map(item => item.textContent?.trim())).toEqual([
+    'Withdraw my permission',
+  ]);
+  actionButtons()[0]!.dispatchEvent(
+    new PointerEvent('pointerdown', { bubbles: true })
+  );
+  actionButtons()[0]!.click();
+  expect(withdraw).toHaveBeenCalledOnce();
+  expect(pick).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(more);
+  expect(ui.querySelector('[aria-pressed]')?.getAttribute('aria-pressed')).toBe(
+    'true'
+  );
+  delete body.withdraw;
+  body.dispatchEvent(new Event(changed));
+  await ui.updateComplete;
+  expect(moreButton(ui)).toBeNull();
+  source.viewDataUpdate<MiniAppViewData>(view.id, () => ({
+    sourceId: 'another',
+  }));
+  await ui.updateComplete;
+  expect(remove).toHaveBeenCalledWith(changed, expect.any(Function));
+  body.withdraw = withdraw;
+  body.dispatchEvent(new Event(changed));
+  await ui.updateComplete;
+  expect(moreButton(ui)).toBeNull();
+  const removeCurrent = vi.spyOn(
+    ui.querySelector('article')!,
+    'removeEventListener'
+  );
+  ui.remove();
+  expect(removeCurrent).toHaveBeenCalledWith(changed, expect.any(Function));
+});
+
+test('the menu gives Escape back to the trigger and reports a rejected host action', async () => {
+  const error = Error('rejected');
+  const report = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const pick = vi.fn(async () => null);
+  const { mount } = setup(
+    {
+      views: true,
+      pick,
+      requestFullscreen: vi.fn(),
+      renderBody: () =>
+        Object.assign(document.createElement('article'), {
+          withdraw: async () => {
+            throw error;
+          },
+        }),
+    },
+    app
+  );
+  const ui = await mount();
+  const more = moreButton(ui)!;
+  more.click();
+  await vi.waitUntil(() => actionButtons().length === 2);
+  expect(actionButtons().map(item => item.textContent?.trim())).toEqual([
+    'Replace',
+    'Withdraw my permission',
+  ]);
+  document
+    .querySelector('affine-menu input')!
+    .dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    );
+  expect(document.activeElement).toBe(more);
+  expect(actionButtons()).toHaveLength(0);
+  more.click();
+  await vi.waitUntil(() => actionButtons().length === 2);
+  actionButtons()[1]!.click();
+  await vi.waitFor(() =>
+    expect(report).toHaveBeenCalledWith('Mini app withdrawal failed', error)
+  );
+  report.mockRestore();
+  more.click();
+  await vi.waitUntil(() => actionButtons().length === 2);
+  actionButtons()[0]!.click();
+  expect(pick).toHaveBeenCalledOnce();
 });
 
 test('a locked view allows interaction and full screen, but no replacement', async () => {
