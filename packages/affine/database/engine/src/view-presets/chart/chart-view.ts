@@ -8,7 +8,11 @@ import type {
   ChromeWording,
   TranslationParams,
 } from '@labre/affine-shared/services';
-import { formatLocale } from '@labre/affine-shared/services';
+import {
+  formatLocale,
+  getThemeObserver,
+  ThemeProvider,
+} from '@labre/affine-shared/services';
 import {
   CenterPeekIcon,
   InformationIcon,
@@ -821,6 +825,16 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   override connectedCallback() {
     super.connectedCallback();
     this.dataset.testid = 'dv-chart-view';
+    // Canvas colours are resolved at paint time. The editor's canvas can
+    // have a different theme from the surrounding document.
+    const theme$ =
+      this.std?.getOptional(ThemeProvider)?.theme$ ?? getThemeObserver().theme$;
+    this.disposables.add(
+      theme$.subscribe(() => {
+        this.drawn = [];
+        this.requestUpdate();
+      })
+    );
     this.disposables.add(() => this.disposeChart());
   }
 

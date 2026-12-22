@@ -2,6 +2,9 @@ import {
   effects as menuEffects,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
+import { ColorScheme } from '@labre/affine-model';
+import { ThemeProvider, ThemeService } from '@labre/affine-shared/services';
+import type { BlockStdScope } from '@labre/std';
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -236,10 +239,11 @@ async function settle(
   await settle(ui, rounds - 1);
 }
 
-async function mount(context: ReturnType<typeof setup>) {
+async function mount(context: ReturnType<typeof setup>, std?: BlockStdScope) {
   const logic = new ChartViewUILogic(context.root as never, context.view);
   const ui = document.createElement('dv-chart-view-ui');
   ui.logic = logic;
+  if (std) ui.std = std;
   document.body.append(ui);
   await settle(ui);
   return { ui, logic };
@@ -284,6 +288,111 @@ const readings = (values: Record<string, Record<string, number | null>>) => ({
 });
 
 describe('chart view', () => {
+  // Canvas colours used to stay on the first theme until the data changed.
+  it('repaints labels and axes on a document theme switch without changing data', async () => {
+    const root = document.documentElement;
+    const previous = root.dataset.theme;
+    try {
+      root.setAttribute('data-theme', 'light');
+      const { ui } = await mount(setup({ ...bars, labels: true }));
+      const canvas = ui.querySelector<HTMLElement>('.dv-chart-canvas')!;
+      canvas.style.setProperty('--affine-text-primary-color', 'white');
+      canvas.style.setProperty('--affine-text-secondary-color', 'silver');
+      root.setAttribute('data-theme', 'dark');
+      await settle(ui);
+      expect(
+        getComputedStyle(canvas)
+          .getPropertyValue('--affine-text-primary-color')
+          .trim()
+      ).toBe('white');
+      expect(lastOption()).toMatchObject({
+        yAxis: { axisLabel: { color: 'silver' } },
+        series: [{ label: { color: 'white' } }],
+      });
+      canvas.style.setProperty('--affine-text-primary-color', 'black');
+      root.setAttribute('data-theme', 'light');
+      await settle(ui);
+      expect(lastOption()?.series[0]?.label).toMatchObject({ color: 'black' });
+      expect(instance.setOption).toHaveBeenCalledTimes(3);
+    } finally {
+      if (previous === undefined) delete root.dataset.theme;
+      else root.dataset.theme = previous;
+    }
+  });
+
+  it('follows the canvas theme independently of the app and unsubscribes on removal', async () => {
+    const app = signal(ColorScheme.Light);
+    const canvas = signal(ColorScheme.Dark);
+    const host = document.createElement('div');
+    host.append(document.createElement('affine-edgeless-root'));
+    const theme = new ThemeService({
+      host,
+      store: { id: 'doc' },
+      getOptional: () => ({
+        getAppTheme: () => app,
+        getEdgelessTheme: () => canvas,
+      }),
+    } as unknown as BlockStdScope);
+    const { ui } = await mount(setup(bars), {
+      getOptional: (key: unknown) =>
+        key === ThemeProvider ? theme : undefined,
+    } as unknown as BlockStdScope);
+    app.value = ColorScheme.Dark;
+    await settle(ui);
+    expect(instance.setOption).toHaveBeenCalledTimes(1);
+    ui.querySelector<HTMLElement>('.dv-chart-canvas')!.style.setProperty(
+      '--affine-text-secondary-color',
+      'gray'
+    );
+    canvas.value = ColorScheme.Light;
+    await settle(ui);
+    expect(lastOption()).toMatchObject({
+      yAxis: { axisLabel: { color: 'gray' } },
+    });
+    expect(instance.setOption).toHaveBeenCalledTimes(2);
+    ui.remove();
+    const update = vi.spyOn(ui, 'requestUpdate');
+    canvas.value = ColorScheme.Dark;
+    await Promise.resolve();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('repaints the map on a theme change without losing its pan and zoom', async () => {
+    const { ui } = await mount(
+      setup({
+        version: 1,
+        type: 'map',
+        latitudeId: 'lat',
+        longitudeId: 'lon',
+      })
+    );
+    const viewport = { center: [12, 24], zoom: 4 };
+    const spy = vi
+      .spyOn(instance, 'getOption')
+      .mockReturnValue({ geo: [viewport] });
+    const root = document.documentElement;
+    const previous = root.dataset.theme;
+    try {
+      const canvas = ui.querySelector<HTMLElement>('.dv-chart-canvas')!;
+      canvas.dispatchEvent(new PointerEvent('pointerdown'));
+      document.dispatchEvent(new PointerEvent('pointerup'));
+      await settle(ui);
+      canvas.style.setProperty('--affine-background-secondary-color', 'navy');
+      root.setAttribute('data-theme', previous === 'dark' ? 'light' : 'dark');
+      await settle(ui);
+      expect(lastOption()?.geo).toMatchObject({
+        ...viewport,
+        itemStyle: { areaColor: expect.stringContaining('navy') },
+      });
+      expect(instance.dispose).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+      root.setAttribute('data-theme', previous ?? 'light');
+      await settle(ui);
+      if (previous === undefined) delete root.dataset.theme;
+    }
+  });
+
   it('reserves the formatted bar label plus its gap and inset along the value axis', () => {
     const result = setup(bars).view.result$.value;
     if (result.status !== 'ready') throw new Error('Expected bars');
