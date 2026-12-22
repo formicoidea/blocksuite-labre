@@ -5,6 +5,7 @@ import {
   BlockSchemaExtension,
   defineBlockSchema,
 } from '@labre/store';
+import * as Y from 'yjs';
 
 import type { MiniAppImport } from '../embed/html/mini-app.js';
 import type {
@@ -30,7 +31,7 @@ export type DatabaseBlockProps = {
 };
 
 export function copyMiniAppRef(ref: MiniAppRef): MiniAppRef {
-  return { contentId: ref.contentId, importId: crypto.randomUUID() };
+  return { ...ref, importId: crypto.randomUUID() };
 }
 
 export function decodeMiniAppContent(
@@ -50,7 +51,62 @@ export function decodeMiniAppContent(
   return;
 }
 
+const protectedHistories = new WeakSet<Y.UndoManager>();
+
+// Yjs undoes insertions in reverse order. References are written last, so
+// the live Yjs views already reflect the undo when it reaches the payload.
+// The store's signal snapshots are only updated after this transaction.
+function protectSharedImports(history: Y.UndoManager) {
+  if (protectedHistories.has(history)) return;
+  protectedHistories.add(history);
+  const canDelete = history.deleteFilter;
+  history.deleteFilter = item => {
+    if (!canDelete(item)) return false;
+    const parent = item.parent;
+    if (!(parent instanceof Y.Map)) return true;
+    if (
+      item.parentSub === 'prop:miniAppContents' &&
+      parent.get('sys:flavour') === 'affine:database'
+    ) {
+      // Deleting the map recursively deletes even another peer's entries.
+      const contents = parent.get('prop:miniAppContents');
+      if (contents instanceof Y.Map && contents.size > 0) return false;
+      const views = parent.get('prop:views');
+      return (
+        !(views instanceof Y.Array) ||
+        !views
+          .toArray()
+          .some(
+            view => view instanceof Y.Map && view.get('mode') === 'mini-app'
+          )
+      );
+    }
+    const block = parent.parent;
+    if (
+      !(block instanceof Y.Map) ||
+      block.get('prop:miniAppContents') !== parent ||
+      block.get('sys:flavour') !== 'affine:database'
+    )
+      return true;
+    const views = block.get('prop:views');
+    return (
+      !(views instanceof Y.Array) ||
+      !views.toArray().some(view => {
+        const ref = view instanceof Y.Map && view.get('miniAppRef');
+        return ref instanceof Y.Map && ref.get('contentId') === item.parentSub;
+      })
+    );
+  };
+}
+
 export class DatabaseBlockModel extends BlockModel<DatabaseBlockProps> {
+  constructor() {
+    super();
+    this.created.subscribe(() =>
+      protectSharedImports(this.store.history.undoManager)
+    );
+  }
+
   miniAppContent(contentId: string) {
     const contents = this.props.miniAppContents$?.value;
     if (

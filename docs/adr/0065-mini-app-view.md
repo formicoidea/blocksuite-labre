@@ -44,7 +44,7 @@ Use this format for both the editor and server writers.
   content UUID. Each value is one immutable JSON **string** encoding
   `Omit<MiniAppImport, 'importId'>`, including HTML, manifest, bindings,
   fingerprint, title, version and opaque fields. No Y.Text or nested markers.
-  Adding an empty Mini app view initializes the map in the same gesture, so
+  Adding a Mini app view or switching to that layout initializes the map in the same gesture, so
   peers can later populate different keys. Opening a database writes nothing.
 - Resolve an own key on the same block, parse the string, overlay the
   reference's importId and validate before use. Never execute an inline
@@ -54,6 +54,9 @@ Use this format for both the editor and server writers.
   block owns its own map. Copies and transfers renew import identities.
   Remove a displaced entry only when no remaining view cites it. Leave
   unrelated entries alone because references may be arriving separately.
+  During undo and redo, check the live views after reversing the reference
+  write. Keep entries still cited by a peer and keep the map while it has
+  entries or another Mini app view needs it.
 - For a cross-block import, send the reference in `view` and the cited
   string in the optional `miniAppContents` dictionary alongside `view`
   on `DataSourcePickerImportedView`. Reject an incomplete transfer before
