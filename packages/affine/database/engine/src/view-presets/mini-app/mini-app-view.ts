@@ -1,13 +1,25 @@
+import {
+  menu,
+  type MenuHandler,
+  popMenu,
+  popupTargetFromElement,
+} from '@labre/affine-components/context-menu';
 import { miniAppTitle } from '@labre/affine-model';
 import {
   HTML_FULLSCREEN,
   HTML_INTERACT,
   HTML_STOP_INTERACTING,
+  TOOLBAR_MORE,
+  type MiniAppBody,
   MINI_APP_NAME,
   MINI_APP_UNAVAILABLE,
 } from '@labre/affine-shared/services';
-import { ExpandFullIcon, EmbedWebIcon } from '@blocksuite/icons/lit';
-import { signal } from '@preact/signals-core';
+import {
+  ExpandFullIcon,
+  EmbedWebIcon,
+  MoreHorizontalIcon,
+} from '@blocksuite/icons/lit';
+import { effect, signal } from '@preact/signals-core';
 import { css, html, nothing } from 'lit';
 
 import { createUniComponentFromWebComponent } from '../../core/utils/uni-component/uni-component.js';
@@ -15,6 +27,7 @@ import {
   MINI_APP_VIEW_CHOOSE,
   MINI_APP_VIEW_EMPTY,
   MINI_APP_VIEW_REPLACE,
+  MINI_APP_VIEW_WITHDRAW,
 } from '../../translations.js';
 import { FlatViewUI, FlatViewUILogic } from '../flat/flat-view-ui.js';
 import type { MiniAppSingleView } from './define.js';
@@ -58,11 +71,22 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
     }
     .dv-mini-app-actions {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      min-width: 0;
       align-items: center;
       justify-content: flex-end;
       gap: 4px;
       margin-bottom: 8px;
+    }
+    .dv-mini-app-actions > button {
+      flex: none;
+      white-space: nowrap;
+    }
+    .dv-mini-app-actions > button[aria-pressed] { flex: 0 1 auto; }
+    .dv-mini-app-actions > button > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     .dv-mini-app-actions > button, .dv-mini-app-state > button {
       display: inline-flex;
@@ -109,6 +133,9 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
 
   private readonly pending = signal(false);
   private readonly failed = signal(false);
+  private readonly canWithdraw = signal(false);
+  private readonly expanded = signal(false);
+  private popup?: MenuHandler;
   private picker?: AbortController;
 
   protected override get view(): MiniAppSingleView {
@@ -119,6 +146,21 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
     super.connectedCallback();
     const view = this.view;
     this.disposables.addFromEvent(this, 'keydown', this.escape);
+    this.disposables.add(
+      effect(() => {
+        const body = view.binding.value?.session?.body.value;
+        const refresh = () => {
+          this.canWithdraw.value = typeof body?.withdraw === 'function';
+          this.popup?.menu.close();
+        };
+        refresh();
+        body?.addEventListener('labre:mini-app-withdraw-changed', refresh);
+        return () => {
+          body?.removeEventListener('labre:mini-app-withdraw-changed', refresh);
+          this.popup?.menu.close();
+        };
+      })
+    );
     this.disposables.addFromEvent(
       this.ownerDocument,
       'pointerdown',
@@ -126,7 +168,11 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
         const session = view.binding.peek()?.session;
         if (
           session?.interactive.peek() &&
-          !event.composedPath().includes(this)
+          !event.composedPath().includes(this) &&
+          !(
+            this.popup &&
+            event.composedPath().includes(this.popup.menu.menuElement)
+          )
         ) {
           session.interactive.value = false;
         }
@@ -157,12 +203,69 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
     }
   };
 
+  private readonly withdraw = async (body: MiniAppBody) => {
+    try {
+      await body.withdraw?.();
+    } catch (error) {
+      console.error('Mini app withdrawal failed', error);
+    }
+  };
+
+  private readonly openActions = (event: MouseEvent) => {
+    if (this.popup) {
+      this.popup.menu.close();
+      return;
+    }
+    const trigger = event.currentTarget as HTMLButtonElement;
+    const session = this.view.binding.peek()?.session;
+    const body = session?.body.peek();
+    if (!session || !body) return;
+    const current = () =>
+      this.isConnected &&
+      this.view.binding.peek()?.session === session &&
+      session.body.peek() === body;
+    const items = [];
+    if (this.view.host?.config?.pick && !this.view.readonly$.peek()) {
+      items.push(
+        menu.action({
+          name: this.wording(MINI_APP_VIEW_REPLACE),
+          select: () => {
+            if (current() && !this.view.readonly$.peek()) void this.choose();
+          },
+        })
+      );
+    }
+    if (typeof body.withdraw === 'function') {
+      items.push(
+        menu.action({
+          name: this.wording(MINI_APP_VIEW_WITHDRAW),
+          select: () => {
+            if (current()) void this.withdraw(body);
+          },
+        })
+      );
+    }
+    if (!items.length) return;
+    this.expanded.value = true;
+    this.popup = popMenu(popupTargetFromElement(trigger), {
+      options: {
+        items,
+        onClose: () => {
+          this.popup = undefined;
+          this.expanded.value = false;
+          if (trigger.isConnected) trigger.focus({ preventScroll: true });
+        },
+      },
+    });
+  };
+
   private readonly escape = (event: KeyboardEvent) => {
     if (
       event.key !== 'Escape' ||
       event.defaultPrevented ||
       event.isComposing ||
-      this.pending.peek()
+      this.pending.peek() ||
+      this.popup
     )
       return;
     // Let the host's dialog handle Escape, including while focus is moving
@@ -206,7 +309,9 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
       </button>`
         : nothing;
     const unavailable = this.wording(MINI_APP_UNAVAILABLE);
+    const more = this.wording(TOOLBAR_MORE);
     const fullscreen = this.wording(HTML_FULLSCREEN);
+    const hasActions = pick !== nothing || this.canWithdraw.value;
     const title = miniAppTitle(view.miniApp$.value);
     return html`${this.renderHeaderWidget()}
       <section class="dv-mini-app" aria-busy=${this.pending.value}>
@@ -214,17 +319,15 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
           session && body
             ? html`
           <div class="dv-mini-app-actions">
-            ${pick}
             <button type="button" aria-pressed=${active}
               @click=${() => {
                 if (session === view.binding.peek()?.session) session.toggle();
               }}>
-              ${this.wording(active ? HTML_STOP_INTERACTING : HTML_INTERACT)}
+              <span>${this.wording(active ? HTML_STOP_INTERACTING : HTML_INTERACT)}</span>
             </button>
             ${
               session.config.requestFullscreen
-                ? html`
-              <button type="button" aria-label=${fullscreen} title=${fullscreen}
+                ? html`<button type="button" aria-label=${fullscreen} title=${fullscreen}
                 ?disabled=${!active} @click=${(event: MouseEvent) => {
                   if (
                     session !== view.binding.peek()?.session ||
@@ -238,6 +341,15 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
                   );
                 }}>
                 ${ExpandFullIcon({ width: '16px', height: '16px' })}
+              </button>`
+                : nothing
+            }
+            ${
+              hasActions
+                ? html`<button type="button" aria-label=${more} title=${more}
+                aria-haspopup="menu" aria-expanded=${this.expanded.value}
+                ?disabled=${this.pending.value} @click=${this.openActions}>
+                ${MoreHorizontalIcon({ width: '20px', height: '20px' })}
               </button>`
                 : nothing
             }

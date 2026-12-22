@@ -14,6 +14,13 @@ export interface MiniAppViewContext {
   sourceId?: string;
 }
 
+/** A host can offer a personal action in a database view's menu. Dispatch
+ * `labre:mini-app-withdraw-changed` on this element when availability changes.
+ * The host owns the action and all reader feedback. */
+export type MiniAppBody = HTMLElement & {
+  withdraw?: () => void | Promise<void>;
+};
+
 export interface MiniAppConfig {
   /** Opt into database views only when the host understands their source. */
   views?: boolean;
@@ -32,7 +39,7 @@ export interface MiniAppConfig {
     blockId: string;
     scripts: boolean;
     view?: MiniAppViewContext;
-  }): HTMLElement | null;
+  }): MiniAppBody | null;
 
   /** Show the full screen button and handle its click synchronously.
    * The host owns entry, exit and focus restoration. Keep the frame isolated. */

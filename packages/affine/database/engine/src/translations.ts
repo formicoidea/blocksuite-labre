@@ -1062,13 +1062,18 @@ export const MINI_APP_VIEW_CHOOSE: ChromeWording = [
 ];
 export const MINI_APP_VIEW_REPLACE: ChromeWording = [
   'com.labre.data-view.mini-app.replace',
-  'Replace mini app',
+  'Replace',
+];
+export const MINI_APP_VIEW_WITHDRAW: ChromeWording = [
+  'com.labre.data-view.mini-app.withdraw',
+  'Withdraw my permission',
 ];
 
 export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   MINI_APP_VIEW_EMPTY,
   MINI_APP_VIEW_CHOOSE,
   MINI_APP_VIEW_REPLACE,
+  MINI_APP_VIEW_WITHDRAW,
   ...FEED_WORDINGS,
   DATA_VIEW_CHANGE_ROW_ICON,
   VIEW_SHOWN_AS_TABLE,
