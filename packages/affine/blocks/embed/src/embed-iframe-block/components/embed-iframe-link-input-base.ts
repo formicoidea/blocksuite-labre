@@ -31,6 +31,20 @@ import {
   EMBED_IFRAME_INVALID_URL_TITLE,
 } from '../../translations';
 
+/** The input sits outside the host, so its focus turned the editor's keys off. */
+function selectBlock(std: BlockStdScope, blockId: string, inSurface: boolean) {
+  std.event.active = true;
+  if (inSurface) {
+    std.selection.setGroup('gfx', [
+      std.selection.create(SurfaceSelection, blockId, [blockId], false),
+    ]);
+  } else {
+    std.selection.setGroup('note', [
+      std.selection.create(BlockSelection, { blockId }),
+    ]);
+  }
+}
+
 export class EmbedIframeLinkInputBase extends WithDisposable(LitElement) {
   // this method is used to track the event when the user inputs the link
   // it should be overridden by the subclass
@@ -78,20 +92,7 @@ export class EmbedIframeLinkInputBase extends WithDisposable(LitElement) {
     this.store.transact(() => {
       const blockId = this.store.addBlock(flavour, props, parent, index);
       this.store.deleteBlock(model);
-      if (this.inSurface) {
-        this.std.selection.setGroup('gfx', [
-          this.std.selection.create(
-            SurfaceSelection,
-            blockId,
-            [blockId],
-            false
-          ),
-        ]);
-      } else {
-        this.std.selection.setGroup('note', [
-          this.std.selection.create(BlockSelection, { blockId }),
-        ]);
-      }
+      selectBlock(this.std, blockId, this.inSurface);
     });
 
     this.abortController?.abort();
@@ -125,6 +126,7 @@ export class EmbedIframeLinkInputBase extends WithDisposable(LitElement) {
         title: '',
         description: '',
       });
+      selectBlock(this.std, this.model.id, this.inSurface);
       this.track('success');
     } catch (error) {
       this.track('failure');
@@ -149,8 +151,13 @@ export class EmbedIframeLinkInputBase extends WithDisposable(LitElement) {
 
   protected handleKeyDown = async (e: KeyboardEvent) => {
     e.stopPropagation();
-    if (e.key === 'Enter' && !e.isComposing) {
+    if (e.isComposing) return;
+    if (e.key === 'Enter') {
       await this.onConfirm();
+    }
+    if (e.key === 'Escape') {
+      this.abortController?.abort();
+      selectBlock(this.std, this.model.id, this.inSurface);
     }
   };
 

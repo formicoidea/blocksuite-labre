@@ -172,12 +172,15 @@ export class LinkPopup extends WithDisposable(ShadowlessElement) {
       });
     }
 
+    this._syncTextSelection();
+    this.abortController.abort();
+  }
+
+  private _syncTextSelection() {
     const textSelection = this.std.host.selection.find(TextSelection);
     if (textSelection) {
       this.std.range.syncTextSelectionToRange(textSelection);
     }
-
-    this.abortController.abort();
   }
 
   private _onKeydown(e: KeyboardEvent) {
@@ -185,8 +188,11 @@ export class LinkPopup extends WithDisposable(ShadowlessElement) {
     if (!e.isComposing) {
       if (e.key === 'Escape') {
         e.preventDefault();
+        if (this.inlineEditor.isValidInlineRange(this.targetInlineRange)) {
+          this.inlineEditor.setInlineRange(this.targetInlineRange);
+          this._syncTextSelection();
+        }
         this.abortController.abort();
-        this.std.host.selection.clear();
         return;
       }
       if (e.key === 'Enter') {

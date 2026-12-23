@@ -124,8 +124,10 @@ export class FilterableListComponent<Props = unknown> extends WithDisposable(
           break;
         }
         case 'Escape': {
+          if (ev.isComposing) break;
           ev.preventDefault();
           this.abortController?.abort();
+          this.options.onEscape?.();
           break;
         }
       }
