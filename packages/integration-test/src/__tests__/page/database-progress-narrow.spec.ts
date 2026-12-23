@@ -171,8 +171,9 @@ describe('progress cell in a narrow column', () => {
     };
 
     expect(await drag(await show(60), 5, 0.5)).toBe(VALUES[5]);
-    // The long number gave its width back to the bar as the drag began.
-    expect(await drag(await show(180), 4, 0.5)).toBe(50);
+    // The long number gave its width back to the bar as the drag began. Wide
+    // enough for a bar to grab beside it in any system font.
+    expect(await drag(await show(320), 4, 0.5)).toBe(50);
   });
 
   test.each([280, 360])('keeps one line in a panel of %i px', async width => {
