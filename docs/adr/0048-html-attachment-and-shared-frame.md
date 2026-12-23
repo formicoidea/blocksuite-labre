@@ -202,8 +202,9 @@ decision 5's `srcdoc` exception and decision 12's paragraph on the block.
 
 ## Amendment of 2026-12-21 · Mini app imports
 
-Proposed, red zone (stored block schema). The November retirement still
-applies to every block without `miniApp`, including its canvas copy behaviour.
+Accepted by the product owner on 2026-12-23. Red zone (stored block schema).
+The November retirement still applies to every block without `miniApp`,
+including its canvas copy behaviour.
 A host can now place an independent copy of a small application in a note or
 on a surface. The HTML file extension cannot do this job. Its preview takes
 a blob reference and has no access to the host's data.

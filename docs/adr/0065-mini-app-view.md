@@ -1,6 +1,7 @@
 # ADR 0065 · Mini app database view
 
-Proposed, 2026-12-21. Additive stored format, under human review.
+Accepted by the product owner on 2026-12-23, with its amendment of 2026-12-22.
+Proposed 2026-12-21. Red zone, additive stored format.
 Related decisions are ADR 0035, ADR 0048 and ADR 0064.
 
 ## Context

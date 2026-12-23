@@ -140,8 +140,9 @@ column had.
 ## Amendment, 2026-12-22 · A date without time is a calendar day
 
 The product owner confirmed the rule: a date without time is the same
-calendar day for every reader, whatever their time zone. No stored value is
-rewritten and the format is unchanged.
+calendar day for every reader, whatever their time zone, and accepted this
+amendment on 2026-12-23. No stored value is rewritten and the format is
+unchanged.
 
 A cell still holds an instant and no zone. A host that knows the day hands it
 over as the reader's midnight, and the table, the grouping, the colour and the
