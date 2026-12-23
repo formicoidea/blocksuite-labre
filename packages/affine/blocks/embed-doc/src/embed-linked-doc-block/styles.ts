@@ -15,6 +15,11 @@ export const styles = css`
     position: relative;
   }
 
+  /* What the thumbnail and the padding below size themselves against. */
+  .affine-embed-linked-doc-block:is(.horizontal, .horizontalThin, .vertical) {
+    container: affine-embed-linked-doc-block / size;
+  }
+
   .affine-embed-linked-doc-block.comment-highlighted {
     outline: 2px solid ${unsafeCSSVarV2('block/comment/highlightUnderline')};
   }
@@ -31,12 +36,17 @@ export const styles = css`
     flex-direction: column;
     align-self: stretch;
     gap: 4px;
-    padding: 12px;
+    /* The title line, 22px, is the last thing a small card gives up. */
+    padding: clamp(0px, (100cqh - 22px) / 2, 12px) 12px;
     max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
   }
 
   .affine-embed-linked-doc-content-title {
     display: flex;
+    flex-shrink: 0;
     flex-direction: row;
     gap: 8px;
     align-items: center;
@@ -165,20 +175,25 @@ export const styles = css`
     line-height: 20px;
   }
 
+  /*
+   * The thumbnail keeps its proportions and shrinks with the card: as wide as
+   * the card's height allows, and as leaves 160px to the text beside it.
+   */
   .affine-embed-linked-doc-banner {
+    flex: none;
+    /* Not stretched, which would lose the ratio; the art sits on the bottom edge. */
+    align-self: flex-end;
     margin: 12px 12px 0px 0px;
-    width: 204px;
-    min-width: 204px;
-    max-width: 100%;
-    height: 102px;
+    width: min(204px, (100cqh - 12px) * 2, 100cqw - 184px);
+    aspect-ratio: 204 / 102;
     pointer-events: none;
   }
   .affine-embed-linked-doc-banner img,
   .affine-embed-linked-doc-banner object,
   .affine-embed-linked-doc-banner svg {
-    width: 204px;
-    max-width: 100%;
-    height: 102px;
+    display: block;
+    width: 100%;
+    height: 100%;
     object-fit: cover;
     border-radius: 4px;
   }
@@ -238,13 +253,8 @@ export const styles = css`
   }
   .affine-embed-linked-doc-block.horizontalThin {
     .affine-embed-linked-doc-banner {
-      height: 66px;
-    }
-
-    .affine-embed-linked-doc-banner img,
-    .affine-embed-linked-doc-banner object,
-    .affine-embed-linked-doc-banner svg {
-      height: 66px;
+      width: min(204px, (100cqh - 12px) * 204 / 66, 100cqw - 184px);
+      aspect-ratio: 204 / 66;
     }
 
     .affine-embed-linked-doc-content {
@@ -283,16 +293,11 @@ export const styles = css`
       width: 100%;
     }
 
+    /* The text is under it: 70px, its title and its date. */
     .affine-embed-linked-doc-banner {
-      width: 340px;
-      height: 170px;
+      width: min(340px, (100cqh - 82px) * 2, 100cqw - 22px);
+      align-self: flex-start;
       margin-left: 12px;
-    }
-    .affine-embed-linked-doc-banner img,
-    .affine-embed-linked-doc-banner object,
-    .affine-embed-linked-doc-banner svg {
-      width: 340px;
-      height: 170px;
     }
   }
   .affine-embed-linked-doc-block.vertical:not(.loading):not(.deleted):not(
@@ -339,6 +344,35 @@ export const styles = css`
     }
 
     .affine-embed-linked-doc-banner {
+      display: none !important;
+    }
+  }
+
+  /* Under 64px wide the thumbnail shows nothing: it leaves the room to the text. */
+  @container affine-embed-linked-doc-block (width < 248px) or (height < 44px) {
+    .affine-embed-linked-doc-block:not(.vertical) .affine-embed-linked-doc-banner {
+      display: none !important;
+    }
+  }
+  @container affine-embed-linked-doc-block (width < 86px) or (height < 114px) {
+    .affine-embed-linked-doc-block.vertical .affine-embed-linked-doc-banner {
+      display: none !important;
+    }
+  }
+
+  /* Nor is a line of text cut in two: the excerpt leaves, then the date. */
+  @container affine-embed-linked-doc-block (height < 90px) {
+    .affine-embed-linked-doc-block:not(.horizontalThin) .affine-embed-linked-doc-content-note {
+      display: none !important;
+    }
+  }
+  @container affine-embed-linked-doc-block (114px <= height < 180px) {
+    .affine-embed-linked-doc-block.vertical .affine-embed-linked-doc-content-note {
+      display: none !important;
+    }
+  }
+  @container affine-embed-linked-doc-block (height < 74px) {
+    .affine-embed-linked-doc-content > :not(.affine-embed-linked-doc-content-title) {
       display: none !important;
     }
   }
