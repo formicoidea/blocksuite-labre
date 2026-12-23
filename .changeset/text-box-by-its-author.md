@@ -1,6 +1,7 @@
 ---
 '@labre/affine-block-edgeless-text': patch
 '@labre/affine-shared': patch
+'@labre/affine-widget-edgeless-selected-rect': patch
 '@labre/std': patch
 '@labre/store': patch
 ---

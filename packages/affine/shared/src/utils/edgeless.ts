@@ -8,7 +8,7 @@ import type { GfxBlockElementModel, GfxModel } from '@labre/std/gfx';
 import type { BlockModel } from '@labre/store';
 
 /** The external bound of a text is where it is drawn while its box is wrong. */
-const drawnXYWH = (model: GfxModel) =>
+export const drawnXYWH = (model: GfxModel) =>
   (model instanceof EdgelessTextBlockModel && model.externalXYWH) || model.xywh;
 
 export function getSelectedRect(selected: GfxModel[]): DOMRect {

@@ -164,6 +164,7 @@ describe('opening a text', () => {
   });
 
   test('shows the text whole, and nothing is written', async () => {
+    const other = await addText({ xywh: '[800,300,220,26]' });
     // As a client with no screen writes one: a guess for the height.
     const { id } = await openWith(
       '[400,300,320,50]',
@@ -182,12 +183,21 @@ describe('opening a text', () => {
     // The selection frame.
     select(me(), [id]);
     await drawn();
-    const frame = document
-      .querySelector('edgeless-selected-rect')!
-      .shadowRoot!.querySelector('.affine-edgeless-selected-rect')!;
-    const { width, height } = frame.getBoundingClientRect();
-    expect(Math.abs(width - 320)).toBeLessThan(4);
-    expect(Math.abs(height - h)).toBeLessThan(4);
+    const frames = document.querySelector(
+      'edgeless-selected-rect'
+    )!.shadowRoot!;
+    const expectWhole = (selector: string) => {
+      const { width, height } = frames
+        .querySelector(selector)!
+        .getBoundingClientRect();
+      expect(Math.abs(width - 320)).toBeLessThan(4);
+      expect(Math.abs(height - h)).toBeLessThan(4);
+    };
+    expectWhole('.affine-edgeless-selected-rect');
+    // And its own outline among several.
+    select(me(), [id, other.id]);
+    await drawn();
+    expectWhole('.element-handle');
     select(me(), []);
 
     // Its last lines, when the first ones are above the screen.
