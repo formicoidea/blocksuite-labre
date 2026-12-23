@@ -184,6 +184,29 @@ export abstract class BaseCellRenderer<
     return this._edit ? this._edit.opened : this.value;
   }
 
+  /** The last value of this edit known to be stored. */
+  protected get committedValue(): RawValue | undefined {
+    return this._edit ? this._edit.committed : this.value;
+  }
+
+  /**
+   * The keys typed on the selected table cell, when the cell's editor did not
+   * take them itself (`consumeTypingDraft`): it opens on them in place of the
+   * stored value, which makes them a change to commit like any other. Returns
+   * whether the editor holds them; the table writes them otherwise.
+   */
+  openOnDraft(text: string): boolean {
+    const edit = this._edit;
+    if (!edit || !this._writable) return false;
+    const typed = this.property.parseValueFromString(text, this.value);
+    if (!typed) return false;
+    edit.opened = typed.value as RawValue | undefined;
+    this.requestUpdate();
+    if (!typed.data && this.editedValue()) return true;
+    edit.committed = edit.opened;
+    return false;
+  }
+
   /**
    * What the open editor holds, declared by a cell whose editor keeps the
    * value until it is committed (ADR 0066). The base class then commits it

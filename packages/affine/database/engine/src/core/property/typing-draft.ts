@@ -57,12 +57,15 @@ export class TypingDraft {
     return text;
   }
 
-  /** Writes, once, a draft no editor took. */
-  flush() {
+  /**
+   * Writes, once, a draft no editor took, unless the editor that just opened
+   * takes it here (`openOnDraft`).
+   */
+  flush(openOnDraft?: (text: string) => boolean) {
     const commit = this._commit;
     const text = this.consume();
-    if (text === undefined) return;
-    commit?.(text);
+    if (text === undefined || !commit || openOnDraft?.(text)) return;
+    commit(text);
   }
 }
 
