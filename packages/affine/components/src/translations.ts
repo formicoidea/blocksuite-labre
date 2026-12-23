@@ -471,8 +471,8 @@ export const OPEN_DOC_WITH_ARIA: ChromeWording = [
 /* ── Resource popover (attachment / image not-found or retrieve error) ─ */
 
 /**
- * `resource.ts`'s `ResourceController.blob()` interpolates a KIND word into
- * two sentences ("Image not found", "Failed to retrieve Image"). `kind` is a
+ * `resource.ts`'s `ResourceController` interpolates a KIND word into two
+ * sentences ("Image not found", "Failed to retrieve Image"). `kind` is a
  * closed set (`ResourceKind`: `'Blob' | 'File' | 'Image'`), so — per the
  * brief's own guidance for exactly this shape — this is one key per
  * kind×message (six keys) rather than two keys with a `{{kind}}` parameter:

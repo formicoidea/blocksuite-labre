@@ -15,6 +15,7 @@ import {
   RESOURCE_NOT_FOUND_WORDINGS,
   RESOURCE_RETRIEVE_FAILED_WORDINGS,
 } from '../translations.js';
+import { blobFound, type LateBlobAnswer, waitForBlob } from './late-blob.js';
 
 export type ResourceKind = 'Blob' | 'File' | 'Image';
 
@@ -77,6 +78,12 @@ export class ResourceController implements Disposable {
   });
 
   private engine?: BlobEngine;
+
+  /** The last `refreshUrlWith`: an answer to an earlier one is dropped. */
+  private refreshId = 0;
+
+  /** Set while the file is waited for (`late-blob.ts`). */
+  private leaveWait: (() => void) | null = null;
 
   constructor(
     readonly blobId$: ReadonlySignal<string | undefined>,
@@ -174,6 +181,13 @@ export class ResourceController implements Disposable {
             errorMessage = null;
           }
 
+          if (this.leaveWait) {
+            // The host knows better than a retry what went wrong; any other
+            // state leaves the block loading.
+            if (state.overSize || errorMessage) this.stopWaiting();
+            else downloading = !uploading;
+          }
+
           // A later emission can land while some unrelated effect is being
           // evaluated; it must not become a dependency of that effect either.
           untracked(() =>
@@ -186,61 +200,80 @@ export class ResourceController implements Disposable {
     });
   }
 
-  async blob() {
-    const blobId = this.blobId$.peek();
-    if (!blobId) return null;
-
-    let blob: Blob | null = null;
-    let errorMessage: string | null = null;
-
-    try {
-      if (!this.engine) {
-        throw new Error('Blob engine is not initialized');
-      }
-
-      blob = (await this.engine.get(blobId)) ?? null;
-
-      if (!blob) {
-        const wording = RESOURCE_NOT_FOUND_WORDINGS[this.kind];
-        errorMessage = this.std
-          ? translateKey(this.std, ...wording)
-          : wording[1];
-      }
-    } catch (err) {
-      console.error(err);
-      const wording = RESOURCE_RETRIEVE_FAILED_WORDINGS[this.kind];
-      errorMessage = this.std ? translateKey(this.std, ...wording) : wording[1];
-    }
-
-    if (errorMessage) this.updateState({ errorMessage });
-
-    return blob;
+  private stopWaiting() {
+    this.leaveWait?.();
+    this.leaveWait = null;
   }
 
-  async createUrlWith(type?: string) {
-    let blob = await this.blob();
-    if (!blob) return null;
-
-    if (type) blob = new Blob([blob], { type });
-
-    return URL.createObjectURL(blob);
+  private fail(wordings: typeof RESOURCE_NOT_FOUND_WORDINGS) {
+    const wording = wordings[this.kind];
+    this.updateState({
+      downloading: false,
+      errorMessage: this.std ? translateKey(this.std, ...wording) : wording[1],
+    });
   }
 
+  private show(blob: Blob, type?: string) {
+    const prevUrl = this.blobUrl$.peek();
+
+    this.blobUrl$.value = URL.createObjectURL(
+      type ? new Blob([blob], { type }) : blob
+    );
+
+    // Releases the previous url.
+    if (prevUrl) URL.revokeObjectURL(prevUrl);
+  }
+
+  /**
+   * Asks for the file and shows it. One the source does not hold yet is waited
+   * for, still loading, after this has resolved.
+   */
   async refreshUrlWith(type?: string) {
+    this.stopWaiting();
+    const refreshId = ++this.refreshId;
+
     // Resets the state.
     this.state$.value = {};
 
-    const url = await this.createUrlWith(type);
-    if (!url) return;
+    const blobId = this.blobId$.peek();
+    if (!blobId) return;
 
-    const prevUrl = this.blobUrl$.peek();
+    const { engine } = this;
+    let blob: Blob | null;
+    try {
+      if (!engine) throw new Error('Blob engine is not initialized');
+      blob = await engine.get(blobId);
+    } catch (err) {
+      console.error(err);
+      if (refreshId === this.refreshId) {
+        this.fail(RESOURCE_RETRIEVE_FAILED_WORDINGS);
+      }
+      return;
+    }
 
-    this.blobUrl$.value = url;
+    if (blob) blobFound(engine, blobId, blob);
+    // Taken away, or asked for something else, meanwhile.
+    if (refreshId !== this.refreshId) return;
+    if (blob) {
+      this.show(blob, type);
+      return;
+    }
 
-    if (!prevUrl) return;
-
-    // Releases the previous url.
-    URL.revokeObjectURL(prevUrl);
+    this.leaveWait = waitForBlob(engine, blobId, (answer: LateBlobAnswer) => {
+      this.leaveWait = null;
+      if (answer.kind === 'found') {
+        this.updateState({ downloading: false });
+        this.show(answer.blob, type);
+      } else {
+        this.fail(
+          answer.kind === 'lost'
+            ? RESOURCE_NOT_FOUND_WORDINGS
+            : RESOURCE_RETRIEVE_FAILED_WORDINGS
+        );
+      }
+    });
+    if (this.leaveWait) this.updateState({ downloading: true });
+    else this.fail(RESOURCE_NOT_FOUND_WORDINGS);
   }
 
   // Re-upload to the server.
@@ -259,6 +292,9 @@ export class ResourceController implements Disposable {
   }
 
   dispose() {
+    this.stopWaiting();
+    this.refreshId++;
+
     const url = this.blobUrl$.peek();
     if (!url) return;
 

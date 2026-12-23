@@ -1,0 +1,209 @@
+/**
+ * A file named before its bytes are stored shows up by itself.
+ *
+ * A host answers `set` before its upload ends, so the block, and the file id in
+ * it, reach the other people on the page first. Their editor asked once, got
+ * nothing, and said « Image not found » until the page was reloaded.
+ */
+import { BlobEngine, type BlobSource, type BlobState } from '@labre/sync';
+import { signal } from '@preact/signals-core';
+import { BehaviorSubject } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+
+import { ResourceController } from '../resource/resource.js';
+
+const IDLE: BlobState = {
+  uploading: false,
+  downloading: false,
+  overSize: false,
+  errorMessage: null,
+  needUpload: false,
+  needDownload: false,
+};
+const LOGGER = { debug() {}, info() {}, warn() {}, error() {} };
+/** Longer than every retry together. */
+const WELL_AFTER = 10 * 60_000;
+/** The first ask, then the six retries. */
+const ASKS = 7;
+
+/** One person's engine on `server`, with the state seam a host answers. */
+function openEngine(server: Map<string, Blob>) {
+  const get = vi.fn(async (key: string) => server.get(key) ?? null);
+  const state$ = new BehaviorSubject(IDLE);
+  const source: BlobSource = {
+    name: 'host',
+    readonly: false,
+    get,
+    set: async key => key,
+    delete: async () => {},
+    list: async () => [],
+    blobState$: () => state$,
+  };
+  return { engine: new BlobEngine(source, [], LOGGER as never), get, state$ };
+}
+
+function show(engine: BlobEngine, id: string | undefined = 'a') {
+  const blobId$ = signal<string | undefined>(id);
+  const controller = new ResourceController(blobId$, 'Image').setEngine(engine);
+  const unsubscribe = controller.subscribe();
+  return { blobId$, controller, unsubscribe };
+}
+
+const look = ({ controller }: { controller: ResourceController }) => {
+  const { state } = controller.resolvedState$.value;
+  return { state, shown: controller.blobUrl$.value !== null };
+};
+const LOADING = { state: 'loading', shown: false };
+const SHOWN = { state: 'none', shown: true };
+const LOST = { state: 'error', shown: false };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  expect(vi.getTimerCount()).toBe(0);
+  vi.useRealTimers();
+});
+
+describe('a file that is not stored yet', () => {
+  test('loads, then shows without a reload', async () => {
+    const server = new Map<string, Blob>();
+    const block = show(openEngine(server).engine);
+    await block.controller.refreshUrlWith();
+    expect(look(block)).toEqual(LOADING);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(look(block)).toEqual(LOADING);
+    server.set('a', new Blob(['x']));
+    await vi.advanceTimersByTimeAsync(WELL_AFTER);
+    expect(look(block)).toEqual(SHOWN);
+  });
+
+  test('is called lost after a bounded number of asks, then asked once a reload', async () => {
+    const server = new Map<string, Blob>();
+    const { engine, get } = openEngine(server);
+    const block = show(engine);
+    await block.controller.refreshUrlWith();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(look(block)).toEqual(LOADING);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(look(block)).toEqual(LOST);
+    expect(block.controller.state$.value.errorMessage).toBe('Image not found');
+    expect(get).toHaveBeenCalledTimes(ASKS);
+
+    // A block scrolled back in, or reloaded by hand, does not start over.
+    await block.controller.refreshUrlWith();
+    expect(look(block)).toEqual(LOST);
+    await vi.advanceTimersByTimeAsync(WELL_AFTER);
+    expect(get).toHaveBeenCalledTimes(ASKS + 1);
+
+    server.set('a', new Blob(['x']));
+    await block.controller.refreshUrlWith();
+    expect(look(block)).toEqual(SHOWN);
+  });
+
+  test('is retried once for all the blocks that show it', async () => {
+    const server = new Map<string, Blob>();
+    const { engine, get } = openEngine(server);
+    const blocks = [show(engine), show(engine), show(engine)];
+    await Promise.all(blocks.map(b => b.controller.refreshUrlWith()));
+    await vi.advanceTimersByTimeAsync(WELL_AFTER);
+    // One first ask each, as ever; the retries are shared.
+    expect(get).toHaveBeenCalledTimes(blocks.length + ASKS - 1);
+    expect(blocks.map(look)).toEqual([LOST, LOST, LOST]);
+  });
+
+  test('a block that gets it by a reload gives it to the others', async () => {
+    const server = new Map<string, Blob>();
+    const { engine } = openEngine(server);
+    const blocks = [show(engine), show(engine)];
+    await Promise.all(blocks.map(b => b.controller.refreshUrlWith()));
+    server.set('a', new Blob(['x']));
+    await blocks[0]!.controller.refreshUrlWith();
+    expect(blocks.map(look)).toEqual([SHOWN, SHOWN]);
+  });
+
+  test('is no longer asked for once no block shows it', async () => {
+    const { engine, get } = openEngine(new Map());
+    const blocks = [show(engine), show(engine)];
+    await Promise.all(blocks.map(b => b.controller.refreshUrlWith()));
+    blocks[0]!.controller.dispose();
+    expect(vi.getTimerCount()).toBe(1);
+    blocks[1]!.controller.dispose();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(get).toHaveBeenCalledTimes(blocks.length);
+  });
+
+  test('a block taken away during the ask waits for nothing', async () => {
+    const block = show(openEngine(new Map()).engine);
+    const asked = block.controller.refreshUrlWith();
+    block.controller.dispose();
+    await asked;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test('a new id drops the wait for the former one', async () => {
+    const server = new Map([['b', new Blob(['y'])]]);
+    const { engine, get } = openEngine(server);
+    const block = show(engine);
+    await block.controller.refreshUrlWith();
+    block.blobId$.value = 'b';
+    await block.controller.refreshUrlWith();
+    expect(look(block)).toEqual(SHOWN);
+    expect(vi.getTimerCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(WELL_AFTER);
+    expect(get.mock.calls.map(([key]) => key)).toEqual(['a', 'b']);
+  });
+
+  test('keeps loading through an idle state of the host', async () => {
+    const { engine, state$ } = openEngine(new Map());
+    const block = show(engine);
+    await block.controller.refreshUrlWith();
+    state$.next(IDLE);
+    expect(look(block)).toEqual(LOADING);
+    block.controller.dispose();
+  });
+});
+
+describe('a real failure keeps its behaviour', () => {
+  test('a source that throws is not retried', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { engine, get } = openEngine(new Map());
+    get.mockRejectedValue(new Error('refused'));
+    const block = show(engine);
+    await block.controller.refreshUrlWith();
+    expect(look(block)).toEqual(LOST);
+    expect(block.controller.state$.value.errorMessage).toBe(
+      'Failed to retrieve Image'
+    );
+    await vi.advanceTimersByTimeAsync(WELL_AFTER);
+    expect(get).toHaveBeenCalledTimes(1);
+    expect(log).toHaveBeenCalledTimes(1);
+    log.mockRestore();
+  });
+
+  test('a source that starts to throw ends the wait', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { engine, get } = openEngine(new Map());
+    const block = show(engine);
+    await block.controller.refreshUrlWith();
+    get.mockRejectedValue(new Error('refused'));
+    await vi.advanceTimersByTimeAsync(WELL_AFTER);
+    expect(block.controller.state$.value.errorMessage).toBe(
+      'Failed to retrieve Image'
+    );
+    expect(get).toHaveBeenCalledTimes(2);
+    log.mockRestore();
+  });
+
+  test("the host's own error ends the wait and offers its retry", async () => {
+    const { engine, state$ } = openEngine(new Map());
+    const block = show(engine);
+    await block.controller.refreshUrlWith();
+    state$.next({ ...IDLE, errorMessage: 'Upload failed', needUpload: true });
+    expect(look(block)).toEqual(LOST);
+    expect(block.controller.resolvedState$.value.needUpload).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+});
