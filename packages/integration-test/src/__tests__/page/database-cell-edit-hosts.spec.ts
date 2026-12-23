@@ -3,7 +3,8 @@
  * gallery, list, row panel, phone table and kanban) follows the one rule of
  * ADR 0066, whatever takes the cell away. The rule itself, type by type:
  * `cell-edit-commit.unit.spec.ts` (database block). A link stands for the
- * editors in the cell, a date for the ones in a popup.
+ * editors in the cell, a date for the ones in a popup; the tables, which move
+ * their cells and take keys on a selected one, run every type.
  *
  * What it would have caught, each seen before the rule:
  * - an edit lost when a filter hides the row, or when the row panel or the
@@ -13,7 +14,12 @@
  * - in the virtual table, a link or a date erased by scrolling it out and
  *   back without touching it;
  * - a calendar or a tag menu left open over the page by a cell that is gone;
- * - an editor still open on a deleted row (gallery, row panel).
+ * - an editor still open on a deleted row (gallery, row panel);
+ * - in the table, the first key typed on a selected link or progress cell
+ *   lost, or the rest typed after the old value;
+ * - an untouched editor writing its old value over a colleague's when a sort
+ *   or a column change moves its cell in the page: the cell leaves the DOM,
+ *   comes back and leaves it again, all in one task.
  */
 import {
   addProperty,
@@ -21,6 +27,7 @@ import {
   databaseBlockProperties,
   DatabaseBlockDataSource,
   getCell,
+  hostedTextColumnConfig,
   updateCell,
 } from '@labre/affine/blocks/database';
 import type { DatabaseBlockModel } from '@labre/affine/model';
@@ -28,6 +35,7 @@ import { FeatureFlagService } from '@labre/affine/shared/services';
 import { Text } from '@labre/store';
 import { type Signal, signal } from '@preact/signals-core';
 import { afterEach, describe, expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import { wait } from '../utils/common.js';
 import { setupEditor } from '../utils/setup.js';
@@ -78,8 +86,34 @@ const kinds = {
     mine: day(2022) as unknown,
     edit: () => picker()!.onChange!(new Date(2022, 0, 1)),
   },
+  text: {
+    // A hosted source's column, which the stored database takes as well.
+    config: hostedTextColumnConfig,
+    opened: 'before' as unknown,
+    theirs: 'theirs' as unknown,
+    mine: 'mine' as unknown,
+    edit: (cell: HTMLElement) => type(cell, 'mine'),
+  },
+  number: {
+    config: databaseBlockProperties.numberColumnConfig,
+    opened: 5 as unknown,
+    theirs: 25 as unknown,
+    mine: 42 as unknown,
+    edit: (cell: HTMLElement) => type(cell, '42'),
+  },
+  progress: {
+    config: databaseBlockProperties.progressColumnConfig,
+    opened: 40 as unknown,
+    theirs: 80 as unknown,
+    mine: 41 as unknown,
+    edit: () =>
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp' })),
+  },
 };
 type KindName = keyof typeof kinds;
+const allKinds = Object.keys(kinds) as KindName[];
+/** The two that stand for the others where every place is run. */
+const inEveryHost: KindName[] = ['link', 'date'];
 
 /** Each place, its stored view and the element that holds one cell. */
 const hosts = {
@@ -123,7 +157,10 @@ afterEach(async () => {
   await settle();
 });
 
-async function mount(host: HostName, kind: KindName) {
+async function mount(host: HostName, kind: KindName, sorted = false) {
+  const extra = DatabaseBlockDataSource.externalProperties;
+  extra.value = [hostedTextColumnConfig];
+  teardown.push(() => (extra.value = []));
   teardown.push(await setupEditor('page'));
   const doc = window.doc;
   const flags = doc.get(FeatureFlagService);
@@ -166,6 +203,12 @@ async function mount(host: HostName, kind: KindName) {
         mode,
         columns,
         filter,
+        ...(sorted && {
+          sort: {
+            manuallySort: [],
+            sortBy: [{ ref: { type: 'ref', name: value }, desc: false }],
+          },
+        }),
         ...(mode === 'kanban' && {
           header: {},
           groupProperties: [],
@@ -250,6 +293,8 @@ async function mount(host: HostName, kind: KindName) {
     value,
     status,
     open,
+    /** Missing while the virtual table does not draw the row. */
+    holder: () => cellOf(value)?.closest<Holder>(holder),
     leave: async (target: Holder) => {
       if (target.exit) target.exit();
       else (target.changeEditing ?? target.selectCurrentCell)!(false);
@@ -285,7 +330,7 @@ async function mount(host: HostName, kind: KindName) {
 }
 
 describe.each(names)('%s', { timeout: TIMEOUT }, host => {
-  describe.each(Object.keys(kinds) as KindName[])('a %s', kind => {
+  describe.each(inEveryHost)('a %s', kind => {
     const { opened, theirs, mine, edit } = kinds[kind];
 
     test('left untouched while a colleague writes: theirs stays', async () => {
@@ -385,16 +430,13 @@ describe.each(names)('%s', { timeout: TIMEOUT }, host => {
 });
 
 describe.each(inBlock)('%s, another view shown', { timeout: TIMEOUT }, host => {
-  test.each(Object.keys(kinds) as KindName[])(
-    'a %s changed: saved',
-    async kind => {
-      const { open, showOther, stored } = await mount(host, kind);
-      kinds[kind].edit((await open()).cell);
-      await showOther();
-      expect(stored()).toBe(kinds[kind].mine);
-      expect(picker()).toBeNull();
-    }
-  );
+  test.each(inEveryHost)('a %s changed: saved', async kind => {
+    const { open, showOther, stored } = await mount(host, kind);
+    kinds[kind].edit((await open()).cell);
+    await showOther();
+    expect(stored()).toBe(kinds[kind].mine);
+    expect(picker()).toBeNull();
+  });
 
   test('half an address: the link stays', async () => {
     const { open, showOther, stored } = await mount(host, 'link');
@@ -405,19 +447,16 @@ describe.each(inBlock)('%s, another view shown', { timeout: TIMEOUT }, host => {
 });
 
 describe('virtual table, scrolled', { timeout: TIMEOUT }, () => {
-  test.each(Object.keys(kinds) as KindName[])(
-    'a %s changed, scrolled out: saved',
-    async kind => {
-      const { open, scrollTo, stored } = await mount('virtual table', kind);
-      const { cell } = await open();
-      kinds[kind].edit(cell);
-      await scrollTo(SCROLLED_OUT);
-      expect(cell.isConnected).toBe(false);
-      expect(stored()).toBe(kinds[kind].mine);
-    }
-  );
+  test.each(inEveryHost)('a %s changed, scrolled out: saved', async kind => {
+    const { open, scrollTo, stored } = await mount('virtual table', kind);
+    const { cell } = await open();
+    kinds[kind].edit(cell);
+    await scrollTo(SCROLLED_OUT);
+    expect(cell.isConnected).toBe(false);
+    expect(stored()).toBe(kinds[kind].mine);
+  });
 
-  test.each(Object.keys(kinds) as KindName[])(
+  test.each(inEveryHost)(
     'a %s untouched, scrolled out and back, then left: kept',
     async kind => {
       const { open, leave, scrollTo, stored } = await mount(
@@ -433,3 +472,156 @@ describe('virtual table, scrolled', { timeout: TIMEOUT }, () => {
     }
   );
 });
+
+const tables: HostName[] = ['table', 'virtual table'];
+
+describe.each(tables)('%s, moved in the page', { timeout: TIMEOUT }, host => {
+  type Mounted = Awaited<ReturnType<typeof mount>>;
+  const addColumn = ({ model }: Mounted) =>
+    addProperty(
+      model,
+      'end',
+      databaseBlockProperties.checkboxColumnConfig.create('New')
+    );
+  // By a colleague, on the stored block: no gesture here ends the edit.
+  const moves: Record<string, (mounted: Mounted) => void> = {
+    'a sort released by a new column': addColumn,
+    'a new column': addColumn,
+    'its column moved': ({ source }) =>
+      source.viewDataUpdate(
+        'edited',
+        view =>
+          ({
+            columns: (view as unknown as { columns: object[] }).columns
+              .slice()
+              .reverse(),
+          }) as object
+      ),
+    'a row added above': ({ model }) =>
+      window.doc.addBlock(
+        'affine:paragraph',
+        { text: new Text('new') },
+        model,
+        0
+      ),
+  };
+
+  describe.each(allKinds)('a %s', kind => {
+    test.each(Object.keys(moves))(
+      'untouched, a colleague writes, then %s: theirs stays',
+      async move => {
+        const mounted = await mount(host, kind, move.startsWith('a sort'));
+        const { model, row, value, open, leave, holder, stored } = mounted;
+        const { target } = await open();
+        updateCell(model, row, { columnId: value, value: kinds[kind].theirs });
+        await settle();
+        moves[move]!(mounted);
+        await settle();
+        expect(stored()).toBe(kinds[kind].theirs);
+        await leave(holder() ?? target);
+        expect(stored()).toBe(kinds[kind].theirs);
+      }
+    );
+
+    test.each(Object.keys(moves))(
+      'changed while a colleague writes, then %s: the edit wins',
+      async move => {
+        const mounted = await mount(host, kind, move.startsWith('a sort'));
+        const { model, row, value, open, leave, holder, stored } = mounted;
+        const { target, cell } = await open();
+        updateCell(model, row, { columnId: value, value: kinds[kind].theirs });
+        await settle();
+        kinds[kind].edit(cell);
+        moves[move]!(mounted);
+        await settle();
+        await leave(holder() ?? target);
+        expect(stored()).toBe(kinds[kind].mine);
+      }
+    );
+  });
+});
+
+describe.each(tables)(
+  '%s, typed on a selected cell',
+  { timeout: TIMEOUT },
+  host => {
+    /** Selected, not opened, the keyboard on the table. */
+    const select = async (mounted: Awaited<ReturnType<typeof mount>>) => {
+      await userEvent.click(mounted.holder()!);
+      if (mounted.holder()!.isEditing$.peek())
+        await userEvent.keyboard('{Escape}');
+      await settle();
+      expect(mounted.holder()!.isEditing$.peek()).toBe(false);
+    };
+    /** Every key before a frame, as a scanner or a text expander sends them. */
+    const burst = async (keys: string) => {
+      const target = document.activeElement!;
+      for (const key of keys) {
+        target.dispatchEvent(
+          new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+        );
+      }
+    };
+    const slowly = async (keys: string) => {
+      for (const key of keys.match(/{\w+}|./g)!) {
+        await userEvent.keyboard(key);
+        await settle();
+      }
+    };
+
+    test.each<[KindName, string, string, unknown, typeof burst]>([
+      ['text', 'at once', 'hello', 'hello', burst],
+      ['text', 'key by key', 'hello', 'hello', slowly],
+      ['number', 'at once', '42', 42, burst],
+      ['number', 'key by key', '42', 42, slowly],
+      ['date', 'at once', '2022-01-01', day(2022), burst],
+      ['link', 'at once', 'hello', 'hello', burst],
+      ['link', 'key by key', 'hello', 'hello', slowly],
+      ['link', 'at once', 'c.example/x', 'https://c.example/x', burst],
+      ['link', 'key by key', 'c.example/x', 'https://c.example/x', slowly],
+      ['progress', 'at once', '55', 55, burst],
+      ['progress', 'key by key', '5{ArrowUp}', 6, slowly],
+    ])(
+      'a %s, %s, %s: replaces the value',
+      async (kind, _, keys, typed, press) => {
+        const mounted = await mount(host, kind);
+        await select(mounted);
+        await press(keys);
+        await settle();
+        await userEvent.keyboard('{Escape}');
+        await settle();
+        expect(mounted.holder()!.isEditing$.peek()).toBe(false);
+        expect(mounted.stored()).toBe(typed);
+      }
+    );
+
+    test.each<[KindName, string, unknown]>([
+      ['link', 'https://c.example/x', kinds.link.mine],
+      ['progress', '5', 5],
+    ])(
+      "a %s typed is one write, over a colleague's",
+      async (kind, keys, typed) => {
+        const mounted = await mount(host, kind);
+        const { model, row, value } = mounted;
+        await select(mounted);
+        await burst(keys);
+        await settle();
+        updateCell(model, row, { columnId: value, value: kinds[kind].theirs });
+        await settle();
+        let writes = 0;
+        window.doc.spaceDoc.on('update', () => writes++);
+        await userEvent.keyboard('{Escape}');
+        await settle();
+        expect([mounted.stored(), writes]).toEqual([typed, 1]);
+      }
+    );
+
+    test('half an address, then the page closes: the link stays', async () => {
+      const mounted = await mount(host, 'link');
+      await select(mounted);
+      await slowly('http');
+      await mounted.close();
+      expect(mounted.stored()).toBe(kinds.link.opened);
+    });
+  }
+);

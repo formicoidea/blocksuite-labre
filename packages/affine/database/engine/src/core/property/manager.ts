@@ -17,6 +17,9 @@ export interface DataViewCellLifeCycle {
   beforeEnterEditMode(): boolean;
   beforeExitEditingMode(): void;
 
+  /** See `BaseCellRenderer.openOnDraft`. */
+  openOnDraft?(text: string): boolean;
+
   afterEnterEditingMode(): void;
 
   focusCell(): boolean;

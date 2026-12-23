@@ -18,6 +18,7 @@
  */
 import { effects as datePickerEffects } from '@labre/affine-components/date-picker';
 import { effects as portalEffects } from '@labre/affine-components/portal';
+import { BaseCellRenderer } from '@labre/affine-database-engine';
 import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import {
   type DatabaseBlockModel,
@@ -33,6 +34,7 @@ import {
   TestWorkspace,
 } from '@labre/store/test';
 import { signal } from '@preact/signals-core';
+import { html } from 'lit';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { applyUpdate, encodeStateAsUpdate } from 'yjs';
 
@@ -160,7 +162,11 @@ afterEach(() => {
 });
 
 /** A cell of the kind holding `value` (absent: a cell never set). */
-async function setup({ config }: Kind, value?: unknown) {
+async function setup(
+  { config }: Kind,
+  value?: unknown,
+  tag = `affine-database-${config.type}-cell`
+) {
   const open = () =>
     new TestWorkspace({
       id: 'cells',
@@ -194,9 +200,7 @@ async function setup({ config }: Kind, value?: unknown) {
 
   const source = new DatabaseBlockDataSource(modelIn(mine));
   const view = source.viewManager.viewGet(source.viewManager.viewAdd('table'))!;
-  const element = document.createElement(
-    `affine-database-${config.type}-cell`
-  ) as CellElement;
+  const element = document.createElement(tag) as CellElement;
   const isEditing$ = signal(false);
   element.cell = view.cellGetOrCreate(row, columnId);
   element.isEditing$ = isEditing$;
@@ -316,6 +320,46 @@ describe.each(kinds)('a %s cell', (_name, kind) => {
     await t.leave();
     expect(t.value()).toBe(kind.mine);
   });
+
+  test("taken out and put back still editing: a colleague's stays", async () => {
+    const t = await setup(kind, kind.opened);
+    await t.enter();
+    t.element.remove();
+    await frame();
+    await t.colleagueSets(kind.theirs);
+    document.body.append(t.element);
+    // Out again before it drew: what a move does to a cell.
+    t.element.remove();
+    document.body.append(t.element);
+    await t.element.updateComplete;
+    await t.leave();
+    expect([t.value(), t.writes()]).toEqual([kind.theirs, 0]);
+  });
+
+  // Not for a number, whose input leaves the edit on the blur its removal
+  // fires: `SignalWatcher` never draws again an element updated out of the
+  // DOM. The views never put one back, `uni-lit` makes a new cell.
+  test.skipIf(kind.config.type === 'number')(
+    'taken out, left, put back: the next edit is a new one',
+    async () => {
+      const t = await setup(kind, kind.opened);
+      await t.enter();
+      t.element.remove();
+      t.exit();
+      await t.colleagueSets(kind.theirs);
+      document.body.append(t.element);
+      await t.element.updateComplete;
+      await t.enter();
+      const fresh = await setup(kind, kind.theirs);
+      await fresh.enter();
+      expect(t.element.querySelector('input')?.value).toBe(
+        fresh.element.querySelector('input')?.value
+      );
+      expect(t.element.textContent).toBe(fresh.element.textContent);
+      await t.leave();
+      expect([t.value(), t.writes()]).toEqual([kind.theirs, 0]);
+    }
+  );
 
   test('changed then removed: saved once, its popup closed', async () => {
     const t = await setup(kind, kind.opened);
@@ -501,4 +545,32 @@ test('a number committed while typing keeps a later value of a colleague', async
   await t.colleagueSets(80);
   await t.leave();
   expect([t.value(), t.writes()]).toEqual([80, 1]);
+});
+
+/** A cell from another package, drawn on `openedValue`, that takes no draft. */
+class ForeignCell extends BaseCellRenderer<number, number> {
+  picked?: number;
+
+  protected override editedValue() {
+    return this.picked === undefined ? undefined : { value: this.picked };
+  }
+
+  override render() {
+    return html`${this.isEditing$.value ? this.openedValue : this.value}`;
+  }
+}
+
+test('a foreign cell shows the keys typed on it, written once', async () => {
+  customElements.define('affine-database-foreign-cell', ForeignCell);
+  const kind = kinds.find(([name]) => name === 'number')![1];
+  const t = await setup(kind, kind.opened, 'affine-database-foreign-cell');
+  await t.enter();
+  const cell = t.element as unknown as ForeignCell;
+  // What the table does with a draft no editor took.
+  expect(cell.openOnDraft('7')).toBe(false);
+  cell.property.valueSetFromString(t.row, '7');
+  await t.element.updateComplete;
+  expect(t.element.textContent).toBe('7');
+  await t.leave();
+  expect([t.value(), t.writes()]).toEqual([7, 1]);
 });

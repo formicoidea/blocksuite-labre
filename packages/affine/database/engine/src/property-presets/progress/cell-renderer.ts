@@ -108,8 +108,7 @@ export class ProgressCell extends BaseCellRenderer<number, number> {
   }
 
   protected override editedValue() {
-    const value = this.tempValue;
-    return value === undefined ? undefined : { value };
+    return { value: this.tempValue ?? this.openedValue };
   }
 
   override onPaste(_e: ClipboardEvent) {

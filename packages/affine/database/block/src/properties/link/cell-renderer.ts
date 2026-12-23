@@ -66,8 +66,9 @@ export class LinkCell extends BaseCellRenderer<string, string> {
     const input = this._container.value;
     if (!input) return undefined;
     const text = input.value;
-    const opened = this.openedValue;
-    if (text === (opened ?? '')) return { value: opened };
+    // As stored: an address with no scheme is not rewritten.
+    const stored = this.committedValue;
+    if (text === (stored ?? '')) return { value: stored };
     if (isValidUrl(text)) return { value: normalizeUrl(text) };
     // Left on purpose, a text that is no address is kept as text; otherwise
     // it is half an address.

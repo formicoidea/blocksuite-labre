@@ -1,5 +1,4 @@
 import { getRangeByPositions } from '@labre/affine-shared/utils';
-import { DisposableGroup } from '@labre/global/disposable';
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
 import { ShadowlessElement } from '@labre/std';
 import { computed, type ReadonlySignal } from '@preact/signals-core';
@@ -26,7 +25,6 @@ import {
 } from './drag-to-fill.js';
 
 export class TableSelectionController implements ReactiveController {
-  disposables = new DisposableGroup();
   /** The cell in editing. */
   private _editing?: DatabaseCellContainer;
 
@@ -120,7 +118,7 @@ export class TableSelectionController implements ReactiveController {
   }
 
   private handleDragEvent() {
-    this.disposables.add(
+    this.host?.disposables.add(
       this.logic.handleEvent('dragStart', context => {
         if (this.logic.view.readonly$.value) {
           return;
@@ -153,7 +151,9 @@ export class TableSelectionController implements ReactiveController {
   }
 
   private handleSelectionChange() {
-    this.disposables.add(
+    // The host's, as in the table: kept past a remount of the host, a second
+    // subscription left and re-entered the cell at each edit.
+    this.host?.disposables.add(
       this.logic.selection$.subscribe(tableSelection => {
         if (!this.isValidSelection(tableSelection)) {
           this.selection = undefined;
@@ -228,9 +228,12 @@ export class TableSelectionController implements ReactiveController {
                 // open on a cell no longer editing. The exit wrote the draft.
                 if (!container.isEditing$.peek()) return;
                 cell?.afterEnterEditingMode();
-                // An editor that does not take the draft (a date, a link):
-                // the draft is written once, as one value (#762).
-                container.draft.flush();
+                // An editor that did not take the draft opens on it (a link,
+                // a progress); without one that holds a value, the draft is
+                // written once, as one value (#762).
+                container.draft.flush(
+                  text => cell?.openOnDraft?.(text) ?? false
+                );
                 cell?.focusCell();
               });
             }

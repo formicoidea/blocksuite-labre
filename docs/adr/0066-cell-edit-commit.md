@@ -41,6 +41,12 @@ the same rule.
    `DataSource.rowDeleted(rowId)`. A row only missing from `rows$` may be
    reloading or filtered, and still takes the edit.
 6. **A popup closes with its cell.**
+7. **Keys typed on a selected cell are a change.** A table holds them until
+   the editor opens. An editor that does not take them itself opens on them
+   through `openOnDraft`, and they are committed like any other change.
+8. **Leaving the DOM does not end the edit.** A sort or a column change takes a
+   cell out, in and out again before it draws. What the editor opened on must
+   survive that, or its old text reads as a change.
 
 Escape keeps the meaning it had in each cell, and today all of them keep what
 was typed. Leaving the DOM after it adds no write.
@@ -64,6 +70,14 @@ colleague's value appears on exit.
 A hosted source that does not implement `rowDeleted` keeps the editor of a
 deleted row open until the reader leaves it, and decides itself what a write
 to a missing row does.
+
+A host that extends `DatabaseBlockDataSource` and overrides `getRows()` inherits
+a `rowDeleted` that looks at the block's own children, and must override it too.
+
+A long edit of a text or a number may take several undo steps, one per pause in
+typing, as before.
+
+An address typed only in part is dropped if a colleague's change moves its cell.
 
 Not covered: closing the browser tab, where no teardown runs, and the rich
 text cells, which edit their shared text live.

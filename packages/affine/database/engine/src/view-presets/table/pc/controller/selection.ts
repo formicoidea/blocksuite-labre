@@ -233,9 +233,12 @@ export class TableSelectionController implements ReactiveController {
                 // open on a cell no longer editing. The exit wrote the draft.
                 if (!container.isEditing$.peek()) return;
                 cell?.afterEnterEditingMode();
-                // An editor that does not take the draft (a date, a link):
-                // the draft is written once, as one value (#762).
-                container.draft.flush();
+                // An editor that did not take the draft opens on it (a link,
+                // a progress); without one that holds a value, the draft is
+                // written once, as one value (#762).
+                container.draft.flush(
+                  text => cell?.openOnDraft?.(text) ?? false
+                );
                 cell?.focusCell();
               });
             }
