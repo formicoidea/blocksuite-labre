@@ -230,6 +230,23 @@ export async function convertSelectedBlocksToLinkedDoc(
   return linkedDoc;
 }
 
+/**
+ * One after the other: a block with children takes longer to come in, and the
+ * ones that follow would pass it.
+ */
+async function pasteInOrder(
+  std: BlockStdScope,
+  snapshots: BlockSnapshot[],
+  doc: Store,
+  parent: string
+) {
+  for (const snapshot of snapshots) {
+    await std.clipboard
+      .pasteBlockSnapshot(snapshot, doc, parent)
+      .catch(console.error);
+  }
+}
+
 export function createLinkedDocFromSlice(
   std: BlockStdScope,
   doc: Store,
@@ -244,11 +261,7 @@ export function createLinkedDocFromSlice(
     });
     linkedDoc.addBlock('affine:surface', {}, rootId);
     const noteId = linkedDoc.addBlock('affine:note', {}, rootId);
-    snapshots.forEach(snapshot => {
-      std.clipboard
-        .pasteBlockSnapshot(snapshot, linkedDoc, noteId)
-        .catch(console.error);
-    });
+    void pasteInOrder(std, snapshots, linkedDoc, noteId);
   });
   return linkedDoc;
 }
