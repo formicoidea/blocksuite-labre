@@ -17,6 +17,9 @@
  * knew of, so the text landed at the start of the document.
  * That redraw also puts a selection made from right to left back the other way
  * round, so its direction is given back after it.
+ * The formula is written in the paragraph's own text: it used to be replaced by
+ * a copy, which dropped what a collaborator had typed there meanwhile and left
+ * undo without the previous formula.
  * Escape did nothing at all: it closes like Enter and keeps the formula,
  * except during a composition, where both keys are the input method's.
  *
@@ -27,6 +30,7 @@ import { GfxControllerIdentifier } from '@labre/std/gfx';
 import { Text } from '@labre/store';
 import { cdp, userEvent } from 'vitest/browser';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
+import * as Y from 'yjs';
 
 import { wait } from '../utils/common.js';
 import { pointerDown, pointerMoveTo, pointerUp } from '../utils/pointer.js';
@@ -69,6 +73,13 @@ const CLOSE = {
 const CLOSINGS = Object.keys(CLOSE) as (keyof typeof CLOSE)[];
 
 const textOf = (id: string) => doc.getBlock(id)?.model.text?.toString();
+
+const formulaOf = (id: string) =>
+  doc
+    .getBlock(id)
+    ?.model.text?.toDelta()
+    .map(({ attributes }) => (attributes as { latex?: string })?.latex)
+    .find(Boolean);
 
 /** A note holding a paragraph; the caller adds what the test edits. */
 async function mount(mode: Mode) {
@@ -200,16 +211,18 @@ describe.each(['page', 'edgeless'] as const)('equation editor, %s', mode => {
       const { equationId } = await mountInline();
       const yText = () => doc.getBlock(equationId)?.model.text?.yText;
       const before = yText();
+      doc.resetHistory();
       await press('x');
       await CLOSE[closing]();
       await editorClosed();
+      expect(formulaOf(equationId)).toBe('ax');
+      await press('{Control>}z{/Control}');
+      expect(formulaOf(equationId)).toBe('a');
+      await press('{Control>}y{/Control}');
+      expect(formulaOf(equationId)).toBe('ax');
       await press('Z');
       expect(textOf(equationId)).toBe('a Zb');
-      expect(doc.getBlock(equationId)?.model.text?.toDelta()).toContainEqual({
-        insert: ' ',
-        attributes: { latex: 'ax' },
-      });
-      // Formatted in place: a copy would drop what a collaborator types in it.
+      expect(formulaOf(equationId)).toBe('ax');
       expect(yText()).toBe(before);
     }
   );
@@ -255,31 +268,63 @@ describe.each(['page', 'edgeless'] as const)('equation editor, %s', mode => {
     }
   );
 
-  test('text selected from right to left closes a changed inline equation and keeps its direction', async () => {
+  test.each([
+    { formula: 'a changed', typed: 'x' },
+    { formula: 'an unchanged', typed: '' },
+  ])(
+    'text selected from right to left closes $formula inline equation and keeps its direction',
+    async ({ typed }) => {
+      const { equationId } = await mountInline();
+      doc.getBlock(equationId)!.model.text!.insert('cdefgh', AFTER_B);
+      await wait(SETTLE_MS);
+      if (typed) await press(typed);
+      [
+        ...document.querySelectorAll(`[data-block-id="${equationId}"] v-text`),
+      ].at(-1)!.id = 'last-text';
+      await pointerMoveTo('#last-text', 0.9, 0.5);
+      await pointerDown();
+      await pointerMoveTo('#last-text', 0.5, 0.5);
+      await pointerUp();
+      await editorClosed();
+      await wait(SETTLE_MS);
+
+      const held = () => editor.host!.selection.find(TextSelection)!;
+      const { from, reverse } = held();
+      expect(from.length).toBeGreaterThan(0);
+      expect.soft(reverse).toBe(true);
+      // The end that moves is the left one, where the gesture stopped.
+      await press('{Shift>}{ArrowLeft}{/Shift}');
+      expect(held().from).toMatchObject({
+        index: from.index - 1,
+        length: from.length + 1,
+      });
+    }
+  );
+
+  test('what a collaborator types beside the equation while it is edited is kept', async () => {
     const { equationId } = await mountInline();
-    doc.getBlock(equationId)!.model.text!.insert('cdefgh', AFTER_B);
-    await wait(SETTLE_MS);
+    const { spaceDoc } = doc;
+    const peer = new Y.Doc();
+    onTestFinished(() => peer.destroy());
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(spaceDoc));
+    const blocks = peer.getMap('blocks') as Y.Map<Y.Map<unknown>>;
+    const peerText = () => blocks.get(equationId)!.get('prop:text') as Y.Text;
+
+    // Both sides write before either hears of the other.
     await press('x');
-    [...document.querySelectorAll(`[data-block-id="${equationId}"] v-text`)].at(
-      -1
-    )!.id = 'last-text';
-    await pointerMoveTo('#last-text', 0.9, 0.5);
-    await pointerDown();
-    await pointerMoveTo('#last-text', 0.5, 0.5);
-    await pointerUp();
+    await press('{Enter}');
     await editorClosed();
+    peerText().insert(0, 'start ');
+    peerText().insert(peerText().length, ' end');
+    Y.applyUpdate(spaceDoc, Y.encodeStateAsUpdate(peer), 'peer');
+    Y.applyUpdate(peer, Y.encodeStateAsUpdate(spaceDoc));
     await wait(SETTLE_MS);
 
-    const held = () => editor.host!.selection.find(TextSelection)!;
-    const { from, reverse } = held();
-    expect(from.length).toBeGreaterThan(0);
-    expect.soft(reverse).toBe(true);
-    // The end that moves is the left one, where the gesture stopped.
-    await press('{Shift>}{ArrowLeft}{/Shift}');
-    expect(held().from).toMatchObject({
-      index: from.index - 1,
-      length: from.length + 1,
-    });
+    expect(textOf(equationId)).toBe('start a b end');
+    expect(formulaOf(equationId)).toBe('ax');
+    expect(peerText().toDelta()).toEqual(
+      doc.getBlock(equationId)!.model.text!.toDelta()
+    );
   });
 
   test('a click in another paragraph closes a changed inline equation and keeps the caret there', async () => {
