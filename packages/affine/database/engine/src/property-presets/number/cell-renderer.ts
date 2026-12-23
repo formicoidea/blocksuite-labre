@@ -55,7 +55,10 @@ export class NumberCell extends BaseCellRenderer<
     }
   };
 
-  private readonly _typing = new TypingCommit(() => this.commitEdit());
+  private readonly _typing = new TypingCommit(() => {
+    // Gone from the DOM, it committed as it left.
+    if (this.isConnected) this.commitEdit();
+  });
 
   /** Parsed input; `null` for text that is not a number yet. */
   private _parse(str: string): number | undefined | null {

@@ -31,7 +31,10 @@ export class TextCell extends BaseCellRenderer<string, string> {
   @query('input')
   private accessor _inputEle!: HTMLInputElement;
 
-  private readonly _typing = new TypingCommit(() => this.commitEdit());
+  private readonly _typing = new TypingCommit(() => {
+    // Gone from the DOM, it committed as it left.
+    if (this.isConnected) this.commitEdit();
+  });
 
   private readonly _keydown = (e: KeyboardEvent) => {
     if (e.key === 'Enter' && !e.isComposing) {
