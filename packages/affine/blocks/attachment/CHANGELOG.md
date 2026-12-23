@@ -1,5 +1,28 @@
 # @labre/affine-block-attachment
 
+## 5.6.0
+
+### Minor Changes
+
+- 923268d: Hosts can register `MiniAppConfigExtension` to pick and display independent mini app imports in pages and on the canvas. The optional `requestFullscreen` callback adds a Full screen button for interactive mini apps. Without the extension the title stays readable. Legacy HTML blocks remain inert.
+
+### Patch Changes
+
+- Updated dependencies [ea40591]
+- Updated dependencies [923268d]
+- Updated dependencies [6654094]
+- Updated dependencies [837a1be]
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/affine-block-image@5.6.0
+  - @labre/affine-block-surface@5.6.0
+  - @labre/affine-widget-slash-menu@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+  - @labre/std@5.6.0
+  - @labre/store@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

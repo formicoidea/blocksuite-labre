@@ -1,5 +1,40 @@
 # @labre/data-view
 
+## 5.6.0
+
+### Minor Changes
+
+- a1e8aa4: Hosts can reuse chart compatibility and configuration rules from `@labre/affine/data-view/calculations` in Node and workers without loading the editor.
+- 6654094: Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host. The full screen button on mini app blocks now uses a smaller icon and a touch-sized target.
+
+  Mini app blocks, views and insertion menus share a monochrome window icon. A view takes the imported title and follows replacements until renamed.
+
+  The view keeps interaction and full screen on one row. Its optional menu offers replacement and a host-provided withdrawal action.
+
+### Patch Changes
+
+- ea40591: A date without time is the same calendar day for every reader: a line chart no longer moves it to the day before for a reader east of the chart's time zone, and a "before" or "after" condition means the day its author picked. `calculateChartRows` also takes such a date as `YYYY-MM-DD`. Dates with a time are unchanged.
+- 26d4a87: A text, number, date, link or progress cell writes what its reader changed, once, and nothing else: an untouched cell no longer writes over a colleague's value, an edit is no longer lost when the document closes, the view changes or the row leaves the screen, and nothing is written to a deleted row. A data source that extends `DatabaseBlockDataSource` and overrides `getRows()` must override the new `rowDeleted()` as well.
+- 26d4a87: A date picker, tag menu or page picker closes with its cell when the view or the document goes away.
+- ef62903: Charts use the host font and repaint when it loads. Bar charts reserve space for formatted value labels at the edge of the plot.
+  Line charts label actual periods in the source time zone and centre a single observation on its own date.
+- 1e9c183: Repaint charts and maps when the active editor theme changes, keeping the current map position and zoom.
+- 26d4a87: A number cell opens on its exact value, no longer on the rounded text it is displayed with, so leaving it no longer rounds the stored number. 0 opens as 0.
+- 8259efb: A progress value stays on one line: in a narrow column or panel the bar shrinks first, and only a value wider than its cell ends in an ellipsis. A negative value draws an empty bar instead of a full one.
+- c8e2def: A progress cell writes only what its reader changed: opening it again no longer puts back an earlier value over a colleague's, and leaving it untouched writes nothing.
+- fdd9d80: Leaving a table cell closes the cell that was edited, even when a row was added above it meanwhile.
+- 3972d0d: Keys typed in one go on a selected cell of the virtual table (behind its flag) all land, after its view was mounted again.
+- Updated dependencies [ea40591]
+- Updated dependencies [923268d]
+- Updated dependencies [6654094]
+- Updated dependencies [837a1be]
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/global@5.6.0
+  - @labre/std@5.6.0
+  - @labre/store@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

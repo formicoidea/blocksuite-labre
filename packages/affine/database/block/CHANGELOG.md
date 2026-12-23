@@ -1,5 +1,47 @@
 # @labre/affine-block-database
 
+## 5.6.0
+
+### Minor Changes
+
+- 6654094: Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host. The full screen button on mini app blocks now uses a smaller icon and a touch-sized target.
+
+  Mini app blocks, views and insertion menus share a monochrome window icon. A view takes the imported title and follows replacements until renamed.
+
+  The view keeps interaction and full screen on one row. Its optional menu offers replacement and a host-provided withdrawal action.
+
+### Patch Changes
+
+- 26d4a87: A text, number, date, link or progress cell writes what its reader changed, once, and nothing else: an untouched cell no longer writes over a colleague's value, an edit is no longer lost when the document closes, the view changes or the row leaves the screen, and nothing is written to a deleted row. A data source that extends `DatabaseBlockDataSource` and overrides `getRows()` must override the new `rowDeleted()` as well.
+- 26d4a87: A date picker, tag menu or page picker closes with its cell when the view or the document goes away.
+- Updated dependencies [ea40591]
+- Updated dependencies [26d4a87]
+- Updated dependencies [26d4a87]
+- Updated dependencies [ef62903]
+- Updated dependencies [a1e8aa4]
+- Updated dependencies [1e9c183]
+- Updated dependencies [923268d]
+- Updated dependencies [6654094]
+- Updated dependencies [26d4a87]
+- Updated dependencies [8259efb]
+- Updated dependencies [c8e2def]
+- Updated dependencies [837a1be]
+- Updated dependencies [fdd9d80]
+- Updated dependencies [3972d0d]
+  - @labre/affine-database-engine@5.6.0
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/affine-inline-preset@5.6.0
+  - @labre/affine-inline-reference@5.6.0
+  - @labre/affine-rich-text@5.6.0
+  - @labre/affine-widget-drag-handle@5.6.0
+  - @labre/affine-widget-slash-menu@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+  - @labre/std@5.6.0
+  - @labre/store@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @labre/affine-components
 
+## 5.6.0
+
+### Patch Changes
+
+- ea40591: A date without time is the same calendar day for every reader: a line chart no longer moves it to the day before for a reader east of the chart's time zone, and a "before" or "after" condition means the day its author picked. `calculateChartRows` also takes such a date as `YYYY-MM-DD`. Dates with a time are unchanged.
+- 837a1be: Keep nested menus inside narrow windows when neither side of the parent has enough room.
+- Updated dependencies [ea40591]
+- Updated dependencies [923268d]
+- Updated dependencies [6654094]
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/global@5.6.0
+  - @labre/std@5.6.0
+  - @labre/store@5.6.0
+  - @labre/sync@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

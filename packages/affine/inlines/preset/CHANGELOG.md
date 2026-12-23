@@ -1,5 +1,28 @@
 # @labre/affine-inline-preset
 
+## 5.6.0
+
+### Patch Changes
+
+- Updated dependencies [ea40591]
+- Updated dependencies [923268d]
+- Updated dependencies [6654094]
+- Updated dependencies [837a1be]
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/affine-inline-comment@5.6.0
+  - @labre/affine-inline-footnote@5.6.0
+  - @labre/affine-inline-latex@5.6.0
+  - @labre/affine-inline-link@5.6.0
+  - @labre/affine-inline-mention@5.6.0
+  - @labre/affine-inline-reference@5.6.0
+  - @labre/affine-rich-text@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+  - @labre/std@5.6.0
+  - @labre/store@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

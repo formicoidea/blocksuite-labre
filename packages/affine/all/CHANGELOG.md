@@ -1,5 +1,128 @@
 # @labre/affine
 
+## 5.6.0
+
+### Minor Changes
+
+- a1e8aa4: Hosts can reuse chart compatibility and configuration rules from `@labre/affine/data-view/calculations` in Node and workers without loading the editor.
+- 923268d: Hosts can register `MiniAppConfigExtension` to pick and display independent mini app imports in pages and on the canvas. The optional `requestFullscreen` callback adds a Full screen button for interactive mini apps. Without the extension the title stays readable. Legacy HTML blocks remain inert.
+- 6654094: Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host. The full screen button on mini app blocks now uses a smaller icon and a touch-sized target.
+
+  Mini app blocks, views and insertion menus share a monochrome window icon. A view takes the imported title and follows replacements until renamed.
+
+  The view keeps interaction and full screen on one row. Its optional menu offers replacement and a host-provided withdrawal action.
+
+### Patch Changes
+
+- ea40591: A date without time is the same calendar day for every reader: a line chart no longer moves it to the day before for a reader east of the chart's time zone, and a "before" or "after" condition means the day its author picked. `calculateChartRows` also takes such a date as `YYYY-MM-DD`. Dates with a time are unchanged.
+- 26d4a87: A text, number, date, link or progress cell writes what its reader changed, once, and nothing else: an untouched cell no longer writes over a colleague's value, an edit is no longer lost when the document closes, the view changes or the row leaves the screen, and nothing is written to a deleted row. A data source that extends `DatabaseBlockDataSource` and overrides `getRows()` must override the new `rowDeleted()` as well.
+- 26d4a87: A date picker, tag menu or page picker closes with its cell when the view or the document goes away.
+- ef62903: Charts use the host font and repaint when it loads. Bar charts reserve space for formatted value labels at the edge of the plot.
+  Line charts label actual periods in the source time zone and centre a single observation on its own date.
+- 1e9c183: Repaint charts and maps when the active editor theme changes, keeping the current map position and zoom.
+- 26d4a87: A number cell opens on its exact value, no longer on the rounded text it is displayed with, so leaving it no longer rounds the stored number. 0 opens as 0.
+- 8259efb: A progress value stays on one line: in a narrow column or panel the bar shrinks first, and only a value wider than its cell ends in an ellipsis. A negative value draws an empty bar instead of a full one.
+- c8e2def: A progress cell writes only what its reader changed: opening it again no longer puts back an earlier value over a colleague's, and leaving it untouched writes nothing.
+- 837a1be: Keep nested menus inside narrow windows when neither side of the parent has enough room.
+- fdd9d80: Leaving a table cell closes the cell that was edited, even when a row was added above it meanwhile.
+- 3972d0d: Keys typed in one go on a selected cell of the virtual table (behind its flag) all land, after its view was mounted again.
+- Updated dependencies [ea40591]
+- Updated dependencies [26d4a87]
+- Updated dependencies [26d4a87]
+- Updated dependencies [ef62903]
+- Updated dependencies [a1e8aa4]
+- Updated dependencies [1e9c183]
+- Updated dependencies [923268d]
+- Updated dependencies [6654094]
+- Updated dependencies [26d4a87]
+- Updated dependencies [8259efb]
+- Updated dependencies [c8e2def]
+- Updated dependencies [837a1be]
+- Updated dependencies [fdd9d80]
+- Updated dependencies [3972d0d]
+  - @labre/affine-database-engine@5.6.0
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/affine-database-block@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/affine-block-embed@5.6.0
+  - @labre/affine-block-attachment@5.6.0
+  - @labre/affine-block-root@5.6.0
+  - @labre/affine-gfx-note@5.6.0
+  - @labre/affine-block-image@5.6.0
+  - @labre/affine-database-editor@5.6.0
+  - @labre/affine-database-view-block@5.6.0
+  - @labre/affine-foundation@5.6.0
+  - @labre/affine-fragment-doc-title@5.6.0
+  - @labre/affine-widget-keyboard-toolbar@5.6.0
+  - @labre/affine-block-bookmark@5.6.0
+  - @labre/affine-block-callout@5.6.0
+  - @labre/affine-block-code@5.6.0
+  - @labre/affine-block-divider@5.6.0
+  - @labre/affine-block-edgeless-text@5.6.0
+  - @labre/affine-block-embed-doc@5.6.0
+  - @labre/affine-block-frame@5.6.0
+  - @labre/affine-block-latex@5.6.0
+  - @labre/affine-block-list@5.6.0
+  - @labre/affine-block-note@5.6.0
+  - @labre/affine-block-paragraph@5.6.0
+  - @labre/affine-block-surface@5.6.0
+  - @labre/affine-block-surface-ref@5.6.0
+  - @labre/affine-block-table@5.6.0
+  - @labre/affine-fragment-adapter-panel@5.6.0
+  - @labre/affine-fragment-frame-panel@5.6.0
+  - @labre/affine-fragment-outline@5.6.0
+  - @labre/affine-gfx-bpmn@5.6.0
+  - @labre/affine-gfx-brush@5.6.0
+  - @labre/affine-gfx-c4@5.6.0
+  - @labre/affine-gfx-connector@5.6.0
+  - @labre/affine-gfx-cynefin-estuarine@5.6.0
+  - @labre/affine-gfx-ddd-aggregate@5.6.0
+  - @labre/affine-gfx-ddd-context-map@5.6.0
+  - @labre/affine-gfx-ddd-core-domain@5.6.0
+  - @labre/affine-gfx-ddd-event-storming@5.6.0
+  - @labre/affine-gfx-ddd-shared@5.6.0
+  - @labre/affine-gfx-edgy@5.6.0
+  - @labre/affine-gfx-group@5.6.0
+  - @labre/affine-gfx-link@5.6.0
+  - @labre/affine-gfx-mindmap@5.6.0
+  - @labre/affine-gfx-pointer@5.6.0
+  - @labre/affine-gfx-shape@5.6.0
+  - @labre/affine-gfx-template@5.6.0
+  - @labre/affine-gfx-text@5.6.0
+  - @labre/affine-gfx-uml@5.6.0
+  - @labre/affine-gfx-wardley@5.6.0
+  - @labre/affine-inline-comment@5.6.0
+  - @labre/affine-inline-footnote@5.6.0
+  - @labre/affine-inline-latex@5.6.0
+  - @labre/affine-inline-link@5.6.0
+  - @labre/affine-inline-mention@5.6.0
+  - @labre/affine-inline-preset@5.6.0
+  - @labre/affine-inline-reference@5.6.0
+  - @labre/affine-rich-text@5.6.0
+  - @labre/affine-widget-drag-handle@5.6.0
+  - @labre/affine-widget-edgeless-auto-connect@5.6.0
+  - @labre/affine-widget-edgeless-dragging-area@5.6.0
+  - @labre/affine-widget-edgeless-selected-rect@5.6.0
+  - @labre/affine-widget-edgeless-toolbar@5.6.0
+  - @labre/affine-widget-edgeless-zoom-toolbar@5.6.0
+  - @labre/affine-widget-frame-title@5.6.0
+  - @labre/affine-widget-linked-doc@5.6.0
+  - @labre/affine-widget-note-slicer@5.6.0
+  - @labre/affine-widget-page-dragging-area@5.6.0
+  - @labre/affine-widget-remote-selection@5.6.0
+  - @labre/affine-widget-scroll-anchoring@5.6.0
+  - @labre/affine-widget-slash-menu@5.6.0
+  - @labre/affine-widget-thread-marks@5.6.0
+  - @labre/affine-widget-toolbar@5.6.0
+  - @labre/affine-widget-viewport-overlay@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/affine-gfx-turbo-renderer@5.6.0
+  - @labre/global@5.6.0
+  - @labre/std@5.6.0
+  - @labre/store@5.6.0
+  - @labre/sync@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

@@ -1,5 +1,59 @@
 # @labre/affine-block-root
 
+## 5.6.0
+
+### Minor Changes
+
+- 923268d: Hosts can register `MiniAppConfigExtension` to pick and display independent mini app imports in pages and on the canvas. The optional `requestFullscreen` callback adds a Full screen button for interactive mini apps. Without the extension the title stays readable. Legacy HTML blocks remain inert.
+
+### Patch Changes
+
+- Updated dependencies [ea40591]
+- Updated dependencies [26d4a87]
+- Updated dependencies [26d4a87]
+- Updated dependencies [ef62903]
+- Updated dependencies [a1e8aa4]
+- Updated dependencies [1e9c183]
+- Updated dependencies [923268d]
+- Updated dependencies [6654094]
+- Updated dependencies [26d4a87]
+- Updated dependencies [8259efb]
+- Updated dependencies [c8e2def]
+- Updated dependencies [837a1be]
+- Updated dependencies [fdd9d80]
+- Updated dependencies [3972d0d]
+  - @labre/affine-database-engine@5.6.0
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/affine-database-block@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/affine-block-embed@5.6.0
+  - @labre/affine-block-attachment@5.6.0
+  - @labre/affine-gfx-note@5.6.0
+  - @labre/affine-block-image@5.6.0
+  - @labre/affine-block-bookmark@5.6.0
+  - @labre/affine-block-edgeless-text@5.6.0
+  - @labre/affine-block-frame@5.6.0
+  - @labre/affine-block-note@5.6.0
+  - @labre/affine-block-paragraph@5.6.0
+  - @labre/affine-block-surface@5.6.0
+  - @labre/affine-gfx-brush@5.6.0
+  - @labre/affine-gfx-connector@5.6.0
+  - @labre/affine-gfx-group@5.6.0
+  - @labre/affine-gfx-mindmap@5.6.0
+  - @labre/affine-gfx-pointer@5.6.0
+  - @labre/affine-gfx-shape@5.6.0
+  - @labre/affine-gfx-text@5.6.0
+  - @labre/affine-inline-link@5.6.0
+  - @labre/affine-inline-preset@5.6.0
+  - @labre/affine-rich-text@5.6.0
+  - @labre/affine-widget-edgeless-toolbar@5.6.0
+  - @labre/affine-widget-linked-doc@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+  - @labre/std@5.6.0
+  - @labre/store@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

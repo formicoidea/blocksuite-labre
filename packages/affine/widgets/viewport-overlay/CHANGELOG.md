@@ -1,5 +1,18 @@
 # @labre/affine-widget-viewport-overlay
 
+## 5.6.0
+
+### Patch Changes
+
+- Updated dependencies [ea40591]
+- Updated dependencies [923268d]
+- Updated dependencies [6654094]
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+  - @labre/std@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes
