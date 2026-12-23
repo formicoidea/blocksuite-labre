@@ -43,21 +43,21 @@ export class DateCell extends BaseCellRenderer<number, number> {
     )
       return;
 
-    this.tempValue$.value =
-      typed ?? (this.value ? new Date(this.value) : undefined);
+    this.tempValue$.value = typed;
 
     this._prevPortalAbortController?.abort();
     const abortController = new AbortController();
     abortController.signal.addEventListener(
       'abort',
       () => {
-        this.selectCurrentCell(false);
+        // Closed by the cell leaving the DOM: there is no edit to leave.
+        if (this.isConnected) this.selectCurrentCell(false);
       },
       { once: true }
     );
     this._prevPortalAbortController = abortController;
     if (IS_MOBILE) {
-      popMenu(popupTargetFromElement(this), {
+      const menu = popMenu(popupTargetFromElement(this), {
         options: {
           title: {
             text: this.property.name$.value,
@@ -68,17 +68,17 @@ export class DateCell extends BaseCellRenderer<number, number> {
           items: [
             () =>
               html` <div class="${dateValueContainerStyle}">
-                ${this.formattedTempValue$.value}
+                ${this.formattedValue$.value}
               </div>`,
             () => {
               const datePicker = this.createDatePicker();
               datePicker.padding = 0;
-              datePicker.value = this.tempValue$.value?.getTime() ?? Date.now();
+              datePicker.value = this._shown$.value?.getTime() ?? Date.now();
               datePicker.onChange = (date: Date) => {
                 this.tempValue$.value = date;
               };
               datePicker.onClear = () => {
-                this.tempValue$.value = undefined;
+                this.tempValue$.value = null;
               };
               datePicker.onEscape = () => {
                 abortController.abort();
@@ -90,6 +90,9 @@ export class DateCell extends BaseCellRenderer<number, number> {
             },
           ],
         },
+      });
+      abortController.signal.addEventListener('abort', () => menu.close(), {
+        once: true,
       });
     } else {
       const root = createLitPortal({
@@ -114,10 +117,10 @@ export class DateCell extends BaseCellRenderer<number, number> {
         },
         template: () => {
           const datePicker = this.createDatePicker();
-          datePicker.value = this.tempValue$.value?.getTime() ?? Date.now();
+          datePicker.value = this._shown$.value?.getTime() ?? Date.now();
           datePicker.popup = true;
           datePicker.onClear = () => {
-            this.tempValue$.value = undefined;
+            this.tempValue$.value = null;
           };
           datePicker.onChange = (date: Date) => {
             this.tempValue$.value = date;
@@ -137,37 +140,22 @@ export class DateCell extends BaseCellRenderer<number, number> {
     }
   };
 
-  private readonly updateValue = () => {
-    const tempValue = this.tempValue$.value;
-    const currentValue = this.value;
-
-    if (
-      (!tempValue && !currentValue) ||
-      (tempValue && currentValue && tempValue.getTime() === currentValue)
-    ) {
-      return;
-    }
-
-    const time = tempValue?.getTime();
-    this.valueSetNextTick(time);
-    this.tempValue$.value = undefined;
-  };
-
-  tempValue$ = signal<Date | undefined>();
+  /** The date picked in this edit: `null` once cleared, `undefined` until
+   *  the reader picks one. */
+  tempValue$ = signal<Date | null | undefined>();
 
   format(value?: Date) {
     return value ? format(value, 'yyyy/MM/dd') : '';
   }
 
-  formattedTempValue$ = computed(() => {
-    return this.format(this.tempValue$.value);
+  private readonly _shown$ = computed(() => {
+    const picked = this.tempValue$.value;
+    if (picked !== undefined) return picked ?? undefined;
+    const value = this.isEditing$.value ? this.openedValue : this.value;
+    return value ? new Date(value) : undefined;
   });
-  formattedValue$ = computed(() => {
-    return (
-      this.formattedTempValue$.value ||
-      this.format(this.value ? new Date(this.value) : undefined)
-    );
-  });
+
+  formattedValue$ = computed(() => this.format(this._shown$.value));
 
   override afterEnterEditingMode() {
     // A date typed at once on the selected cell (#798) opens the picker on
@@ -188,8 +176,27 @@ export class DateCell extends BaseCellRenderer<number, number> {
     );
   }
 
+  protected override editedValue() {
+    const picked = this.tempValue$.value;
+    return picked === undefined ? undefined : { value: picked?.getTime() };
+  }
+
   override beforeExitEditingMode() {
-    this.updateValue();
+    super.beforeExitEditingMode();
+    this._closePicker();
+  }
+
+  override disconnectedCallback() {
+    try {
+      super.disconnectedCallback();
+    } finally {
+      this._closePicker();
+    }
+  }
+
+  private _closePicker() {
+    // Left here, the date picked would hide the stored one from then on.
+    this.tempValue$.value = undefined;
     this._prevPortalAbortController?.abort();
   }
 

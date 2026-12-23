@@ -76,6 +76,12 @@ export class SelectCell extends BaseCellRenderer<
     this.closePopup = undefined;
   }
 
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    // No exit comes with the DOM: the tag menu would outlive its cell.
+    this.beforeExitEditingMode();
+  }
+
   override render() {
     return html`
       <div class="${selectStyle}">

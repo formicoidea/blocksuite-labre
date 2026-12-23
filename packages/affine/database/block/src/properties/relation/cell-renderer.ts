@@ -92,6 +92,12 @@ export class RelationCell extends BaseCellRenderer<
     if (close) requestAnimationFrame(close);
   }
 
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    // No exit comes with the DOM: the picker would outlive its cell.
+    this.beforeExitEditingMode();
+  }
+
   private readonly toggle = (docId: string) => {
     const limitOne = this.property.data$.value.limit === 'one';
     this.valueSetImmediate(toggleRelationLink(this.value, docId, limitOne));

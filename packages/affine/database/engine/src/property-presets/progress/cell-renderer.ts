@@ -58,7 +58,7 @@ export class ProgressCell extends BaseCellRenderer<number, number> {
 
   get _value() {
     return this.isEditing$.value
-      ? (this.tempValue ?? this.value ?? 0)
+      ? (this.tempValue ?? this.openedValue ?? 0)
       : (this.value ?? 0);
   }
 
@@ -101,11 +101,15 @@ export class ProgressCell extends BaseCellRenderer<number, number> {
   }
 
   override beforeExitEditingMode() {
-    // Only what the reader changed, and once: the value left here would be
-    // written again by the next edit, over a colleague's.
-    const value = this.tempValue;
+    super.beforeExitEditingMode();
+    // Left here, it would be written again by the next edit, over a
+    // colleague's value.
     this.tempValue = undefined;
-    if (value !== undefined) this.valueSetNextTick(value);
+  }
+
+  protected override editedValue() {
+    const value = this.tempValue;
+    return value === undefined ? undefined : { value };
   }
 
   override onPaste(_e: ClipboardEvent) {
