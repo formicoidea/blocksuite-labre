@@ -8,6 +8,7 @@ import {
 } from '@labre/affine-model';
 import { LINKED_DOC_NOTE_STYLE } from '@labre/affine-shared/consts';
 import {
+  CHROME_NOTHING_CHANGED,
   CHROME_UNTITLED,
   NotificationProvider,
   TOAST_LINKED_DOC_CREATED,
@@ -139,6 +140,19 @@ export function getTitleFromSelectedModels(selectedModels: DraftModel[]) {
 }
 
 /**
+ * Whether `doc` can no longer hold the link, now that the title is given. Says
+ * so on a locked page; a closed one has nobody to tell.
+ */
+function stoppedMeanwhile(std: BlockStdScope, doc: Store) {
+  if (doc.disposed) return true;
+  if (!doc.readonly) return false;
+  std
+    .getOptional(NotificationProvider)
+    ?.toast(translateKey(std, ...CHROME_NOTHING_CHANGED));
+  return true;
+}
+
+/**
  * The title of a page about to be created and linked here. `null` is « do not
  * create it »: the person cancelled, or this document can no longer hold the
  * link. The document is checked before the prompt and again after, since the
@@ -160,7 +174,8 @@ export async function promptDocTitle(std: BlockStdScope, autofill?: string) {
     confirmText: translateKey(std, ...EMBED_CONFIRM),
     cancelText: translateKey(std, ...EMBED_CANCEL),
   });
-  return store.disposed || store.readonly ? null : title;
+  if (title === null || stoppedMeanwhile(std, store)) return null;
+  return title;
 }
 
 export function notifyDocCreated(std: BlockStdScope) {
@@ -186,7 +201,7 @@ export async function convertSelectedBlocksToLinkedDoc(
   const models = await selectedModels;
   // The draft is async: the document may be closed (ADR 0057) or read-only by
   // now, and the page is created before its card is written.
-  if (doc.disposed || doc.readonly) return;
+  if (stoppedMeanwhile(std, doc)) return;
   const slice = std.clipboard.sliceToSnapshot(Slice.fromModels(doc, models));
   if (!slice) {
     return;

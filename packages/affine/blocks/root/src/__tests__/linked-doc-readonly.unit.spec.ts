@@ -21,6 +21,7 @@ import {
   RootBlockSchemaExtension,
 } from '@labre/affine-model';
 import {
+  CHROME_NOTHING_CHANGED,
   NotificationProvider,
   type ToolbarContext,
 } from '@labre/affine-shared/services';
@@ -90,6 +91,7 @@ function openCanvas() {
   const prompt = Promise.withResolvers<string | null>();
   const asked = vi.fn(() => prompt.promise);
   const notified = vi.fn();
+  const said = vi.fn();
   const std = {
     store,
     get: (id: unknown) =>
@@ -102,7 +104,7 @@ function openCanvas() {
         : { setPrimaryMode: vi.fn() },
     getOptional: (id: unknown) =>
       id === NotificationProvider
-        ? { prompt: asked, notifyWithUndoAction: notified }
+        ? { prompt: asked, notifyWithUndoAction: notified, toast: said }
         : null,
   };
   const contextFor = (model: BlockModel) =>
@@ -122,6 +124,7 @@ function openCanvas() {
     prompt,
     asked,
     notified,
+    said,
     note: () => store.getModelById(noteId)!,
     frame: () => store.getModelById(frameId)!,
     contextFor,
@@ -149,7 +152,7 @@ const settled = () => new Promise(resolve => setTimeout(resolve));
 
 describe('the canvas’s linked-page gestures on a read-only document', () => {
   test.each(GESTURES)(
-    '%s: locked while the title is asked, no page is created',
+    '%s: locked while the title is asked, no page is created and it is said',
     async (_, id, pick) => {
       vi.spyOn(console, 'error').mockImplementation(() => {});
       const canvas = openCanvas();
@@ -163,6 +166,9 @@ describe('the canvas’s linked-page gestures on a read-only document', () => {
         expect.soft(canvas.asked).toHaveBeenCalledTimes(1);
         expect.soft([...canvas.workspace.docs.keys()]).toEqual(['page']);
         expect.soft(canvas.notified).not.toHaveBeenCalled();
+        expect
+          .soft(canvas.said.mock.calls)
+          .toEqual([[CHROME_NOTHING_CHANGED[1]]]);
         expect.soft(canvas.store.getBlock(model.id)).toBeDefined();
       } finally {
         canvas.workspace.dispose();

@@ -1,6 +1,7 @@
 import { SAVE_LABEL } from '@labre/affine-components/translations';
 import {
   ACTION_CANCEL,
+  CHROME_NOTHING_CHANGED,
   type ChromeWording,
 } from '@labre/affine-shared/services';
 
@@ -77,10 +78,7 @@ export const DATABASE_SERIES_CONFLICT: ChromeWording = [
   'com.labre.database.series.conflict',
   'This source changed meanwhile. Try again.',
 ];
-export const DATABASE_SERIES_FAILED: ChromeWording = [
-  'com.labre.database.series.failed',
-  'This could not be done. Nothing was changed.',
-];
+export const DATABASE_SERIES_FAILED = CHROME_NOTHING_CHANGED;
 
 /* « New reading », the panel anchored to its button */
 export const DATABASE_SERIES_NEW: ChromeWording = [

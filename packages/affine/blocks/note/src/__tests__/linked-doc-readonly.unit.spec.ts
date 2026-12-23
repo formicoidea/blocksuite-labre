@@ -16,7 +16,10 @@ import {
   ParagraphBlockSchemaExtension,
   RootBlockSchemaExtension,
 } from '@labre/affine-model';
-import { NotificationProvider } from '@labre/affine-shared/services';
+import {
+  CHROME_NOTHING_CHANGED,
+  NotificationProvider,
+} from '@labre/affine-shared/services';
 import type { BlockStdScope } from '@labre/std';
 import { type Slice, Text, toDraftModel } from '@labre/store';
 import { TestWorkspace } from '@labre/store/test';
@@ -54,6 +57,7 @@ function openPage() {
   const prompt = Promise.withResolvers<string | null>();
   const asked = vi.fn(() => prompt.promise);
   const notified = vi.fn();
+  const said = vi.fn();
   const selected = {
     selectedModels: [paragraph],
     draftedModels: Promise.resolve([toDraftModel(paragraph)]),
@@ -70,7 +74,7 @@ function openPage() {
     },
     getOptional: (id: unknown) =>
       id === NotificationProvider
-        ? { prompt: asked, notifyWithUndoAction: notified }
+        ? { prompt: asked, notifyWithUndoAction: notified, toast: said }
         : null,
   } as unknown as BlockStdScope;
 
@@ -82,6 +86,7 @@ function openPage() {
     prompt,
     asked,
     notified,
+    said,
     createLinkedDoc,
     /** The page the card names. */
     newId: () =>
@@ -97,7 +102,7 @@ function openPage() {
 const settled = () => new Promise(resolve => setTimeout(resolve));
 
 describe('« Create linked page » (Mod-Shift-l) on a read-only document', () => {
-  test('locked while the title is asked: no page, no toast', async () => {
+  test('locked while the title is asked: no page, and it is said', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     const page = openPage();
     try {
@@ -108,7 +113,23 @@ describe('« Create linked page » (Mod-Shift-l) on a read-only document', () =>
 
       expect.soft([...page.workspace.docs.keys()]).toEqual(['page']);
       expect.soft(page.notified).not.toHaveBeenCalled();
+      expect.soft(page.said.mock.calls).toEqual([[CHROME_NOTHING_CHANGED[1]]]);
       expect.soft(page.store.getBlock(page.paragraphId)).toBeDefined();
+    } finally {
+      page.workspace.dispose();
+    }
+  });
+
+  test('cancelled on a page locked meanwhile: nothing to say', async () => {
+    const page = openPage();
+    try {
+      page.createLinkedDoc();
+      page.store.readonly = true;
+      page.prompt.resolve(null);
+      await settled();
+
+      expect.soft(page.said).not.toHaveBeenCalled();
+      expect.soft([...page.workspace.docs.keys()]).toEqual(['page']);
     } finally {
       page.workspace.dispose();
     }

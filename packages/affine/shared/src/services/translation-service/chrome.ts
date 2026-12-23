@@ -1148,6 +1148,15 @@ export const FILE_READONLY_MEANWHILE: ChromeWording = [
   'This page became read-only while the file was being read, so nothing was imported.',
 ];
 
+/**
+ * A gesture that stopped before it wrote anything. Said by the linked pages and
+ * by the base's readings, whose key it keeps.
+ */
+export const CHROME_NOTHING_CHANGED: ChromeWording = [
+  'com.labre.database.series.failed',
+  'This could not be done. Nothing was changed.',
+];
+
 export const CHROME_LOADING: ChromeWording = [
   'com.labre.chrome.loading',
   'Loading...',
@@ -1546,6 +1555,7 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   TOAST_DOWNLOAD_IN_PROGRESS,
   TOAST_UPLOAD_SIZE_LIMIT,
   FILE_READONLY_MEANWHILE,
+  CHROME_NOTHING_CHANGED,
   CHROME_LOADING,
 
   ICON_BUTTON_COMING_SOON,
