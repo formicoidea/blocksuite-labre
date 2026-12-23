@@ -27,6 +27,9 @@ const IDLE: BlobState = {
 export class FileServer {
   readonly stored = new Map<string, Blob>();
 
+  /** The files `set` was called with, in order. */
+  readonly offered: string[] = [];
+
   /** Files over the quota: refused before `set` answers. */
   isRefused: (blob: Blob) => boolean = () => false;
 
@@ -79,6 +82,7 @@ function filesOf(server: FileServer): BlobSource {
       return blob;
     },
     set: async (key, blob) => {
+      server.offered.push(key);
       await server.answer;
       if (server.isRefused(blob)) throw new Error('quota exceeded');
       held.set(key, blob);

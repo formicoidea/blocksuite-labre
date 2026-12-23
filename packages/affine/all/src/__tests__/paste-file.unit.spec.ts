@@ -7,6 +7,7 @@
  * file. The real page editor, a real paste event; the host is the one a
  * product has (`utils/mounted-page.ts`).
  */
+import { FILE_READONLY_MEANWHILE } from '@labre/affine-shared/services';
 import { TextSelection } from '@labre/std';
 import { sha } from '@labre/global/utils';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -19,11 +20,17 @@ import {
   namedFiles,
 } from './utils/mounted-page.js';
 
+const { toast } = vi.hoisted(() => ({ toast: vi.fn() }));
+vi.mock('@labre/affine-components/toast', () => ({ toast }));
+
 const file = (name: string, type: string, byte: number) =>
   new File([new Uint8Array([byte])], name, { type });
 const picture = (byte = 1) => file(`${byte}.png`, 'image/png', byte);
 const archive = (byte = 9) => file(`${byte}.zip`, 'application/zip', byte);
 const idOf = async (blob: Blob) => sha(await blob.arrayBuffer());
+
+/** For a busy machine. */
+const SLOW = { timeout: 5_000 };
 
 const people: MountedPage[] = [];
 const enter = async (server: FileServer) => {
@@ -35,7 +42,20 @@ const enter = async (server: FileServer) => {
 afterEach(() => {
   people.splice(0).forEach(person => person.leave());
   vi.restoreAllMocks();
+  toast.mockClear();
 });
+
+function pasteEvent(files: File[]) {
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  return Object.assign(event, {
+    clipboardData: { types: ['Files'], files, getData: () => '' },
+  });
+}
+
+function firePaste(host: HTMLElement, files: File[]) {
+  host.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  document.dispatchEvent(pasteEvent(files));
+}
 
 /** What the person does: the caret in the empty paragraph, then the paste. */
 function paste({ std, paragraph }: MountedPage, files: File[]) {
@@ -45,12 +65,7 @@ function paste({ std, paragraph }: MountedPage, files: File[]) {
       to: null,
     }),
   ]);
-  std.host.dispatchEvent(new Event('pointerdown', { bubbles: true }));
-  const event = new Event('paste', { bubbles: true, cancelable: true });
-  Object.assign(event, {
-    clipboardData: { types: ['Files'], files, getData: () => '' },
-  });
-  document.dispatchEvent(event);
+  firePaste(std.host, files);
 }
 
 /** Every state the document goes through that holds a block naming no file. */
@@ -157,14 +172,15 @@ describe.each([
     }
   );
 
-  test('the page locked before the host answers: nothing is written', async () => {
+  test('the page locked before the host answers: nothing is written, and it is said', async () => {
     const log = silenceRefusals();
     const server = new FileServer();
     const answered = Promise.withResolvers<void>();
     server.answer = answered.promise;
     const author = await enter(server);
     const ghosts = watchGhosts(author);
-    paste(author, [make()]);
+    const pasted = make();
+    paste(author, [pasted]);
     await settled();
 
     author.store.readonly = true;
@@ -172,6 +188,14 @@ describe.each([
     await settled();
     expect(namedFiles(author.store)).toEqual([]);
     expect(ghosts).toEqual([]);
+    expect(server.offered).toEqual([await idOf(pasted)]);
+    expect(toast.mock.calls.map(([, message]) => message)).toEqual([
+      FILE_READONLY_MEANWHILE[1],
+    ]);
+    expect(log.mock.calls.map(args => args.map(String))).toEqual([
+      ['Error when transforming snapshot to slice:'],
+      ['BlockSuiteError: cannot modify data in readonly mode'],
+    ]);
     log.mockRestore();
   });
 
@@ -247,4 +271,19 @@ describe.each([
     expect(author.store.canUndo).toBe(false);
     expect(ghosts).toEqual([]);
   });
+});
+
+test('a text file the text adapter fails on becomes an attachment', async () => {
+  const log = silenceRefusals();
+  const server = new FileServer();
+  const author = await enter(server);
+  const pasted = file('notes.txt', 'text/plain', 65);
+  paste(author, [pasted]);
+  const id = await idOf(pasted);
+  await vi.waitFor(() => expect(namedFiles(author.store)).toEqual([id]), SLOW);
+  expect(toast).not.toHaveBeenCalled();
+  expect(log.mock.calls.map(String)).toEqual([
+    'Cannot convert slice snapshot to slice',
+    'TypeError: payload.file.trim is not a function',
+  ]);
 });
