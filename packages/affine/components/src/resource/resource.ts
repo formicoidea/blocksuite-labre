@@ -200,17 +200,57 @@ export class ResourceController implements Disposable {
     });
   }
 
+  /**
+   * Asks for the file once. One that is named but not stored yet reads as
+   * « not found », though it may land a second later: to show a file, use
+   * `refreshUrlWith`, which waits for it.
+   */
+  async blob() {
+    const blobId = this.blobId$.peek();
+    if (!blobId) return null;
+
+    let blob: Blob | null = null;
+    let wordings: typeof RESOURCE_NOT_FOUND_WORDINGS | null = null;
+
+    try {
+      if (!this.engine) throw new Error('Blob engine is not initialized');
+      blob = (await this.engine.get(blobId)) ?? null;
+      if (!blob) wordings = RESOURCE_NOT_FOUND_WORDINGS;
+    } catch (err) {
+      console.error(err);
+      wordings = RESOURCE_RETRIEVE_FAILED_WORDINGS;
+    }
+
+    if (wordings) this.updateState({ errorMessage: this.word(wordings) });
+
+    return blob;
+  }
+
+  /**
+   * An object URL on what `blob()` answers, or `null`. The caller revokes it:
+   * `dispose` only releases the one in `blobUrl$`.
+   */
+  async createUrlWith(type?: string) {
+    let blob = await this.blob();
+    if (!blob) return null;
+
+    if (type) blob = new Blob([blob], { type });
+
+    return URL.createObjectURL(blob);
+  }
+
+  private word(wordings: typeof RESOURCE_NOT_FOUND_WORDINGS) {
+    const wording = wordings[this.kind];
+    return this.std ? translateKey(this.std, ...wording) : wording[1];
+  }
+
   private stopWaiting() {
     this.leaveWait?.();
     this.leaveWait = null;
   }
 
   private fail(wordings: typeof RESOURCE_NOT_FOUND_WORDINGS) {
-    const wording = wordings[this.kind];
-    this.updateState({
-      downloading: false,
-      errorMessage: this.std ? translateKey(this.std, ...wording) : wording[1],
-    });
+    this.updateState({ downloading: false, errorMessage: this.word(wordings) });
   }
 
   private show(blob: Blob, type?: string) {
