@@ -266,8 +266,9 @@ export class AffineLatexNode extends SignalWatcher(
         }
 
         const latex = this.latexEditorSignal.peek();
-        this.latex$.value = latex;
-
+        // Never written through `latex$`: from inside its subscription, the
+        // block's whole text is replaced by a copy and its inline editor with
+        // it. `updated` realigns the signal.
         if (latex !== this.deltaLatex) {
           this.editor.formatText(
             {

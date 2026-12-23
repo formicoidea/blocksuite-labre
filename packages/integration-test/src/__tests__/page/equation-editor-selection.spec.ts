@@ -194,15 +194,19 @@ describe.each(['page', 'edgeless'] as const)('equation editor, %s', mode => {
     'an inline equation changed and confirmed with %s keeps the formula and puts the caret after it',
     async closing => {
       const { equationId } = await mountInline();
+      const yText = () => doc.getBlock(equationId)?.model.text?.yText;
+      const before = yText();
       await press('x');
       await CLOSE[closing]();
       await editorClosed();
       await press('Z');
-      expect(doc.getBlock(equationId)?.model.text?.toDelta()).toEqual([
-        { insert: 'a' },
-        { insert: ' ', attributes: { latex: 'ax' } },
-        { insert: 'Zb' },
-      ]);
+      expect(textOf(equationId)).toBe('a Zb');
+      expect(doc.getBlock(equationId)?.model.text?.toDelta()).toContainEqual({
+        insert: ' ',
+        attributes: { latex: 'ax' },
+      });
+      // Formatted in place: a copy would drop what a collaborator types in it.
+      expect(yText()).toBe(before);
     }
   );
 
