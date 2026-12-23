@@ -145,7 +145,7 @@ export abstract class BaseCellRenderer<
         // Someone deleted the row under the editor: close it.
         if (this._rowDeleted) {
           queueMicrotask(() => {
-            if (this._edit) this.selectCurrentCell(false);
+            if (this._edit && this.isConnected) this.selectCurrentCell(false);
           });
         }
       })
@@ -153,9 +153,11 @@ export abstract class BaseCellRenderer<
   }
 
   /**
-   * The edit in progress, from the frame the cell enters editing until it
-   * leaves it or the DOM: the value the editor opened on, and the last one
-   * committed (the opened one until then).
+   * The edit in progress, until the cell leaves editing: the value the editor
+   * opened on, and the last one committed (the opened one until then).
+   * Leaving the DOM does not end it: a sort or a column change takes the cell
+   * out, back in and out again in one task, before a render, and an edit
+   * begun anew in between read the input's old text as a change.
    */
   private _edit:
     | { opened: RawValue | undefined; committed: RawValue | undefined }
@@ -286,7 +288,6 @@ export abstract class BaseCellRenderer<
         if (!pending.unfinished) this._writeDeferred(pending.value);
       }
     } finally {
-      this._edit = undefined;
       super.disconnectedCallback();
     }
   }
