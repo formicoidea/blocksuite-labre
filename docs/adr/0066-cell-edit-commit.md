@@ -77,7 +77,10 @@ a `rowDeleted` that looks at the block's own children, and must override it too.
 A long edit of a text or a number may take several undo steps, one per pause in
 typing, as before.
 
-An address typed only in part is dropped if a colleague's change moves its cell.
+Text typed in a link that is no address, whether half an address or free text,
+is dropped if a colleague's change moves its cell. Left for a later change:
+`isConnected` is still true in the `disconnectedCallback` of a moved host, which
+tells a move from a teardown.
 
 Not covered: closing the browser tab, where no teardown runs, and the rich
 text cells, which edit their shared text live.
