@@ -55,6 +55,20 @@ const popupInput = () =>
     return input!;
   });
 
+/** Escape as an input method sends it to drop its own candidate. */
+async function expectOpenAfterComposedEscape(input: Element) {
+  input.dispatchEvent(
+    new KeyboardEvent('keydown', {
+      key: 'Escape',
+      isComposing: true,
+      bubbles: true,
+      composed: true,
+    })
+  );
+  await wait(SETTLE_MS);
+  expect(input.isConnected).toBe(true);
+}
+
 const closed = (input: Element) =>
   vi.waitFor(() => expect(input.isConnected).toBe(false));
 
@@ -165,6 +179,11 @@ describe.each(['page', 'edgeless'] as const)('popup closed, %s', mode => {
     }
   );
 
+  test('Escape during a composition leaves the code language list open', async () => {
+    const { input } = await openLanguages();
+    await expectOpenAfterComposedEscape(input);
+  });
+
   const IFRAME = 'affine:embed-iframe';
 
   const openIframePopup = async () => {
@@ -200,6 +219,11 @@ describe.each(['page', 'edgeless'] as const)('popup closed, %s', mode => {
     await expectSelectedAndLive(noteId, IFRAME);
   });
 
+  test('Escape during a composition leaves the iframe URL popup open', async () => {
+    const { input } = await openIframePopup();
+    await expectOpenAfterComposedEscape(input);
+  });
+
   const openModal = async () => {
     const { noteId, id } = await mount(mode, 'affine:paragraph', {
       text: new Text('target'),
@@ -231,5 +255,11 @@ describe.each(['page', 'edgeless'] as const)('popup closed, %s', mode => {
     await closed(input);
     await press('Z');
     expect(textOf(id)).toContain('Z');
+  });
+
+  test('Escape during a composition leaves the embed card modal open', async () => {
+    const { input } = await openModal();
+    await expectOpenAfterComposedEscape(input);
+    input.closest('embed-card-create-modal')!.remove();
   });
 });

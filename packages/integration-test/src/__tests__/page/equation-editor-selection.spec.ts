@@ -152,6 +152,22 @@ describe.each(['page', 'edgeless'] as const)('equation editor, %s', mode => {
     }
   );
 
+  test('Tab indents the equation block that was just confirmed', async () => {
+    const { noteId, paragraphId } = await mount(mode);
+    const equationId = doc.addBlock('affine:latex', { latex: 'a' }, noteId);
+    await enter(mode, noteId);
+    await click('.latex-block-container');
+    if (!document.querySelector(EDITOR)) await click('.latex-block-container');
+    if (!document.querySelector(EDITOR)) await click('.latex-block-container');
+    await editorOpened();
+    await press('{Enter}');
+    await editorClosed();
+    // Indenting reads the native range first: on the canvas the one the editor
+    // left on the host would hide the selected block.
+    await press('{Tab}');
+    expect(doc.getBlock(equationId)?.model.parent?.id).toBe(paragraphId);
+  });
+
   const mountInline = async () => {
     const { noteId, paragraphId } = await mount(mode);
     const text = new Text('ab');
