@@ -162,7 +162,12 @@ export class LatexEditorMenu extends SignalWatcher(
     );
 
     this.disposables.addFromEvent(this, 'keydown', e => {
-      if (e.key === 'Enter' && !e.shiftKey) {
+      // Escape keeps the formula, as Enter does: it is written as it is typed.
+      // During a composition both keys belong to the input method.
+      if (
+        ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Escape') &&
+        !e.isComposing
+      ) {
         e.preventDefault();
         e.stopPropagation();
         this._confirm();

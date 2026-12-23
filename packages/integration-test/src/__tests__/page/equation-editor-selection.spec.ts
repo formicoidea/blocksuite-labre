@@ -11,6 +11,8 @@
  * - an inline equation that had changed took the caret back even when the
  *   editor was closed by a click in another paragraph, so what was typed next
  *   landed beside the equation, not where the user had clicked.
+ * Escape did nothing at all: it closes like Enter and keeps the formula,
+ * except during a composition, where both keys are the input method's.
  *
  * Real mouse and keyboard: the focus moves are the browser's own.
  */
@@ -53,6 +55,7 @@ const editorClosed = () =>
 
 const CLOSE = {
   Enter: () => press('{Enter}'),
+  Escape: () => press('{Escape}'),
   'the confirm button': () => click(CONFIRM_BUTTON),
 };
 const CLOSINGS = Object.keys(CLOSE) as (keyof typeof CLOSE)[];
@@ -156,6 +159,23 @@ describe.each(['page', 'edgeless'] as const)('equation editor, %s', mode => {
         { insert: ' ', attributes: { latex: 'ax' } },
         { insert: 'Zb' },
       ]);
+    }
+  );
+
+  test.each(['Enter', 'Escape'])(
+    '%s during a composition leaves the editor open',
+    async key => {
+      await mountInline();
+      document.activeElement!.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key,
+          isComposing: true,
+          bubbles: true,
+          composed: true,
+        })
+      );
+      await wait(SETTLE_MS);
+      expect(document.querySelector(EDITOR)).not.toBeNull();
     }
   );
 
