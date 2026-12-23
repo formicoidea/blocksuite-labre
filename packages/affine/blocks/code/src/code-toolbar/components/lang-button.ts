@@ -154,7 +154,7 @@ export class LanguageListButton extends WithDisposable(
           control: item.name,
         });
       },
-      onEscape: () => {
+      onClose: () => {
         const { selection, range } = this.blockComponent.std;
         const caret = selection.find(TextSelection);
         if (caret) range.syncTextSelectionToRange(caret);

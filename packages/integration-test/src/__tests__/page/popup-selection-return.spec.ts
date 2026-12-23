@@ -4,7 +4,8 @@
  *
  * Its input leaves the page with the focus in it, so the focus fell on
  * `<body>` and the next keystroke was lost:
- * - Escape in the link popup and in the code language list;
+ * - Escape in the link popup and in the code language list, and there Enter on
+ *   the language the block already has;
  * - an iframe URL confirmed, and Escape there, which closed nothing;
  * - an embed card modal confirmed or closed with Escape.
  * The two inputs that sit outside the host also left the editor's keys off,
@@ -136,18 +137,33 @@ describe.each(['page', 'edgeless'] as const)('popup closed, %s', mode => {
     expect(textOf(aboveId)).toBe('aboveZ');
   });
 
-  test('Escape in the code language list gives the caret back to the code', async () => {
-    const { id } = await mount(mode, 'affine:code', { text: new Text('code') });
+  const openLanguages = async () => {
+    const { id } = await mount(mode, 'affine:code', {
+      text: new Text('code'),
+      language: 'rust',
+    });
     await userEvent.click(richText(id));
     await userEvent.hover(richText(id));
     await wait(SETTLE_MS);
     await page.getByTestId('lang-button').first().click();
-    const input = await popupInput();
-    await press('{Escape}');
-    await closed(input);
-    await press('Z');
-    expect(textOf(id)).toContain('Z');
-  });
+    return { id, input: await popupInput() };
+  };
+
+  test.each([
+    { how: 'Escape', keys: '{Escape}', language: 'rust' },
+    { how: 'the language it has', keys: 'rust{Enter}', language: 'rust' },
+    { how: 'another language', keys: 'python{Enter}', language: 'python' },
+  ])(
+    'the code language list closed with $how gives the caret back to the code',
+    async ({ keys, language }) => {
+      const { id, input } = await openLanguages();
+      await press(keys);
+      await closed(input);
+      expect(doc.getBlock(id)?.model.props).toMatchObject({ language });
+      await press('Z');
+      expect(textOf(id)).toContain('Z');
+    }
+  );
 
   const IFRAME = 'affine:embed-iframe';
 
