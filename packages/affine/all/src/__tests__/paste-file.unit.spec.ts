@@ -10,6 +10,7 @@
 import { FILE_READONLY_MEANWHILE } from '@labre/affine-shared/services';
 import { TextSelection } from '@labre/std';
 import { sha } from '@labre/global/utils';
+import { Text } from '@labre/store';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
@@ -286,4 +287,103 @@ test('a text file the text adapter fails on becomes an attachment', async () => 
     'Cannot convert slice snapshot to slice',
     'TypeError: payload.file.trim is not a function',
   ]);
+});
+
+describe('a page that changes while the host is slow to answer', () => {
+  /** Three written lines, the caret at the end of the middle one. */
+  async function pasteBetween(index?: number) {
+    const server = new FileServer();
+    const answered = Promise.withResolvers<void>();
+    server.answer = answered.promise;
+    const { author, other } = await mountTwoPeople(server);
+    people.push(author, other);
+    const { std, store, paragraph } = author;
+    const note = store.getParent(paragraph.id)!;
+    const line = (text: string, at?: number) =>
+      store.addBlock('affine:paragraph', { text: new Text(text) }, note.id, at);
+    line('above', 0);
+    paragraph.text!.insert('here', 0);
+    const last = line('below');
+    store.resetHistory();
+    // The paste reads its place from what is drawn.
+    await vi.waitFor(() => expect(std.view.getBlock(last)).toBeTruthy(), SLOW);
+
+    const caret = std.selection.create(TextSelection, {
+      from: { blockId: paragraph.id, index: 'here'.length, length: 0 },
+      to: null,
+    });
+    std.selection.setGroup('note', [caret]);
+    if (index === undefined) {
+      firePaste(std.host, [picture()]);
+    } else {
+      void std.clipboard.paste(
+        pasteEvent([picture()]) as unknown as ClipboardEvent,
+        store,
+        note.id,
+        index
+      );
+    }
+    await settled();
+    expect(namedFiles(store)).toEqual([]);
+
+    return {
+      author,
+      other,
+      here: paragraph.id,
+      /** The other person writes a line at the top. */
+      writeAbove: () =>
+        other.store.addBlock(
+          'affine:paragraph',
+          { text: new Text('new') },
+          note.id,
+          0
+        ),
+      arrive: async () => {
+        answered.resolve();
+        await vi.waitFor(() => expect(namedFiles(store)).toHaveLength(1), SLOW);
+      },
+      /** The page from top to bottom. */
+      page: () =>
+        store
+          .getModelById(note.id)!
+          .children.map(({ text }) => text?.toString() ?? 'PICTURE'),
+    };
+  }
+
+  test('lands where it was pasted, under lines added above', async () => {
+    const { writeAbove, arrive, page } = await pasteBetween();
+    writeAbove();
+    writeAbove();
+    await arrive();
+    expect(page()).toEqual(['new', 'new', 'above', 'here', 'PICTURE', 'below']);
+  });
+
+  test('lands under the line before, its own line deleted', async () => {
+    const { other, here, writeAbove, arrive, page } = await pasteBetween();
+    writeAbove();
+    writeAbove();
+    other.store.deleteBlock(other.store.getModelById(here)!);
+    await arrive();
+    expect(page()).toEqual(['new', 'new', 'above', 'PICTURE', 'below']);
+  });
+
+  test('pasted at the top, stays at the top', async () => {
+    const { writeAbove, arrive, page } = await pasteBetween(0);
+    writeAbove();
+    await arrive();
+    expect(page()).toEqual(['PICTURE', 'new', 'above', 'here', 'below']);
+  });
+
+  test('undoing it keeps what was typed meanwhile', async () => {
+    const { author, here, arrive, page } = await pasteBetween();
+    author.store.transact(() => {
+      author.store.getModelById(here)!.text!.insert(', typed', 'here'.length);
+    });
+    await arrive();
+    expect(page()).toEqual(['above', 'here, typed', 'PICTURE', 'below']);
+    author.store.undo();
+    expect(page()).toEqual(['above', 'here, typed', 'below']);
+    author.store.undo();
+    expect(page()).toEqual(['above', 'here', 'below']);
+  });
 });

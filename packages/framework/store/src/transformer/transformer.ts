@@ -344,6 +344,14 @@ export class Transformer {
     parent?: string,
     index?: number
   ): Promise<Slice | undefined> => {
+    // Converting may wait for the host to store a file. Until then the page
+    // goes on: what comes back is the place, not the index (other people write
+    // above it), and what was typed meanwhile keeps its own undo step.
+    const siblings = () =>
+      (parent && doc.getBlock(parent)?.model.children.map(({ id }) => id)) ||
+      [];
+    const before = siblings().slice(0, index);
+
     try {
       SliceSnapshotSchema.parse(snapshot);
 
@@ -369,7 +377,16 @@ export class Transformer {
       const flatSnapshots: FlatSnapshot[] = [];
       this._flattenSnapshot(tmpRootSnapshot, flatSnapshots, parent, index);
 
+      const { lastChange } = doc.history.undoManager;
       const blockTree = await this._convertFlatSnapshots(flatSnapshots);
+      if (doc.history.undoManager.lastChange !== lastChange) doc.captureSync();
+      if (index !== undefined) {
+        // Under the closest block that was above it and still is there, or at
+        // the top.
+        const now = siblings();
+        const above = before.findLast(id => now.includes(id));
+        index = above === undefined ? 0 : now.indexOf(above) + 1;
+      }
       const first = content[0];
 
       // check if the slice is already in the doc
