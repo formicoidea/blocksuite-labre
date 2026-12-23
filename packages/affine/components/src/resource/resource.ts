@@ -15,7 +15,12 @@ import {
   RESOURCE_NOT_FOUND_WORDINGS,
   RESOURCE_RETRIEVE_FAILED_WORDINGS,
 } from '../translations.js';
-import { blobFound, type LateBlobAnswer, waitForBlob } from './late-blob.js';
+import {
+  blobFound,
+  isBlobLost,
+  type LateBlobAnswer,
+  waitForBlob,
+} from './late-blob.js';
 
 export type ResourceKind = 'Blob' | 'File' | 'Image';
 
@@ -183,8 +188,10 @@ export class ResourceController implements Disposable {
 
           if (this.leaveWait) {
             // The host knows better than a retry what went wrong; any other
-            // state leaves the block loading.
+            // state leaves the block loading, or lost.
+            const { errorMessage: lost } = this.state$.peek();
             if (state.overSize || errorMessage) this.stopWaiting();
+            else if (lost && !uploading) errorMessage = lost;
             else downloading = !uploading;
           }
 
@@ -300,9 +307,10 @@ export class ResourceController implements Disposable {
     }
 
     this.leaveWait = waitForBlob(engine, blobId, (answer: LateBlobAnswer) => {
-      this.leaveWait = null;
+      // A lost file is still waited for.
+      if (answer.kind !== 'lost') this.leaveWait = null;
       if (answer.kind === 'found') {
-        this.updateState({ downloading: false });
+        this.updateState({ downloading: false, errorMessage: null });
         this.show(answer.blob, type);
       } else {
         this.fail(
@@ -312,8 +320,8 @@ export class ResourceController implements Disposable {
         );
       }
     });
-    if (this.leaveWait) this.updateState({ downloading: true });
-    else this.fail(RESOURCE_NOT_FOUND_WORDINGS);
+    if (isBlobLost(engine, blobId)) this.fail(RESOURCE_NOT_FOUND_WORDINGS);
+    else this.updateState({ downloading: true });
   }
 
   // Re-upload to the server.

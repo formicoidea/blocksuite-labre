@@ -3,7 +3,9 @@
  *
  * A host answers `set` before its upload ends, so the block, and the file id in
  * it, reach the other people on the page first. Their editor asked once, got
- * nothing, and said « Image not found » until the page was reloaded.
+ * nothing, and said « Image not found » until the page was reloaded. An author
+ * who is offline sends the file minutes later: past the fast asks the block
+ * says it is lost, and is still asked for as long as it is shown.
  */
 import { BlobEngine, type BlobSource, type BlobState } from '@labre/sync';
 import { signal } from '@preact/signals-core';
@@ -21,9 +23,10 @@ const IDLE: BlobState = {
   needDownload: false,
 };
 const LOGGER = { debug() {}, info() {}, warn() {}, error() {} };
-/** Longer than every retry together. */
-const WELL_AFTER = 10 * 60_000;
-/** The first ask, then the six retries. */
+const MINUTE = 60_000;
+/** Longer than the fast retries together. */
+const WELL_AFTER = 10 * MINUTE;
+/** The first ask, then the six fast retries. */
 const ASKS = 7;
 
 /** One person's engine on `server`, with the state seam a host answers. */
@@ -80,7 +83,7 @@ describe('a file that is not stored yet', () => {
     expect(look(block)).toEqual(SHOWN);
   });
 
-  test('is called lost after a bounded number of asks, then asked once a reload', async () => {
+  test('is called lost after the fast asks, and stays so at each reload', async () => {
     const server = new Map<string, Blob>();
     const { engine, get } = openEngine(server);
     const block = show(engine);
@@ -95,7 +98,7 @@ describe('a file that is not stored yet', () => {
     // A block scrolled back in, or reloaded by hand, does not start over.
     await block.controller.refreshUrlWith();
     expect(look(block)).toEqual(LOST);
-    await vi.advanceTimersByTimeAsync(WELL_AFTER);
+    await vi.advanceTimersByTimeAsync(MINUTE / 2);
     expect(get).toHaveBeenCalledTimes(ASKS + 1);
 
     server.set('a', new Blob(['x']));
@@ -103,15 +106,76 @@ describe('a file that is not stored yet', () => {
     expect(look(block)).toEqual(SHOWN);
   });
 
+  test('called lost, shows by itself when it is stored at last', async () => {
+    const server = new Map<string, Blob>();
+    const { engine } = openEngine(server);
+    const blocks = [show(engine), show(engine)];
+    await Promise.all(blocks.map(b => b.controller.refreshUrlWith()));
+    await vi.advanceTimersByTimeAsync(WELL_AFTER);
+    expect(blocks.map(look)).toEqual([LOST, LOST]);
+
+    server.set('a', new Blob(['x']));
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(blocks.map(look)).toEqual([SHOWN, SHOWN]);
+  });
+
+  test('called lost, is asked for as soon as the network is back', async () => {
+    const server = new Map<string, Blob>();
+    const { engine, get } = openEngine(server);
+    const block = show(engine);
+    await block.controller.refreshUrlWith();
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    expect(look(block)).toEqual(LOST);
+
+    const before = get.mock.calls.length;
+    server.set('a', new Blob(['x']));
+    window.dispatchEvent(new Event('online'));
+    // One ask, even when the network comes and goes.
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(look(block)).toEqual(SHOWN);
+    expect(get).toHaveBeenCalledTimes(before + 1);
+
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(get).toHaveBeenCalledTimes(before + 1);
+  });
+
+  test('called lost, is asked for ever more rarely', async () => {
+    const { engine, get } = openEngine(new Map());
+    const block = show(engine);
+    await block.controller.refreshUrlWith();
+    const asksIn = async (time: number) => {
+      const before = get.mock.calls.length;
+      await vi.advanceTimersByTimeAsync(time);
+      return get.mock.calls.length - before;
+    };
+    expect(await asksIn(60 * MINUTE)).toBe(19);
+    expect(await asksIn(60 * MINUTE)).toBe(12);
+    block.controller.dispose();
+    expect(await asksIn(60 * MINUTE)).toBe(0);
+  });
+
+  test('called lost, stays so through an idle state of the host', async () => {
+    const { engine, state$ } = openEngine(new Map());
+    const block = show(engine);
+    await block.controller.refreshUrlWith();
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
+    state$.next(IDLE);
+    expect(look(block)).toEqual(LOST);
+    block.controller.dispose();
+  });
+
   test('is retried once for all the blocks that show it', async () => {
     const server = new Map<string, Blob>();
     const { engine, get } = openEngine(server);
     const blocks = [show(engine), show(engine), show(engine)];
     await Promise.all(blocks.map(b => b.controller.refreshUrlWith()));
-    await vi.advanceTimersByTimeAsync(WELL_AFTER);
+    await vi.advanceTimersByTimeAsync(2 * MINUTE);
     // One first ask each, as ever; the retries are shared.
     expect(get).toHaveBeenCalledTimes(blocks.length + ASKS - 1);
     expect(blocks.map(look)).toEqual([LOST, LOST, LOST]);
+    blocks.forEach(b => b.controller.dispose());
   });
 
   test('a block that gets it by a reload gives it to the others', async () => {

@@ -1,12 +1,31 @@
 import type { BlobEngine } from '@labre/sync';
 
 /**
- * How long a file that is named but not stored is waited for: six asks over 90
- * seconds. A host answers `set` before its upload ends, so the id reaches the
- * other people on the page before the bytes do.
+ * How long a file that is named but not stored is said to be loading: six asks
+ * over 90 seconds. A host answers `set` before its upload ends, so the id
+ * reaches the other people on the page before the bytes do.
  */
 const RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 16_000, 30_000, 30_000];
 
+/**
+ * Then the file is said to be lost, and still asked for as long as a block
+ * shows it: its author may be offline and send it minutes later. One minute,
+ * two, four, then every five.
+ */
+const SLOW_RETRY_MS = 60_000;
+const SLOWEST_RETRY_MS = 5 * 60_000;
+
+function delayBefore(tries: number) {
+  return (
+    RETRY_DELAYS_MS[tries] ??
+    Math.min(
+      SLOW_RETRY_MS * 2 ** (tries - RETRY_DELAYS_MS.length),
+      SLOWEST_RETRY_MS
+    )
+  );
+}
+
+/** `lost` may be followed by one of the others, which end the wait. */
 export type LateBlobAnswer =
   | { kind: 'found'; blob: Blob }
   | { kind: 'lost' }
@@ -16,15 +35,16 @@ type Listener = (answer: LateBlobAnswer) => void;
 
 type Wait = {
   listeners: Set<Listener>;
-  timer?: ReturnType<typeof setTimeout>;
+  /** Stops the timer and the listening. */
+  stop: () => void;
 };
 
 /** The waits of one engine, one per file however many blocks show it. */
 type EngineWaits = {
   waits: Map<string, Wait>;
   /**
-   * Files already waited for in vain. A block scrolled out and back in asks
-   * once, as it always did, instead of starting a new round.
+   * Files already said to be lost. A block scrolled out and back in says so
+   * at once, and joins or resumes the slow round.
    */
   lost: Set<string>;
 };
@@ -40,79 +60,98 @@ function waitsOf(engine: BlobEngine): EngineWaits {
   return waits;
 }
 
-function settle(engine: BlobEngine, blobId: string, answer: LateBlobAnswer) {
+function endWait(engine: BlobEngine, blobId: string, answer: LateBlobAnswer) {
   const { waits, lost } = waitsOf(engine);
   if (answer.kind === 'found') lost.delete(blobId);
-  if (answer.kind === 'lost') lost.add(blobId);
 
   const wait = waits.get(blobId);
   if (!wait) return;
   waits.delete(blobId);
-  clearTimeout(wait.timer);
+  wait.stop();
   wait.listeners.forEach(listener => listener(answer));
 }
 
-function schedule(
-  engine: BlobEngine,
-  blobId: string,
-  wait: Wait,
-  tries: number
-) {
-  const delay = RETRY_DELAYS_MS[tries];
-  if (delay === undefined) {
-    settle(engine, blobId, { kind: 'lost' });
-    return;
-  }
+function startWait(engine: BlobEngine, blobId: string): Wait {
+  const { waits, lost } = waitsOf(engine);
+  const listeners = new Set<Listener>();
+  let tries = lost.has(blobId) ? RETRY_DELAYS_MS.length : 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let asking = false;
 
-  // Answered or left by its last block while the source was being asked.
-  const isOver = () => waitsOf(engine).waits.get(blobId) !== wait;
+  const ask = async () => {
+    if (asking) return;
+    asking = true;
+    clearTimeout(timer);
+    try {
+      const blob = await engine.get(blobId);
+      // Answered by a reload, or left by its last block, meanwhile.
+      if (waits.get(blobId) !== wait) return;
+      if (blob) {
+        endWait(engine, blobId, { kind: 'found', blob });
+        return;
+      }
+      tries++;
+      if (tries === RETRY_DELAYS_MS.length) {
+        lost.add(blobId);
+        listeners.forEach(listener => listener({ kind: 'lost' }));
+      }
+      schedule();
+    } catch (err) {
+      console.error(err);
+      if (waits.get(blobId) === wait) {
+        endWait(engine, blobId, { kind: 'failed' });
+      }
+    } finally {
+      asking = false;
+    }
+  };
+  // `ask` settles on its own: nothing in it is left to reject.
+  const askNow = () => void ask();
+  const schedule = () => {
+    timer = setTimeout(askNow, delayBefore(tries));
+  };
 
-  wait.timer = setTimeout(() => {
-    engine
-      .get(blobId)
-      .then(blob => {
-        if (isOver()) return;
-        if (blob) settle(engine, blobId, { kind: 'found', blob });
-        else schedule(engine, blobId, wait, tries + 1);
-      })
-      .catch(err => {
-        console.error(err);
-        if (!isOver()) settle(engine, blobId, { kind: 'failed' });
-      });
-  }, delay);
+  // The network is back: no need to wait for the next turn.
+  window.addEventListener('online', askNow);
+  const wait: Wait = {
+    listeners,
+    stop: () => {
+      clearTimeout(timer);
+      window.removeEventListener('online', askNow);
+    },
+  };
+  waits.set(blobId, wait);
+  schedule();
+  return wait;
 }
 
 /** Tells the blocks that wait for this file that one of them got it. */
 export function blobFound(engine: BlobEngine, blobId: string, blob: Blob) {
-  settle(engine, blobId, { kind: 'found', blob });
+  endWait(engine, blobId, { kind: 'found', blob });
+}
+
+/** Whether the file was already waited for in vain, and is only hoped for. */
+export function isBlobLost(engine: BlobEngine, blobId: string) {
+  return waitsOf(engine).lost.has(blobId);
 }
 
 /**
- * Waits for a file the source has just answered it does not hold. `listener` is
- * called at most once, unless the returned function was called before. `null`
- * when the file was already waited for in vain: it is lost.
+ * Waits for a file the source has just answered it does not hold, for as long
+ * as the returned function is not called.
  */
 export function waitForBlob(
   engine: BlobEngine,
   blobId: string,
   listener: Listener
-): (() => void) | null {
-  const { waits, lost } = waitsOf(engine);
-  if (lost.has(blobId)) return null;
-
-  let wait = waits.get(blobId);
-  if (!wait) {
-    wait = { listeners: new Set() };
-    waits.set(blobId, wait);
-    schedule(engine, blobId, wait, 0);
-  }
-  const joined = wait;
-  joined.listeners.add(listener);
+): () => void {
+  const { waits } = waitsOf(engine);
+  const wait = waits.get(blobId) ?? startWait(engine, blobId);
+  wait.listeners.add(listener);
 
   return () => {
-    joined.listeners.delete(listener);
-    if (joined.listeners.size > 0 || waits.get(blobId) !== joined) return;
+    wait.listeners.delete(listener);
+    if (wait.listeners.size > 0 || waits.get(blobId) !== wait) return;
     waits.delete(blobId);
-    clearTimeout(joined.timer);
+    wait.stop();
   };
 }
