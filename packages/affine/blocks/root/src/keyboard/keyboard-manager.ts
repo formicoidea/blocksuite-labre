@@ -105,6 +105,7 @@ export class PageKeyboardManager {
 
   private _createEmbedBlock() {
     const rootComponent = this.rootComponent;
+    const doc = rootComponent.host.store;
     const [_, ctx] = this.rootComponent.std.command
       .chain()
       .pipe(getSelectedModelsCommand, {
@@ -124,7 +125,6 @@ export class PageKeyboardManager {
       return;
     }
 
-    const doc = rootComponent.host.store;
     const autofill = getTitleFromSelectedModels(
       selectedModels.map(toDraftModel)
     );
