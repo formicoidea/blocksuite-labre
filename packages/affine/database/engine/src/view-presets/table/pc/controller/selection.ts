@@ -28,6 +28,9 @@ import {
 } from './drag-to-fill.js';
 
 export class TableSelectionController implements ReactiveController {
+  /** The cell in editing. */
+  private _editing?: TableViewCellContainer;
+
   private _tableViewSelection?: TableViewSelectionWithType;
 
   private readonly getFocusCellContainer = () => {
@@ -186,32 +189,29 @@ export class TableSelectionController implements ReactiveController {
           });
         }
 
-        if (old) {
-          const container = this.getCellContainer(
-            old.groupKey,
-            old.focus.rowIndex,
-            old.focus.columnIndex
-          );
+        if (old?.isEditing) {
+          // The cell that was opened, not the one now at its place: a row
+          // added or moved meanwhile shifts every index.
+          const container = this._editing;
+          this._editing = undefined;
           if (container) {
             const cell = container.cell;
-            if (old.isEditing) {
-              if (container.draft.pending) {
-                // Left before its editor's frame (Enter, Escape or a click
-                // in the middle of a burst, #762): the editor never had the
-                // focus nor a key, so its exit commit could only write back
-                // the value it opened with, at once (number) or a frame
-                // later (link, progress), over the draft. Nothing of it to
-                // close either: what it opens (a tag picker, a date picker),
-                // it opens on that frame, which no longer runs once the edit
-                // mode is left. The draft is written once instead.
-                cell?.blurCell();
-                container.draft.flush();
-              } else {
-                cell?.beforeExitEditingMode();
-                cell?.blurCell();
-              }
-              container.isEditing$.value = false;
+            if (container.draft.pending) {
+              // Left before its editor's frame (Enter, Escape or a click
+              // in the middle of a burst, #762): the editor never had the
+              // focus nor a key, so its exit commit could only write back
+              // the value it opened with, at once (number) or a frame
+              // later (link, progress), over the draft. Nothing of it to
+              // close either: what it opens (a tag picker, a date picker),
+              // it opens on that frame, which no longer runs once the edit
+              // mode is left. The draft is written once instead.
+              cell?.blurCell();
+              container.draft.flush();
+            } else {
+              cell?.beforeExitEditingMode();
+              cell?.blurCell();
             }
+            container.isEditing$.value = false;
           }
         }
         this._tableViewSelection = tableSelection;
@@ -225,6 +225,7 @@ export class TableSelectionController implements ReactiveController {
           if (container) {
             const cell = container.cell;
             if (newSelection.isEditing) {
+              this._editing = container;
               container.isEditing$.value = true;
               requestAnimationFrame(() => {
                 // Left before this frame (Escape or Enter in the same
