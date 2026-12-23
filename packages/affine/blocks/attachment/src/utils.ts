@@ -11,6 +11,7 @@ import {
 } from '@labre/affine-shared/consts';
 import {
   type AttachmentUploadedEvent,
+  FILE_READONLY_MEANWHILE,
   FileSizeLimitProvider,
   TelemetryProvider,
   TOAST_DOWNLOAD_IN_PROGRESS,
@@ -167,6 +168,36 @@ async function buildPropsWith(
 }
 
 /**
+ * Whether a document that was awaited can no longer be written: closed (ADR
+ * 0057), or read-only, which the person is told.
+ */
+function lostMeanwhile(std: BlockStdScope): boolean {
+  if (std.store.disposed) return true;
+  if (!std.store.readonly) return false;
+  toast(std.host, translateKey(std, ...FILE_READONLY_MEANWHILE));
+  return true;
+}
+
+/**
+ * Uploads `files` through `build`, then hands their props to `write`. Every
+ * wait leaves room for the document to be locked or closed, so it is checked
+ * before the upload (nothing goes to the host for nothing) and again in the
+ * same tick as the write.
+ */
+async function uploadThenWrite<Props>(
+  std: BlockStdScope,
+  files: File[],
+  build: (file: File) => Promise<Props>,
+  write: (propsArray: Props[]) => string[]
+): Promise<string[]> {
+  if (!files.length || lostMeanwhile(std)) return [];
+  if (hasExceeded(std, files)) return [];
+
+  const propsArray = await Promise.all(files.map(build));
+  return lostMeanwhile(std) ? [] : write(propsArray);
+}
+
+/**
  * Add a new attachment block before / after the specified block.
  */
 export async function addSiblingAttachmentBlocks(
@@ -176,28 +207,21 @@ export async function addSiblingAttachmentBlocks(
   placement: 'before' | 'after' = 'after',
   embed?: boolean
 ) {
-  if (!files.length) return [];
-
-  if (hasExceeded(std, files)) return [];
-
   const flavour = AttachmentBlockSchema.model.flavour;
-
-  const propsArray = await Promise.all(
-    files.map(async file => {
+  return uploadThenWrite(
+    std,
+    files,
+    async file => {
       const props = await buildPropsWith(std, file, embed);
       return embed === undefined ? withHtmlDefaultView(std, props) : props;
-    })
+    },
+    propsArray =>
+      std.store.addSiblingBlocks(
+        targetModel,
+        propsArray.map(props => ({ ...props, flavour })),
+        placement
+      )
   );
-  // The uploads awaited: a document closed meanwhile gets nothing (ADR 0057).
-  if (std.store.disposed) return [];
-
-  const blockIds = std.store.addSiblingBlocks(
-    targetModel,
-    propsArray.map(props => ({ ...props, flavour })),
-    placement
-  );
-
-  return blockIds;
 }
 
 export async function addAttachments(
@@ -206,16 +230,13 @@ export async function addAttachments(
   point?: IVec,
   shouldTransformPoint?: boolean // determines whether we should use `toModelCoord` to convert the point
 ): Promise<string[]> {
-  if (!files.length) return [];
-
-  if (hasExceeded(std, files)) return [];
-
-  const propsArray = await Promise.all(
-    files.map(file => buildPropsWith(std, file, undefined, 'whiteboard'))
+  return uploadThenWrite(
+    std,
+    files,
+    file => buildPropsWith(std, file, undefined, 'whiteboard'),
+    propsArray =>
+      placeAttachmentsOnCanvas(std, propsArray, point, shouldTransformPoint)
   );
-  if (std.store.disposed) return [];
-
-  return placeAttachmentsOnCanvas(std, propsArray, point, shouldTransformPoint);
 }
 
 export type AttachmentBlockSource = Pick<

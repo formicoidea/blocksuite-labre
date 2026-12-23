@@ -138,11 +138,21 @@ export function getTitleFromSelectedModels(selectedModels: DraftModel[]) {
   return undefined;
 }
 
-export function promptDocTitle(std: BlockStdScope, autofill?: string) {
+/**
+ * The title of a page about to be created and linked here. `null` is « do not
+ * create it »: the person cancelled, or this document can no longer hold the
+ * link. The document is checked before the prompt and again after, since the
+ * prompt stays open as long as the person wants: every creator goes through
+ * here, and a page created for a refused link would stay in the workspace with
+ * nothing linking it (#906).
+ */
+export async function promptDocTitle(std: BlockStdScope, autofill?: string) {
+  const { store } = std;
+  if (store.readonly) return null;
   const notification = std.getOptional(NotificationProvider);
-  if (!notification) return Promise.resolve(undefined);
+  if (!notification) return undefined;
 
-  return notification.prompt({
+  const title = await notification.prompt({
     title: translateKey(std, ...TOOLBAR_CREATE_LINKED_DOC),
     message: translateKey(std, ...EMBED_PROMPT_TITLE_MESSAGE),
     placeholder: translateKey(std, ...CHROME_UNTITLED),
@@ -150,6 +160,7 @@ export function promptDocTitle(std: BlockStdScope, autofill?: string) {
     confirmText: translateKey(std, ...EMBED_CONFIRM),
     cancelText: translateKey(std, ...EMBED_CANCEL),
   });
+  return store.disposed || store.readonly ? null : title;
 }
 
 export function notifyDocCreated(std: BlockStdScope) {
@@ -161,6 +172,11 @@ export function notifyDocCreated(std: BlockStdScope) {
   });
 }
 
+/**
+ * Moves the selected blocks to a new page and leaves its card in their place.
+ * Answers the page, or nothing when none was created: the caller announces the
+ * page only when there is one.
+ */
 export async function convertSelectedBlocksToLinkedDoc(
   std: BlockStdScope,
   doc: Store,
@@ -168,8 +184,9 @@ export async function convertSelectedBlocksToLinkedDoc(
   docTitle?: string
 ) {
   const models = await selectedModels;
-  // The draft is async: the document may be closed by now (ADR 0057).
-  if (doc.disposed) return;
+  // The draft is async: the document may be closed (ADR 0057) or read-only by
+  // now, and the page is created before its card is written.
+  if (doc.disposed || doc.readonly) return;
   const slice = std.clipboard.sliceToSnapshot(Slice.fromModels(doc, models));
   if (!slice) {
     return;

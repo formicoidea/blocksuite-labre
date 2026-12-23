@@ -67,12 +67,17 @@ export class EdgelessNoteMenu extends EdgelessToolbarToolMixin(LitElement) {
 
   private async _addImages() {
     this._imageLoading = true;
-    const ids = await pickAndAddImages(this.edgeless.std, {
-      maxWidth: MAX_IMAGE_WIDTH,
-    });
-    this._imageLoading = false;
-    this.gfx.tool.setTool(DefaultTool);
-    this.gfx.selection.set({ elements: ids });
+    try {
+      const ids = await pickAndAddImages(this.edgeless.std, {
+        maxWidth: MAX_IMAGE_WIDTH,
+      });
+      this.gfx.tool.setTool(DefaultTool);
+      this.gfx.selection.set({ elements: ids });
+    } catch (error) {
+      console.error(error);
+    } finally {
+      this._imageLoading = false;
+    }
   }
 
   private _onHandleLinkButtonClick() {

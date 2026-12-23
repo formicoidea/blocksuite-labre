@@ -23,6 +23,7 @@ export const ImageDropOption = FileDropConfigExtension({
       point = gfx.viewport.toViewCoordFromClientCoord(point);
       return addImages(std, files, { point, maxWidth: MAX_IMAGE_WIDTH }).then(
         ids => {
+          if (!ids.length) return ids;
           std.getOptional(TelemetryProvider)?.track('CanvasElementAdded', {
             control: 'canvas:drop',
             page: 'whiteboard editor',

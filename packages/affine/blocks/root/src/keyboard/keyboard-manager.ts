@@ -129,15 +129,15 @@ export class PageKeyboardManager {
       selectedModels.map(toDraftModel)
     );
     promptDocTitle(rootComponent.std, autofill)
-      .then(title => {
+      .then(async title => {
         if (title === null) return;
-        convertSelectedBlocksToLinkedDoc(
+        const linkedDoc = await convertSelectedBlocksToLinkedDoc(
           this.rootComponent.std,
           doc,
           draftedModels,
           title
-        ).catch(console.error);
-        notifyDocCreated(rootComponent.std);
+        );
+        if (linkedDoc) notifyDocCreated(rootComponent.std);
       })
       .catch(console.error);
   }

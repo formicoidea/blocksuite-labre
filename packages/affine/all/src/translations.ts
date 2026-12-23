@@ -389,14 +389,6 @@ const CHROME_KEYS: readonly [key: string, fallback: string][] = [
   // which has `std`); the pure readers keep the same English text as their own
   // last-resort default, so the two can never drift (#390).
   ['com.labre.interchange.import.default-name', 'Imported diagram'],
-  // Rights lost WHILE the file was being read — the import's own sentence,
-  // because nothing is wrong with the file. It rides under the same "could not
-  // be imported" headline as a reader's refusal, which is what it is to the
-  // person who picked it.
-  [
-    'com.labre.interchange.import.readonly',
-    'This page became read-only while the file was being read, so nothing was imported.',
-  ],
   // The host's upload ceiling (`FileSizeLimitProvider`) applied to an import,
   // before the file is read. `{{size}}` is the formatted ceiling.
   [

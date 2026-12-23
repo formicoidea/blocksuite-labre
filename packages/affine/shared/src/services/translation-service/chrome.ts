@@ -1138,6 +1138,16 @@ export const TOAST_UPLOAD_SIZE_LIMIT: ChromeWording = [
   'You can only upload files less than {{size}}',
 ];
 
+/**
+ * A file read or uploaded while the document turned read-only: nothing is wrong
+ * with the file, and it was not written. Said by the diagram import and by the
+ * image and attachment uploads.
+ */
+export const FILE_READONLY_MEANWHILE: ChromeWording = [
+  'com.labre.interchange.import.readonly',
+  'This page became read-only while the file was being read, so nothing was imported.',
+];
+
 export const CHROME_LOADING: ChromeWording = [
   'com.labre.chrome.loading',
   'Loading...',
@@ -1535,6 +1545,7 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   TOOLBAR_SMALL_VERTICAL_STYLE,
   TOAST_DOWNLOAD_IN_PROGRESS,
   TOAST_UPLOAD_SIZE_LIMIT,
+  FILE_READONLY_MEANWHILE,
   CHROME_LOADING,
 
   ICON_BUTTON_COMING_SOON,

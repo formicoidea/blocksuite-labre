@@ -258,15 +258,15 @@ export class EdgelessClipboardController extends PageClipboard {
       });
 
       // when only images in clipboard, add image-blocks else add all files as attachments
-      if (attachmentFiles.length === 0) {
-        await addImages(this.std, imageFiles, {
-          point,
-          maxWidth: MAX_IMAGE_WIDTH,
-          shouldTransformPoint: false,
-        });
-      } else {
-        await addAttachments(this.std, files, point, false);
-      }
+      const ids =
+        attachmentFiles.length === 0
+          ? await addImages(this.std, imageFiles, {
+              point,
+              maxWidth: MAX_IMAGE_WIDTH,
+              shouldTransformPoint: false,
+            })
+          : await addAttachments(this.std, files, point, false);
+      if (!ids.length) return;
 
       this.std.getOptional(TelemetryProvider)?.track('CanvasElementAdded', {
         control: 'canvas:paste',
