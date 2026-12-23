@@ -1,0 +1,155 @@
+/**
+ * Closing the equation editor leaves the user where they were working
+ * (issue #922, upstream toeverything/AFFiNE#16100).
+ *
+ * The editor is a portal holding the focus. Closing it removed the focused
+ * element and gave the selection back to nobody:
+ * - an equation block, selected before its editor opened, was not selected
+ *   any more once the formula was confirmed: the focus was on `<body>` and
+ *   the next keystroke was lost;
+ * - an inline equation confirmed without a change lost its caret the same way;
+ * - an inline equation that had changed took the caret back even when the
+ *   editor was closed by a click in another paragraph, so what was typed next
+ *   landed beside the equation, not where the user had clicked.
+ *
+ * Real mouse and keyboard: the focus moves are the browser's own.
+ */
+import { BlockSelection } from '@labre/std';
+import { GfxControllerIdentifier } from '@labre/std/gfx';
+import { Text } from '@labre/store';
+import { userEvent } from 'vitest/browser';
+import { describe, expect, onTestFinished, test, vi } from 'vitest';
+
+import { wait } from '../utils/common.js';
+import { setupEditor } from '../utils/setup.js';
+
+const SETTLE_MS = 200;
+const VIEW_X = 400;
+const VIEW_Y = 200;
+const EDITOR = 'latex-editor-menu';
+const CONFIRM_BUTTON = '.latex-editor-confirm span';
+
+type Mode = 'edgeless' | 'page';
+
+const click = async (selector: string) => {
+  const element = document.querySelector(selector);
+  if (!element) throw new Error(`nothing at ${selector}`);
+  await userEvent.click(element);
+  await wait(SETTLE_MS);
+};
+
+const press = async (keys: string) => {
+  await userEvent.keyboard(keys);
+  await wait(SETTLE_MS);
+};
+
+const editorOpened = () =>
+  vi.waitFor(() =>
+    expect(document.activeElement?.closest(EDITOR)).toBeTruthy()
+  );
+
+const editorClosed = () =>
+  vi.waitFor(() => expect(document.querySelector(EDITOR)).toBeNull());
+
+const CLOSE = {
+  Enter: () => press('{Enter}'),
+  'the confirm button': () => click(CONFIRM_BUTTON),
+};
+const CLOSINGS = Object.keys(CLOSE) as (keyof typeof CLOSE)[];
+
+const textOf = (id: string) => doc.getBlock(id)?.model.text?.toString();
+
+/** A note holding a paragraph; the caller adds what the test edits. */
+async function mount(mode: Mode) {
+  onTestFinished(await setupEditor(mode));
+  const noteId = doc.addBlock(
+    'affine:note',
+    { xywh: '[0,0,800,400]' },
+    doc.root
+  );
+  const paragraphId = doc.addBlock(
+    'affine:paragraph',
+    { text: new Text('above') },
+    noteId
+  );
+  return { noteId, paragraphId };
+}
+
+/** Editing the note is what a double click on it does on the canvas. */
+async function enter(mode: Mode, noteId: string) {
+  await wait(SETTLE_MS);
+  if (mode === 'page') return;
+  const gfx = editor.host!.std.get(GfxControllerIdentifier);
+  gfx.viewport.setViewport(1, [VIEW_X, VIEW_Y]);
+  gfx.selection.set({ elements: [noteId], editing: true });
+  await wait(SETTLE_MS);
+}
+
+describe.each(['page', 'edgeless'] as const)('equation editor, %s', mode => {
+  test.each(CLOSINGS)(
+    'a block confirmed with %s is selected again, and the next key acts on it',
+    async closing => {
+      const { noteId } = await mount(mode);
+      const equationId = doc.addBlock('affine:latex', { latex: 'a' }, noteId);
+      await enter(mode, noteId);
+      const isSelected = () =>
+        editor
+          .host!.selection.filter(BlockSelection)
+          .some(({ blockId }) => blockId === equationId);
+
+      await click('.latex-block-container');
+      // On the canvas the first press can go to the note's own caret.
+      if (!isSelected()) await click('.latex-block-container');
+      expect(isSelected()).toBe(true);
+      await click('.latex-block-container');
+      await editorOpened();
+      await press('x');
+      await CLOSE[closing]();
+      await editorClosed();
+
+      expect(doc.getBlock(equationId)?.model.props).toMatchObject({
+        latex: 'ax',
+      });
+      expect.soft(isSelected()).toBe(true);
+
+      // Enter on a selected block opens a paragraph under it.
+      await press('{Enter}');
+      await press('next');
+      const note = doc.getBlock(noteId)!.model;
+      const below = note.children[note.children.length - 1];
+      expect(below?.text?.toString()).toBe('next');
+    }
+  );
+
+  const mountInline = async () => {
+    const { noteId, paragraphId } = await mount(mode);
+    const text = new Text('ab');
+    const equationId = doc.addBlock('affine:paragraph', { text }, noteId);
+    text.insert(' ', 1, { latex: 'a' } as never);
+    await enter(mode, noteId);
+    await click('affine-latex-node');
+    await editorOpened();
+    return { paragraphId, equationId };
+  };
+
+  test.each(CLOSINGS)(
+    'an inline equation confirmed unchanged with %s gives the caret back after it',
+    async closing => {
+      const { equationId } = await mountInline();
+      await CLOSE[closing]();
+      await editorClosed();
+      await press('Z');
+      expect(textOf(equationId)).toBe('a Zb');
+    }
+  );
+
+  test('a click in another paragraph closes a changed inline equation and keeps the caret there', async () => {
+    const { paragraphId, equationId } = await mountInline();
+    await press('x');
+    await click(`[data-block-id="${paragraphId}"] v-text`);
+    await editorClosed();
+    await press('Z');
+    expect.soft(textOf(equationId)).toBe('a b');
+    expect(textOf(paragraphId)).toContain('Z');
+  });
+});
