@@ -254,6 +254,17 @@ export class AffineLatexNode extends SignalWatcher(
       () => {
         this._isEditorOpen = false;
         portal.remove();
+
+        // The click that closes the editor has moved the native caret, but its
+        // `selectionchange` is still queued. Record it now: once the formula
+        // is written, the redrawn line drops a caret the editor has no
+        // inline range for.
+        const { rootElement } = this.editor;
+        const range = this.std.range.value;
+        if (rootElement && range?.intersectsNode(rootElement)) {
+          this.std.range.syncRangeToTextSelection(range, false);
+        }
+
         const latex = this.latexEditorSignal.peek();
         this.latex$.value = latex;
 

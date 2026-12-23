@@ -11,6 +11,10 @@
  * - an inline equation that had changed took the caret back even when the
  *   editor was closed by a click in another paragraph, so what was typed next
  *   landed beside the equation, not where the user had clicked.
+ * The same click in the paragraph of the equation needs the caret recorded
+ * before the formula is written: a real click fires before its
+ * `selectionchange`, and the line redrawn in between dropped a caret nobody
+ * knew of, so the text landed at the start of the document.
  * Escape did nothing at all: it closes like Enter and keeps the formula,
  * except during a composition, where both keys are the input method's.
  *
@@ -19,7 +23,7 @@
 import { BlockSelection } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 import { Text } from '@labre/store';
-import { userEvent } from 'vitest/browser';
+import { cdp, userEvent } from 'vitest/browser';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';
@@ -87,6 +91,30 @@ async function enter(mode: Mode, noteId: string) {
   gfx.selection.set({ elements: [noteId], editing: true });
   await wait(SETTLE_MS);
 }
+
+/** A finger's tap at the end of `element`: its mouse events come in one go. */
+async function tapEnd(element: Element) {
+  const frame = window.frameElement!.getBoundingClientRect();
+  const scale = frame.width / window.innerWidth;
+  const box = element.getBoundingClientRect();
+  const x = frame.left + (box.right - 1) * scale;
+  const y = frame.top + (box.top + box.height / 2) * scale;
+  const session = cdp() as unknown as {
+    send: (method: string, params: object) => Promise<unknown>;
+  };
+  const touch = (type: string, touchPoints: object[]) =>
+    session.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await touch('touchStart', [{ x, y }]);
+  await touch('touchEnd', []);
+}
+
+const clickEnd = (element: Element) =>
+  userEvent.click(element, {
+    position: {
+      x: element.getBoundingClientRect().width - 1,
+      y: element.getBoundingClientRect().height / 2,
+    },
+  });
 
 describe.each(['page', 'edgeless'] as const)('equation editor, %s', mode => {
   test.each(CLOSINGS)(
@@ -176,6 +204,30 @@ describe.each(['page', 'edgeless'] as const)('equation editor, %s', mode => {
       );
       await wait(SETTLE_MS);
       expect(document.querySelector(EDITOR)).not.toBeNull();
+    }
+  );
+
+  test.each([
+    { gesture: 'a click', act: clickEnd },
+    { gesture: 'a tap', act: tapEnd },
+  ])(
+    '$gesture in its own paragraph closes a changed inline equation and keeps the caret there',
+    async ({ act }) => {
+      const { equationId } = await mountInline();
+      await press('x');
+      const last = [
+        ...document.querySelectorAll(`[data-block-id="${equationId}"] v-text`),
+      ].at(-1)!;
+      expect(last.textContent).toContain('b');
+      await act(last);
+      await editorClosed();
+      await wait(SETTLE_MS);
+      await press('Z');
+      expect(doc.getBlock(equationId)?.model.text?.toDelta()).toEqual([
+        { insert: 'a' },
+        { insert: ' ', attributes: { latex: 'ax' } },
+        { insert: 'bZ' },
+      ]);
     }
   );
 
