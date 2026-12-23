@@ -7,12 +7,22 @@ import {
 import { SignalWatcher, WithDisposable } from '@labre/global/lit';
 import { type BlockStdScope, ShadowlessElement, stdContext } from '@labre/std';
 import { consume } from '@lit/context';
-import { computed, type ReadonlySignal } from '@preact/signals-core';
+import { computed, effect, type ReadonlySignal } from '@preact/signals-core';
 import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 
 import type { Cell } from '../view-manager/cell.js';
 import type { CellRenderProps, DataViewCellLifeCycle } from './manager.js';
+
+/** What an open editor holds (`BaseCellRenderer.editedValue`, ADR 0066). */
+export interface EditedValue<RawValue> {
+  value: RawValue | undefined;
+  /**
+   * Kept only when the reader leaves the cell: cut short by the cell leaving
+   * the DOM (half an address), it is dropped and the stored value stays.
+   */
+  unfinished?: boolean;
+}
 
 export abstract class BaseCellRenderer<
   RawValue = unknown,
@@ -121,6 +131,88 @@ export abstract class BaseCellRenderer<
       e.stopPropagation();
       this.onPaste(e);
     });
+
+    this._disposables.add(
+      effect(() => {
+        if (!this.isEditing$?.value) {
+          this._edit = undefined;
+          return;
+        }
+        if (!this._edit) {
+          const opened = this.value$.peek();
+          this._edit = { opened, committed: opened };
+        }
+        // Someone deleted the row under the editor: close it.
+        if (this._rowDeleted) {
+          queueMicrotask(() => {
+            if (this._edit) this.selectCurrentCell(false);
+          });
+        }
+      })
+    );
+  }
+
+  /**
+   * The edit in progress, from the frame the cell enters editing until it
+   * leaves it or the DOM: the value the editor opened on, and the last one
+   * committed (the opened one until then).
+   */
+  private _edit:
+    | { opened: RawValue | undefined; committed: RawValue | undefined }
+    | undefined;
+
+  private get _rowDeleted(): boolean {
+    // A standalone cell has no data source.
+    const source = this.view.manager?.dataSource;
+    return source?.rowDeleted?.(this.cell.rowId) ?? false;
+  }
+
+  /**
+   * Whether the value of this cell still has a place to land: not once the
+   * store is readonly, the row is gone, or the column (gone, or of another
+   * type) no longer holds this cell's values.
+   */
+  private get _writable(): boolean {
+    const { readonly$, type$ } = this.cell.property;
+    return !readonly$.peek() && type$.peek() === this.type && !this._rowDeleted;
+  }
+
+  /** The value the editor opened on, whatever a colleague wrote since. */
+  protected get openedValue(): RawValue | undefined {
+    return this._edit ? this._edit.opened : this.value;
+  }
+
+  /**
+   * What the open editor holds, declared by a cell whose editor keeps the
+   * value until it is committed (ADR 0066). The base class then commits it
+   * on exit and on leaving the DOM, once, and only when the reader changed
+   * it. `undefined` when the editor holds nothing usable (half a number, no
+   * input). An editor left as it opened hands `openedValue` back, never what
+   * it reads from its own text: a rounded or normalized copy is a change.
+   *
+   * A cell that writes at each gesture, or never, leaves it alone.
+   */
+  protected editedValue(): EditedValue<RawValue> | undefined {
+    return undefined;
+  }
+
+  /** Writes `editedValue()` when the reader changed it (ADR 0066). */
+  protected commitEdit(when: 'now' | 'nextTick' = 'now') {
+    const edit = this._edit;
+    if (!edit || !this._writable) return;
+    const edited = this.editedValue();
+    if (!edited || edited.value === edit.committed) return;
+    if (edited.unfinished && !this.isConnected) return;
+    edit.committed = edited.value;
+    if (when === 'now') this.valueSetImmediate(edited.value);
+    else this.valueSetNextTick(edited.value);
+    // A view that closes exits its cell first, in the same task.
+    if (this._pendingWrite) this._pendingWrite.unfinished = edited.unfinished;
+  }
+
+  /** The cell wrote the value itself: only a later change is committed. */
+  protected editCommitted() {
+    if (this._edit) this._edit.committed = this.value$.peek();
   }
 
   focusCell() {
@@ -145,7 +237,7 @@ export abstract class BaseCellRenderer<
    * edit was lost (#746, ADR 0057). The cell now flushes it as it leaves the
    * DOM, where no exit of its own is in progress.
    */
-  private _pendingWrite: { value: RawValue | undefined; frame: number } | null =
+  private _pendingWrite: (EditedValue<RawValue> & { frame: number }) | null =
     null;
 
   private _cancelPendingWrite() {
@@ -154,9 +246,9 @@ export abstract class BaseCellRenderer<
     this._pendingWrite = null;
   }
 
-  /** A deferred write lands later: the store may have turned readonly. */
+  /** A deferred write lands later: the cell may have lost its place. */
   private _writeDeferred(value: RawValue | undefined) {
-    if (this.cell.property.readonly$.peek()) return;
+    if (!this._writable) return;
     this.cell.valueSet(value);
   }
 
@@ -181,18 +273,20 @@ export abstract class BaseCellRenderer<
   }
 
   override disconnectedCallback() {
-    // Write now, once, what `valueSetNextTick` left pending. Runs after a
-    // subclass's own teardown commit (each calls `super` last): that commit,
-    // an immediate write, already cancelled a pending older value. The
-    // element's teardown runs even if that write throws (a host that
-    // disposed of the store before removing the editor, #746).
-    const pending = this._pendingWrite;
+    // Write now what is still in the editor (a host closing the document, a
+    // row filtered out: no exit comes), else what `valueSetNextTick` left
+    // pending, which an immediate write cancels. The element's teardown runs
+    // even if that write throws (a host that disposed of the store before
+    // removing the editor, #746).
     try {
+      this.commitEdit();
+      const pending = this._pendingWrite;
       if (pending) {
         this._cancelPendingWrite();
-        this._writeDeferred(pending.value);
+        if (!pending.unfinished) this._writeDeferred(pending.value);
       }
     } finally {
+      this._edit = undefined;
       super.disconnectedCallback();
     }
   }
@@ -206,7 +300,7 @@ export abstract class BaseCellRenderer<
   }
 
   beforeExitEditingMode() {
-    // do nothing
+    this.commitEdit('nextTick');
   }
 
   onPaste(_e: ClipboardEvent) {}

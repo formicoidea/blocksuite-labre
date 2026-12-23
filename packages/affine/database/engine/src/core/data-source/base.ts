@@ -50,6 +50,12 @@ export interface DataSource extends DataSourceHydration {
   /** The current view's source refuses new rows; absent, it takes them. */
   rowsLocked$?: ReadonlySignal<boolean>;
   /**
+   * Whether the row is known to be deleted, read as a signal: its open editor
+   * closes and writes nothing (ADR 0066). A row merely missing from `rows$`,
+   * a source reloading, is not. Absent, the source does not say.
+   */
+  rowDeleted?(rowId: string): boolean;
+  /**
    * The current view's source keeps its rows: they stay editable, none is
    * deleted from the view (issue #763, ADR 0035 amendment of 2026-12-09).
    * Absent, rows delete as before. Read through `SingleView.rowsDeleteLocked$`.

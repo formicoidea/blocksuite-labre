@@ -542,6 +542,10 @@ export class DatabaseBlockDataSource extends HostedDataSourceBase {
     return this.doc.addBlock('affine:paragraph', {}, this._model.id, index);
   }
 
+  rowDeleted(rowId: string): boolean {
+    return !this._model.childMap.value.has(rowId);
+  }
+
   rowDelete(ids: string[]): void {
     this.doc.captureSync();
     for (const id of ids) {
