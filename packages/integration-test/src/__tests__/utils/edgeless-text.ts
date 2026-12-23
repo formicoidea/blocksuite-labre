@@ -55,7 +55,7 @@ export async function setupTextEditor(lora = loraUrl) {
   };
 }
 
-export const until = (check: () => unknown, timeout = 5000) =>
+export const until = <T>(check: () => T, timeout = 5000) =>
   vi.waitFor(check, { timeout, interval: 16 });
 
 export const fontIsIn = (family: FontFamily) =>

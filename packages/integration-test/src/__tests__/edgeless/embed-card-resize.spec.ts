@@ -13,8 +13,8 @@
 import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { wait } from '../utils/common.js';
 import { getDocRootBlock } from '../utils/edgeless.js';
+import { until } from '../utils/edgeless-text.js';
 import { setupEditor } from '../utils/setup.js';
 
 const CARDS = [
@@ -53,13 +53,15 @@ describe('a video card made smaller on the canvas', () => {
         edgeless.service.surface.id
       );
       edgeless.gfx.viewport.setViewport(1, [w / 2, h / 2]);
-      await wait(100);
 
-      const card = window.editor
-        .host!.view.getBlock(id)!
-        .querySelector(`.affine-embed-${name}-block`)!;
+      const card = await until(() => {
+        const block = window.editor
+          .host!.view.getBlock(id)!
+          .querySelector(`.affine-embed-${name}-block`)!;
+        expect(block.getBoundingClientRect().height).toBeCloseTo(h, 0);
+        return block;
+      });
       const frame = card.getBoundingClientRect();
-      expect(frame.height, 'the frame is the stored box').toBeCloseTo(h, 0);
 
       for (const part of ['title-text', 'url']) {
         const text = card

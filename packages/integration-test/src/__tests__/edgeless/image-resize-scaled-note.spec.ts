@@ -4,14 +4,18 @@
  *
  * The page image measures itself on screen and divided by the zoom alone, so
  * in a note at 200 % it was stored twice as large as what the pointer drew.
+ *
+ * The press is kept from its native default. A known limit: the browser puts a
+ * caret in a text next to the image, and when that comes before the first move
+ * the image is no longer selected, its handle is gone, nothing is resized.
  */
 import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
 import type { ImageBlockModel } from '@labre/affine/model';
 import { ImageSelection } from '@labre/affine/shared/selection';
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { wait } from '../utils/common.js';
 import { addNote, getDocRootBlock } from '../utils/edgeless.js';
+import { drawn, until } from '../utils/edgeless-text.js';
 import { pointerDown, pointerMoveTo, pointerUp } from '../utils/pointer.js';
 import { setupEditor } from '../utils/setup.js';
 
@@ -68,17 +72,23 @@ describe('an image resized on the canvas', () => {
       );
       edgeless.gfx.viewport.setViewport(zoom, [400 * scale, 200 * scale]);
       edgeless.gfx.selection.set({ elements: [container], editing: true });
-      await wait(200);
+      await drawn();
       edgeless.host.selection.setGroup('note', [
         edgeless.host.selection.create(ImageSelection, { blockId: id }),
       ]);
-      await wait(200);
 
       const block = window.editor.host!.view.getBlock(id)!;
-      block.dataset.gestureImage = 'current';
-      const drawn = block.querySelector<HTMLElement>('.resizable-img')!;
-      expect(drawn.offsetWidth).toBe(200);
+      const image = block.querySelector<HTMLElement>('.resizable-img')!;
+      const handle = await until(() => {
+        expect(image.querySelector('img')!.naturalWidth).toBe(200);
+        expect(image.offsetWidth).toBe(200);
+        const found = image.querySelector<HTMLElement>('.resize.bottom-right');
+        expect(found).not.toBeNull();
+        return found!;
+      });
 
+      handle.addEventListener('mousedown', event => event.preventDefault());
+      block.dataset.gestureImage = 'current';
       await pointerMoveTo(
         '[data-gesture-image="current"] .resize.bottom-right',
         0.5,
@@ -86,18 +96,19 @@ describe('an image resized on the canvas', () => {
         1
       );
       await pointerDown();
-      await wait(50);
       await pointerMoveTo('[data-gesture-image="current"]', 0.75, 0.5, 8);
-      await wait(100);
-      const width = drawn.getBoundingClientRect().width / (zoom * scale);
+      const width = await until(() => {
+        const now = image.getBoundingClientRect().width / (zoom * scale);
+        expect(now, 'the gesture enlarged it').toBeGreaterThan(250);
+        return now;
+      });
       await pointerUp();
-      await wait(100);
+      await drawn();
 
       const { props } = window.doc.getBlock(id)!.model as ImageBlockModel;
-      expect(width, 'the gesture enlarged it').toBeGreaterThan(250);
       expect(props.width).toBeCloseTo(width, 0);
       expect(props.height).toBeCloseTo(width / 2, 0);
-      expect(drawn.offsetWidth, 'nothing jumps').toBeCloseTo(width, -1);
+      expect(image.offsetWidth, 'nothing jumps').toBeCloseTo(width, -1);
     }
   );
 });

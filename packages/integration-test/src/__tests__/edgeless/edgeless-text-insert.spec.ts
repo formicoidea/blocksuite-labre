@@ -13,8 +13,8 @@ import { Bound } from '@labre/global/gfx';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 
-import { wait } from '../utils/common.js';
 import { getDocRootBlock } from '../utils/edgeless.js';
+import { drawn, layoutOf, me, until } from '../utils/edgeless-text.js';
 import { setupEditor } from '../utils/setup.js';
 
 describe('a new edgeless text', () => {
@@ -28,6 +28,14 @@ describe('a new edgeless text', () => {
 
   const newText = () =>
     window.doc.getModelsByFlavour('affine:edgeless-text').at(-1);
+
+  /** Laid out, and its first measured box stored. */
+  const opened = async () => {
+    await until(() =>
+      expect(layoutOf(me(), newText()!.id).h).toBeGreaterThan(20)
+    );
+    await drawn();
+  };
 
   const GESTURES = ['double click', 'text tool'] as const;
   const ZOOMS = [0.5, 1, 2, 4];
@@ -45,7 +53,7 @@ describe('a new edgeless text', () => {
     'opens under the pointer: $gesture at zoom $zoom, canvas at $center',
     async ({ gesture, zoom, center }) => {
       edgeless.gfx.viewport.setViewport(zoom, center);
-      await wait(100);
+      await drawn();
       const position = { x: 500, y: 300 };
       const canvas = page.elementLocator(edgeless);
       if (gesture === 'text tool') {
@@ -54,7 +62,7 @@ describe('a new edgeless text', () => {
       } else {
         await userEvent.dblClick(canvas, { position });
       }
-      await wait(200);
+      await opened();
 
       const origin = edgeless.getBoundingClientRect();
       const corner = window.editor
@@ -69,7 +77,7 @@ describe('a new edgeless text', () => {
   test('the toolbar and the auto-complete panel get the corner they ask for', async () => {
     edgeless.gfx.viewport.setViewport(2, [0, 0]);
     edgeless.std.command.exec(insertEdgelessTextCommand, { x: 700, y: 800 });
-    await wait(200);
+    await opened();
     const { x, y } = Bound.deserialize(
       (newText() as unknown as { xywh: string }).xywh
     );

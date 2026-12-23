@@ -10,8 +10,8 @@
 import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { wait } from '../utils/common.js';
 import { getDocRootBlock } from '../utils/edgeless.js';
+import { until } from '../utils/edgeless-text.js';
 import { setupEditor } from '../utils/setup.js';
 
 // An empty page draws the thumbnail, and so does a deleted one, whose
@@ -45,13 +45,18 @@ describe('a linked page card made smaller on the canvas', () => {
         { pageId, style, title: 'A title', xywh: `[0,0,${w},${h}]` },
         edgeless.service.surface.id
       );
-      await wait(100);
       const { model } = window.doc.getBlock(id)!;
       const part = (name: string) =>
         window.editor
           .host!.view.getBlock(id)!
           .querySelector(`.affine-embed-linked-doc-${name}`)!
           .getBoundingClientRect();
+
+      const resizedTo = (width: number, height: number) =>
+        until(() => {
+          expect(part('block').width).toBeCloseTo(width, 0);
+          expect(part('block').height).toBeCloseTo(height, 0);
+        });
 
       const expectWhole = (at: string) => {
         const frame = part('block');
@@ -79,10 +84,9 @@ describe('a linked page card made smaller on the canvas', () => {
         window.doc.updateBlock(model, {
           xywh: `[0,0,${w * scale},${h * scale}]`,
         });
-        await wait(50);
+        await resizedTo(w * scale, h * scale);
         const at = `at ${scale * 100} %`;
         const frame = part('block');
-        expect(frame.height, 'the frame is the box').toBeCloseTo(h * scale, 0);
 
         const title = part('content-title-text');
         expect(title.height, `the title line, ${at}`).toBeCloseTo(22, 0);
@@ -99,7 +103,7 @@ describe('a linked page card made smaller on the canvas', () => {
 
       // Narrow but tall, as on a phone's page.
       window.doc.updateBlock(model, { xywh: `[0,0,300,${h}]` });
-      await wait(50);
+      await resizedTo(300, h);
       expectWhole('300 wide');
 
       expect(widths[0], 'full size is unchanged').toBeCloseTo(artW, 0);
