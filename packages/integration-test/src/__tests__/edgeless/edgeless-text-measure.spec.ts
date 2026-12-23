@@ -29,6 +29,7 @@ import { beforeEach, describe, expect, test } from 'vitest';
 
 import { wait } from '../utils/common.js';
 import { getDocRootBlock } from '../utils/edgeless.js';
+import { pointerDown, pointerMoveTo, pointerUp } from '../utils/pointer.js';
 import { setupEditor } from '../utils/setup.js';
 
 describe('the stored box of an edgeless text', () => {
@@ -179,4 +180,59 @@ describe('the stored box of an edgeless text', () => {
     await wait(100);
     expect(text.model.props.xywh).toBe('[0,0,220,26]');
   });
+
+  test.for([1, 0.5, 2])(
+    'the width handle stops at a card that cannot get narrower, at scale %s',
+    async scale => {
+      // A linked page's card is 450px at least, in the text's own units. Read
+      // in canvas units, that limit refused every width at half scale, and
+      // let the card out of its text at 200 %.
+      const { id, model } = await addText({
+        scale,
+        hasMaxWidth: true,
+        xywh: `[0,0,${500 * scale},200]`,
+      });
+      window.doc.addBlock(
+        'affine:embed-linked-doc',
+        { pageId: 'doc:home', style: 'horizontal' },
+        id
+      );
+      await look(0.5, [250 * scale, 100]);
+      const width = () => Bound.deserialize(model.props.xywh).w / scale;
+      const dragBy = async (dx: number) => {
+        edgeless.gfx.selection.set({ elements: [id], editing: false });
+        edgeless.dataset.gestureCanvas = 'current';
+        await wait(200);
+        const canvas = edgeless.getBoundingClientRect();
+        const text = window.editor
+          .host!.view.getBlock(id)!
+          .querySelector('.edgeless-text-block-container')!
+          .getBoundingClientRect();
+        const handle = '.handle[aria-label="right"] .resize';
+        await pointerMoveTo(handle, 0.5, 0.5, 1);
+        await pointerDown();
+        await wait(50);
+        await pointerMoveTo(
+          '[data-gesture-canvas="current"]',
+          (text.right + dx * scale * 0.5 - canvas.left) / canvas.width,
+          (text.top + text.height / 2 - canvas.top) / canvas.height,
+          8
+        );
+        await pointerUp();
+        await wait(200);
+      };
+
+      await dragBy(100);
+      expect(width(), 'widened').toBeGreaterThan(580);
+      const widened = model.props.xywh;
+      await dragBy(-300);
+      expect(width(), 'stopped').toBeGreaterThanOrEqual(450);
+      expect(width(), 'narrowed').toBeLessThan(580);
+
+      window.doc.undo();
+      await wait(200);
+      expect(model.props.xywh, 'one undo per gesture').toBe(widened);
+      expect(window.doc.canRedo).toBe(true);
+    }
+  );
 });

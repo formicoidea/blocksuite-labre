@@ -150,6 +150,7 @@ export class EdgelessTextBlockComponent extends GfxBlockComponent<EdgelessTextBl
     };
   });
 
+  /** Whether the content fits in `width`, in the text's own units, unscaled. */
   checkWidthOverflow(width: number) {
     let wValid = true;
 
@@ -494,7 +495,7 @@ export const EdgelessTextInteraction =
               model.props.scale = newScale;
               model.props.xywh = newBound.serialize();
             } else {
-              if (!view.checkWidthOverflow(newBound.w)) {
+              if (!view.checkWidthOverflow(newBound.w / initialScale)) {
                 return;
               }
 
