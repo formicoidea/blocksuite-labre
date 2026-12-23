@@ -58,21 +58,32 @@ import { ROOT } from './translations/source-files.js';
  * character caps are what bound the rest.
  *
  * The time budget is the import function's own 1.5 s
- * (`import-linear-time.test.ts`): generous, because the suite runs under load,
- * and the inputs are sized so that the quadratic version took several times
- * that. Where a timing would not separate before from after, the case counts
- * what the reader did instead.
+ * (`import-linear-time.test.ts`), and like the server's limit it is CPU time,
+ * not the clock: on a loaded machine the same read waited a minute for 0.7 s of
+ * work, and the guard failed on the queue (#923). The inputs are sized so that
+ * the quadratic version took several times that. Where a timing would not
+ * separate before from after, the case counts what the reader did instead.
  */
 
 const BUDGET_MS = 1_500;
 
+// Vitest's own limit is a clock, so it would fail on the queue too. It guards
+// nothing here, a synchronous read cannot be interrupted anyway.
+vi.setConfig({ testTimeout: 120_000 });
+
 const BPMN_NS = 'http://www.omg.org/spec/BPMN/20100524/MODEL';
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/** CPU time spent since `since`, in ms. */
+function cpuMs(since: NodeJS.CpuUsage): number {
+  const { user, system } = process.cpuUsage(since);
+  return (user + system) / 1_000;
+}
+
 function timed<T>(run: () => T): [T, number] {
-  const started = performance.now();
+  const started = process.cpuUsage();
   const value = run();
-  return [value, performance.now() - started];
+  return [value, cpuMs(started)];
 }
 
 function keyOf(run: () => unknown): string | undefined {
@@ -134,11 +145,11 @@ describe('the interchange readers stay linear on hostile files', () => {
   // 4. A lazy `[\s\S]*?` per unclosed `<diagram>`: 15 s for 352 KiB.
   it('finds a draw.io payload with two linear searches', async () => {
     const source = '<mxfile>' + '<diagram>x'.repeat(35_000);
-    const started = performance.now();
+    const started = process.cpuUsage();
     await expect(decodeDrawio(source)).rejects.toMatchObject({
       messageKey: UML_DRAWIO_DECODE_ERRORS.emptyDiagram[0],
     });
-    expect(performance.now() - started).toBeLessThan(BUDGET_MS);
+    expect(cpuMs(started)).toBeLessThan(BUDGET_MS);
   });
 
   // 5. A copy of the bag per kept entry: 20 000 children 13.8 s, 20 000
@@ -228,9 +239,9 @@ describe('the interchange readers stay linear on hostile files', () => {
   // U1. `<<([^>]*)>>` re-scanned the line per unclosed `<<`: 80 KiB 6.5 s
   // (PlantUML) and 40 KiB 1.3 s (`stereotypesOf`). Then a size cap.
   it('reads unclosed guillemets in linear time, and caps PlantUML', async () => {
-    const started = performance.now();
+    const started = process.cpuUsage();
     await UML_PLANTUML_IMPORT.run('class A ' + '<'.repeat(80_000), {});
-    expect(performance.now() - started).toBeLessThan(BUDGET_MS);
+    expect(cpuMs(started)).toBeLessThan(BUDGET_MS);
     const [, ms] = timed(() => stereotypesOf('<'.repeat(80_000)));
     expect(ms).toBeLessThan(BUDGET_MS);
 
@@ -320,7 +331,17 @@ describe('the interchange readers stay linear on hostile files', () => {
     expect(pastMs).toBeLessThan(BUDGET_MS);
     expect(await pastRead).toEqual(parseSvgSketch(past, {}));
 
-    const lines = '<line x1="0" y1="20" x2="40" y2="20"/>'.repeat(1_500);
+    const line = '<line x1="0" y1="20" x2="40" y2="20"/>';
+    // One past each cap alone: the file above is past both, so either could go
+    // without failing it.
+    for (const drawing of [named(501), `${named(500)}${line.repeat(1_501)}`]) {
+      const source = `<svg xmlns="${SVG_NS}">${drawing}</svg>`;
+      expect(await BPMN_SVG_IMPORT.run(source, {})).toEqual(
+        parseSvgSketch(source, {})
+      );
+    }
+
+    const lines = line.repeat(1_500);
     const at = `<svg xmlns="${SVG_NS}">${named(500)}${lines}</svg>`;
     const [atRead, atMs] = timed(() => BPMN_SVG_IMPORT.run(at, {}));
     expect(atMs).toBeLessThan(BUDGET_MS);
