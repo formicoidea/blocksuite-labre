@@ -229,6 +229,8 @@ export class AffineLatexNode extends SignalWatcher(
         .std=${this.std}
         .latexSignal=${this.latexEditorSignal}
         .abortController=${this._editorAbortController}
+        .onConfirm=${() =>
+          this.editor.setInlineRange({ index: this.endOffset, length: 0 })}
       ></latex-editor-menu>`,
       container: blockComponent.host,
       computePosition: {
@@ -265,10 +267,6 @@ export class AffineLatexNode extends SignalWatcher(
               latex,
             }
           );
-          this.editor.setInlineRange({
-            index: this.endOffset,
-            length: 0,
-          });
         }
       },
       { once: true }

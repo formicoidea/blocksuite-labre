@@ -143,6 +143,22 @@ describe.each(['page', 'edgeless'] as const)('equation editor, %s', mode => {
     }
   );
 
+  test.each(CLOSINGS)(
+    'an inline equation changed and confirmed with %s keeps the formula and puts the caret after it',
+    async closing => {
+      const { equationId } = await mountInline();
+      await press('x');
+      await CLOSE[closing]();
+      await editorClosed();
+      await press('Z');
+      expect(doc.getBlock(equationId)?.model.text?.toDelta()).toEqual([
+        { insert: 'a' },
+        { insert: ' ', attributes: { latex: 'ax' } },
+        { insert: 'Zb' },
+      ]);
+    }
+  );
+
   test('a click in another paragraph closes a changed inline equation and keeps the caret there', async () => {
     const { paragraphId, equationId } = await mountInline();
     await press('x');
