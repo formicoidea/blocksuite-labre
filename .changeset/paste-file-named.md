@@ -1,0 +1,8 @@
+---
+'@labre/affine-block-root': patch
+'@labre/affine-shared': patch
+'@labre/store': patch
+'@labre/affine': patch
+---
+
+A picture or file pasted in a page is written once, naming its file: a page locked or closed during the upload, or a block taken out of view, no longer leaves a block that names no file. A file the host refuses is not inserted, and the rest of the paste is; a block that fails to convert no longer drops the ones after it. `uploadMiddleware` is gone, and `AssetsManager.uploadingAssetsMap` has no reader left.

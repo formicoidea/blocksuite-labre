@@ -1,0 +1,250 @@
+/**
+ * A picture or a file pasted in a page is written once, naming its file.
+ *
+ * The block used to be written first and its file id once the host had
+ * answered: a page locked or closed in between, a block taken out of view or a
+ * refused upload left in the document, for everyone, a block that names no
+ * file. The real page editor, a real paste event; the host is the one a
+ * product has (`utils/mounted-page.ts`).
+ */
+import { TextSelection } from '@labre/std';
+import { sha } from '@labre/global/utils';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+
+import {
+  FileServer,
+  type MountedPage,
+  mountPage,
+  mountTwoPeople,
+  namedFiles,
+} from './utils/mounted-page.js';
+
+const file = (name: string, type: string, byte: number) =>
+  new File([new Uint8Array([byte])], name, { type });
+const picture = (byte = 1) => file(`${byte}.png`, 'image/png', byte);
+const archive = (byte = 9) => file(`${byte}.zip`, 'application/zip', byte);
+const idOf = async (blob: Blob) => sha(await blob.arrayBuffer());
+
+const people: MountedPage[] = [];
+const enter = async (server: FileServer) => {
+  const person = await mountPage(server);
+  people.push(person);
+  return person;
+};
+
+afterEach(() => {
+  people.splice(0).forEach(person => person.leave());
+  vi.restoreAllMocks();
+});
+
+/** What the person does: the caret in the empty paragraph, then the paste. */
+function paste({ std, paragraph }: MountedPage, files: File[]) {
+  std.selection.setGroup('note', [
+    std.selection.create(TextSelection, {
+      from: { blockId: paragraph.id, index: 0, length: 0 },
+      to: null,
+    }),
+  ]);
+  std.host.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  Object.assign(event, {
+    clipboardData: { types: ['Files'], files, getData: () => '' },
+  });
+  document.dispatchEvent(event);
+}
+
+/** Every state the document goes through that holds a block naming no file. */
+function watchGhosts({ doc, store }: MountedPage) {
+  const seen: unknown[] = [];
+  doc.on('afterTransaction', () => {
+    const named = namedFiles(store);
+    if (named.some(id => !id)) seen.push(named);
+  });
+  return seen;
+}
+
+const settled = () => new Promise(resolve => setTimeout(resolve, 50));
+
+/** The transformer's own log of what it could not write. */
+const silenceRefusals = () =>
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+
+describe.each([
+  ['a picture', picture],
+  ['a file', archive],
+])('%s pasted in a page', (_, make) => {
+  test('names its file from the first write, in one step to undo', async () => {
+    const server = new FileServer();
+    // The upload never ends: the name does not wait for it.
+    server.network = new Promise(() => {});
+    const author = await enter(server);
+    const ghosts = watchGhosts(author);
+    const pasted = make();
+    const id = await idOf(pasted);
+
+    paste(author, [pasted]);
+    await vi.waitFor(() => expect(namedFiles(author.store)).toEqual([id]));
+    await settled();
+    expect(ghosts).toEqual([]);
+
+    author.store.undo();
+    expect(namedFiles(author.store)).toEqual([]);
+    expect(author.store.canUndo).toBe(false);
+    author.store.redo();
+    expect(namedFiles(author.store)).toEqual([id]);
+  });
+
+  test('reaches the other person named, then shown', async () => {
+    const server = new FileServer();
+    const sent = Promise.withResolvers<void>();
+    server.network = sent.promise;
+    const { author, other } = await mountTwoPeople(server);
+    people.push(author, other);
+    const ghosts = watchGhosts(other);
+    const pasted = make();
+    const id = await idOf(pasted);
+
+    paste(author, [pasted]);
+    await vi.waitFor(() => expect(namedFiles(other.store)).toEqual([id]));
+    const stateOf = () => {
+      const [block] = other.viewport.querySelectorAll(
+        'affine-image, affine-attachment'
+      );
+      const { resourceController } = block as unknown as {
+        resourceController: {
+          resolvedState$: { value: { state: string } };
+          blobUrl$: { value: string | null };
+        };
+      };
+      return [
+        resourceController.resolvedState$.value.state,
+        resourceController.blobUrl$.value !== null,
+      ];
+    };
+    await vi.waitFor(() => expect(stateOf()).toEqual(['loading', false]));
+    sent.resolve();
+    await vi.waitFor(() => expect(stateOf()).toEqual(['none', true]), {
+      timeout: 6_000,
+    });
+    expect(ghosts).toEqual([]);
+  });
+
+  test.each([
+    ['locked', (person: MountedPage) => void (person.store.readonly = true)],
+    ['closed', (person: MountedPage) => person.leave()],
+  ])(
+    'the page %s during the upload: named, and the upload ends',
+    async (_, stop) => {
+      const server = new FileServer();
+      const sent = Promise.withResolvers<void>();
+      server.network = sent.promise;
+      const author = await enter(server);
+      const ghosts = watchGhosts(author);
+      const pasted = make();
+      const id = await idOf(pasted);
+      paste(author, [pasted]);
+      await vi.waitFor(() =>
+        expect(namedFiles(author.store).length).toBeGreaterThan(0)
+      );
+
+      stop(author);
+      sent.resolve();
+      await vi.waitFor(() => expect(server.stored.has(id)).toBe(true));
+      expect(ghosts).toEqual([]);
+      if (!author.store.disposed) {
+        expect(namedFiles(author.store)).toEqual([id]);
+      }
+    }
+  );
+
+  test('the page locked before the host answers: nothing is written', async () => {
+    const log = silenceRefusals();
+    const server = new FileServer();
+    const answered = Promise.withResolvers<void>();
+    server.answer = answered.promise;
+    const author = await enter(server);
+    const ghosts = watchGhosts(author);
+    paste(author, [make()]);
+    await settled();
+
+    author.store.readonly = true;
+    answered.resolve();
+    await settled();
+    expect(namedFiles(author.store)).toEqual([]);
+    expect(ghosts).toEqual([]);
+    log.mockRestore();
+  });
+
+  test('a broken network keeps the block, and its retry sends it', async () => {
+    const server = new FileServer();
+    server.network = Promise.reject(new Error('offline'));
+    server.network.catch(() => {});
+    const author = await enter(server);
+    const pasted = make();
+    const id = await idOf(pasted);
+    paste(author, [pasted]);
+    await vi.waitFor(() => expect(namedFiles(author.store)).toEqual([id]));
+    const [block] = author.viewport.querySelectorAll(
+      'affine-image, affine-attachment'
+    );
+    const { resourceController } = block as unknown as {
+      resourceController: {
+        resolvedState$: { value: { needUpload: boolean } };
+        upload(): Promise<unknown>;
+      };
+    };
+    await vi.waitFor(() =>
+      expect(resourceController.resolvedState$.value.needUpload).toBe(true)
+    );
+    expect(server.stored.size).toBe(0);
+
+    server.network = Promise.resolve();
+    await resourceController.upload();
+    expect(server.stored.has(id)).toBe(true);
+    expect(namedFiles(author.store)).toEqual([id]);
+  });
+
+  test('refused over the quota: only its block is missing', async () => {
+    const log = silenceRefusals();
+    const server = new FileServer();
+    const [first, refused, last] = [make(1), make(2), make(3)];
+    const refusedId = await idOf(refused);
+    const refusedBytes = new Uint8Array(await refused.arrayBuffer())[0];
+    const bytes = new WeakMap<Blob, number | undefined>();
+    for (const one of [first, refused, last]) {
+      bytes.set(one, new Uint8Array(await one.arrayBuffer())[0]);
+    }
+    server.isRefused = blob => bytes.get(blob) === refusedBytes;
+    const author = await enter(server);
+    const ghosts = watchGhosts(author);
+
+    paste(author, [first, refused, last]);
+    const kept = [await idOf(first), await idOf(last)];
+    await vi.waitFor(() => expect(namedFiles(author.store)).toEqual(kept));
+    await settled();
+    expect(server.stored.has(refusedId)).toBe(false);
+    expect(ghosts).toEqual([]);
+    expect(log).toHaveBeenCalled();
+
+    author.store.undo();
+    expect(namedFiles(author.store)).toEqual([]);
+    expect(author.store.canUndo).toBe(false);
+    author.store.redo();
+    expect(namedFiles(author.store)).toEqual(kept);
+  });
+
+  test('refused alone: the page is as it was, with nothing to undo', async () => {
+    const log = silenceRefusals();
+    const server = new FileServer();
+    server.isRefused = () => true;
+    const author = await enter(server);
+    const ghosts = watchGhosts(author);
+    paste(author, [make()]);
+    await vi.waitFor(() => expect(log).toHaveBeenCalled());
+    await settled();
+    expect(namedFiles(author.store)).toEqual([]);
+    expect(author.store.hasBlock(author.paragraph.id)).toBe(true);
+    expect(author.store.canUndo).toBe(false);
+    expect(ghosts).toEqual([]);
+  });
+});

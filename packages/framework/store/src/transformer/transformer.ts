@@ -703,15 +703,15 @@ export class Transformer {
     const root = nodeMap.get(draftModels[0].draft.id) as DraftBlockTreeNode;
 
     // Second pass: build the tree structure
-    draftModels.forEach(({ draft, parentId, index }) => {
+    draftModels.forEach(({ draft, parentId }) => {
       const node = nodeMap.get(draft.id);
       if (!node) return;
 
       if (parentId) {
         const parentNode = nodeMap.get(parentId);
-        if (parentNode && index !== undefined) {
-          parentNode.children[index] = node;
-        }
+        // Siblings come in order. Not at their index: a block that failed to
+        // convert would leave a hole, and everything after it was lost.
+        parentNode?.children.push(node);
       }
     });
 

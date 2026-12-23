@@ -71,7 +71,13 @@ function filesOf(server: FileServer): BlobSource {
   return {
     name: 'server',
     readonly: false,
-    get: async key => held.get(key) ?? server.stored.get(key) ?? null,
+    get: async key => {
+      const blob = held.get(key);
+      if (!blob) return server.stored.get(key) ?? null;
+      // A block clears its state right before it asks: said again after.
+      queueMicrotask(() => stateOf(key).next({ ...stateOf(key).value }));
+      return blob;
+    },
     set: async (key, blob) => {
       await server.answer;
       if (server.isRefused(blob)) throw new Error('quota exceeded');
