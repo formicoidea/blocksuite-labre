@@ -188,10 +188,9 @@ export class LinkPopup extends WithDisposable(ShadowlessElement) {
     if (!e.isComposing) {
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (this.inlineEditor.isValidInlineRange(this.targetInlineRange)) {
-          this.inlineEditor.setInlineRange(this.targetInlineRange);
-          this._syncTextSelection();
-        }
+        // Never the target: a link edited from its hover toolbar was not
+        // selected, and the next key would replace it.
+        this._syncTextSelection();
         this.abortController.abort();
         return;
       }

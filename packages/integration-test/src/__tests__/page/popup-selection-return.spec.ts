@@ -10,6 +10,10 @@
  * The two inputs that sit outside the host also left the editor's keys off,
  * so selecting the block again was not enough by itself.
  *
+ * The selection given back is the one held before the popup opened: a link
+ * edited from its hover toolbar was not selected, so Escape must not select it,
+ * or the next key replaces the whole link.
+ *
  * Real mouse and keyboard: the focus moves are the browser's own.
  */
 import { toggleEmbedCardCreateModal } from '@labre/affine/components/embed-card-modal';
@@ -76,7 +80,7 @@ async function mount(mode: Mode, flavour: string, props: object) {
   );
   const paragraph = (text: string) =>
     doc.addBlock('affine:paragraph', { text: new Text(text) }, noteId);
-  paragraph('above');
+  const aboveId = paragraph('above');
   const id = doc.addBlock(flavour as never, props, noteId);
   paragraph('below');
   await wait(SETTLE_MS);
@@ -86,7 +90,7 @@ async function mount(mode: Mode, flavour: string, props: object) {
     gfx.selection.set({ elements: [noteId], editing: true });
     await wait(SETTLE_MS);
   }
-  return { noteId, id };
+  return { noteId, id, aboveId };
 }
 
 /** Enter on a selected block opens a paragraph under it, and typing goes there. */
@@ -113,6 +117,23 @@ describe.each(['page', 'edgeless'] as const)('popup closed, %s', mode => {
     await closed(input);
     await press('Z');
     expect(textOf(id)).toBe('Z');
+  });
+
+  test('Escape in the popup of a hovered link gives the caret back where it was', async () => {
+    const text = new Text('');
+    const { id, aboveId } = await mount(mode, 'affine:paragraph', { text });
+    text.insert('target', 0, { link: URL } as never);
+    await wait(SETTLE_MS);
+    await userEvent.click(richText(aboveId).querySelector('v-text')!);
+    await press('{End}');
+    await userEvent.hover(document.querySelector('affine-link')!);
+    await page.getByLabelText('Edit', { exact: true }).click();
+    const input = await popupInput();
+    await press('{Escape}');
+    await closed(input);
+    await press('Z');
+    expect.soft(textOf(id)).toBe('target');
+    expect(textOf(aboveId)).toBe('aboveZ');
   });
 
   test('Escape in the code language list gives the caret back to the code', async () => {
