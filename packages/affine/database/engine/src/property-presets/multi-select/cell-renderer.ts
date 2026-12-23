@@ -74,6 +74,12 @@ export class MultiSelectCell extends BaseCellRenderer<
     });
   }
 
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    // No exit comes with the DOM: the tag menu would outlive its cell.
+    this.beforeExitEditingMode();
+  }
+
   override render() {
     return html`
       <div
