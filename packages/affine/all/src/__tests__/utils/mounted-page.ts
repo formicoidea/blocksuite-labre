@@ -1,6 +1,6 @@
 import { ViewExtensionManager } from '@labre/affine-ext-loader';
 import { BlockStdScope } from '@labre/std';
-import { type Store, WorkspaceImpl } from '@labre/store';
+import { type ExtensionType, type Store, WorkspaceImpl } from '@labre/store';
 import type { BlobSource, BlobState } from '@labre/sync';
 import { BehaviorSubject } from 'rxjs';
 import { expect, vi } from 'vitest';
@@ -92,8 +92,15 @@ function filesOf(server: FileServer): BlobSource {
   };
 }
 
-/** The real page editor, mounted: one person on `server`'s page. */
-export async function mountPage(server: FileServer, seed?: Y.Doc) {
+/**
+ * The real page editor, mounted: one person on `server`'s page. `seed` is the
+ * page another person has, `extensions` what the host adds to the editor.
+ */
+export async function mountPage(
+  server: FileServer,
+  seed?: Y.Doc,
+  extensions: ExtensionType[] = []
+) {
   const workspace = new WorkspaceImpl({
     id: 'mounted-page',
     blobSources: { main: filesOf(server) },
@@ -117,7 +124,10 @@ export async function mountPage(server: FileServer, seed?: Y.Doc) {
   viewport.className = 'affine-page-viewport';
   document.body.append(viewport);
   const views = new ViewExtensionManager(getInternalViewExtensions());
-  const std = new BlockStdScope({ store, extensions: views.get('page') });
+  const std = new BlockStdScope({
+    store,
+    extensions: [...views.get('page'), ...extensions],
+  });
   viewport.append(std.render());
   const [paragraph] = store.getModelsByFlavour('affine:paragraph');
   await vi.waitFor(
