@@ -9,24 +9,23 @@
  * - a rotated block stored the box AROUND the rotation (220x50 became 220x191
  *   at 45 degrees), on the next edit or the next opening;
  * - a block that left the screen keeps the transform of the zoom it left at,
- *   so a peer who was looking elsewhere stored a box off by the ratio of the
- *   two zooms, for everyone;
+ *   so an edit made while looking elsewhere stored a box off by the ratio of
+ *   the two zooms;
  * - the 50px minimum width was multiplied by the zoom;
  * - the division's rounding differs per zoom, so an undo at another zoom wrote
  *   a new box, and that write emptied the redo stack.
  *
- * And the client of someone who only watches a peer type recorded its own
- * measure as an undo step.
+ * What a second client may write is `edgeless-text-peers.spec.ts`.
  *
  * The expected size is `offsetWidth` / `offsetHeight`, which no transform
  * changes.
  */
 import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
 import type { EdgelessTextBlockModel } from '@labre/affine/model';
+import { insertEdgelessTextCommand } from '@labre/affine/gfx/text';
 import { Bound } from '@labre/global/gfx';
 import { Text } from '@labre/store';
 import { beforeEach, describe, expect, test } from 'vitest';
-import * as Y from 'yjs';
 
 import { wait } from '../utils/common.js';
 import { getDocRootBlock } from '../utils/edgeless.js';
@@ -64,22 +63,6 @@ describe('the stored box of an edgeless text', () => {
 
   const type = async (paragraph: string) => {
     window.doc.getBlock(paragraph)!.model.text!.insert('one\n', 0);
-    await wait(100);
-  };
-
-  /** A peer types in the same paragraph; its update arrives as a remote one. */
-  const peerTypes = async (paragraph: string) => {
-    const space = window.doc.doc.spaceDoc;
-    const peer = new Y.Doc();
-    Y.applyUpdate(peer, Y.encodeStateAsUpdate(space));
-    const block = peer.getMap<Y.Map<unknown>>('blocks').get(paragraph)!;
-    (block.get('prop:text') as Y.Text).insert(0, 'one\n');
-    Y.applyUpdate(
-      space,
-      Y.encodeStateAsUpdate(peer, Y.encodeStateVector(space)),
-      'remote'
-    );
-    peer.destroy();
     await wait(100);
   };
 
@@ -127,12 +110,12 @@ describe('the stored box of an edgeless text', () => {
     }
   );
 
-  test('stays right when a peer types while this client looks elsewhere', async () => {
+  test('is the layout size when the text changes off screen', async () => {
     const text = await addText();
     await look(1);
     await look(1, [50_000, 0]);
     await look(0.5, [50_000, 0]);
-    await peerTypes(text.paragraph);
+    await type(text.paragraph);
     expectLayoutSize(text);
   });
 
@@ -152,15 +135,17 @@ describe('the stored box of an edgeless text', () => {
     expectLayoutSize(text);
   });
 
-  test('a peer’s typing leaves no undo step here', async () => {
-    // This client measures the peer's text too, often before the peer's own
-    // box arrives. Tracked, that write became this user's next Ctrl+Z, which
-    // took the box back under a text they never touched.
-    const text = await addText();
-    await look(1);
+  test('a new text has its box at once, in the step that created it', async () => {
+    await look(2);
     window.doc.resetHistory();
-    await peerTypes(text.paragraph);
-    expectLayoutSize(text);
+    edgeless.std.command.exec(insertEdgelessTextCommand, { x: 0, y: 0 });
+    await wait(200);
+    const [text] = window.doc.getModelsByFlavour('affine:edgeless-text');
+    expect((text as EdgelessTextBlockModel).props.xywh).toBe('[0,0,220,26]');
+
+    window.doc.undo();
+    await wait(100);
+    expect(window.doc.getModelsByFlavour('affine:edgeless-text')).toEqual([]);
     expect(window.doc.canUndo).toBe(false);
   });
 
@@ -180,12 +165,18 @@ describe('the stored box of an edgeless text', () => {
     expect(text.model.props.xywh).toBe('[0,0,220,26]');
   });
 
-  test('a readonly client stores nothing', async () => {
+  test('deleting a line gives its height back', async () => {
     const text = await addText();
-    await look(2);
-    const before = text.model.props.xywh;
-    window.doc.readonly = true;
-    await peerTypes(text.paragraph);
-    expect(text.model.props.xywh).toBe(before);
+    await look(1);
+    const line = window.doc.addBlock(
+      'affine:paragraph',
+      { type: 'text', text: new Text('Two') },
+      text.id
+    );
+    await wait(100);
+    expectLayoutSize(text);
+    window.doc.deleteBlock(window.doc.getBlock(line)!.model);
+    await wait(100);
+    expect(text.model.props.xywh).toBe('[0,0,220,26]');
   });
 });

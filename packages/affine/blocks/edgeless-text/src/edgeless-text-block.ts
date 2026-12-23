@@ -19,10 +19,13 @@ import { Bound, clamp } from '@labre/global/gfx';
 import type { BlockComponent } from '@labre/std';
 import { BlockSelection, GfxBlockComponent, TextSelection } from '@labre/std';
 import { GfxViewInteractionExtension } from '@labre/std/gfx';
-import { computed } from '@preact/signals-core';
+import { computed, effect } from '@preact/signals-core';
 import { css, html } from 'lit';
 import { query, state } from 'lit/decorators.js';
 import { type StyleInfo, styleMap } from '@labre/global/lit';
+
+/** How long a text that was just opened stays quiet before its box is checked. */
+const BOX_CHECK_DELAY = 2000;
 
 export class EdgelessTextBlockComponent extends GfxBlockComponent<EdgelessTextBlockModel> {
   static override styles = css`
@@ -50,39 +53,84 @@ export class EdgelessTextBlockComponent extends GfxBlockComponent<EdgelessTextBl
     }
   `;
 
-  private readonly _resizeObserver = new ResizeObserver(() => {
-    if (this.store.readonly) {
+  /**
+   * Who last changed this text. Its author measures it, and nobody else:
+   * `xywh` is one value, so a second measure, taken by a client that only
+   * draws the text, could take back the move the author makes next (#921).
+   */
+  private _changedBy: 'edit' | 'undo' | 'peer' | null = null;
+
+  private _layoutSize = { w: 0, h: 0 };
+
+  private _boxCheck: ReturnType<typeof setTimeout> | undefined;
+
+  private readonly _resizeObserver = new ResizeObserver(([entry]) => {
+    // The layout size, not the one on screen: no zoom, no rotation, and no
+    // stale transform of a block that left the viewport.
+    const { inlineSize, blockSize } = entry.borderBoxSize[0];
+    this._layoutSize = { w: inlineSize, h: blockSize };
+
+    if (this._changedBy === 'edit') {
+      this._storeBox();
+    } else if (this._changedBy === 'undo' || this._editing) {
+      // Neither is a step to undo. An undo brings its own box back, except the
+      // one a co-author wrote over; a step added then would empty the redo
+      // stack. And two people typing in this text at once each measured it
+      // without the other's last words: whoever is in it corrects the box.
+      this.store.withoutTransact(() => this._storeBox());
+    }
+  });
+
+  private _storeBox(tolerance = 0) {
+    const { w, h } = this._layoutSize;
+    // Nothing is laid out: the block is not displayed.
+    if (this.store.readonly || !h) return;
+
+    const { hasMaxWidth, scale } = this.model.props;
+    const stored = Bound.deserialize(this.model.xywh);
+    const bound = stored.clone();
+    bound.h = h * scale;
+    if (!hasMaxWidth) {
+      bound.w = Math.max(w * scale, EDGELESS_TEXT_BLOCK_MIN_WIDTH);
+    }
+    if (
+      Math.abs(bound.w - stored.w) <= tolerance &&
+      Math.abs(bound.h - stored.h) <= tolerance
+    ) {
       return;
     }
 
-    if (!this.model.props.hasMaxWidth) {
-      this._updateW();
-    }
-
-    this._updateH();
-  });
-
-  private _updateH() {
-    const bound = Bound.deserialize(this.model.xywh);
-    const rect = this._textContainer.getBoundingClientRect();
-    bound.h = rect.height / this.gfx.viewport.zoom;
-
-    this.store.updateBlock(this.model, {
-      xywh: bound.serialize(),
-    });
+    // This write is no change to the text.
+    const changedBy = this._changedBy;
+    this.store.updateBlock(this.model, { xywh: bound.serialize() });
+    this._changedBy = changedBy;
   }
 
-  private _updateW() {
-    const bound = Bound.deserialize(this.model.xywh);
-    const rect = this._textContainer.getBoundingClientRect();
-    bound.w = Math.max(
-      rect.width / this.gfx.viewport.zoom,
-      EDGELESS_TEXT_BLOCK_MIN_WIDTH * this.gfx.viewport.zoom
-    );
+  /**
+   * Repair, once and outside the history, a box nobody measured: written by a
+   * client with no screen, or by a version that measured it wrong.
+   *
+   * Nothing tells a block that the host is done syncing, so it waits for this
+   * text to be quiet: the last edits of a peer may still be on their way, and
+   * they bring their own box.
+   */
+  private _checkBoxOnceQuiet() {
+    clearTimeout(this._boxCheck);
+    this._boxCheck = setTimeout(() => {
+      if (document.fonts.status === 'loading') {
+        this._checkBoxOnceQuiet();
+        return;
+      }
+      this._boxCheck = undefined;
+      // Within a unit it is another browser's rounding, not a wrong box.
+      this.store.withoutTransact(() => this._storeBox(1));
+    }, BOX_CHECK_DELAY);
+  }
 
-    this.store.updateBlock(this.model, {
-      xywh: bound.serialize(),
-    });
+  private _isOrHolds(id: string) {
+    let model = this.store.getModelById(id);
+    while (model && model !== this.model) model = this.store.getParent(model);
+    return model === this.model;
   }
 
   private readonly _style$ = computed(() => {
@@ -175,10 +223,35 @@ export class EdgelessTextBlockComponent extends GfxBlockComponent<EdgelessTextBl
       })
     );
 
-    this._resizeObserver.observe(this._textContainer);
+    this._resizeObserver.observe(this._textContainer, { box: 'border-box' });
     disposables.add(() => {
       this._resizeObserver.disconnect();
+      clearTimeout(this._boxCheck);
     });
+
+    disposables.add(
+      this.store.slots.blockUpdated.subscribe(payload => {
+        if (
+          !this._isOrHolds(
+            payload.type === 'delete' ? payload.parent : payload.id
+          )
+        ) {
+          return;
+        }
+        const { undoing, redoing } = this.store.history.undoManager;
+        this._changedBy = !payload.isLocal
+          ? 'peer'
+          : undoing || redoing
+            ? 'undo'
+            : 'edit';
+        if (this._boxCheck !== undefined) this._checkBoxOnceQuiet();
+      })
+    );
+    disposables.add(
+      effect(() => {
+        if (!this.store.readonly$.value) this._checkBoxOnceQuiet();
+      })
+    );
 
     disposables.addFromEvent(this._textContainer, 'click', e => {
       if (!this._editing) return;
