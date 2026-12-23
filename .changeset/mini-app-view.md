@@ -10,7 +10,7 @@
 "@labre/affine-database-editor": minor
 ---
 
-Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host. The full screen button on mini app blocks now uses a smaller icon and a touch-sized target.
+Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host.
 
 Mini app blocks, views and insertion menus share a monochrome window icon. A view takes the imported title and follows replacements until renamed.
 
