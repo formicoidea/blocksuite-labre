@@ -14,32 +14,23 @@
  * regression shows as an `affine:image` block rather than as a failed fetch.
  */
 import { NotionHtmlAdapter } from '@labre/affine-shared/adapters';
-import { DEFAULT_IMAGE_PROXY_ENDPOINT } from '@labre/affine-shared/consts';
 import {
   AssetsManager,
   type BlockSnapshot,
   MemoryBlobCRUD,
 } from '@labre/store';
-import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 
 import { createJob } from '../utils/create-job.js';
 import { getProvider } from '../utils/get-provider.js';
+import { imageProxyHandler } from '../utils/image-proxy.js';
 
 const provider = getProvider();
 
 const avatarUrl =
   'https://s3-us-west-2.amazonaws.com/public.notion-static.com/avatar.png';
-const proxiedAvatarUrl = `${DEFAULT_IMAGE_PROXY_ENDPOINT}?url=${encodeURIComponent(avatarUrl)}`;
-
-const server = setupServer(
-  http.get(proxiedAvatarUrl, () => {
-    return new HttpResponse(new Blob(['avatar'], { type: 'image/png' }), {
-      headers: { 'Content-Type': 'image/png' },
-    });
-  })
-);
+const server = setupServer(imageProxyHandler(avatarUrl, 'image/png'));
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
 afterAll(() => server.close());
 afterEach(() => server.resetHandlers());

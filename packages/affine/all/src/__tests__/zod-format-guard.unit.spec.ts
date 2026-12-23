@@ -56,7 +56,7 @@ import {
   Text,
 } from '@labre/store';
 import { TestWorkspace } from '@labre/store/test';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { getCommandManifest } from '../commands.js';
@@ -147,6 +147,9 @@ const OFF_THE_LIST = 9;
 
 describe('zod format guard — block schemas and surface elements', () => {
   test('every block schema validates and keeps its default props', () => {
+    // The surface's `elements` is a `Boxed` read before it is in a document:
+    // Yjs says so, and its value is recorded as `undefined`, not as a map.
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const byFlavour = Object.fromEntries(
       getAffineSchemas({}).map(schema => [
         schema.model.flavour,
@@ -156,6 +159,11 @@ describe('zod format guard — block schemas and surface elements', () => {
         },
       ])
     );
+    const warnings = new Set(warned.mock.calls.map(args => args.join(' ')));
+    warned.mockRestore();
+    expect([...warnings]).toEqual([
+      'Invalid access: Add Yjs type to a document before reading data.',
+    ]);
     expect(byFlavour).toMatchSnapshot();
   });
 

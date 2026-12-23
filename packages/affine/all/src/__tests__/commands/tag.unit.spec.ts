@@ -35,7 +35,7 @@ import {
 } from '@labre/std/gfx';
 import { Text } from '@labre/store';
 import { TestWorkspace } from '@labre/store/test';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
 import * as Y from 'yjs';
 
 import { getCommandManifest, getCommands } from '../../commands.js';
@@ -307,10 +307,18 @@ describe('qualifying an element', () => {
   test('invalid params are refused without writing anything', () => {
     const shape = ctx.addShape();
     ctx.select(shape);
+    const refused = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     expect(() =>
       runCommand(ctx.std, tagCommand, fromPalette, { tag: NATURE })
     ).not.toThrow();
+    expect(refused.mock.calls).toEqual([
+      [
+        'tag.set: invalid params',
+        [expect.objectContaining({ path: ['values'] })],
+      ],
+    ]);
+    refused.mockRestore();
     expect(shape.yMap.has('tags')).toBe(false);
     expect(ctx.events).toEqual([]);
   });

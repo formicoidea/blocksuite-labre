@@ -754,19 +754,6 @@ function removeStaleOnly(
   return updated;
 }
 
-function sectionCounts(baseline: Baseline): Record<Section, number> {
-  const counts = { kept: 0, deferred: 0, pending: 0 } as Record<
-    Section,
-    number
-  >;
-  for (const section of SECTIONS) {
-    for (const texts of Object.values(baseline[section])) {
-      counts[section] += texts.length;
-    }
-  }
-  return counts;
-}
-
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
@@ -918,11 +905,6 @@ describe('literal translation guard', () => {
         countOf(currentCounts, file, text);
       for (let i = 0; i < surplus; i++) staleEntries.push(`${file}: ${text}`);
     }
-
-    const counts = sectionCounts(baseline);
-    console.info(
-      `[literals] kept=${counts.kept} deferred=${counts.deferred} pending=${counts.pending}`
-    );
 
     expect(
       newHits.sort(),
