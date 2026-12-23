@@ -394,6 +394,10 @@ export class InteractivityManager extends GfxExtension {
       return;
     }
 
+    context.elements.forEach(model =>
+      this.gfx.view.get(model)?.beforeTransform?.()
+    );
+
     const host = this.std.host;
     const { event } = options;
     const internal = {
@@ -559,6 +563,7 @@ export class InteractivityManager extends GfxExtension {
     const elements = Array.from(viewConfigMap.values()).map(
       config => config.view.model
     ) as GfxModel[];
+    viewConfigMap.forEach(({ view }) => view.beforeTransform?.());
 
     handler.startRotate({
       ...options,
@@ -951,6 +956,7 @@ export class InteractivityManager extends GfxExtension {
     const elements = Array.from(viewConfigMap.values()).map(
       config => config.view.model
     ) as GfxModel[];
+    viewConfigMap.forEach(({ view }) => view.beforeTransform?.());
     const extensionHandlers = this.interactExtensions.values().reduce(
       (handlers, ext) => {
         const extHandlers = (ext.action as InteractivityActionAPI).emit(

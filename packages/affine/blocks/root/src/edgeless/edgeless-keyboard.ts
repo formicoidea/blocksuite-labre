@@ -769,6 +769,7 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
     ]);
 
     movedElements.forEach(element => {
+      edgeless.gfx.view.get(element)?.beforeTransform?.();
       const bound = Bound.deserialize(element.xywh).clone();
 
       switch (key) {

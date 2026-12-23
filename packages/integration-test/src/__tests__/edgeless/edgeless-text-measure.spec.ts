@@ -15,75 +15,48 @@
  * - the division's rounding differs per zoom, so an undo at another zoom wrote
  *   a new box, and that write emptied the redo stack.
  *
- * What a second client may write is `edgeless-text-peers.spec.ts`.
+ * What a second client may write is `edgeless-text-peers.spec.ts`, what a
+ * client may correct is `edgeless-text-gesture.spec.ts`.
  *
  * The expected size is `offsetWidth` / `offsetHeight`, which no transform
  * changes.
  */
-import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
-import type { EdgelessTextBlockModel } from '@labre/affine/model';
 import { insertEdgelessTextCommand } from '@labre/affine/gfx/text';
 import { Bound } from '@labre/global/gfx';
 import { Text } from '@labre/store';
 import { beforeEach, describe, expect, test } from 'vitest';
 
-import { wait } from '../utils/common.js';
-import { getDocRootBlock } from '../utils/edgeless.js';
+import {
+  addText,
+  drawn,
+  expectBox,
+  layoutOf,
+  LONG,
+  look,
+  me,
+  modelOf,
+  rootOf,
+  select,
+  setupTextEditor,
+  storedBox,
+  type,
+  until,
+} from '../utils/edgeless-text.js';
 import { pointerDown, pointerMoveTo, pointerUp } from '../utils/pointer.js';
-import { setupEditor } from '../utils/setup.js';
 
 describe('the stored box of an edgeless text', () => {
-  let edgeless!: EdgelessRootBlockComponent;
+  beforeEach(() => setupTextEditor());
 
-  beforeEach(async () => {
-    const cleanup = await setupEditor('edgeless');
-    edgeless = getDocRootBlock(window.doc, window.editor, 'edgeless');
-    return cleanup;
-  });
-
-  const look = async (zoom: number, center: [number, number] = [110, 25]) => {
-    edgeless.gfx.viewport.setViewport(zoom, center);
-    await wait(100);
+  const typeALine = async (paragraph: string) => {
+    type(me(), paragraph);
+    await drawn();
   };
 
-  const addText = async (props: Record<string, unknown> = {}) => {
-    const id = window.doc.addBlock(
-      'affine:edgeless-text',
-      { xywh: '[0,0,220,26]', ...props },
-      edgeless.service.surface.id
-    );
-    const paragraph = window.doc.addBlock(
-      'affine:paragraph',
-      { type: 'text', text: new Text('Hello') },
-      id
-    );
-    await wait(100);
-    const model = window.doc.getBlock(id)!.model as EdgelessTextBlockModel;
-    return { id, model, paragraph };
-  };
-
-  const type = async (paragraph: string) => {
-    window.doc.getBlock(paragraph)!.model.text!.insert('one\n', 0);
-    await wait(100);
-  };
-
-  const expectLayoutSize = ({
-    id,
-    model,
-  }: {
-    id: string;
-    model: EdgelessTextBlockModel;
-  }) => {
-    const laidOut = window.editor
-      .host!.view.getBlock(id)!
-      .querySelector<HTMLElement>('.edgeless-text-block-container')!;
-    const { scale, xywh } = model.props;
-    const { w, h } = Bound.deserialize(xywh);
-    expect(laidOut.offsetHeight, 'two lines').toBeGreaterThan(40);
-    expect({ w, h }).toEqual({
-      w: laidOut.offsetWidth * scale,
-      h: laidOut.offsetHeight * scale,
-    });
+  /** Two lines, in a box that holds them. */
+  const expectTwoLines = (id: string) => {
+    const { scale } = modelOf(me(), id).props;
+    expect(layoutOf(me(), id).h / scale).toBeGreaterThan(40);
+    expectBox(me(), id);
   };
 
   test.for([
@@ -94,91 +67,110 @@ describe('the stored box of an edgeless text', () => {
   ])(
     'is the layout size at zoom $zoom, scale $scale',
     async ({ zoom, scale }) => {
-      const text = await addText({ scale });
-      await look(zoom);
-      await type(text.paragraph);
-      expectLayoutSize(text);
+      const { id, paragraph } = await addText({ scale });
+      await look(me(), zoom, [500, 340]);
+      await typeALine(paragraph);
+      expectTwoLines(id);
     }
   );
 
   test.for([false, true])(
     'is the unrotated size of a rotated text (fixed width: %s)',
     async hasMaxWidth => {
-      const text = await addText({ rotate: 45, hasMaxWidth });
-      await look(1);
-      await type(text.paragraph);
-      expectLayoutSize(text);
+      const { id, paragraph } = await addText({ rotate: 45, hasMaxWidth });
+      await look(me(), 1);
+      await typeALine(paragraph);
+      expectTwoLines(id);
     }
   );
 
-  test('is the layout size when the text changes off screen', async () => {
-    const text = await addText();
-    await look(1);
-    await look(1, [50_000, 0]);
-    await look(0.5, [50_000, 0]);
-    await type(text.paragraph);
-    expectLayoutSize(text);
+  test('is left as it is when the text changes off screen', async () => {
+    // Off screen a block is laid out without its content: this text is 220px
+    // wide there. It was stored so, and no measure came back for it.
+    const { id, paragraph } = await addText({}, LONG);
+    await look(me(), 1);
+    await typeALine(paragraph);
+    expectTwoLines(id);
+    const before = storedBox(me(), id);
+    expect(modelOf(me(), id).w).toBeGreaterThan(221);
+
+    await look(me(), 1, [50_000, 0]);
+    await look(me(), 0.5, [50_000, 0]);
+    await typeALine(paragraph);
+    expect(storedBox(me(), id)).toBe(before);
+
+    await look(me(), 1);
+    expect(storedBox(me(), id), 'looking writes nothing').toBe(before);
+    select(me(), [id], true);
+    await drawn();
+    expect(layoutOf(me(), id).h).toBeGreaterThan(60);
+    expectBox(me(), id);
   });
 
   test('an undo at another zoom can be redone', async () => {
-    const text = await addText();
-    await look(0.7);
+    const { id, paragraph } = await addText();
+    await look(me(), 0.7);
     window.doc.resetHistory();
-    await type(text.paragraph);
-    await look(1.3);
+    await typeALine(paragraph);
+    await look(me(), 1.3);
 
     window.doc.undo();
-    await wait(100);
+    await drawn();
     expect(window.doc.canRedo).toBe(true);
 
     window.doc.redo();
-    await wait(100);
-    expectLayoutSize(text);
+    await drawn();
+    expectTwoLines(id);
   });
 
   test('a new text has its box at once, in the step that created it', async () => {
-    await look(2);
+    await look(me(), 2);
     window.doc.resetHistory();
-    edgeless.std.command.exec(insertEdgelessTextCommand, { x: 0, y: 0 });
-    await wait(200);
-    const [text] = window.doc.getModelsByFlavour('affine:edgeless-text');
-    expect((text as EdgelessTextBlockModel).props.xywh).toBe('[0,0,220,26]');
+    window.editor.std.command.exec(insertEdgelessTextCommand, {
+      x: 400,
+      y: 300,
+    });
+    const texts = () => window.doc.getModelsByFlavour('affine:edgeless-text');
+    await until(() =>
+      expect(rootOf(me()).gfx.selection.selectedIds).toEqual([texts()[0]?.id])
+    );
+    await drawn();
+    expect(storedBox(me(), texts()[0].id)).toBe('[400,300,220,26]');
 
     window.doc.undo();
-    await wait(100);
-    expect(window.doc.getModelsByFlavour('affine:edgeless-text')).toEqual([]);
+    await drawn();
+    expect(texts()).toEqual([]);
     expect(window.doc.canUndo).toBe(false);
   });
 
   test('a move made before typing can still be undone', async () => {
-    // Green before the fix. Taking EVERY measured write out of the history
-    // breaks it: an undo does not restore a key an untracked write replaced.
-    const text = await addText();
-    await look(1);
+    // Taking every measured write out of the history breaks it: an undo does
+    // not restore a key an untracked write replaced.
+    const { id, paragraph } = await addText();
+    await look(me(), 1);
     window.doc.resetHistory();
-    window.doc.updateBlock(text.model, { xywh: '[40,60,220,26]' });
+    window.doc.updateBlock(modelOf(me(), id), { xywh: '[500,350,220,26]' });
     window.doc.captureSync();
-    await type(text.paragraph);
+    await typeALine(paragraph);
     window.doc.undo();
-    await wait(100);
+    await drawn();
     window.doc.undo();
-    await wait(100);
-    expect(text.model.props.xywh).toBe('[0,0,220,26]');
+    await drawn();
+    expect(storedBox(me(), id)).toBe('[400,300,220,26]');
   });
 
   test('deleting a line gives its height back', async () => {
-    const text = await addText();
-    await look(1);
+    const { id } = await addText();
+    await look(me(), 1);
     const line = window.doc.addBlock(
       'affine:paragraph',
       { type: 'text', text: new Text('Two') },
-      text.id
+      id
     );
-    await wait(100);
-    expectLayoutSize(text);
+    await until(() => expectTwoLines(id));
     window.doc.deleteBlock(window.doc.getBlock(line)!.model);
-    await wait(100);
-    expect(text.model.props.xywh).toBe('[0,0,220,26]');
+    await drawn();
+    expect(storedBox(me(), id)).toBe('[400,300,220,26]');
   });
 
   test.for([1, 0.5, 2])(
@@ -187,22 +179,26 @@ describe('the stored box of an edgeless text', () => {
       // A linked page's card is 450px at least, in the text's own units. Read
       // in canvas units, that limit refused every width at half scale, and
       // let the card out of its text at 200 %.
-      const { id, model } = await addText({
+      const { id } = await addText({
         scale,
         hasMaxWidth: true,
-        xywh: `[0,0,${500 * scale},200]`,
+        xywh: `[400,300,${500 * scale},200]`,
       });
+      const { props } = modelOf(me(), id);
+      const edgeless = rootOf(me());
       window.doc.addBlock(
         'affine:embed-linked-doc',
         { pageId: 'doc:home', style: 'horizontal' },
         id
       );
-      await look(0.5, [250 * scale, 100]);
-      const width = () => Bound.deserialize(model.props.xywh).w / scale;
+      await look(me(), 0.5, [400 + 250 * scale, 700]);
+      const width = () => Bound.deserialize(props.xywh).w / scale;
       const dragBy = async (dx: number) => {
+        // Steps closer than the capture window are one: these are two.
+        window.doc.captureSync();
         edgeless.gfx.selection.set({ elements: [id], editing: false });
         edgeless.dataset.gestureCanvas = 'current';
-        await wait(200);
+        await drawn();
         const canvas = edgeless.getBoundingClientRect();
         const text = window.editor
           .host!.view.getBlock(id)!
@@ -211,7 +207,7 @@ describe('the stored box of an edgeless text', () => {
         const handle = '.handle[aria-label="right"] .resize';
         await pointerMoveTo(handle, 0.5, 0.5, 1);
         await pointerDown();
-        await wait(50);
+        await drawn();
         await pointerMoveTo(
           '[data-gesture-canvas="current"]',
           (text.right + dx * scale * 0.5 - canvas.left) / canvas.width,
@@ -219,19 +215,19 @@ describe('the stored box of an edgeless text', () => {
           8
         );
         await pointerUp();
-        await wait(200);
+        await drawn();
       };
 
       await dragBy(100);
       expect(width(), 'widened').toBeGreaterThan(580);
-      const widened = model.props.xywh;
+      const widened = props.xywh;
       await dragBy(-300);
       expect(width(), 'stopped').toBeGreaterThanOrEqual(450);
       expect(width(), 'narrowed').toBeLessThan(580);
 
       window.doc.undo();
-      await wait(200);
-      expect(model.props.xywh, 'one undo per gesture').toBe(widened);
+      await drawn();
+      expect(props.xywh, 'one undo per gesture').toBe(widened);
       expect(window.doc.canRedo).toBe(true);
     }
   );

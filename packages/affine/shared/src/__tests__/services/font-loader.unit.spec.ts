@@ -14,6 +14,8 @@ import { FontLoaderService } from '../../services/font-loader/font-loader-servic
 class FakeFontFace {
   loaded = Promise.resolve(this);
 
+  status = 'loading';
+
   constructor(
     readonly family: string,
     readonly source: string,
@@ -78,6 +80,33 @@ afterEach(() => {
 });
 
 describe('FontLoaderService', () => {
+  /**
+   * What a text's stored size depends on (#921): `document.fonts` says it is
+   * done while a file waits for its batch, and after one has failed.
+   */
+  it('knows a font is in only once its own file is', () => {
+    const service = mount([critical, alsoCritical, ...deferred]);
+    const { Inter, Lora } = FontFamily;
+    const isLoaded = (family: string, weight: string, style = 'normal') =>
+      service.isLoaded(family, weight, style);
+    const settle = (status: string) =>
+      (service.fontFaces as unknown as FakeFontFace[]).forEach(face => {
+        face.status = status;
+      });
+
+    expect(isLoaded(Inter, '400'), 'on its way').toBe(false);
+    settle('loaded');
+    expect(isLoaded(Inter, '400')).toBe(true);
+    expect(isLoaded(Inter, '700'), 'drawn with the 600').toBe(true);
+    expect(isLoaded(Inter, '400', 'italic'), 'slanted 400').toBe(true);
+    expect(isLoaded(Lora, '400'), 'not asked for yet').toBe(false);
+    expect(isLoaded('monospace', '400'), 'the browser’s own').toBe(true);
+
+    vi.advanceTimersByTime(10_000);
+    settle('error');
+    expect(isLoaded(Lora, '400'), 'failed').toBe(false);
+  });
+
   it('registers only the critical canvas fonts up front', () => {
     mount([critical, alsoCritical, ...deferred]);
 

@@ -3,6 +3,7 @@ import { Subject } from 'rxjs';
 import * as Y from 'yjs';
 
 import type { Store } from '../../model';
+import type { YBlock } from '../../model/block/types';
 import { StoreExtension } from '../store-extension';
 
 export class HistoryExtension extends StoreExtension {
@@ -53,6 +54,29 @@ export class HistoryExtension extends StoreExtension {
 
   get undoManager() {
     return this._history;
+  }
+
+  /**
+   * Run `write`, which sets `key` of a block, outside the history: no step of
+   * its own, and the redo stack stays.
+   *
+   * Yjs does not undo a step whose value something untracked wrote over, so a
+   * move under such a write would be there for good. When the value replaced
+   * comes from a step that can be undone, the write goes with that step.
+   */
+  correct(yBlock: YBlock, key: string, write: () => void) {
+    const replaced = yBlock._map.get(key)?.id;
+    this.store.withoutTransact(write);
+    const written = yBlock._map.get(key)?.id;
+    if (!replaced || !written || Y.compareIDs(replaced, written)) return;
+
+    const step = this._history.undoStack.findLast(({ insertions }) =>
+      Y.isDeleted(insertions, replaced)
+    );
+    if (!step) return;
+    const insertion = Y.createDeleteSet();
+    insertion.clients.set(written.client, [{ clock: written.clock, len: 1 }]);
+    step.insertions = Y.mergeDeleteSets([step.insertions, insertion]);
   }
 
   override loaded() {

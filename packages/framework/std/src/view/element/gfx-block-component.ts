@@ -120,6 +120,8 @@ export abstract class GfxBlockComponent<
     this.model.xywh = currentBound.moveDelta(dx, dy).serialize();
   };
 
+  beforeTransform?(): void;
+
   onDragStart() {
     this.model.stash('xywh');
   }
