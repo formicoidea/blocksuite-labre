@@ -20,7 +20,7 @@
 import { toggleEmbedCardCreateModal } from '@labre/affine/components/embed-card-modal';
 import { toggleLink } from '@labre/affine/inlines/link';
 import { EmbedIframeService } from '@labre/affine/shared/services';
-import { BlockSelection } from '@labre/std';
+import { BlockSelection, TextSelection } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 import { Text } from '@labre/store';
 import { page, userEvent } from 'vitest/browser';
@@ -261,5 +261,14 @@ describe.each(['page', 'edgeless'] as const)('popup closed, %s', mode => {
     const { input } = await openModal();
     await expectOpenAfterComposedEscape(input);
     input.closest('embed-card-create-modal')!.remove();
+  });
+
+  test('Escape in the embed card modal leaves a closed document alone', async () => {
+    const { input } = await openModal();
+    const { selection } = editor.host!;
+    doc.dispose();
+    await press('{Escape}');
+    await closed(input);
+    expect(selection.find(TextSelection)).toBeUndefined();
   });
 });

@@ -32,6 +32,8 @@ export class EmbedCardCreateModal extends SignalWatcher(
 
   /** The modal sits outside the host: its focus turned the editor's keys off. */
   private _select(selections: BaseSelection[]) {
+    // The modal outlives the editor: the document may be closed by now.
+    if (this.host.store.disposed) return;
     this.host.std.event.active = true;
     this.host.selection.set(selections);
   }
