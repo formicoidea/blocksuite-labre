@@ -22,7 +22,7 @@ import { Bound, clamp, type SerializedXYWH } from '@labre/global/gfx';
 import type { BlockComponent } from '@labre/std';
 import { BlockSelection, GfxBlockComponent, TextSelection } from '@labre/std';
 import { GfxViewInteractionExtension } from '@labre/std/gfx';
-import { computed } from '@preact/signals-core';
+import { computed, effect } from '@preact/signals-core';
 import { css, html } from 'lit';
 import { query, state } from 'lit/decorators.js';
 import { type StyleInfo, styleMap } from '@labre/global/lit';
@@ -93,6 +93,12 @@ export class EdgelessTextBlockComponent extends GfxBlockComponent<EdgelessTextBl
     this._showLaidOutBox();
   });
 
+  /** Observing again measures once, even a size that did not change. */
+  private _measureAgain() {
+    this._resizeObserver.unobserve(this._textContainer);
+    this._resizeObserver.observe(this._textContainer, { box: 'border-box' });
+  }
+
   /** Off screen: laid out without its content, down to its least width. */
   private get _isIdle() {
     return this.classList.contains('block-idle');
@@ -138,11 +144,21 @@ export class EdgelessTextBlockComponent extends GfxBlockComponent<EdgelessTextBl
    * frame and the culling go by what is drawn. This bound is never stored.
    */
   private _showLaidOutBox() {
-    if (this._isIdle) return;
-    const xywh = this._laidOutBox() ?? undefined;
+    const xywh = this._isIdle
+      ? this._movedExternalBox()
+      : (this._laidOutBox() ?? undefined);
     if (this.model.externalXYWH === xywh) return;
     this.model.externalXYWH = xywh;
     this.gfx.grid.update(this.model);
+  }
+
+  /** Off screen the size is the last one drawn, but a peer may move the text. */
+  private _movedExternalBox() {
+    const { externalXYWH } = this.model;
+    if (!externalXYWH || !this._shownBox) return undefined;
+    const { x, y } = Bound.deserialize(this._shownBox);
+    const { w, h } = Bound.deserialize(externalXYWH);
+    return new Bound(x, y, w, h).serialize();
   }
 
   private _hasItsFonts() {
@@ -293,7 +309,12 @@ export class EdgelessTextBlockComponent extends GfxBlockComponent<EdgelessTextBl
       })
     );
 
-    this._resizeObserver.observe(this._textContainer, { box: 'border-box' });
+    // Also when it comes back on screen: it may have changed out of sight.
+    disposables.add(
+      effect(() => {
+        if (this.transformState$.value === 'active') this._measureAgain();
+      })
+    );
     disposables.add(() => this._resizeObserver.disconnect());
 
     this._lastBox = this.model.xywh;
@@ -328,11 +349,8 @@ export class EdgelessTextBlockComponent extends GfxBlockComponent<EdgelessTextBl
           this._correctTo(this._lastBox);
         }
         // A change that leaves the size as it was fires nothing by itself, and
-        // the box may have been wrong before it. Observing again measures once.
-        this._resizeObserver.unobserve(this._textContainer);
-        this._resizeObserver.observe(this._textContainer, {
-          box: 'border-box',
-        });
+        // the box may have been wrong before it.
+        this._measureAgain();
       })
     );
 
@@ -405,7 +423,11 @@ export class EdgelessTextBlockComponent extends GfxBlockComponent<EdgelessTextBl
       // when IME finish container will crash to a small width, so
       // we set a max width to prevent this
       this._textContainer.style.width = `${composingWidth}px`;
-      this.model.props.hasMaxWidth = true;
+      // The width drawn is not stored yet when the font is still to come.
+      this.store.updateBlock(this.model, {
+        hasMaxWidth: true,
+        xywh: this.model.externalXYWH,
+      });
       requestAnimationFrame(() => {
         this._textContainer.style.width = '';
       });

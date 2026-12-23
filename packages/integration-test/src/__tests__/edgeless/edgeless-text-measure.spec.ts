@@ -198,36 +198,42 @@ describe('the stored box of an edgeless text', () => {
         window.doc.captureSync();
         edgeless.gfx.selection.set({ elements: [id], editing: false });
         edgeless.dataset.gestureCanvas = 'current';
-        await drawn();
+        const handle = '.handle[aria-label="right"] .resize';
+        await until(() =>
+          expect(
+            document
+              .querySelector('edgeless-selected-rect')!
+              .shadowRoot!.querySelector(handle)
+          ).not.toBeNull()
+        );
         const canvas = edgeless.getBoundingClientRect();
         const text = window.editor
           .host!.view.getBlock(id)!
           .querySelector('.edgeless-text-block-container')!
           .getBoundingClientRect();
-        const handle = '.handle[aria-label="right"] .resize';
         await pointerMoveTo(handle, 0.5, 0.5, 1);
         await pointerDown();
-        await drawn();
         await pointerMoveTo(
           '[data-gesture-canvas="current"]',
           (text.right + dx * scale * 0.5 - canvas.left) / canvas.width,
           (text.top + text.height / 2 - canvas.top) / canvas.height,
-          8
+          3
         );
         await pointerUp();
-        await drawn();
       };
 
       await dragBy(100);
-      expect(width(), 'widened').toBeGreaterThan(580);
+      await until(() => expect(width(), 'widened').toBeGreaterThan(580));
+      await drawn();
       const widened = props.xywh;
       await dragBy(-300);
+      await until(() => expect(width(), 'narrowed').toBeLessThan(580));
       expect(width(), 'stopped').toBeGreaterThanOrEqual(450);
-      expect(width(), 'narrowed').toBeLessThan(580);
 
       window.doc.undo();
-      await drawn();
-      expect(props.xywh, 'one undo per gesture').toBe(widened);
+      await until(() =>
+        expect(props.xywh, 'one undo per gesture').toBe(widened)
+      );
       expect(window.doc.canRedo).toBe(true);
     }
   );

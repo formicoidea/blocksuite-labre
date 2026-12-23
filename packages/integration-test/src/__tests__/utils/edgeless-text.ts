@@ -33,7 +33,10 @@ export const LONG =
  * loader asks for at once, and Lora, which it asks for five seconds later. The
  * box of a text depends on its font, so these specs do not depend on a CDN.
  */
-export async function setupTextEditor(lora = loraUrl) {
+export async function setupTextEditor({
+  inter = interUrl,
+  lora = loraUrl,
+} = {}) {
   const fonts = [...CommunityCanvasTextFonts];
   const file = (font: FontFamily, url: string) => ({
     font,
@@ -44,11 +47,11 @@ export async function setupTextEditor(lora = loraUrl) {
   CommunityCanvasTextFonts.splice(
     0,
     fonts.length,
-    file(FontFamily.Inter, interUrl),
+    file(FontFamily.Inter, inter),
     file(FontFamily.Lora, lora)
   );
   const cleanup = await setupEditor('edgeless');
-  await fontIsIn(FontFamily.Inter);
+  if (inter === interUrl) await fontIsIn(FontFamily.Inter);
   return () => {
     cleanup();
     CommunityCanvasTextFonts.splice(0, 2, ...fonts);

@@ -62,7 +62,7 @@ export class HistoryExtension extends StoreExtension {
    *
    * Yjs does not undo a step whose value something untracked wrote over, so a
    * move under such a write would be there for good. When the value replaced
-   * comes from a step that can be undone, the write goes with that step.
+   * comes from a step that can be undone or redone, the write goes with it.
    */
   correct(yBlock: YBlock, key: string, write: () => void) {
     const replaced = yBlock._map.get(key)?.id;
@@ -70,7 +70,8 @@ export class HistoryExtension extends StoreExtension {
     const written = yBlock._map.get(key)?.id;
     if (!replaced || !written || Y.compareIDs(replaced, written)) return;
 
-    const step = this._history.undoStack.findLast(({ insertions }) =>
+    const { undoStack, redoStack } = this._history;
+    const step = [...undoStack, ...redoStack].findLast(({ insertions }) =>
       Y.isDeleted(insertions, replaced)
     );
     if (!step) return;

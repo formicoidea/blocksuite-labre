@@ -64,7 +64,12 @@ export const insertEdgelessTextCommand: Command<
           const textBlock = host.view.getBlock(textId);
           const model = textBlock?.model;
           if (matchModels(model, [EdgelessTextBlockModel])) {
-            model.props.hasMaxWidth = true;
+            // The width is the text's own from now on: the one it is drawn
+            // at, which is not stored yet when its font is still to come.
+            doc.updateBlock(model, {
+              hasMaxWidth: true,
+              xywh: model.externalXYWH,
+            });
           }
 
           disposable.unsubscribe();

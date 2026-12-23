@@ -13,6 +13,7 @@
  * from the history.
  */
 import { FontFamily } from '@labre/affine/model';
+import { insertEdgelessTextCommand } from '@labre/affine/gfx/text';
 import { Bound } from '@labre/global/gfx';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
@@ -225,7 +226,29 @@ describe('opening a text', () => {
     await drawn();
     expectBox(me(), id);
     expect(window.doc.canUndo).toBe(false);
-    expect(window.doc.canRedo).toBe(true);
+    // The undo brought the wrong box back, which was then corrected.
+    window.doc.redo();
+    await drawn();
+    expectBox(me(), id, [600, 400]);
+    expect(window.doc.canRedo).toBe(false);
+  });
+
+  test('shows it where a peer moved it while it was off screen', async () => {
+    const box = '[400,300,320,50]';
+    const { id } = await openWith(box, { hasMaxWidth: true, xywh: box }, LONG);
+    const { h } = layoutOf(me(), id);
+    expect(h).toBeGreaterThan(60);
+    await look(me(), 1, [50_000, 0]);
+    const moved = '[500,400,320,50]';
+    window.doc.doc.spaceDoc.transact(
+      () => yBlock(window.doc, id).set('prop:xywh', moved),
+      NETWORK
+    );
+    await look(me(), 1);
+    const [x, y, w, height] = JSON.parse(modelOf(me(), id).externalXYWH!);
+    expect([x, y, w]).toEqual([500, 400, 320]);
+    expect(Math.abs(height - h)).toBeLessThan(1);
+    expect(storedBox(me(), id)).toBe(moved);
   });
 });
 
@@ -360,7 +383,7 @@ describe('the first gesture on a text whose box is wrong', () => {
 });
 
 describe('a text whose font never comes', () => {
-  beforeEach(() => setupTextEditor(MISSING));
+  beforeEach(() => setupTextEditor({ lora: MISSING }));
 
   test('is not measured in the fallback', async () => {
     const { id, paragraph } = await openWith(WRONG, {
@@ -372,4 +395,45 @@ describe('a text whose font never comes', () => {
     await drawn();
     expect(storedBox(me(), id)).toBe(WRONG);
   });
+});
+
+describe('a new text whose font is missing', () => {
+  beforeEach(() => setupTextEditor({ inter: MISSING, lora: MISSING }));
+
+  // A new text starts 50px wide and takes the width of its words until it is
+  // left, or until an input method ends: from then on the width is its own.
+  test.for(
+    [FontFamily.Lora, FontFamily.Inter].flatMap(fontFamily =>
+      ['left', 'composed'].map(end => ({ fontFamily, end }))
+    )
+  )(
+    'keeps the width of its words: $fontFamily, $end',
+    async ({ fontFamily, end }) => {
+      await allFontsAreIn();
+      await look(me(), 1);
+      window.editor.std.command.exec(insertEdgelessTextCommand, {
+        x: 400,
+        y: 300,
+      });
+      const [model] = window.doc.getModelsByFlavour('affine:edgeless-text');
+      const { id } = model;
+      window.doc.updateBlock(model, { fontFamily });
+      const { selection } = rootOf(me()).gfx;
+      await until(() => expect(selection.selectedIds).toEqual([id]));
+      type(me(), model.children[0].id, LONG);
+      await until(() => expect(layoutOf(me(), id).w).toBeGreaterThan(221));
+      await drawn();
+      const { w, h } = layoutOf(me(), id);
+
+      if (end === 'left') select(me(), []);
+      else
+        window.editor
+          .host!.view.getBlock(id)!
+          .dispatchEvent(new CompositionEvent('compositionend'));
+      await drawn();
+      expect(modelOf(me(), id).props.hasMaxWidth).toBe(true);
+      expect(layoutOf(me(), id)).toEqual({ w, h });
+      expectBox(me(), id);
+    }
+  );
 });
