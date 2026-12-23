@@ -15,23 +15,27 @@
  * before the formula is written: a real click fires before its
  * `selectionchange`, and the line redrawn in between dropped a caret nobody
  * knew of, so the text landed at the start of the document.
+ * That redraw also puts a selection made from right to left back the other way
+ * round, so its direction is given back after it.
  * Escape did nothing at all: it closes like Enter and keeps the formula,
  * except during a composition, where both keys are the input method's.
  *
  * Real mouse and keyboard: the focus moves are the browser's own.
  */
-import { BlockSelection } from '@labre/std';
+import { BlockSelection, TextSelection } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 import { Text } from '@labre/store';
 import { cdp, userEvent } from 'vitest/browser';
 import { describe, expect, onTestFinished, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';
+import { pointerDown, pointerMoveTo, pointerUp } from '../utils/pointer.js';
 import { setupEditor } from '../utils/setup.js';
 
 const SETTLE_MS = 200;
 const VIEW_X = 400;
 const VIEW_Y = 200;
+const AFTER_B = 3;
 const EDITOR = 'latex-editor-menu';
 const CONFIRM_BUTTON = '.latex-editor-confirm span';
 
@@ -250,6 +254,33 @@ describe.each(['page', 'edgeless'] as const)('equation editor, %s', mode => {
       ]);
     }
   );
+
+  test('text selected from right to left closes a changed inline equation and keeps its direction', async () => {
+    const { equationId } = await mountInline();
+    doc.getBlock(equationId)!.model.text!.insert('cdefgh', AFTER_B);
+    await wait(SETTLE_MS);
+    await press('x');
+    [...document.querySelectorAll(`[data-block-id="${equationId}"] v-text`)].at(
+      -1
+    )!.id = 'last-text';
+    await pointerMoveTo('#last-text', 0.9, 0.5);
+    await pointerDown();
+    await pointerMoveTo('#last-text', 0.5, 0.5);
+    await pointerUp();
+    await editorClosed();
+    await wait(SETTLE_MS);
+
+    const held = () => editor.host!.selection.find(TextSelection)!;
+    const { from, reverse } = held();
+    expect(from.length).toBeGreaterThan(0);
+    expect.soft(reverse).toBe(true);
+    // The end that moves is the left one, where the gesture stopped.
+    await press('{Shift>}{ArrowLeft}{/Shift}');
+    expect(held().from).toMatchObject({
+      index: from.index - 1,
+      length: from.length + 1,
+    });
+  });
 
   test('a click in another paragraph closes a changed inline equation and keeps the caret there', async () => {
     const { paragraphId, equationId } = await mountInline();

@@ -254,18 +254,40 @@ export class AffineLatexNode extends SignalWatcher(
       () => {
         this._isEditorOpen = false;
         portal.remove();
+        const latex = this.latexEditorSignal.peek();
 
         // The click that closes the editor has moved the native caret, but its
         // `selectionchange` is still queued. Record it now: once the formula
         // is written, the redrawn line drops a caret the editor has no
         // inline range for.
         const { rootElement } = this.editor;
+        const native = document.getSelection();
         const range = this.std.range.value;
-        if (rootElement && range?.intersectsNode(rootElement)) {
-          this.std.range.syncRangeToTextSelection(range, false);
+        if (native && rootElement && range?.intersectsNode(rootElement)) {
+          const reversed =
+            !range.collapsed &&
+            (native.anchorNode !== range.startContainer ||
+              native.anchorOffset !== range.startOffset);
+          this.std.range.syncRangeToTextSelection(range, reversed);
+
+          const redraws = latex !== this.deltaLatex && !this.editor.isReadonly;
+          if (reversed && redraws) {
+            // The redrawn line gets its native range back from left to right.
+            const subscription = this.editor.slots.inlineRangeSync.subscribe(
+              synced => {
+                subscription.unsubscribe();
+                if (!synced) return;
+                native.setBaseAndExtent(
+                  synced.endContainer,
+                  synced.endOffset,
+                  synced.startContainer,
+                  synced.startOffset
+                );
+              }
+            );
+          }
         }
 
-        const latex = this.latexEditorSignal.peek();
         // Never written through `latex$`: from inside its subscription, the
         // block's whole text is replaced by a copy and its inline editor with
         // it. `updated` realigns the signal.
