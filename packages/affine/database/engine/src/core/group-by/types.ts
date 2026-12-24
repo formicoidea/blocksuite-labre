@@ -15,6 +15,13 @@ type AddToGroup<GroupValue, MatchType> = (
   value: GroupValue | null,
   oldValue: ValueTypeOf<MatchType> | null
 ) => ValueTypeOf<MatchType> | null;
+export type GroupNaming = {
+  /** The group's key: a month near today is a month, not "Next 30 days". */
+  key?: string;
+  /** Of the month names; English when absent. */
+  locale?: string;
+  now?: number;
+};
 export type GroupByConfig<
   Data extends NonNullable<unknown> = NonNullable<unknown>,
   MatchType extends TypeInstance = TypeInstance,
@@ -22,15 +29,12 @@ export type GroupByConfig<
 > = {
   name: string;
   matchType: MatchType;
-  /**
-   * `wording` names a group in the host's words; English when absent. `now`
-   * dates "Today" and its neighbours, here and in `valuesGroup`.
-   */
+  /** `wording` names a group in the host's words; English when absent. */
   groupName: (
     type: MatchType,
     value: GroupValue | null,
     wording?: Wording,
-    now?: number
+    naming?: GroupNaming
   ) => string;
   defaultKeys: (type: MatchType) => {
     key: string;

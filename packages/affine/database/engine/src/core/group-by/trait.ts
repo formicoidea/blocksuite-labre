@@ -58,14 +58,19 @@ export class Group<
     if (!type) {
       return '';
     }
-    return this.groupInfo.config.groupName(type, this.value);
+    return this.groupInfo.config.groupName(type, this.value, undefined, {
+      key: this.key,
+    });
   });
 
   /** {@link name$} in the words `wording` resolves (a date group's "Today"). */
-  nameIn(wording: Wording): string {
+  nameIn(wording: Wording, locale?: string): string {
     const type = this.property.dataType$.value;
     if (!type) return '';
-    return this.groupInfo.config.groupName(type, this.value, wording);
+    return this.groupInfo.config.groupName(type, this.value, wording, {
+      key: this.key,
+      locale,
+    });
   }
 
   private get config() {

@@ -1,10 +1,11 @@
+import { formatLocale } from '@labre/affine-shared/services';
 import { SignalWatcher, WithDisposable } from '@labre/global/lit';
 import { ShadowlessElement } from '@labre/std';
 import { css, html } from 'lit';
 import { property } from 'lit/decorators.js';
 
 import type { Group } from '../trait.js';
-import { wordingFrom } from '../../utils/wording.js';
+import { stdAround, wordingOf } from '../../utils/wording.js';
 import { dateGroupLabel } from '../rules.js';
 
 export class DateGroupView extends SignalWatcher(
@@ -41,11 +42,12 @@ export class DateGroupView extends SignalWatcher(
   accessor group!: Group;
 
   protected override render() {
-    const wording = wordingFrom(this);
+    const std = stdAround(this);
+    const wording = wordingOf(std);
     // Read for its signal: a date group renames itself when the day turns.
     this.group.name$.value;
     const displayName = dateGroupLabel(
-      this.group.nameIn(wording),
+      this.group.nameIn(wording, std && formatLocale(std)),
       this.group.value,
       this.group.property.name$.value,
       wording

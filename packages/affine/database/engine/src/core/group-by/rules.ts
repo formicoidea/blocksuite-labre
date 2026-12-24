@@ -13,7 +13,7 @@ import type { TypeInstance } from '../logical/type.js';
 import { t } from '../logical/type-presets.js';
 import { tagLabel } from '../component/tags/tag-label.js';
 import { compareDateKeys } from './compare-date-keys.js';
-import type { GroupByConfig } from './types.js';
+import type { GroupByConfig, GroupNaming } from './types.js';
 import {
   DATA_VIEW_DATE_TODAY,
   DATA_VIEW_DATE_TOMORROW,
@@ -38,8 +38,7 @@ type GroupLabel<MatchType, GroupValue> = (
     type: MatchType;
     wording: Wording;
     propertyName: string;
-    now: number;
-  }
+  } & GroupNaming
 ) => string;
 type Rule<
   Data extends NonNullable<unknown>,
@@ -100,8 +99,22 @@ const tagGroupLabel: GroupLabel<TypeInstance, string> = (
 const WEEK_OPTS_MON = { weekStartsOn: 1 } as const;
 const WEEK_OPTS_SUN = { weekStartsOn: 0 } as const;
 
-const rangeLabel = (a: Date, b: Date) =>
-  `${fmt(a, 'MMM d yyyy')} – ${fmt(b, 'MMM d yyyy')}`;
+/** English keeps the form it always had, any other language takes its own. */
+const dateLabel = (
+  date: Date | number,
+  day: 'numeric' | undefined,
+  { locale = 'en-US' }: GroupNaming
+) =>
+  /^en\b/i.test(locale)
+    ? fmt(date, day ? 'MMM d yyyy' : 'MMM yyyy')
+    : new Intl.DateTimeFormat(locale, {
+        day,
+        month: 'short',
+        year: 'numeric',
+      }).format(date);
+
+const weekLabel = (start: number, naming: GroupNaming) =>
+  `${dateLabel(start, 'numeric', naming)} – ${dateLabel(addDays(start, 6), 'numeric', naming)}`;
 
 /**
  * A date property can be read at several grains — relative to today, by day,
@@ -114,19 +127,15 @@ const buildDateCfg = (
     ms: number | null,
     now: number
   ) => { key: string; value: number | null }[],
-  groupName: (v: number | null, wording: Wording, now: number) => string
+  groupName: (v: number | null, naming: GroupNaming, wording: Wording) => string
 ): GroupByRule =>
   createRule({
     name,
     matchType: t.date.instance(),
-    groupName: (
-      _t,
-      v: number | null,
-      wording = englishWording,
-      now = Date.now()
-    ) => groupName(v, wording, now),
-    label: (v, { wording, propertyName, now }) =>
-      dateGroupLabel(groupName(v, wording, now), v, propertyName, wording),
+    groupName: (_t, v: number | null, wording = englishWording, naming = {}) =>
+      groupName(v, naming, wording),
+    label: (v, { wording, propertyName, ...naming }) =>
+      dateGroupLabel(groupName(v, naming, wording), v, propertyName, wording),
     defaultKeys: _t => [ungroups],
     valuesGroup: (v: number | null, _t, now = Date.now()) => grouper(v, now),
     addToGroup: (group: number | null, _old: number | null) => group,
@@ -156,10 +165,13 @@ const dateRelativeCfg = buildDateCfg(
     const month = startOfMonth(day);
     return [{ key: `${+month}`, value: +month }];
   },
-  (v, wording, now) => {
+  (v, naming, wording) => {
     if (v == null) return '';
-    const near = relativeBucket(new Date(v), now);
-    return near ? wording(near[1]) : fmt(new Date(v), 'MMM yyyy');
+    // The key says which: the 1st of a month kept whole may be near today.
+    const near = Number.isFinite(Number(naming.key ?? NaN))
+      ? undefined
+      : relativeBucket(new Date(v), naming.now ?? Date.now());
+    return near ? wording(near[1]) : dateLabel(v, undefined, naming);
   }
 );
 
@@ -170,7 +182,7 @@ const dateDayCfg = buildDateCfg(
     const day = startOfDay(new Date(v));
     return [{ key: `${+day}`, value: +day }];
   },
-  v => (v ? fmt(new Date(v), 'MMM d yyyy') : '')
+  (v, naming) => (v ? dateLabel(v, 'numeric', naming) : '')
 );
 
 const dateWeekSunCfg = buildDateCfg(
@@ -180,7 +192,7 @@ const dateWeekSunCfg = buildDateCfg(
     const week = startOfWeek(new Date(v), WEEK_OPTS_SUN);
     return [{ key: `${+week}`, value: +week }];
   },
-  v => (v ? rangeLabel(new Date(v), addDays(new Date(v), 6)) : '')
+  (v, naming) => (v ? weekLabel(v, naming) : '')
 );
 
 const dateWeekMonCfg = buildDateCfg(
@@ -190,7 +202,7 @@ const dateWeekMonCfg = buildDateCfg(
     const week = startOfWeek(new Date(v), WEEK_OPTS_MON);
     return [{ key: `${+week}`, value: +week }];
   },
-  v => (v ? rangeLabel(new Date(v), addDays(new Date(v), 6)) : '')
+  (v, naming) => (v ? weekLabel(v, naming) : '')
 );
 
 const dateMonthCfg = buildDateCfg(
@@ -200,7 +212,7 @@ const dateMonthCfg = buildDateCfg(
     const month = startOfMonth(new Date(v));
     return [{ key: `${+month}`, value: +month }];
   },
-  v => (v ? fmt(new Date(v), 'MMM yyyy') : '')
+  (v, naming) => (v ? dateLabel(v, undefined, naming) : '')
 );
 
 const dateYearCfg = buildDateCfg(

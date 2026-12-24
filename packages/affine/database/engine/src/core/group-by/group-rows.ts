@@ -61,6 +61,8 @@ export type RowGroupsInput = {
   now: number;
   /** English when absent. */
   wording?: Wording;
+  /** Of the month names, `fr-FR`; English when absent. */
+  locale?: string;
 };
 export type RowGroup = { key: string; label: string; ids: string[] };
 
@@ -77,6 +79,7 @@ export function groupRows({
   propertyName,
   now,
   wording = englishWording,
+  locale,
 }: RowGroupsInput): RowGroup[] | undefined {
   const config = [...valueGroupByRules, ...dateGroupByRules].find(
     rule => rule.name === groupBy.name
@@ -106,7 +109,14 @@ export function groupRows({
     if (!group || groupHidden(key)) return [];
     return {
       key,
-      label: config.label(group.value, { type, wording, propertyName, now }),
+      label: config.label(group.value, {
+        type,
+        wording,
+        propertyName,
+        key,
+        locale,
+        now,
+      }),
       ids: sortRow(key, group.rows).map(row => row.rowId),
     };
   });

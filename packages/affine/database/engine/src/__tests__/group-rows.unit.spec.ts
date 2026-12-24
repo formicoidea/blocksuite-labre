@@ -178,6 +178,29 @@ describe('the groups a view shows', () => {
     ).toEqual(['Dec 25 2026', 'Dec 24 2026']);
   });
 
+  it('names a month kept whole by its name, near today or not', () => {
+    process.env.TZ = 'UTC';
+    // From 24 December, the 28th of January is beyond 30 days and its 1st is not.
+    const labels = groups('date-relative', date, ['2027-01-28', '2027-01-10'])
+      ?.filter(group => group.ids.length)
+      .map(group => group.label);
+    expect(labels).toEqual(['Jan 2027', 'Next 30 days']);
+  });
+
+  it('writes the dates in the language of the host', () => {
+    process.env.TZ = 'UTC';
+    const label = (name: string, locale?: string) =>
+      groups(name, date, ['2026-08-24'], { locale })?.find(g => g.ids.length)
+        ?.label;
+    expect(label('date-relative', 'fr-FR')).toBe('août 2026');
+    expect(label('date-month', 'fr-FR')).toBe('août 2026');
+    expect(label('date-day', 'fr-FR')).toBe('24 août 2026');
+    expect(label('date-week-mon', 'fr-FR')).toBe('24 août 2026 – 30 août 2026');
+    expect(label('date-year', 'fr-FR')).toBe('2026');
+    expect(label('date-day', 'en-GB')).toBe('Aug 24 2026');
+    expect(label('date-day')).toBe('Aug 24 2026');
+  });
+
   it('keeps the empty groups and the manual orders of a select', () => {
     const type = t.tag.instance([
       { id: 'todo', value: 'To do', color: '' },
