@@ -1,0 +1,108 @@
+import { localDateOfDay } from '@labre/affine-shared/headless';
+
+import type { GroupBy, GroupProperty } from '../common/types.js';
+import { Matcher_ } from '../logical/matcher.js';
+import type { TypeInstance } from '../logical/type.js';
+import { t } from '../logical/type-presets.js';
+import { startOfCalendarDay } from '../time-series/calendar.js';
+import { englishWording, type Wording } from '../utils/say.js';
+import { groupPropertiesOps } from './group-properties.js';
+import {
+  dateGroupByRules,
+  type GroupByRule,
+  orderGroupKeys,
+  valueGroupByRules,
+} from './rules.js';
+
+/**
+ * Every group of `rows`, the ones the type always offers included when empty,
+ * each with its rows in the order given. Unsorted, hidden groups included.
+ */
+export function bucketRows<Row>(
+  rule: Pick<GroupByRule, 'defaultKeys' | 'valuesGroup'>,
+  type: TypeInstance,
+  rows: readonly Row[],
+  valueOf: (row: Row) => unknown,
+  now?: number
+): Record<string, { value: unknown; rows: Row[] }> {
+  const groups: Record<string, { value: unknown; rows: Row[] }> = {};
+  for (const { key, value } of rule.defaultKeys(type)) {
+    groups[key] = { value, rows: [] };
+  }
+  for (const row of rows) {
+    for (const { key, value } of rule.valuesGroup(valueOf(row), type, now)) {
+      (groups[key] ??= { value, rows: [] }).rows.push(row);
+    }
+  }
+  return groups;
+}
+
+export type RowGroupsInput = {
+  /** What the property holds: `t.tag.instance(options)`, `t.date.instance()`… */
+  type: TypeInstance;
+  /** The view's stored `groupBy`. */
+  groupBy: Pick<GroupBy, 'name' | 'sort'>;
+  /** The view's stored `groupProperties`: hidden groups and manual orders. */
+  groupProperties?: readonly GroupProperty[];
+  /**
+   * In the view's order. A date is an instant in milliseconds, or
+   * `YYYY-MM-DD` when it has no time: a calendar day belongs to no zone.
+   */
+  rows: readonly { rowId: string; value: unknown }[];
+  /** Named by the group of the rows without a date. */
+  propertyName: string;
+  /** What "Today" and "Last 7 days" are counted from. */
+  now: number;
+  /** English when absent. */
+  wording?: Wording;
+};
+export type RowGroup = { key: string; label: string; ids: string[] };
+
+const matcher = new Matcher_(
+  [...valueGroupByRules, ...dateGroupByRules],
+  rule => rule.matchType
+);
+
+/**
+ * The groups a view shows, in its order: hidden groups left out, empty ones
+ * kept. `undefined` when nothing groups this type, as in a view, which then
+ * draws its rows ungrouped.
+ */
+export function groupRows({
+  type,
+  groupBy,
+  groupProperties = [],
+  rows,
+  propertyName,
+  now,
+  wording = englishWording,
+}: RowGroupsInput): RowGroup[] | undefined {
+  const config =
+    matcher.find(rule => rule.name === groupBy.name) ?? matcher.match(type);
+  if (!config) return;
+  const valueOf = ({ value }: { value: unknown }) => {
+    if (typeof value !== 'string' || !t.date.is(type)) return value;
+    const day = localDateOfDay(startOfCalendarDay(value, 'UTC'));
+    return Number.isNaN(day) ? null : day;
+  };
+  const groups = bucketRows(config, type, rows, valueOf, now);
+  const { sortGroup, sortRow, groupHidden } = groupPropertiesOps(
+    () => config,
+    () => groupProperties,
+    () => {}
+  );
+  return orderGroupKeys(
+    Object.keys(groups),
+    { config },
+    sortGroup,
+    !groupBy.sort?.desc
+  ).flatMap(key => {
+    const group = groups[key];
+    if (!group || groupHidden(key)) return [];
+    return {
+      key,
+      label: config.label(group.value, { type, wording, propertyName, now }),
+      ids: sortRow(key, group.rows).map(row => row.rowId),
+    };
+  });
+}

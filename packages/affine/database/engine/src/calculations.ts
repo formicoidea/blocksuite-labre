@@ -5,6 +5,19 @@ export { calculateChartRows } from './core/chart/calculate.js';
 export { loadMapGeography } from './core/chart/geography/load.js';
 export { parseChartQuery } from './core/chart/query.js';
 export type * from './core/chart/types.js';
+export {
+  groupRows,
+  type RowGroup,
+  type RowGroupsInput,
+} from './core/group-by/group-rows.js';
+export type { TypeInstance } from './core/logical/type.js';
+export { type SelectTag, t } from './core/logical/type-presets.js';
+export {
+  columnTotal,
+  type ColumnTotal,
+  type ColumnTotalInput,
+} from './core/statistics/column-total.js';
+export type { Wording } from './core/utils/say.js';
 export type { ViewMeasure } from './core/statistics/view-calculation.js';
 export type { ChartSettings } from './view-presets/chart/define.js';
 export {

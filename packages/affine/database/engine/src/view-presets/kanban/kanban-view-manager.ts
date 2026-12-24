@@ -72,6 +72,7 @@ export class KanbanSingleView extends SingleViewBase<KanbanViewData> {
         });
       },
       ...groupPropertiesOps(
+        () => this.groupBy$.value,
         () => this.view?.groupProperties ?? [],
         groupProperties => {
           this.dataUpdate(() => ({ groupProperties }));

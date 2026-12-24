@@ -5,6 +5,8 @@ import {
 } from '@labre/affine-components/context-menu';
 import { css, html } from 'lit';
 
+import { wordingOf } from '../../utils/wording.js';
+import { numberGroupLabel } from '../rules.js';
 import { BaseGroup } from './base.js';
 
 export class NumberGroupView extends BaseGroup<number, NonNullable<unknown>> {
@@ -44,22 +46,15 @@ export class NumberGroupView extends BaseGroup<number, NonNullable<unknown>> {
   };
 
   protected override render(): unknown {
+    const label = numberGroupLabel(this.value, wordingOf(this.std));
     if (this.value == null) {
-      return html` <div>${this.ungrouped}</div>`;
-    }
-    if (this.value >= 10) {
-      return html` <div
-        @click="${this._click}"
-        class="data-view-group-title-number-view"
-      >
-        >= 100
-      </div>`;
+      return html` <div>${label}</div>`;
     }
     return html` <div
       @click="${this._click}"
       class="data-view-group-title-number-view"
     >
-      ${this.value * 10} - ${this.value * 10 + 9}
+      ${label}
     </div>`;
   }
 }

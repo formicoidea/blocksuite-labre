@@ -164,6 +164,7 @@ export abstract class FlatSingleView<
         this.dataUpdate(() => ({ groupBy }) as Partial<ViewData>);
       },
       ...groupPropertiesOps(
+        () => this.groupBy$.value,
         () => this.data$.value?.groupProperties ?? [],
         groupProperties => {
           this.dataUpdate(() => ({ groupProperties }) as Partial<ViewData>);

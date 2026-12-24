@@ -6,7 +6,7 @@ import {
   FILL_COLOR_LABEL,
   ICON_BUTTON_COMING_SOON,
   TOOLBAR_RELOAD,
-} from '@labre/affine-shared/services';
+} from '@labre/affine-shared/headless';
 
 /**
  * `@labre/affine-components`'s own wordings — the placeholders, aria-labels,

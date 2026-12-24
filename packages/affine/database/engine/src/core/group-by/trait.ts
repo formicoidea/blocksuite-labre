@@ -18,9 +18,10 @@ import type { Property } from '../view-manager/property.js';
 import type { Row } from '../view-manager/row.js';
 import type { SingleView } from '../view-manager/single-view.js';
 import { groupCollapsed$, groupCollapsedSet } from './collapsed-state.js';
-import { compareDateKeys } from './compare-date-keys.js';
 import { defaultGroupBy } from './default.js';
+import { bucketRows } from './group-rows.js';
 import { findGroupByConfigByName, getGroupByService } from './matcher.js';
+import { isDateGroupInfo, orderGroupKeys } from './rules.js';
 import type { GroupByConfig } from './types.js';
 import { type Wording } from '../utils/wording.js';
 
@@ -80,25 +81,7 @@ export class Group<
   }
 }
 
-export const isDateGroupInfo = (groupInfo: GroupInfo | undefined) =>
-  groupInfo?.config.matchType.name === 'Date';
-
-/**
- * Order the group keys. Date groups read chronologically — their keys are
- * timestamps, or the relative buckets from last30 to next30 — so the manual
- * drag order does not apply to them and `sortGroup` is bypassed.
- */
-export const orderGroupKeys = (
-  keys: string[],
-  groupInfo: GroupInfo | undefined,
-  sortGroup: (keys: string[]) => string[],
-  sortAsc: boolean
-) => {
-  if (isDateGroupInfo(groupInfo)) {
-    return [...keys].sort(compareDateKeys(groupInfo?.config.name, sortAsc));
-  }
-  return sortGroup(keys);
-};
+export { isDateGroupInfo, orderGroupKeys };
 
 /**
  * Move `groupKey` to `position` inside `keys`, or leave the order untouched
@@ -190,26 +173,24 @@ export class GroupTrait {
   });
 
   groupDataMap$ = computed(() => {
-    const staticInfo = this.staticInfo$.value;
-    if (!staticInfo) {
+    const groupInfo = this.groupInfo$.value;
+    if (!groupInfo) {
       return;
     }
-    const { staticMap, groupInfo } = staticInfo;
+    const buckets = bucketRows(
+      groupInfo.config,
+      groupInfo.tType,
+      this.view.rows$.value,
+      row =>
+        this.view.cellGetOrCreate(row.rowId, groupInfo.property.id).jsonValue$
+          .value
+    );
     const groupMap: Record<string, Group> = {};
-    Object.entries(staticMap).forEach(([key, group]) => {
-      groupMap[key] = new Group(key, group.value, groupInfo, this);
-    });
-    this.view.rows$.value.forEach(row => {
-      const value = this.view.cellGetOrCreate(row.rowId, groupInfo.property.id)
-        .jsonValue$.value;
-      const keys = groupInfo.config.valuesGroup(value, groupInfo.tType);
-      keys.forEach(({ key, value }) => {
-        if (!groupMap[key]) {
-          groupMap[key] = new Group(key, value, groupInfo, this);
-        }
-        groupMap[key].rows.push(row);
-      });
-    });
+    for (const [key, { value, rows }] of Object.entries(buckets)) {
+      const group = new Group(key, value, groupInfo, this);
+      group.rows = rows;
+      groupMap[key] = group;
+    }
     return groupMap;
   });
 
@@ -553,20 +534,4 @@ export class GroupTrait {
 
 export const groupTraitKey = createTraitKey<GroupTrait>('group');
 
-export const sortByManually = <T>(
-  arr: T[],
-  getId: (v: T) => string,
-  ids: string[]
-) => {
-  const map = new Map(arr.map(v => [getId(v), v]));
-  const result: T[] = [];
-  for (const id of ids) {
-    const value = map.get(id);
-    if (value) {
-      map.delete(id);
-      result.push(value);
-    }
-  }
-  result.push(...map.values());
-  return result;
-};
+export { sortByManually } from './group-properties.js';

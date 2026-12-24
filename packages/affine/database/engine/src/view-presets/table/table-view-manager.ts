@@ -99,6 +99,7 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
         });
       },
       ...groupPropertiesOps(
+        () => this.groupBy$.value,
         () => this.groupProperties,
         groupProperties => {
           this.dataUpdate(() => ({ groupProperties }));

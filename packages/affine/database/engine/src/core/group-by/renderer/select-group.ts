@@ -11,8 +11,8 @@ import { TAG_UNTITLED } from '../../../translations.js';
 import { selectOptionColorGrid } from '../../component/tags/color-menu.js';
 import { tagLabel } from '../../component/tags/tag-label.js';
 import type { SelectTag } from '../../logical/index.js';
-import { t } from '../../logical/type-presets.js';
 import { wordingOf } from '../../utils/wording.js';
+import { tagsOf } from '../rules.js';
 import { BaseGroup } from './base.js';
 
 export class SelectGroupView extends BaseGroup<
@@ -84,10 +84,7 @@ export class SelectGroupView extends BaseGroup<
    * relation group "Ungrouped".
    */
   private get typeTags(): SelectTag[] | undefined {
-    const type = this.type;
-    if (!type) return undefined;
-    const tag = t.array.is(type) ? type.element : type;
-    return t.tag.is(tag) ? tag.data : undefined;
+    return tagsOf(this.type);
   }
 
   /** A tag the column stores, so a rename or a colour can be written. */

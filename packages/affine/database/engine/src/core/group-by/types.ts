@@ -2,7 +2,8 @@ import type { UniComponent } from '@labre/affine-shared/types';
 
 import type { TypeInstance, ValueTypeOf } from '../logical/type.js';
 import type { Group } from './trait.js';
-import { type Wording } from '../utils/wording.js';
+import type { Wording } from '../utils/say.js';
+
 export interface GroupRenderProps<
   JsonValue = unknown,
   Data extends Record<string, unknown> = Record<string, unknown>,
@@ -21,11 +22,15 @@ export type GroupByConfig<
 > = {
   name: string;
   matchType: MatchType;
-  /** `wording` names a group in the host's words; English when absent. */
+  /**
+   * `wording` names a group in the host's words; English when absent. `now`
+   * dates "Today" and its neighbours, here and in `valuesGroup`.
+   */
   groupName: (
     type: MatchType,
     value: GroupValue | null,
-    wording?: Wording
+    wording?: Wording,
+    now?: number
   ) => string;
   defaultKeys: (type: MatchType) => {
     key: string;
@@ -33,7 +38,8 @@ export type GroupByConfig<
   }[];
   valuesGroup: (
     value: ValueTypeOf<MatchType> | null,
-    type: MatchType
+    type: MatchType,
+    now?: number
   ) => {
     key: string;
     value: GroupValue | null;

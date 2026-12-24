@@ -7,12 +7,15 @@ import {
   type ChartField,
   type ChartSettings,
   type ChartType,
+  columnTotal,
   compatibleTypes,
+  groupRows,
   keepSplit,
   legendApplies,
   measureOperations,
   retarget,
   splitApplies,
+  t,
   thresholdApplies,
   type ViewMeasure,
 } from '@labre/affine/data-view/calculations';
@@ -36,4 +39,33 @@ test('a Node host can choose and configure a chart without the editor', () => {
   expect(splitApplies(settings)).toBe(true);
   const split = keepSplit({ ...settings, splitByRow: true });
   expect(legendApplies(split)).toBe(true);
+});
+
+test('a Node host groups a table and totals its columns without the editor', () => {
+  const type = t.tag.instance([
+    { id: 'a', value: 'Paris', color: '' },
+    { id: 'b', value: 'Lyon', color: '' },
+  ]);
+  const groups = groupRows({
+    type,
+    groupBy: { name: 'select' },
+    groupProperties: [{ key: 'Ungroups', hide: true, manuallyCardSort: [] }],
+    rows: [
+      { rowId: '1', value: 'b' },
+      { rowId: '2', value: null },
+    ],
+    propertyName: 'City',
+    now: 0,
+  });
+  expect(groups).toEqual([
+    { key: 'a', label: 'Paris', ids: [] },
+    { key: 'b', label: 'Lyon', ids: ['1'] },
+  ]);
+  expect(
+    columnTotal({
+      operation: 'average',
+      type: t.number.instance(),
+      values: [1, null, 2],
+    })
+  ).toEqual({ name: 'Average', value: '1.5' });
 });

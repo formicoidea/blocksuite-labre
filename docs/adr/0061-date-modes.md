@@ -176,5 +176,10 @@ What the format does not allow, left as it was:
   the picker stores the current time.
 - A condition written by a host on a round quarter of an hour is read as its
   author's midnight, so noon may name the next day: a host writes a midnight.
-- The order and the hiding of date groups are stored under the author's
-  midnight, so a reader in another zone does not find them.
+- A date with a time falls in the group of the day it has on the reader's
+  clock, so a hidden day may not hold it elsewhere.
+
+The order and the hiding of date groups are stored under the author's midnight.
+Since 2026-12-24 a view and a server (`groupRows`) read them by the rule of
+the conditions, within the same limits, and a view that writes them stores the
+reader's midnight.
