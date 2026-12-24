@@ -22,6 +22,7 @@ import { effects, menu } from '../context-menu/index.js';
 import {
   MobileMenuComponent,
   popMenu,
+  POPUP_ROOT_ATTR,
   popupTargetFromElement,
 } from '../context-menu/menu-renderer.js';
 
@@ -67,6 +68,38 @@ describe('mobile context menu', () => {
     scrim.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(document.querySelector('mobile-menu')).toBeNull();
+  });
+});
+
+/**
+ * A host shows a dashboard in the browser's top layer, over the body: a sheet
+ * hung from the body opened under it, unseen.
+ */
+describe('mobile context menu root', () => {
+  const hung = (from: HTMLElement) => {
+    popMenu(popupTargetFromElement(from), { options: { items: [] } });
+    return [...document.querySelectorAll('mobile-menu')].at(-1)?.parentElement
+      ?.parentElement;
+  };
+  const nest = (parent: HTMLElement, value?: string) => {
+    const child = document.createElement('div');
+    if (value !== undefined) child.setAttribute(POPUP_ROOT_ATTR, value);
+    parent.append(child);
+    return child;
+  };
+
+  test('hangs from the top-layer element it opens in, sub-menus too', () => {
+    const page = nest(document.body, 'top-layer');
+    // A database page inside it names itself a popup root as well.
+    expect(hung(nest(nest(page, '')))).toBe(page);
+    const sheet = page.querySelector('mobile-menu');
+    if (!sheet) throw new Error('no mobile menu');
+    expect(hung(nest(sheet as HTMLElement))).toBe(page);
+  });
+
+  test('stays in the body elsewhere, a database page included', () => {
+    expect(hung(nest(document.body))).toBe(document.body);
+    expect(hung(nest(nest(document.body, '')))).toBe(document.body);
   });
 });
 

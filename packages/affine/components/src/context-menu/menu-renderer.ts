@@ -514,6 +514,11 @@ declare global {
  * editor host: a host that clips what it holds names an ancestor outside
  * the clipping box (the database full page, whose scroller masks and
  * contains its editor). `createPopup` gives such a popup the editor's `std`.
+ *
+ * A phone's sheet skips it and hangs from the body, unless its value is
+ * `top-layer`: a host that shows an element in the browser's top layer (a
+ * dialog, a popover, the Fullscreen API), which covers the body, sets
+ * `data-popup-root="top-layer"` on that element.
  */
 export const POPUP_ROOT_ATTR = 'data-popup-root';
 
@@ -708,8 +713,9 @@ const stdAround = (element: HTMLElement | undefined) => {
 };
 
 /**
- * A phone's sheet hangs from the body, out of the editor's DOM, where nothing
- * provides `std`: its modal provides the editor of the element it opens from,
+ * A phone's sheet hangs from the body, or from the top-layer element that
+ * covers it (`POPUP_ROOT_ATTR`): out of the editor's DOM, where nothing
+ * provides `std`. Its modal provides the editor of the element it opens from,
  * so the sheet's "Done" and whatever it renders speak the host's catalogue,
  * and a sub-menu opened from it finds the same editor again.
  */
@@ -717,7 +723,10 @@ const popMobileMenu = (
   options: MenuOptions,
   target?: PopupTarget
 ): MenuHandler => {
-  const model = createModal(document.body);
+  const model = createModal(
+    target?.root.closest<HTMLElement>(`[${POPUP_ROOT_ATTR}="top-layer"]`) ??
+      document.body
+  );
   const std = stdAround(target?.element);
   if (std) {
     new ContextProvider(model, { context: stdContext, initialValue: std });
