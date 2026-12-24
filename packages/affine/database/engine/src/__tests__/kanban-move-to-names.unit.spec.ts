@@ -1,6 +1,7 @@
 /**
  * A kanban card's "Move To" menu names its groups as their headers do: a
- * French editor offered "Aug 2020" for the column titled "août 2020".
+ * French editor offered "Aug 2020" for the column titled "août 2020", and the
+ * numbers from 30 to 39 were "3".
  */
 import { stdContext } from '@labre/std';
 import { ContextProvider } from '@lit/context';
@@ -34,7 +35,7 @@ vi.mock('@labre/affine-components/context-menu', async importOriginal => {
   };
 });
 
-import { dateGroupByConfigs } from '../core/group-by/define.js';
+import { groupByMatchers } from '../core/group-by/define.js';
 import { Group } from '../core/group-by/trait.js';
 import { t } from '../core/logical/type-presets.js';
 import { popCardMenu as popMobileCardMenu } from '../view-presets/kanban/mobile/menu.js';
@@ -47,7 +48,15 @@ const moveTo = (items: Entry[]): string[] =>
       : moveTo(item.items ?? [])
   );
 
-it('names the groups in the language of the editor', () => {
+const at = new Date(2020, 7, 1).getTime();
+
+it.each([
+  ['date-month', t.date.instance(), at, 'août 2020'],
+  ['number', t.number.instance(), 3, '30 - 39'],
+  ['boolean', t.boolean.instance(), true, 'Checked'],
+  ['boolean', t.boolean.instance(), false, 'Unchecked'],
+])('names a %s group as its header', (rule, type, value, name) => {
+  popped.length = 0;
   const host = document.createElement('div');
   const std = {
     getOptional: () => ({ language: 'fr-FR', t: () => undefined }),
@@ -59,13 +68,11 @@ it('names the groups in the language of the editor', () => {
   const element = document.createElement('div');
   host.append(element);
 
-  const at = new Date(2020, 7, 1).getTime();
-  const type = t.date.instance();
   const group = new Group(
-    `${at}`,
-    at,
+    `${value}`,
+    value,
     {
-      config: dateGroupByConfigs.find(config => config.name === 'date-month')!,
+      config: groupByMatchers.find(config => config.name === rule)!,
       tType: type,
       property: { dataType$: signal(type), name$: signal('Due') },
     } as never,
@@ -82,5 +89,5 @@ it('names the groups in the language of the editor', () => {
   } as never);
   popMobileCardMenu(target, 'other', 'r1', logic);
 
-  expect(popped.map(moveTo)).toEqual([['août 2020'], ['août 2020']]);
+  expect(popped.map(moveTo)).toEqual([[name], [name]]);
 });

@@ -22,6 +22,14 @@ export type GroupNaming = {
   locale?: string;
   now?: number;
 };
+export type GroupLabel<MatchType, GroupValue> = (
+  value: GroupValue | null,
+  info: {
+    type: MatchType;
+    wording: Wording;
+    propertyName: string;
+  } & GroupNaming
+) => string;
 export type GroupByConfig<
   Data extends NonNullable<unknown> = NonNullable<unknown>,
   MatchType extends TypeInstance = TypeInstance,
@@ -36,6 +44,8 @@ export type GroupByConfig<
     wording?: Wording,
     naming?: GroupNaming
   ) => string;
+  /** The words of the group's title, as its view draws them; `groupName` when absent. */
+  label?: GroupLabel<MatchType, GroupValue>;
   defaultKeys: (type: MatchType) => {
     key: string;
     value: GroupValue | null;

@@ -63,14 +63,20 @@ export class Group<
     });
   });
 
-  /** {@link name$} in the words `wording` resolves (a date group's "Today"). */
+  /** The title of the group as its header reads, in the words of `wording`. */
   nameIn(wording: Wording, locale?: string): string {
     const type = this.property.dataType$.value;
     if (!type) return '';
-    return this.groupInfo.config.groupName(type, this.value, wording, {
-      key: this.key,
-      locale,
-    });
+    const { config } = this;
+    const naming = { key: this.key, locale };
+    return config.label
+      ? config.label(this.value, {
+          type,
+          wording,
+          propertyName: this.property.name$.value,
+          ...naming,
+        })
+      : config.groupName(type, this.value, wording, naming);
   }
 
   private get config() {

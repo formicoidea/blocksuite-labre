@@ -13,7 +13,7 @@ import type { TypeInstance } from '../logical/type.js';
 import { t } from '../logical/type-presets.js';
 import { tagLabel } from '../component/tags/tag-label.js';
 import { compareDateKeys } from './compare-date-keys.js';
-import type { GroupByConfig, GroupNaming } from './types.js';
+import type { GroupByConfig, GroupLabel, GroupNaming } from './types.js';
 import {
   DATA_VIEW_DATE_TODAY,
   DATA_VIEW_DATE_TOMORROW,
@@ -32,20 +32,11 @@ import { englishWording, type Wording } from '../utils/say.js';
 // What a view groups by, and what each group's title reads. No Lit here: the
 // views add their components in `define.ts`, a server calls `groupRows`.
 
-type GroupLabel<MatchType, GroupValue> = (
-  value: GroupValue | null,
-  info: {
-    type: MatchType;
-    wording: Wording;
-    propertyName: string;
-  } & GroupNaming
-) => string;
 type Rule<
   Data extends NonNullable<unknown>,
   MatchType extends TypeInstance,
   GroupValue,
-> = Omit<GroupByConfig<Data, MatchType, GroupValue>, 'view'> & {
-  /** The words of the group's title, as its view draws them. */
+> = Omit<GroupByConfig<Data, MatchType, GroupValue>, 'view' | 'label'> & {
   label: GroupLabel<MatchType, GroupValue>;
 };
 export type GroupByRule = Rule<NonNullable<unknown>, TypeInstance, unknown>;
