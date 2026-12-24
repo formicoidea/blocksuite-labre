@@ -260,6 +260,9 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
   readonly showHelp$ = signal(false);
   readonly activeIndex$ = signal<number | undefined>(undefined);
   readonly openKey$ = signal<string | undefined>(undefined);
+
+  /** What had the focus when the list opened: Escape gives it back. */
+  opener: Element | null = null;
   readonly rowsShown$ = signal(ROWS_PAGE);
   readonly notice$ = signal<ChromeWording | undefined>(undefined);
 
@@ -378,6 +381,7 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
       return;
     }
     this.rowsShown$.value = ROWS_PAGE;
+    this.opener = document.activeElement;
     this.openKey$.value = key;
   };
 
@@ -1282,8 +1286,30 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     }
     if (event.key === 'Escape' && this.logic.openKey$.value) {
       event.preventDefault();
+      event.stopPropagation();
       this.logic.openKey$.value = undefined;
     }
+  };
+
+  /** The keyboard is in the list: Escape closes it, and does nothing else. */
+  private readonly onContributorsKeydown = (event: KeyboardEvent) => {
+    if (
+      event.key !== 'Escape' ||
+      event.isComposing ||
+      event.defaultPrevented ||
+      // An open menu closes first, from its own listener on the document.
+      document.querySelector('affine-menu, mobile-menu')
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.logic.openKey$.value = undefined;
+    const { opener } = this.logic;
+    const back =
+      opener instanceof HTMLElement && this.contains(opener)
+        ? opener
+        : this.querySelector<HTMLElement>('.dv-chart-canvas');
+    back?.focus();
   };
 
   private pointText(result: Ready, point: ChartPoint) {
@@ -1521,11 +1547,13 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       count: point.rowIds.length,
       label: this.spokenLabel(result, point),
     });
+    // Labre reads this test id: its full page leaves Escape to an open list.
     return html`<section
       class="dv-chart-panel"
       role="region"
       aria-label="${title}"
       data-testid="dv-chart-contributors"
+      @keydown="${this.onContributorsKeydown}"
     >
       <div class="dv-chart-panel-header">
         <span>${title}</span>

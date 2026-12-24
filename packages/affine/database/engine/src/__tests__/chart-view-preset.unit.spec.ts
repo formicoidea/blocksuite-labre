@@ -1,12 +1,22 @@
 import {
   effects as menuEffects,
+  menu,
+  popMenu,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
 import { ColorScheme } from '@labre/affine-model';
 import { ThemeProvider, ThemeService } from '@labre/affine-shared/services';
 import type { BlockStdScope } from '@labre/std';
 import { signal } from '@preact/signals-core';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import type { CalculationStatus } from '../core/data-source/hydration.js';
 import { coreEffects } from '../core/effect.js';
@@ -656,6 +666,91 @@ describe('chart view', () => {
     expect(context.openDetailPanel).toHaveBeenCalledWith(
       expect.objectContaining({ rowId: 'r2' })
     );
+  });
+
+  // The list held the focus and heard no Escape: the key went up and did
+  // something else (it left a host's full page), the list still open.
+  describe('Escape in the list of contributors', () => {
+    const LIST = '[data-testid="dv-chart-contributors"]';
+    const ROW = `${LIST} [data-testid="dv-chart-row"]`;
+    const escape = (target: Element | null | undefined) =>
+      target?.dispatchEvent(
+        new KeyboardEvent('keydown', {
+          key: 'Escape',
+          bubbles: true,
+          cancelable: true,
+        })
+      );
+    const above = vi.fn();
+
+    beforeEach(() => document.addEventListener('keydown', above));
+    afterEach(() => document.removeEventListener('keydown', above));
+
+    const openFromCanvas = async () => {
+      const { ui } = await mount(setup(bars));
+      const canvas = ui.querySelector<HTMLElement>(
+        '[data-testid="dv-chart-canvas"]'
+      );
+      canvas?.focus();
+      for (const key of ['ArrowRight', 'Enter']) {
+        canvas?.dispatchEvent(new KeyboardEvent('keydown', { key }));
+      }
+      await settle(ui);
+      expect(document.activeElement).toBe(ui.querySelector(ROW));
+      return { ui, canvas };
+    };
+
+    it('closes the list, goes back to the chart, and stops there', async () => {
+      const { ui, canvas } = await openFromCanvas();
+      escape(document.activeElement);
+      await settle(ui);
+      expect(ui.querySelector(LIST)).toBeNull();
+      expect(document.activeElement).toBe(canvas);
+      expect(above).not.toHaveBeenCalled();
+      // Nothing left to close: the next one is the host's.
+      escape(canvas);
+      expect(above).toHaveBeenCalledOnce();
+    });
+
+    it('goes back to the row of the data table it was opened from', async () => {
+      const { ui } = await mount(setup(bars));
+      ui.querySelector<HTMLElement>(
+        '[data-testid="dv-chart-data-toggle"]'
+      )?.click();
+      await settle(ui);
+      const open = ui.querySelector<HTMLElement>(
+        '[data-testid="dv-chart-open-point"]'
+      );
+      open?.focus();
+      open?.click();
+      await settle(ui);
+      ui.querySelector<HTMLElement>(ROW)?.focus();
+      escape(document.activeElement);
+      await settle(ui);
+      expect(ui.querySelector(LIST)).toBeNull();
+      expect(document.activeElement).toBe(open);
+      expect(above).not.toHaveBeenCalled();
+    });
+
+    it('leaves the key to an open menu, and to a field that took it', async () => {
+      const { ui } = await openFromCanvas();
+      const row = document.activeElement as HTMLElement;
+      popMenu(popupTargetFromElement(row), {
+        options: { items: [menu.action({ name: 'Copy', select: () => {} })] },
+      });
+      expect(document.querySelector('affine-menu')).not.toBeNull();
+      escape(row);
+      await settle(ui);
+      expect(document.querySelector('affine-menu')).toBeNull();
+      expect(ui.querySelector(LIST)).not.toBeNull();
+
+      const field = document.createElement('input');
+      field.addEventListener('keydown', event => event.preventDefault());
+      ui.querySelector(LIST)?.append(field);
+      escape(field);
+      await settle(ui);
+      expect(ui.querySelector(LIST)).not.toBeNull();
+    });
   });
 
   it('holds the same result and the threshold in the data table', async () => {
