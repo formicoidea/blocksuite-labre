@@ -29,9 +29,17 @@ import { propertyPresets } from '../property-presets/index.js';
  * - an exit hook that closes a popup whose close asks to exit again (the
  *   date picker's abort): the value is committed once, never cleared by a
  *   second pass;
+ * - an editor opened and left untouched writing the value it opened on over
+ *   the one the host read again meanwhile (a number, seen in 5.5.1), or a
+ *   pick dropping the tag a colleague had just added (ADR 0066);
  * - a select whose host cannot write the property's config still offering to
  *   create, edit or reorder options it could never keep.
  */
+
+const NUMBER_FORMATS = {
+  enable_number_formatting: true,
+  enable_table_virtual_scroll: false,
+};
 
 const frame = () =>
   new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
@@ -209,5 +217,80 @@ describe('a standalone cell', () => {
     const open = menus[menus.length - 1]!;
     expect(open.onOptionsChange).toBeTypeOf('function');
     expect(open.querySelector('[data-testid="option-more"]')).not.toBeNull();
+  });
+
+  const options = ['a', 'b', 'c'].map(id => ({ id, value: id, color: 'red' }));
+  const numbers = { featureFlags$: signal(NUMBER_FORMATS) };
+  it.each<[string, { type: string }, unknown, unknown, object]>([
+    ['text', propertyPresets.textPropertyConfig, 'Ada', 'Grace', {}],
+    ['number', propertyPresets.numberPropertyConfig, 35, 12, {}],
+    [
+      'currency',
+      propertyPresets.numberPropertyConfig,
+      35.129,
+      12,
+      { ...numbers, data$: signal({ format: 'currencyEUR', decimal: 2 }) },
+    ],
+    ['progress', propertyPresets.progressPropertyConfig, 35, 12, {}],
+    [
+      'date',
+      propertyPresets.datePropertyConfig,
+      Date.UTC(2026, 9, 13),
+      Date.UTC(2027, 9, 13),
+      {},
+    ],
+    [
+      'select',
+      propertyPresets.selectPropertyConfig,
+      'a',
+      'b',
+      { data$: signal({ options }) },
+    ],
+    [
+      'multi-select',
+      propertyPresets.multiSelectPropertyConfig,
+      ['a'],
+      ['a', 'b'],
+      { data$: signal({ options }) },
+    ],
+  ])(
+    'a %s left untouched keeps what the host read again meanwhile',
+    async (_name, config, opened, theirs, over) => {
+      const value$ = signal(opened);
+      const src = source(opened, { value$, ...over });
+      const host = await mount(meta(config), src);
+      host.edit();
+      await frame();
+      await host.updateComplete;
+      expect(host.isEditing$.value).toBe(true);
+      value$.value = theirs;
+      await frame();
+      host.exit();
+      await frame();
+      await frame();
+      host.remove();
+      await frame();
+      expect(src.valueSet).not.toHaveBeenCalled();
+    }
+  );
+
+  it('a tag picked is added to the ones the host read again meanwhile', async () => {
+    const value$ = signal(['a']);
+    const src = source(undefined, { value$, data$: signal({ options }) });
+    const host = await mount(
+      meta(propertyPresets.multiSelectPropertyConfig),
+      src
+    );
+    host.edit();
+    await frame();
+    const menu = document.querySelector('affine-multi-tag-select')!;
+    value$.value = ['a', 'b'];
+    await menu.updateComplete;
+    menu
+      .querySelectorAll<HTMLElement>(
+        '[data-testid="tag-option-list"] > div'
+      )[2]!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(src.valueSet.mock.calls).toEqual([[['a', 'b', 'c']]]);
   });
 });
