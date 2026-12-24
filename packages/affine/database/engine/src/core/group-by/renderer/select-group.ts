@@ -9,6 +9,7 @@ import { styleMap } from '@labre/global/lit';
 
 import { TAG_UNTITLED } from '../../../translations.js';
 import { selectOptionColorGrid } from '../../component/tags/color-menu.js';
+import { getColorByColor } from '../../component/tags/colors.js';
 import { tagLabel } from '../../component/tags/tag-label.js';
 import type { SelectTag } from '../../logical/index.js';
 import { wordingOf } from '../../utils/wording.js';
@@ -106,7 +107,7 @@ export class SelectGroupView extends BaseGroup<
       </div>`;
     }
     const style = styleMap({
-      backgroundColor: tag.color,
+      backgroundColor: getColorByColor(tag.color),
     });
     const classList = classMap({
       'data-view-group-title-select-view': true,

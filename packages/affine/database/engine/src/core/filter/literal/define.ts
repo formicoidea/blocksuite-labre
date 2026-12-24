@@ -3,6 +3,7 @@ import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import { CheckBoxCheckSolidIcon, CheckBoxUnIcon } from '@blocksuite/icons/lit';
 import { html } from 'lit';
 
+import { getColorByColor } from '../../component/tags/colors.js';
 import { t } from '../../logical/type-presets.js';
 import { conditionDay } from '../condition-day.js';
 import { createLiteral } from './create.js';
@@ -100,7 +101,7 @@ export const allLiteralConfig: LiteralItemsConfig[] = [
                 label: () =>
                   html`<span
                     style="
-             background-color: ${tag.color};
+             background-color: ${getColorByColor(tag.color)};
              padding:0 8px;
              border-radius:4px;
              font-size: 14px;
@@ -136,7 +137,7 @@ export const allLiteralConfig: LiteralItemsConfig[] = [
                 label: () =>
                   html`<span
                     style="
-             background-color: ${tag.color};
+             background-color: ${getColorByColor(tag.color)};
              padding:0 8px;
              border-radius:4px;
              font-size: 14px;

@@ -52,7 +52,7 @@ import {
 import { verticalListSortingStrategy } from '../../utils/wc-dnd/sort/strategies/index.js';
 import { arrayMove } from '../../utils/wc-dnd/utils/array-move.js';
 import { selectOptionColorGrid } from './color-menu.js';
-import { getTagColor } from './colors.js';
+import { getColorByColor, getTagColor } from './colors.js';
 import {
   selectedStyle,
   selectOptionContentStyle,
@@ -404,7 +404,7 @@ export class MultiTagSelect extends SignalWatcher(
 
   private renderTag(name: string, color: string, onDelete?: () => void) {
     const style = styleMap({
-      backgroundColor: color,
+      backgroundColor: getColorByColor(color),
     });
     return html` <div class="${tagContainerStyle}" style=${style}>
       <div data-testid="tag-name" class="${tagTextStyle}">
@@ -640,7 +640,7 @@ const popMobileTagSelect = (target: PopupTarget, ops: TagSelectOptions) => {
                   return null;
                 }
                 const style = styleMap({
-                  backgroundColor: option.color,
+                  backgroundColor: getColorByColor(option.color),
                   width: 'max-content',
                 });
                 return html` <div class="${tagContainerStyle}" style=${style}>
@@ -669,7 +669,7 @@ const popMobileTagSelect = (target: PopupTarget, ops: TagSelectOptions) => {
                   name: option.value,
                   label: () => {
                     const style = styleMap({
-                      backgroundColor: option.color,
+                      backgroundColor: getColorByColor(option.color),
                       width: 'max-content',
                     });
                     return html`
