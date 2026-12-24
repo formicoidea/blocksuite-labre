@@ -3,7 +3,6 @@ import type {
   MenuConfig,
   PopupTarget,
 } from '@labre/affine-components/context-menu';
-import { ICON_COLORS } from '@labre/affine-components/icon-picker';
 import type {
   ChromeWording,
   TranslationParams,
@@ -50,7 +49,7 @@ import {
   FlatViewUI,
   FlatViewUILogic,
 } from '../flat/flat-view-ui.js';
-import { chartPalette } from './chart-palette.js';
+import { chartPalette, thresholdColor } from './chart-palette.js';
 import { attachChordArrowFocus } from './echarts-extended.js';
 import { chartSettingsEntry } from './chart-config.js';
 import {
@@ -597,10 +596,6 @@ export const chartTableStyles = css`
   }
 `;
 
-const paletteValue = (name: string | undefined) =>
-  ICON_COLORS.find(color => color.name === name)?.value ??
-  'var(--affine-v2-block-callout-icon-red, #c83030)';
-
 export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   static override styles = [
     flatOpenButtonStyles,
@@ -1040,7 +1035,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         value => resolveColor(host, value),
         settings?.accent
       ),
-      threshold: resolveColor(host, paletteValue(threshold)),
+      threshold: resolveColor(host, thresholdColor(threshold)),
       text: resolveColor(host, 'var(--affine-text-primary-color, #121212)'),
       secondaryText,
       line: resolveColor(host, 'var(--affine-border-color, #e3e2e4)'),
