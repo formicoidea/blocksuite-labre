@@ -222,7 +222,7 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
             this.slots.toggleNoteSlicer.next();
           }
         },
-        '@': () => {
+        '@': ctx => {
           const std = this.rootComponent.std;
           if (
             std.selection.getGroup('note').length > 0 ||
@@ -234,9 +234,14 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
           const [_, { insertedLinkType }] = std.command.exec(
             insertLinkByQuickSearchCommand
           );
+          // No picker in this host: the key stays with the browser.
+          if (!insertedLinkType) return;
+          // The picker may hold the focus by now: the browser would type the
+          // "@" in its search field, where it matches no page.
+          ctx.get('defaultState').event.preventDefault();
 
           insertedLinkType
-            ?.then(type => {
+            .then(type => {
               const flavour = type?.flavour;
               if (!flavour) return;
 
