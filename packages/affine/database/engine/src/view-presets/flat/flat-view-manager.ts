@@ -157,14 +157,14 @@ export abstract class FlatSingleView<
     return this.data$.value?.groupBy;
   });
 
-  groupTrait = this.traitSet(
+  groupTrait: GroupTrait = this.traitSet(
     groupTraitKey,
     new GroupTrait(this.groupBy$, this, {
       groupBySet: groupBy => {
         this.dataUpdate(() => ({ groupBy }) as Partial<ViewData>);
       },
       ...groupPropertiesOps(
-        () => this.groupBy$.value,
+        () => this.groupTrait.groupInfo$.value?.config,
         () => this.data$.value?.groupProperties ?? [],
         groupProperties => {
           this.dataUpdate(() => ({ groupProperties }) as Partial<ViewData>);

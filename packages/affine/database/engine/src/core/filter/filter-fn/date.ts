@@ -11,8 +11,6 @@ import {
   DATA_VIEW_FILTER_AFTER,
 } from '../../../translations.js';
 
-export { conditionDay };
-
 /** A date with a time is compared to the stored instant, as it always was. */
 const boundFor = (date: number, value: number) =>
   timelessDay(date) === undefined ? value : conditionDay(value);

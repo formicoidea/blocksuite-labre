@@ -4,7 +4,7 @@ import { CheckBoxCheckSolidIcon, CheckBoxUnIcon } from '@blocksuite/icons/lit';
 import { html } from 'lit';
 
 import { t } from '../../logical/type-presets.js';
-import { conditionDay } from '../filter-fn/date.js';
+import { conditionDay } from '../condition-day.js';
 import { createLiteral } from './create.js';
 import type { LiteralItemsConfig } from './types.js';
 import { DATA_VIEW_FILTER_VALUE_PLACEHOLDER } from '../../../translations.js';

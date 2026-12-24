@@ -228,8 +228,45 @@ describe('the groups a view shows', () => {
     ]);
   });
 
-  it('groups nothing it cannot read', () => {
-    expect(groups('gone', t.image.instance(), ['x'])).toBeUndefined();
+  it('groups nothing under a rule it does not know', () => {
+    // Falling back on the type would ignore what the unknown rule hides.
+    expect(
+      groups('gone', t.string.instance(), ['x'], {
+        groupProperties: [hide('x')],
+      })
+    ).toBeUndefined();
+  });
+
+  it('keeps an option named like a property of every object', () => {
+    const ids = ['constructor', '__proto__'];
+    const type = t.tag.instance(
+      ids.map(id => ({ id, value: `<${id}>`, color: '' }))
+    );
+    expect(groups('select', type, ids)?.slice(1)).toEqual([
+      { key: 'constructor', label: '<constructor>', ids: ['r0'] },
+      { key: '__proto__', label: '<__proto__>', ids: ['r1'] },
+    ]);
+  });
+
+  it('reads an invalid date as no date', () => {
+    for (const rule of dateGroupByRules) {
+      expect(groups(rule.name, date, [NaN, 1e20])).toEqual([
+        { key: 'Ungroups', label: 'No Due', ids: ['r0', 'r1'] },
+      ]);
+    }
+  });
+
+  it('hides just after midnight, on the clock of the author', () => {
+    const key = keyIn('Europe/Paris', 'date-day', '2026-12-25');
+    // 00:30 on the 25th in Paris, still the 24th in UTC.
+    const now = Date.UTC(2026, 11, 24, 23, 30);
+    const shown = (name: string, hidden: string) =>
+      groups(name, date, [now, '2026-12-24'], {
+        now,
+        groupProperties: [hide(hidden)],
+      })?.flatMap(group => group.ids);
+    expect(shown('date-day', key)).toEqual(['r1']);
+    expect(shown('date-relative', 'today')).toEqual(['r1']);
   });
 });
 

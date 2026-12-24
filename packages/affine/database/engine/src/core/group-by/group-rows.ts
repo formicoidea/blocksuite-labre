@@ -1,7 +1,6 @@
 import { localDateOfDay } from '@labre/affine-shared/headless';
 
 import type { GroupBy, GroupProperty } from '../common/types.js';
-import { Matcher_ } from '../logical/matcher.js';
 import type { TypeInstance } from '../logical/type.js';
 import { t } from '../logical/type-presets.js';
 import { startOfCalendarDay } from '../time-series/calendar.js';
@@ -25,7 +24,9 @@ export function bucketRows<Row>(
   valueOf: (row: Row) => unknown,
   now?: number
 ): Record<string, { value: unknown; rows: Row[] }> {
-  const groups: Record<string, { value: unknown; rows: Row[] }> = {};
+  // No prototype: an option may be named "constructor".
+  const groups: Record<string, { value: unknown; rows: Row[] }> =
+    Object.create(null);
   for (const { key, value } of rule.defaultKeys(type)) {
     groups[key] = { value, rows: [] };
   }
@@ -37,6 +38,11 @@ export function bucketRows<Row>(
   return groups;
 }
 
+/**
+ * Days are read on the clock of the process: a host sets it to the author's zone
+ * (`TZ`). On another one, a date with a time, "Today" and its neighbours may
+ * fall in the next day, and a row of a hidden group comes out.
+ */
 export type RowGroupsInput = {
   /** What the property holds: `t.tag.instance(options)`, `t.date.instance()`… */
   type: TypeInstance;
@@ -58,15 +64,10 @@ export type RowGroupsInput = {
 };
 export type RowGroup = { key: string; label: string; ids: string[] };
 
-const matcher = new Matcher_(
-  [...valueGroupByRules, ...dateGroupByRules],
-  rule => rule.matchType
-);
-
 /**
  * The groups a view shows, in its order: hidden groups left out, empty ones
- * kept. `undefined` when nothing groups this type, as in a view, which then
- * draws its rows ungrouped.
+ * kept. `undefined` when `groupBy.name` is no rule of the library: what it hides
+ * is then unknown.
  */
 export function groupRows({
   type,
@@ -77,13 +78,17 @@ export function groupRows({
   now,
   wording = englishWording,
 }: RowGroupsInput): RowGroup[] | undefined {
-  const config =
-    matcher.find(rule => rule.name === groupBy.name) ?? matcher.match(type);
+  const config = [...valueGroupByRules, ...dateGroupByRules].find(
+    rule => rule.name === groupBy.name
+  );
   if (!config) return;
   const valueOf = ({ value }: { value: unknown }) => {
-    if (typeof value !== 'string' || !t.date.is(type)) return value;
-    const day = localDateOfDay(startOfCalendarDay(value, 'UTC'));
-    return Number.isNaN(day) ? null : day;
+    if (value == null || !t.date.is(type)) return value;
+    const at =
+      typeof value === 'string'
+        ? localDateOfDay(startOfCalendarDay(value, 'UTC'))
+        : Number(value);
+    return Number.isNaN(new Date(at).getTime()) ? null : at;
   };
   const groups = bucketRows(config, type, rows, valueOf, now);
   const { sortGroup, sortRow, groupHidden } = groupPropertiesOps(

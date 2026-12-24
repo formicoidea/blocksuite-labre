@@ -43,8 +43,9 @@ export type ColumnTotalInput = {
   values: readonly unknown[];
   /**
    * What the column's property type counts as empty. Absent: null, `''` and
-   * `[]`, but never a date. A table counts no progress as empty either, so a
-   * progress column passes `() => false`.
+   * `[]`, but never a date. A table counts no progress as empty, so a progress
+   * column passes `() => false`. It counts the empty dates of a formula or a
+   * rollup, so such a column passes `value => value == null`.
    */
   isEmpty?: (value: unknown) => boolean;
   /** English when absent. */

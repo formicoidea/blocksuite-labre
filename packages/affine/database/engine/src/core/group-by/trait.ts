@@ -185,7 +185,7 @@ export class GroupTrait {
         this.view.cellGetOrCreate(row.rowId, groupInfo.property.id).jsonValue$
           .value
     );
-    const groupMap: Record<string, Group> = {};
+    const groupMap: Record<string, Group> = Object.create(null);
     for (const [key, { value, rows }] of Object.entries(buckets)) {
       const group = new Group(key, value, groupInfo, this);
       group.rows = rows;

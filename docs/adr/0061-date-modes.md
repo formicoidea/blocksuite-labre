@@ -177,7 +177,8 @@ What the format does not allow, left as it was:
 - A condition written by a host on a round quarter of an hour is read as its
   author's midnight, so noon may name the next day: a host writes a midnight.
 - A date with a time falls in the group of the day it has on the reader's
-  clock, so a hidden day may not hold it elsewhere.
+  clock, so a hidden day may not hold it elsewhere. A server that publishes a
+  view runs on the clock of its author.
 
 The order and the hiding of date groups are stored under the author's midnight.
 Since 2026-12-24 a view and a server (`groupRows`) read them by the rule of

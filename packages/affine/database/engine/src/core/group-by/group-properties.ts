@@ -45,7 +45,8 @@ const readersKeys = (stored: readonly GroupProperty[]) =>
  * written when the value would not change.
  */
 export const groupPropertiesOps = (
-  readGroupBy: () => Pick<GroupBy, 'name'> | undefined,
+  // The rule in use, which may not be the one a stored name asks for.
+  readRule: () => Pick<GroupBy, 'name'> | undefined,
   readStored: () => readonly GroupProperty[],
   write: (groupProperties: GroupProperty[]) => void
 ) => {
@@ -53,7 +54,7 @@ export const groupPropertiesOps = (
   let from: readonly GroupProperty[] | undefined;
   let converted: readonly GroupProperty[] = [];
   const read = () => {
-    const name = readGroupBy()?.name;
+    const name = readRule()?.name;
     const stored = readStored();
     if (!dateGroupByRules.some(rule => rule.name === name)) return stored;
     if (stored !== from) {

@@ -138,7 +138,8 @@ const relativeBucket = (day: Date, now: number) => {
   if (days === 0) return ['today', DATA_VIEW_DATE_TODAY] as const;
   if (days === 1) return ['tomorrow', DATA_VIEW_DATE_TOMORROW] as const;
   if (days === -1) return ['yesterday', DATA_VIEW_DATE_YESTERDAY] as const;
-  if (days > 30 || days < -30) return;
+  // An invalid date is near nothing.
+  if (!(Math.abs(days) <= 30)) return;
   if (days > 7) return ['next30', DATA_VIEW_DATE_NEXT_30_DAYS] as const;
   if (days > 0) return ['next7', DATA_VIEW_DATE_NEXT_7_DAYS] as const;
   if (days < -7) return ['last30', DATA_VIEW_DATE_LAST_30_DAYS] as const;
