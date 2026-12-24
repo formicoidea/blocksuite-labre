@@ -8,12 +8,18 @@ import type { BlobEngine } from '@labre/sync';
 const RETRY_DELAYS_MS = [2_000, 4_000, 8_000, 16_000, 30_000, 30_000];
 
 /**
- * Then the file is said to be lost, and still asked for as long as a block
- * shows it: its author may be offline and send it minutes later. One minute,
- * two, four, then every five.
+ * Then the file is said to be lost, and still asked for: its author may be
+ * offline and send it minutes later. One minute, two, four, then every five.
  */
 const SLOW_RETRY_MS = 60_000;
 const SLOWEST_RETRY_MS = 5 * 60_000;
+
+/**
+ * The timer stops there, after about an hour: a tab left open on a page of lost
+ * pictures would ask for them for days. The network coming back still asks, and
+ * a block shown again starts another hour.
+ */
+const LAST_TRY = 19;
 
 function delayBefore(tries: number) {
   return (
@@ -95,7 +101,7 @@ function startWait(engine: BlobEngine, blobId: string): Wait {
         lost.add(blobId);
         listeners.forEach(listener => listener({ kind: 'lost' }));
       }
-      schedule();
+      if (tries < LAST_TRY) schedule();
     } catch (err) {
       console.error(err);
       if (waits.get(blobId) === wait) {

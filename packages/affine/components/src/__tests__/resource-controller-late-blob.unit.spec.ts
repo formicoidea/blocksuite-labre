@@ -5,7 +5,8 @@
  * it, reach the other people on the page first. Their editor asked once, got
  * nothing, and said « Image not found » until the page was reloaded. An author
  * who is offline sends the file minutes later: past the fast asks the block
- * says it is lost, and is still asked for as long as it is shown.
+ * says it is lost, and is still asked for, for an hour, when the network is back
+ * and when a block shows it again.
  */
 import { BlobEngine, type BlobSource, type BlobState } from '@labre/sync';
 import { signal } from '@preact/signals-core';
@@ -141,9 +142,11 @@ describe('a file that is not stored yet', () => {
     expect(get).toHaveBeenCalledTimes(before + 1);
   });
 
-  test('called lost, is asked for ever more rarely', async () => {
-    const { engine, get } = openEngine(new Map());
-    const block = show(engine);
+  // Two hundred lost pictures in a tab left open made 400 000 asks a week.
+  test('called lost, is asked for ever more rarely, then left alone', async () => {
+    const server = new Map<string, Blob>();
+    const { engine, get } = openEngine(server);
+    let block = show(engine);
     await block.controller.refreshUrlWith();
     const asksIn = async (time: number) => {
       const before = get.mock.calls.length;
@@ -151,9 +154,27 @@ describe('a file that is not stored yet', () => {
       return get.mock.calls.length - before;
     };
     expect(await asksIn(60 * MINUTE)).toBe(19);
-    expect(await asksIn(60 * MINUTE)).toBe(12);
-    block.controller.dispose();
+    expect(await asksIn(7 * 24 * 60 * MINUTE)).toBe(0);
+    expect(look(block)).toEqual(LOST);
+
+    // The network is back: asked at once, each time.
+    window.dispatchEvent(new Event('online'));
     expect(await asksIn(60 * MINUTE)).toBe(0);
+    expect(get).toHaveBeenCalledTimes(1 + 19 + 1);
+
+    // Scrolled out, then back in: another slow round.
+    block.controller.dispose();
+    window.dispatchEvent(new Event('online'));
+    expect(await asksIn(60 * MINUTE)).toBe(0);
+    block = show(engine);
+    await block.controller.refreshUrlWith();
+    expect(await asksIn(10 * MINUTE)).toBeGreaterThan(2);
+    expect(await asksIn(24 * 60 * MINUTE)).toBeLessThan(13);
+
+    server.set('a', new Blob(['x']));
+    window.dispatchEvent(new Event('online'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(look(block)).toEqual(SHOWN);
   });
 
   test('called lost, stays so through an idle state of the host', async () => {
