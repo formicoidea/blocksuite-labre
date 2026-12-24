@@ -62,8 +62,8 @@ describe.each([
           if (key === TranslationProvider && french) {
             return {
               t: (id: string) =>
-                id === 'com.labre.attachment.html.fullscreen'
-                  ? 'Plein écran'
+                id === 'com.labre.embed.mini-app.fullscreen'
+                  ? 'Pleine page'
                   : undefined,
             };
           }
@@ -187,7 +187,7 @@ describe.each([
       true
     );
     const button = card.querySelector('button + button')!;
-    expect(button.getAttribute('aria-label')).toBe('Plein écran');
-    expect(button.getAttribute('title')).toBe('Plein écran');
+    expect(button.getAttribute('aria-label')).toBe('Pleine page');
+    expect(button.getAttribute('title')).toBe('Pleine page');
   });
 });

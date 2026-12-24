@@ -6,12 +6,12 @@ import {
 } from '@labre/affine-components/context-menu';
 import { miniAppTitle } from '@labre/affine-model';
 import {
-  HTML_FULLSCREEN,
   HTML_INTERACT,
   HTML_STOP_INTERACTING,
   REPLACE as MINI_APP_VIEW_REPLACE,
   TOOLBAR_MORE,
   type MiniAppBody,
+  MINI_APP_FULLSCREEN,
   MINI_APP_NAME,
   MINI_APP_UNAVAILABLE,
 } from '@labre/affine-shared/services';
@@ -310,7 +310,7 @@ export class MiniAppViewUI extends FlatViewUI<MiniAppViewUILogic> {
         : nothing;
     const unavailable = this.wording(MINI_APP_UNAVAILABLE);
     const more = this.wording(TOOLBAR_MORE);
-    const fullscreen = this.wording(HTML_FULLSCREEN);
+    const fullscreen = this.wording(MINI_APP_FULLSCREEN);
     const hasActions = pick !== nothing || this.canWithdraw.value;
     const title = miniAppTitle(view.miniApp$.value);
     return html`${this.renderHeaderWidget()}

@@ -1038,6 +1038,11 @@ export const MINI_APP_UNAVAILABLE: ChromeWording = [
   'com.labre.embed.mini-app.unavailable',
   'This mini app is unavailable here.',
 ];
+/** Its own key: the host decides what `requestFullscreen` opens. */
+export const MINI_APP_FULLSCREEN: ChromeWording = [
+  'com.labre.embed.mini-app.fullscreen',
+  'Full screen',
+];
 
 export const HTML_INTERACT: ChromeWording = [
   'com.labre.attachment.html.interact',
@@ -1537,6 +1542,7 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   REPLACE,
   MINI_APP_NAME,
   MINI_APP_UNAVAILABLE,
+  MINI_APP_FULLSCREEN,
   HTML_INTERACT,
   HTML_STOP_INTERACTING,
   HTML_FULLSCREEN,

@@ -3,7 +3,7 @@ import { parseMiniAppImport, miniAppTitle } from '@labre/affine-model';
 import { computed } from '@preact/signals-core';
 import {
   createMiniAppSession,
-  HTML_FULLSCREEN,
+  MINI_APP_FULLSCREEN,
   HTML_INTERACT,
   HTML_STOP_INTERACTING,
   MiniAppTool,
@@ -82,7 +82,7 @@ export class EmbedHtmlBlockComponent extends EmbedBlockComponent<EmbedHtmlModel>
     const active = session.interactive.value;
     const inert = session.inert.value;
     const fullscreenLabel = session.config.requestFullscreen
-      ? translateKey(this.std, ...HTML_FULLSCREEN)
+      ? translateKey(this.std, ...MINI_APP_FULLSCREEN)
       : undefined;
     return html`<div class="affine-mini-app" @click=${this._handleClick}>
       <div class="affine-mini-app-header">

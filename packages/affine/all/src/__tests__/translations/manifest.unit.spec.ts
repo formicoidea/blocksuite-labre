@@ -114,6 +114,8 @@ const KEPT_SEPARATE_CHROME_WORDS: Readonly<Record<string, string>> = {
   // in a language that inflects — a section of a list against the plain
   // rendering of a stroke.
   General: 'UML catalogue section (derived table) vs canvas style toggle',
+  'Full screen':
+    "an attached HTML file's own full screen vs what the host opens for a mini app",
   Group: 'verb (group the selection) vs noun (a group)',
   Layout:
     "a mind map's branch layout vs a database view's layout (table, kanban)",
