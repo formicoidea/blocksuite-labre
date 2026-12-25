@@ -12,8 +12,10 @@ import type {
 } from '@labre/affine-shared/services';
 import {
   type DataSource,
+  type DataViewDataType,
   DataViewEventTraceKey,
 } from '@labre/affine-database-engine';
+import type { KanbanViewData } from '@labre/affine-database-engine/view-presets';
 import { nanoid } from '@labre/store';
 
 import { remapView, viewTemplateData } from './remap-view.js';
@@ -52,6 +54,24 @@ export function sourceProperties(
     type: dataSource.propertyTypeGet(id) ?? '',
     ...propertyOptions(dataSource.propertyDataGet(id)?.options),
   }));
+}
+
+/**
+ * The layout of a board that lost its grouping: the grouping a new board would
+ * have over the current view's source, or a table where there is none.
+ */
+export function regroupBoard(
+  dataSource: DataSource
+): Partial<DataViewDataType> {
+  try {
+    const { groupBy, groupProperties } = dataSource
+      .viewMetaGet('kanban')
+      .model.defaultData(dataSource.viewManager) as Partial<KanbanViewData>;
+    if (groupBy) return { groupBy, groupProperties } as Partial<KanbanViewData>;
+  } catch {
+    // Nothing to group by.
+  }
+  return { mode: 'table' };
 }
 
 /** The database a block shows, as the picker names it; none for an inline one. */
@@ -112,6 +132,7 @@ export function addImportedView(
     id,
     name,
     mode,
+    ...(mode === 'kanban' && !data.groupBy ? regroupBoard(dataSource) : {}),
     ...(sourceId === undefined ? {} : { sourceId }),
     ...(databaseId === undefined ? {} : { databaseId }),
   };
@@ -143,7 +164,7 @@ export function addImportedView(
   }
   dataSource.viewManager.setCurrentView(id);
   dataSource.serviceGet(DataViewEventTraceKey)?.('DatabaseViewAdded', {
-    viewType: mode,
+    viewType: view.mode,
     source: 'import',
   });
   return id;

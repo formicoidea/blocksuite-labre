@@ -9,7 +9,11 @@ import {
   DataViewEventTraceKey,
 } from '@labre/affine-database-engine';
 
-import { propertyOptions, sourceProperties } from './import-view.js';
+import {
+  propertyOptions,
+  regroupBoard,
+  sourceProperties,
+} from './import-view.js';
 import { defaultMapping, remapView } from './remap-view.js';
 
 /**
@@ -22,6 +26,10 @@ import { defaultMapping, remapView } from './remap-view.js';
  * column, filter, sort and grouping under its new id, and one the target
  * lacks leaves them. `openIn`, `colorRules` and any other key are carried
  * as `remapView` carries them.
+ *
+ * The layout has one exception: a board draws no row without a grouping. One
+ * that loses its own takes a new board's over the other source, and becomes a
+ * table where there is nothing to group by (`regroupBoard`).
  *
  * A source of another database (ADR 0035 amendment of 2026-10-30, under a
  * host with `crossDatabaseViews`) is named by its `databaseId` too, stored
@@ -109,17 +117,28 @@ export function changeViewSource(
       : 'databaseId' in view
         ? { databaseId: undefined }
         : {};
-  dataSource.hostModel.store.captureSync();
-  dataSource.viewDataUpdate(
-    viewId,
-    () =>
-      ({
-        ...cleared,
-        ...data,
-        sourceId,
-        ...database,
-      }) as unknown as Partial<DataViewDataType>
-  );
+  const { store } = dataSource.hostModel;
+  store.captureSync();
+  store.transact(() => {
+    dataSource.viewDataUpdate(
+      viewId,
+      () =>
+        ({
+          ...cleared,
+          ...data,
+          sourceId,
+          ...database,
+        }) as unknown as Partial<DataViewDataType>
+    );
+    if (view.mode !== 'kanban' || data.groupBy) return;
+    // The data source answers for the current view, now on the other source.
+    const { viewManager } = dataSource;
+    const current = viewManager.currentViewId$.peek();
+    viewManager.setCurrentView(viewId);
+    const regrouped = regroupBoard(dataSource);
+    if (current) viewManager.setCurrentView(current);
+    dataSource.viewDataUpdate(viewId, () => regrouped);
+  });
   dataSource.serviceGet(DataViewEventTraceKey)?.('DatabaseViewSourceChanged', {
     source: added,
     viewId,

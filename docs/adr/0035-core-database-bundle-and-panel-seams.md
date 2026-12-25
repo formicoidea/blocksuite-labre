@@ -2099,3 +2099,6 @@ seam, no flag.
 - A readable view is still remapped by `changeViewSource`, unchanged (a host calling
   it directly on an unreadable view still remaps from nothing).
 - Held by `database/editor/src/__tests__/source-pick-unreadable.unit.spec.ts`.
+- 2026-12-25, for a change of source and an imported view alike: a board that loses its
+  grouping takes the one a new board would have over the source (a tag first, the title
+  last), and becomes a table where there is nothing to group by, as on a connection.
