@@ -51,6 +51,7 @@
     "./html-frame": "./src/html-frame/index.ts",
     "./icon-button": "./src/icon-button/index.ts",
     "./icon-picker": "./src/icon-picker/index.ts",
+    "./icon-picker/colors": "./src/icon-picker/icon-colors.ts",
     "./toolbar": "./src/toolbar/index.ts",
     "./toast": "./src/toast/index.ts",
     "./smooth-corner": "./src/smooth-corner/index.ts",
@@ -86,7 +87,7 @@
     "!src/__tests__",
     "!dist/__tests__"
   ],
-  "version": "5.5.1",
+  "version": "5.6.0",
   "devDependencies": {
     "@typescript/native": "catalog:"
   }

@@ -7,7 +7,7 @@ import {
   type CommandInvocation,
 } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 
 import { getCommands } from '../../commands.js';
 import { commandTelemetryReporter } from '../../extensions/command-telemetry.js';
@@ -305,8 +305,11 @@ describe('the stub really executes the command body', () => {
  * `stubStd`'s recorder is the trap; here it simply runs against everything.
  */
 describe('no framework activation records the connector last props', () => {
-  test('every command in the registry, not a hand-picked few', () => {
+  test('every command in the registry, not a hand-picked few', async () => {
     const armedConnector = new Set<string>();
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const refusedParams: string[] = [];
+    const lackedByStub: string[] = [];
 
     for (const command of getCommands()) {
       const std = stubStd([], tool => {
@@ -323,7 +326,30 @@ describe('no framework activation records the connector last props', () => {
           throw new Error(`${command.id}: ${error.message}`);
         }
       }
+      // An async command's failure is logged by the registry, one tick later.
+      await new Promise(resolve => setTimeout(resolve));
+      for (const [line] of logged.mock.calls) {
+        if (line instanceof Error && line.message === CONNECTOR_LEAK) {
+          throw new Error(`${command.id}: ${line.message}`);
+        }
+        const refused = line === `${command.id}: invalid params`;
+        (refused ? refusedParams : lackedByStub).push(command.id);
+      }
+      logged.mockClear();
     }
+    logged.mockRestore();
+
+    // The sweep passes no params: only a command that requires some refuses.
+    const requireParams = getCommands()
+      .filter(({ params }) => params?.safeParse(undefined).success === false)
+      .map(({ id }) => id);
+    expect(requireParams).toEqual(expect.arrayContaining(refusedParams));
+    // The async commands that need a document the stub does not carry.
+    expect(lackedByStub.sort()).toEqual([
+      'map.audit',
+      'page.export.html',
+      'page.export.markdown',
+    ]);
 
     // A sweep that reached no connector activation would pass while proving
     // nothing, so it has to say how many it saw. Nine today, and the floor only

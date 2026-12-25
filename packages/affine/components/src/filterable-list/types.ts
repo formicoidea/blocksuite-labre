@@ -13,4 +13,9 @@ export interface FilterableListOptions<Props = unknown> {
   items: FilterableListItem<Props>[];
   active?: (item: FilterableListItem) => boolean;
   onSelect: (item: FilterableListItem) => void;
+  /**
+   * The list was closed by a pick (after `onSelect`) or by Escape, not by a
+   * click away: the opener takes the focus back.
+   */
+  onClose?: () => void;
 }

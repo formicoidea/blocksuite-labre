@@ -92,11 +92,23 @@ const oldColorMap = Object.fromEntries(
   selectOptionColors.map(tag => [tag.oldColor, tag.color])
 );
 
-export const getColorByColor = (color: string) => {
-  if (color.startsWith('--affine-tag')) {
-    return oldColorMap[color] ?? color;
-  }
-  return color;
+/** Neutral in both themes, and what the title band gives such an option. */
+const DEFAULT_COLOR = cssVarV2('chip/label/white');
+
+/**
+ * What an option is painted with. A stored option may have no colour, or one
+ * no browser reads (an import, a script, another client): it is painted
+ * neutral, never rewritten.
+ */
+export const getColorByColor = (color: string | undefined): string => {
+  if (typeof color !== 'string' || !color) return DEFAULT_COLOR;
+  // The oldest documents store the bare variable.
+  const old = oldColorMap[`var(${color})`];
+  if (old) return old;
+  // No `CSS` in jsdom nor in Node: nothing to ask, the colour is kept.
+  return globalThis.CSS?.supports?.('color', color) === false
+    ? DEFAULT_COLOR
+    : color;
 };
 
 /** select tag color poll */

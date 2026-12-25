@@ -34,6 +34,7 @@ import {
   viewOpenInSet,
 } from '../../../../core/view/open-in.js';
 import { viewPresetName } from '../../../../core/view/default-name.js';
+import { addViewWithBoardProperty } from '../../../../core/view-manager/board-property.js';
 import { PropertiesPanelOpenerKey } from '../../../../core/view-manager/properties-panel-opener.js';
 import {
   DATA_VIEW_LAYOUT,
@@ -42,6 +43,7 @@ import {
   DATA_VIEW_OPEN_IN_FULL,
   DATA_VIEW_OPEN_IN_SIDE,
 } from '../../../../translations.js';
+import type { KanbanViewData } from '../../../../view-presets/kanban/define.js';
 import { popColorRules } from './color-rules-menu.js';
 import {
   layoutPickerItemStyle,
@@ -207,7 +209,17 @@ function popLayout(
             fromViewType: view.type,
             toViewType: meta.type,
           });
-          view.manager.viewChangeType(id, meta.type);
+          const { dataSource } = view.manager;
+          const change = () => {
+            view.manager.viewChangeType(id, meta.type);
+            return id;
+          };
+          // A grouping the view already has goes on to the board.
+          if ((dataSource.viewDataGet(id) as Partial<KanbanViewData>).groupBy) {
+            change();
+          } else {
+            addViewWithBoardProperty(dataSource, meta.type, wording, change);
+          }
           dataViewLogic.clearSelection();
         },
         class: {},

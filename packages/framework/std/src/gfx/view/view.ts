@@ -193,6 +193,8 @@ export class GfxElementModelView<
 
   onCreated() {}
 
+  beforeTransform?(): void;
+
   onDragStart(_: DragStartContext) {
     if (this.model instanceof GfxPrimitiveElementModel) {
       this.model.stash('xywh');

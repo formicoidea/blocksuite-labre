@@ -1025,6 +1025,40 @@ export const CHROME_CLIPBOARD_SIZE_LIMIT: ChromeWording = [
  * those packages stays declared in that package's own `translations.ts`.
  */
 
+/** Shared by image toolbars and the Mini app view menu. */
+export const REPLACE: ChromeWording = [
+  'com.labre.image.toolbar.replace',
+  'Replace',
+];
+export const MINI_APP_NAME: ChromeWording = [
+  'com.labre.embed.mini-app.name',
+  'Mini app',
+];
+export const MINI_APP_UNAVAILABLE: ChromeWording = [
+  'com.labre.embed.mini-app.unavailable',
+  'This mini app is unavailable here.',
+];
+/** Its own key: the host decides what `requestFullscreen` opens. */
+export const MINI_APP_FULLSCREEN: ChromeWording = [
+  'com.labre.embed.mini-app.fullscreen',
+  'Full screen',
+];
+
+export const HTML_INTERACT: ChromeWording = [
+  'com.labre.attachment.html.interact',
+  'Interact',
+];
+
+export const HTML_STOP_INTERACTING: ChromeWording = [
+  'com.labre.attachment.html.stop-interacting',
+  'Stop interacting',
+];
+
+export const HTML_FULLSCREEN: ChromeWording = [
+  'com.labre.attachment.html.fullscreen',
+  'Full screen',
+];
+
 export const TOOLBAR_CAPTION: ChromeWording = [
   'com.labre.toolbar.caption',
   'Caption',
@@ -1107,6 +1141,25 @@ export const TOAST_DOWNLOAD_IN_PROGRESS: ChromeWording = [
 export const TOAST_UPLOAD_SIZE_LIMIT: ChromeWording = [
   'com.labre.toast.upload-size-limit',
   'You can only upload files less than {{size}}',
+];
+
+/**
+ * A file read or uploaded while the document turned read-only: nothing is wrong
+ * with the file, and it was not written. Said by the diagram import and by the
+ * image and attachment uploads.
+ */
+export const FILE_READONLY_MEANWHILE: ChromeWording = [
+  'com.labre.interchange.import.readonly',
+  'This page became read-only while the file was being read, so nothing was imported.',
+];
+
+/**
+ * A gesture that stopped before it wrote anything. Said by the linked pages and
+ * by the base's readings, whose key it keeps.
+ */
+export const CHROME_NOTHING_CHANGED: ChromeWording = [
+  'com.labre.database.series.failed',
+  'This could not be done. Nothing was changed.',
 ];
 
 export const CHROME_LOADING: ChromeWording = [
@@ -1486,6 +1539,13 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   CHROME_DELETED_DOC,
   CHROME_CLIPBOARD_FILE_TOO_LARGE,
   CHROME_CLIPBOARD_SIZE_LIMIT,
+  REPLACE,
+  MINI_APP_NAME,
+  MINI_APP_UNAVAILABLE,
+  MINI_APP_FULLSCREEN,
+  HTML_INTERACT,
+  HTML_STOP_INTERACTING,
+  HTML_FULLSCREEN,
   TOOLBAR_CAPTION,
   TOOLBAR_DOWNLOAD,
   TOOLBAR_RELOAD,
@@ -1500,6 +1560,8 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   TOOLBAR_SMALL_VERTICAL_STYLE,
   TOAST_DOWNLOAD_IN_PROGRESS,
   TOAST_UPLOAD_SIZE_LIMIT,
+  FILE_READONLY_MEANWHILE,
+  CHROME_NOTHING_CHANGED,
   CHROME_LOADING,
 
   ICON_BUTTON_COMING_SOON,

@@ -13,14 +13,12 @@ import { computed, signal } from '@preact/signals-core';
 import { css, html } from 'lit';
 import { property } from 'lit/decorators.js';
 
-import {
-  typeSystem,
-  VALUES_PENDING_MARK,
-  viewValuesStatus,
-} from '../../../../../../core';
+import { VALUES_PENDING_MARK, viewValuesStatus } from '../../../../../../core';
 import type { Group } from '../../../../../../core/group-by/trait';
-import { statsFunctions } from '../../../../../../core/statistics';
-import type { StatisticsConfig } from '../../../../../../core/statistics/types';
+import {
+  columnTotal,
+  statsFunctionsOf,
+} from '../../../../../../core/statistics/column-total';
 import type { TableProperty } from '../../../../table-view-manager';
 import { sayLabel, wordingFrom } from '../../../../../../core/utils/wording.js';
 import { DATA_VIEW_STATS_CALCULATE } from '../../../../../../translations.js';
@@ -91,28 +89,7 @@ export class VirtualDatabaseColumnStatsCell extends SignalWatcher(
   });
 
   groups$ = computed(() => {
-    const groups: Record<string, Record<string, StatisticsConfig>> = {};
-
-    statsFunctions.forEach(func => {
-      if (!typeSystem.unify(this.column.dataType$.value, func.dataType)) {
-        return;
-      }
-      if (!groups[func.group]) {
-        groups[func.group] = {};
-      }
-      const oldFunc = groups[func.group]?.[func.type];
-      if (!oldFunc || typeSystem.unify(func.dataType, oldFunc.dataType)) {
-        if (!func.impl) {
-          delete groups[func.group]?.[func.type];
-        } else {
-          const group = groups[func.group];
-          if (group) {
-            group[func.type] = func;
-          }
-        }
-      }
-    });
-    return groups;
+    return statsFunctionsOf(this.column.dataType$.value);
   });
 
   openMenu = (ev: MouseEvent) => {
@@ -159,12 +136,6 @@ export class VirtualDatabaseColumnStatsCell extends SignalWatcher(
     });
   };
 
-  statsFunc$ = computed(() => {
-    return Object.values(this.groups$.value)
-      .flatMap(group => Object.values(group))
-      .find(func => func.type === this.column.statCalcOp$.value);
-  });
-
   values$ = signal<unknown[]>([]);
 
   statsResult$ = computed(() => {
@@ -172,26 +143,23 @@ export class VirtualDatabaseColumnStatsCell extends SignalWatcher(
     if (!meta) {
       return null;
     }
-    const func = this.statsFunc$.value;
-    if (!func) {
+    const operation = this.column.statCalcOp$.value;
+    const type = this.column.dataType$.value;
+    if (!operation || !type) {
       return null;
     }
-    const wording = wordingFrom(this);
-    const name = sayLabel(wording, func.displayName ?? '', func.displayWording);
-    const inputs = func.type === 'count-all' ? [] : [this.column.id];
+    const inputs = operation === 'count-all' ? [] : [this.column.id];
     if (this.group) inputs.push(this.group.property.id);
-    if (viewValuesStatus(this.column.view, inputs) !== 'ready') {
-      return { name, value: VALUES_PENDING_MARK };
-    }
-    return {
-      name,
-      value:
-        func.impl?.(this.values$.value, {
-          meta,
-          dataSource: this.column.view.manager.dataSource,
-          wording,
-        }) ?? '',
-    };
+    const ready = viewValuesStatus(this.column.view, inputs) === 'ready';
+    const dataSource = this.column.view.manager.dataSource;
+    const total = columnTotal({
+      operation,
+      type,
+      values: ready ? this.values$.value : [],
+      isEmpty: value => meta.config.jsonValue.isEmpty({ value, dataSource }),
+      wording: wordingFrom(this),
+    });
+    return total && !ready ? { ...total, value: VALUES_PENDING_MARK } : total;
   });
 
   subscriptionMap = new Map<unknown, () => void>();

@@ -6,9 +6,9 @@ import {
 import { isValidUrl, stopPropagation } from '@labre/affine-shared/utils';
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
 import type { EditorHost } from '@labre/std';
-import { ShadowlessElement } from '@labre/std';
+import { BlockSelection, ShadowlessElement } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
-import type { BlockModel } from '@labre/store';
+import type { BaseSelection, BlockModel } from '@labre/store';
 import { html } from 'lit';
 import { property, query, state } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
@@ -30,6 +30,14 @@ export class EmbedCardCreateModal extends SignalWatcher(
     this.remove();
   };
 
+  /** The modal sits outside the host: its focus turned the editor's keys off. */
+  private _select(selections: BaseSelection[]) {
+    // The modal outlives the editor: the document may be closed by now.
+    if (this.host.store.disposed) return;
+    this.host.std.event.active = true;
+    this.host.selection.set(selections);
+  }
+
   private readonly _onConfirm = () => {
     const url = this.input.value;
 
@@ -43,6 +51,7 @@ export class EmbedCardCreateModal extends SignalWatcher(
       .getEmbedBlockOptions(url);
 
     const { mode } = this.createOptions;
+    let blockId: string | undefined;
     if (mode === 'page') {
       const { parentModel, index } = this.createOptions;
       let flavour = 'affine:bookmark';
@@ -51,7 +60,7 @@ export class EmbedCardCreateModal extends SignalWatcher(
         flavour = embedOptions.flavour;
       }
 
-      this.host.store.addBlock(
+      blockId = this.host.store.addBlock(
         flavour as never,
         {
           url,
@@ -70,6 +79,9 @@ export class EmbedCardCreateModal extends SignalWatcher(
     }
     this.onConfirm({ mode });
     this.remove();
+    if (blockId) {
+      this._select([this.host.selection.create(BlockSelection, { blockId })]);
+    }
   };
 
   private readonly _onDocumentKeydown = (e: KeyboardEvent) => {
@@ -77,8 +89,9 @@ export class EmbedCardCreateModal extends SignalWatcher(
     if (e.key === 'Enter' && !e.isComposing) {
       this._onConfirm();
     }
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && !e.isComposing) {
       this.remove();
+      this._select(this.previousSelections);
     }
   };
 
@@ -181,6 +194,10 @@ export class EmbedCardCreateModal extends SignalWatcher(
   @property({ attribute: false })
   accessor onConfirm!: (options: { mode: 'edgeless' | 'page' }) => void;
 
+  /** What was selected when the modal opened: Escape gives it back. */
+  @property({ attribute: false })
+  accessor previousSelections: BaseSelection[] = [];
+
   @property({ attribute: false })
   accessor titleText!: string;
 }
@@ -201,10 +218,10 @@ export async function toggleEmbedCardCreateModal(
       },
   onConfirm: (options: { mode: 'page' | 'edgeless' }) => void
 ): Promise<void> {
-  host.selection.clear();
-
   const embedCardCreateModal = new EmbedCardCreateModal();
   embedCardCreateModal.host = host;
+  embedCardCreateModal.previousSelections = host.selection.value;
+  host.selection.clear();
   embedCardCreateModal.titleText = titleText;
   embedCardCreateModal.descriptionText = descriptionText;
   embedCardCreateModal.createOptions = createOptions;

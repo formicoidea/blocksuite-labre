@@ -1,11 +1,19 @@
-import { ImageBlockModel, readImageCrop } from '@labre/affine-model';
+import {
+  EdgelessTextBlockModel,
+  ImageBlockModel,
+  NoteBlockModel,
+  readImageCrop,
+} from '@labre/affine-model';
 import { DocModeProvider } from '@labre/affine-shared/services';
 import {
+  findAncestorModel,
   getClosestBlockComponentByElement,
   getModelByElement,
+  matchModels,
 } from '@labre/affine-shared/utils';
 import type { BlockComponent, PointerEventState } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
+import type { BlockModel } from '@labre/store';
 
 import { wholeImageSize } from './crop/crop-math.js';
 
@@ -18,6 +26,7 @@ export class ImageResizeManager {
 
   private _imageContainer: HTMLElement | null = null;
 
+  /** Screen pixels per layout pixel: the zoom, times the container's scale. */
   private _zoom = 1;
 
   onEnd() {
@@ -105,7 +114,7 @@ export class ImageResizeManager {
       rootComponent.std.get(DocModeProvider).getEditorMode() === 'edgeless'
     ) {
       const viewport = rootComponent.std.get(GfxControllerIdentifier).viewport;
-      this._zoom = viewport.zoom;
+      this._zoom = viewport.zoom * containerScale(this._activeComponent.model);
     } else {
       this._zoom = 1;
     }
@@ -122,6 +131,20 @@ export class ImageResizeManager {
       this._dragMoveTarget = 'left';
     }
   }
+}
+
+/** The scale a note or a text of the canvas draws its content at. */
+function containerScale(model: BlockModel): number {
+  const container = findAncestorModel(model, ancestor =>
+    matchModels(ancestor, [NoteBlockModel, EdgelessTextBlockModel])
+  );
+  if (matchModels(container, [NoteBlockModel])) {
+    return container.props.edgeless.scale ?? 1;
+  }
+  if (matchModels(container, [EdgelessTextBlockModel])) {
+    return container.props.scale;
+  }
+  return 1;
 }
 
 function getClosestRootBlockComponent(el: HTMLElement): BlockComponent | null {

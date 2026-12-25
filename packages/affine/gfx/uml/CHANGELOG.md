@@ -1,5 +1,32 @@
 # @labre/affine-gfx-uml
 
+## 5.6.0
+
+### Patch Changes
+
+- Updated dependencies [7460efd]
+- Updated dependencies [6541436]
+- Updated dependencies [e08ed04]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [ec36026]
+- Updated dependencies [14e0596]
+- Updated dependencies [6eb3746]
+- Updated dependencies [10a1065]
+  - @labre/affine-shared@5.6.0
+  - @labre/std@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/affine-block-surface@5.6.0
+  - @labre/affine-gfx-text@5.6.0
+  - @labre/affine-gfx-connector@5.6.0
+  - @labre/affine-gfx-ddd-shared@5.6.0
+  - @labre/affine-gfx-pointer@5.6.0
+  - @labre/affine-gfx-shape@5.6.0
+  - @labre/affine-gfx-template@5.6.0
+  - @labre/affine-widget-edgeless-toolbar@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

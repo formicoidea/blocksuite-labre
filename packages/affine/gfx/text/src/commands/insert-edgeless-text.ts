@@ -13,6 +13,10 @@ import { Bound } from '@labre/global/gfx';
 import type { Command } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 
+/**
+ * Open an empty text whose top left corner is at `(x, y)`, in canvas units
+ * whatever the zoom. Not centred on the point: the box grows from its corner.
+ */
 export const insertEdgelessTextCommand: Command<
   {
     x: number;
@@ -31,17 +35,16 @@ export const insertEdgelessTextCommand: Command<
     return;
   }
   const gfx = std.get(GfxControllerIdentifier);
-  const zoom = gfx.viewport.zoom;
   const selection = gfx.selection;
 
   const textId = std.get(EdgelessCRUDIdentifier).addBlock(
     'affine:edgeless-text',
     {
       xywh: new Bound(
-        x - (EDGELESS_TEXT_BLOCK_MIN_WIDTH * zoom) / 2,
-        y - (EDGELESS_TEXT_BLOCK_MIN_HEIGHT * zoom) / 2,
-        EDGELESS_TEXT_BLOCK_MIN_WIDTH * zoom,
-        EDGELESS_TEXT_BLOCK_MIN_HEIGHT * zoom
+        x,
+        y,
+        EDGELESS_TEXT_BLOCK_MIN_WIDTH,
+        EDGELESS_TEXT_BLOCK_MIN_HEIGHT
       ).serialize(),
     },
     surface.id
@@ -61,7 +64,12 @@ export const insertEdgelessTextCommand: Command<
           const textBlock = host.view.getBlock(textId);
           const model = textBlock?.model;
           if (matchModels(model, [EdgelessTextBlockModel])) {
-            model.props.hasMaxWidth = true;
+            // The width is the text's own from now on: the one it is drawn
+            // at, which is not stored yet when its font is still to come.
+            doc.updateBlock(model, {
+              hasMaxWidth: true,
+              xywh: model.externalXYWH,
+            });
           }
 
           disposable.unsubscribe();

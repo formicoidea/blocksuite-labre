@@ -27,6 +27,7 @@ export function headerToggleMenuItem(
     name: std ? translateKey(std, ...wording) : wording[1],
     prefix: kind === 'row' ? HeaderRowIcon() : HeaderColumnIcon(),
     isSelected: on,
+    multiple: true,
     testId: `table-header-${kind}-toggle`,
     select: () => toggle(!on),
   });

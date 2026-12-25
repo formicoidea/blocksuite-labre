@@ -7,8 +7,9 @@
  *   flavour does: `new Block` throws, the store's `_onBlockAdded` catches it and logs,
  *   and the block is gone from the page with no word to the reader, while the rest of
  *   the document stays. So the reason the schema stays is checked, not remembered;
- * - a clipboard config coming back for this flavour on the canvas, which is the path
- *   a paste or a duplicate uses to write a new block.
+ * - restoring canvas duplication for retired HTML. Since the mini app amendment
+ *   of 2026-12-21 the same flavour also carries independent imports, so the
+ *   clipboard must filter by value instead of refusing the whole flavour.
  */
 import { EdgelessClipboardConfigIdentifier } from '@labre/affine-block-surface';
 import {
@@ -100,11 +101,25 @@ describe('a stored affine:embed-html block', () => {
     container.addImpl(StdIdentifier, () => ({}) as BlockStdScope);
     const provider = container.provider();
 
+    const config = provider.get(
+      EdgelessClipboardConfigIdentifier('affine:embed-html')
+    );
     expect(
-      provider.getOptional(
-        EdgelessClipboardConfigIdentifier('affine:embed-html')
+      config.createBlock(
+        {
+          flavour: 'affine:embed-html',
+          id: 'retired',
+          type: 'block',
+          props: { html: '<script>bad()</script>' },
+          children: [],
+        },
+        {
+          oldToNewIdMap: new Map(),
+          originalIndexes: new Map(),
+          newPresentationIndexes: new Map(),
+        }
       )
-    ).toBeFalsy();
+    ).toBeNull();
     expect(
       provider.getOptional(EdgelessClipboardConfigIdentifier('affine:bookmark'))
     ).toBeTruthy();

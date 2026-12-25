@@ -1,5 +1,52 @@
 # @labre/affine-gfx-note
 
+## 5.6.0
+
+### Minor Changes
+
+- 52eb6e3: Hosts can register `MiniAppConfigExtension` to pick and display independent mini app imports in pages and on the canvas. The optional `requestFullscreen` callback adds a Full screen button for interactive mini apps, which a host names through the `com.labre.embed.mini-app.fullscreen` translation key. Without the extension the title stays readable. Legacy HTML blocks remain inert.
+
+### Patch Changes
+
+- d397e1b: Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host.
+
+  Mini app blocks, views and insertion menus share a monochrome window icon. A view takes the imported title and follows replacements until renamed.
+
+  The view keeps interaction and full screen on one row. Its optional menu offers replacement and a host-provided withdrawal action.
+
+- 14e0596: A gesture that ends after the document turned read-only no longer half-writes: images and files are not uploaded for nothing, and the person is told nothing was imported when the lock came meanwhile; "Create linked page" and "Turn into linked page" no longer leave a page nothing links, nor announce it, and say that nothing was changed. The canvas note menu's image button answers again after an insertion that failed.
+- Updated dependencies [7460efd]
+- Updated dependencies [6541436]
+- Updated dependencies [62b106b]
+- Updated dependencies [8bddd1a]
+- Updated dependencies [e08ed04]
+- Updated dependencies [84064b6]
+- Updated dependencies [3a755ac]
+- Updated dependencies [803555b]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [df94deb]
+- Updated dependencies [76012e7]
+- Updated dependencies [ec36026]
+- Updated dependencies [f93e341]
+- Updated dependencies [c987b13]
+- Updated dependencies [14e0596]
+- Updated dependencies [63b654c]
+- Updated dependencies [6eb3746]
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/std@5.6.0
+  - @labre/affine-block-image@5.6.0
+  - @labre/affine-block-attachment@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/store@5.6.0
+  - @labre/affine-block-surface@5.6.0
+  - @labre/affine-block-bookmark@5.6.0
+  - @labre/affine-rich-text@5.6.0
+  - @labre/affine-widget-edgeless-toolbar@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

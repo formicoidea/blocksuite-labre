@@ -581,9 +581,9 @@ export class DatePicker extends WithDisposable(LitElement) {
     else this.openYearSelector();
   }
 
-  override updated(_changedProperties: PropertyValues): void {
+  /** Before the render, so a new value is drawn once and not twice. */
+  override willUpdate(_changedProperties: PropertyValues): void {
     if (_changedProperties.has('value')) {
-      // this._getMatrix();
       if (this.value) this._onChange(toDate(this.value), false);
       else this._getMatrix();
     }

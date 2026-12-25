@@ -6,7 +6,7 @@ import {
   FILL_COLOR_LABEL,
   ICON_BUTTON_COMING_SOON,
   TOOLBAR_RELOAD,
-} from '@labre/affine-shared/services';
+} from '@labre/affine-shared/headless';
 
 /**
  * `@labre/affine-components`'s own wordings — the placeholders, aria-labels,
@@ -99,6 +99,11 @@ export const BORDER_COLOR_LABEL: ChromeWording = [
 export const CONTEXT_MENU_NO_RESULTS: ChromeWording = [
   'com.labre.context-menu.no-results',
   'No Results',
+];
+/** Read by a screen reader: a menu nothing else names. */
+export const CONTEXT_MENU_NAME: ChromeWording = [
+  'com.labre.context-menu.name',
+  'Options',
 ];
 export const CONTEXT_MENU_DONE: ChromeWording = [
   'com.labre.context-menu.done',
@@ -471,8 +476,8 @@ export const OPEN_DOC_WITH_ARIA: ChromeWording = [
 /* ── Resource popover (attachment / image not-found or retrieve error) ─ */
 
 /**
- * `resource.ts`'s `ResourceController.blob()` interpolates a KIND word into
- * two sentences ("Image not found", "Failed to retrieve Image"). `kind` is a
+ * `resource.ts`'s `ResourceController` interpolates a KIND word into two
+ * sentences ("Image not found", "Failed to retrieve Image"). `kind` is a
  * closed set (`ResourceKind`: `'Blob' | 'File' | 'Image'`), so — per the
  * brief's own guidance for exactly this shape — this is one key per
  * kind×message (six keys) rather than two keys with a `{{kind}}` parameter:
@@ -584,6 +589,7 @@ export const COMPONENTS_WORDINGS: readonly ChromeWording[] = [
   PALETTE_GROUP_CHOOSE,
   BORDER_COLOR_LABEL,
   CONTEXT_MENU_NO_RESULTS,
+  CONTEXT_MENU_NAME,
   CONTEXT_MENU_DONE,
   LINE_STYLE_SOLID,
   LINE_STYLE_DASH,

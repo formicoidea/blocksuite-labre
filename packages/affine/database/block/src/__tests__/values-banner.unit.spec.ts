@@ -1,9 +1,10 @@
-import { Button, type ValuesState } from '@labre/affine-database-engine';
+import type { ValuesState } from '@labre/affine-database-engine';
 import type { BlockStdScope } from '@labre/std';
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { DatabaseValuesBanner } from '../components/values-banner.js';
+import { registerEngineElements } from './engine-elements.js';
 
 /**
  * The hydration banner of a database (ADR 0035 §9e, issue B2, REQ-DB-12).
@@ -26,9 +27,7 @@ beforeAll(() => {
       DatabaseValuesBanner
     );
   }
-  if (!customElements.get('data-view-component-button')) {
-    customElements.define('data-view-component-button', Button);
-  }
+  registerEngineElements();
 });
 
 const std = { getOptional: () => null } as unknown as BlockStdScope;

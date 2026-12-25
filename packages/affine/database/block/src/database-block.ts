@@ -22,6 +22,7 @@ import {
   DocModeProvider,
   type EventTraceFn,
   formatLocale,
+  MiniAppConfigExtension,
   NotificationProvider,
   panelFor,
   PropertiesPanelProvider,
@@ -60,6 +61,7 @@ import {
   uniMap,
   ViewCreationOffKey,
 } from '@labre/affine-database-engine';
+import { miniAppViewType } from '@labre/affine-database-engine/view-presets';
 import { widgetPresets } from '@labre/affine-database-engine/widget-presets';
 import { Rect } from '@labre/global/gfx';
 import {
@@ -80,8 +82,12 @@ import { DatabaseConfigExtension } from './config.js';
 import { DatabaseCreationMenuIdentifier } from './creation-menu.js';
 import { EditorHostKey } from './context/host-context.js';
 import { DatabaseBlockDataSource } from './data-source.js';
+import { configureMiniAppView } from './views/index.js';
 import { HostedDataSourceBase } from './external-data-source.js';
-import { FormulaReaderKey } from './properties/formula/values.js';
+import {
+  formulaPageName,
+  FormulaReaderKey,
+} from './properties/formula/values.js';
 import { localTimeZone } from './time-series/format.js';
 import {
   renderSeriesBar,
@@ -257,10 +263,16 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     const initFn = (dataSource: DataSourceBase) => {
       dataSource.serviceSet(EditorHostKey, this.host);
       dataSource.serviceSet(DataViewEventTraceKey, this.traceDatabaseEvent);
+      configureMiniAppView(
+        dataSource,
+        this.model,
+        this.std.getOptional(MiniAppConfigExtension.identifier)
+      );
       dataSource.serviceSet(PageLayoutKey, this.standalone$);
       dataSource.serviceSet(FormulaReaderKey, {
         locale: formatLocale(this.std),
         timeZone: localTimeZone(),
+        pageName: formulaPageName(dataSource, this.std),
       });
       // A local block id must never be treated as a page id by the host.
       if (
@@ -617,6 +629,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
   };
 
   private readonly toolsWidget: DataViewWidget = widgetPresets.createTools({
+    [miniAppViewType.type]: [widgetPresets.tools.viewOptions],
     chart: [
       widgetPresets.tools.filter,
       widgetPresets.tools.sort,

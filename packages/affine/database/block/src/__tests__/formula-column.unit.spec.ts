@@ -26,6 +26,8 @@
  * - the search's Escape closing the editor over a text it should clear, or
  *   the row field's Escape closing it over an open list;
  * - the column missing from the inline database's type list;
+ * - `join` over a relation writing the ids of the pages, or the title of a
+ *   page closed to this reader;
  * - a relation link the reader cannot see (no right, host still loading,
  *   no host) entering a formula, even as a count;
  * - a statistic or a chart over a failing formula, or over a relation not
@@ -57,9 +59,8 @@ import {
   t,
   type TypeInstance,
 } from '@labre/affine-database-engine';
-import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import { propertyPresets } from '@labre/affine-database-engine/property-presets';
-import type { EditorHost } from '@labre/std';
+import type { BlockStdScope, EditorHost } from '@labre/std';
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -83,8 +84,10 @@ import {
   EDITOR_MIN_HEIGHT,
   editorAnchor,
   editorHeight,
+  openFormulaEditor,
 } from '../properties/formula/menu.js';
 import {
+  formulaPageName,
   FormulaReaderKey,
   formulaResultJson,
   formulaResultText,
@@ -101,6 +104,7 @@ import {
   type RelationHost,
   type RelationHostItem,
 } from '../properties/index.js';
+import { registerEngineElements } from './engine-elements.js';
 
 const EDITOR_TAG = 'affine-database-formula-editor';
 
@@ -109,7 +113,7 @@ beforeAll(() => {
     customElements.define(EDITOR_TAG, FormulaEditor);
   }
   // The row picker is the base's button and menu: drawn, not just named.
-  if (!customElements.get('data-view-component-button')) dataViewEffects();
+  registerEngineElements();
   if (!customElements.get('affine-menu')) contextMenuEffects();
 });
 
@@ -451,6 +455,53 @@ describe('a formula over a relation', () => {
     expect(formulaCalculationStatus(source, ['total'])).toBe('ready');
   });
 
+  // `join(prop("Relation"), ", ")` wrote the ids of the pages.
+  it('writes the names of the pages in a text, as their chips do', () => {
+    const source = new FormulaSource();
+    const titles = new Map([
+      ['p1', signal<string | undefined>('Alpha')],
+      ['p2', signal<string | undefined>('')],
+      ['p3', signal<string | undefined>(undefined)],
+    ]);
+    withHost(
+      source,
+      [...titles.keys()].map(id => ({ id, title: 'the picker title' }))
+    );
+    source.relationHost = {
+      ...source.relationHost!,
+      title$: id => titles.get(id)!,
+    };
+    source.cellValueChange('r1', 'rel', {
+      links: [...titles.keys()].map(docId => ({ docId })),
+    });
+    source.define('total', 'join(prop("Projects"), ", ")');
+    // Without a namer (a host's own source, a server): the ids.
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe('p1, p2, p3');
+
+    const std = { getOptional: () => null } as unknown as BlockStdScope;
+    const reader = { locale: 'en-US', timeZone: 'UTC' };
+    source.serviceSet(FormulaReaderKey, {
+      ...reader,
+      pageName: formulaPageName(source, std),
+    });
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(
+      'Alpha, Untitled, No access'
+    );
+    // A rename shows, and a page closed since hides its title.
+    titles.get('p2')!.value = 'Beta';
+    titles.get('p1')!.value = undefined;
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(
+      'No access, Beta, No access'
+    );
+    // The page itself keeps its id: `id()`, filters and exports read it.
+    source.define('total', 'id(first(prop("Projects")))');
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe('p1');
+    source.define('total', 'prop("Projects")');
+    expect(
+      formulaResultJson(source.cellValueGet('r1', 'total') as FormulaResult)
+    ).toEqual(['p1', 'p2', 'p3']);
+  });
+
   it('never reads the stored ids without a host', () => {
     const source = new FormulaSource();
     source.define('total', 'length(prop("Projects"))');
@@ -524,7 +575,7 @@ describe('the formula editor helpers', () => {
   });
 });
 
-function mount(source: FormulaSource, propertyId = 'total') {
+function formulaProperty(source: FormulaSource, propertyId = 'total') {
   const data$ = signal(source.propertyDataGet(propertyId));
   const dataUpdate = vi.fn(
     (updater: (data: Record<string, unknown>) => Record<string, unknown>) => {
@@ -541,6 +592,11 @@ function mount(source: FormulaSource, propertyId = 'total') {
     data$,
     dataUpdate,
   } as unknown as Property;
+  return { property, dataUpdate };
+}
+
+function mount(source: FormulaSource, propertyId = 'total') {
+  const { property, dataUpdate } = formulaProperty(source, propertyId);
   const editor = new FormulaEditor();
   editor.property = property;
   editor.wording = (wording, params) => fillPlaceholders(wording[1], params);
@@ -912,8 +968,25 @@ describe('the formula editor panel', () => {
     expect(press.defaultPrevented).toBe(true);
   });
 
-  it('picks with the arrows and Enter; Escape closes the list, not the editor', async () => {
-    const { editor, onClose } = mount(withRows(new FormulaSource(), MANY_ROWS));
+  it('picks with the arrows and Enter; successive Escapes close the list then its editor', async ({
+    onTestFinished,
+  }) => {
+    // The popup handles unclaimed Escape at document level. Mount the real
+    // owner so another menu in the shared browser cannot claim this key.
+    const { property } = formulaProperty(
+      withRows(new FormulaSource(), MANY_ROWS)
+    );
+    const anchor = document.createElement('button');
+    document.body.append(anchor);
+    const close = openFormulaEditor(
+      popupTargetFromElement(anchor),
+      property,
+      (wording, params) => fillPlaceholders(wording[1], params)
+    );
+    const editor = document.querySelector<FormulaEditor>(EDITOR_TAG)!;
+    onTestFinished(() => {
+      if (anchor.classList.contains('active')) close();
+    });
     const field = await rowField(editor);
     const key = (name: string) => {
       const event = new KeyboardEvent('keydown', {
@@ -955,9 +1028,15 @@ describe('the formula editor panel', () => {
     await editor.updateComplete;
     expect(byTestId(editor, 'formula-editor-row-list')).toBeNull();
     expect(field.value).toBe('Row 3');
-    expect(onClose).not.toHaveBeenCalled();
-    // Closed, Escape is the editor's again.
-    expect(key('Escape').defaultPrevented).toBe(false);
+    expect(editor.isConnected).toBe(true);
+    expect(anchor.classList.contains('active')).toBe(true);
+    // The closed list passes Escape through. Only the popup consumes it.
+    const atEditor = vi.fn((event: KeyboardEvent) => event.defaultPrevented);
+    editor.addEventListener('keydown', atEditor, { once: true });
+    expect(key('Escape').defaultPrevented).toBe(true);
+    expect(atEditor).toHaveReturnedWith(false);
+    expect(editor.isConnected).toBe(false);
+    expect(anchor.classList.contains('active')).toBe(false);
   });
 
   it('offers no reading without a tracked measure', async () => {

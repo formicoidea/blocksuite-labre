@@ -8,6 +8,7 @@ import {
 } from '@labre/affine-model';
 import { LINKED_DOC_NOTE_STYLE } from '@labre/affine-shared/consts';
 import {
+  CHROME_NOTHING_CHANGED,
   CHROME_UNTITLED,
   NotificationProvider,
   TOAST_LINKED_DOC_CREATED,
@@ -138,11 +139,34 @@ export function getTitleFromSelectedModels(selectedModels: DraftModel[]) {
   return undefined;
 }
 
-export function promptDocTitle(std: BlockStdScope, autofill?: string) {
-  const notification = std.getOptional(NotificationProvider);
-  if (!notification) return Promise.resolve(undefined);
+/**
+ * Whether `doc` can no longer hold the link, now that the title is given. Says
+ * so on a locked page; a closed one has nobody to tell.
+ */
+function stoppedMeanwhile(std: BlockStdScope, doc: Store) {
+  if (doc.disposed) return true;
+  if (!doc.readonly) return false;
+  std
+    .getOptional(NotificationProvider)
+    ?.toast(translateKey(std, ...CHROME_NOTHING_CHANGED));
+  return true;
+}
 
-  return notification.prompt({
+/**
+ * The title of a page about to be created and linked here. `null` is « do not
+ * create it »: the person cancelled, or this document can no longer hold the
+ * link. The document is checked before the prompt and again after, since the
+ * prompt stays open as long as the person wants: every creator goes through
+ * here, and a page created for a refused link would stay in the workspace with
+ * nothing linking it (#906).
+ */
+export async function promptDocTitle(std: BlockStdScope, autofill?: string) {
+  const { store } = std;
+  if (store.readonly) return null;
+  const notification = std.getOptional(NotificationProvider);
+  if (!notification) return undefined;
+
+  const title = await notification.prompt({
     title: translateKey(std, ...TOOLBAR_CREATE_LINKED_DOC),
     message: translateKey(std, ...EMBED_PROMPT_TITLE_MESSAGE),
     placeholder: translateKey(std, ...CHROME_UNTITLED),
@@ -150,6 +174,8 @@ export function promptDocTitle(std: BlockStdScope, autofill?: string) {
     confirmText: translateKey(std, ...EMBED_CONFIRM),
     cancelText: translateKey(std, ...EMBED_CANCEL),
   });
+  if (title === null || stoppedMeanwhile(std, store)) return null;
+  return title;
 }
 
 export function notifyDocCreated(std: BlockStdScope) {
@@ -161,6 +187,11 @@ export function notifyDocCreated(std: BlockStdScope) {
   });
 }
 
+/**
+ * Moves the selected blocks to a new page and leaves its card in their place.
+ * Answers the page, or nothing when none was created: the caller announces the
+ * page only when there is one.
+ */
 export async function convertSelectedBlocksToLinkedDoc(
   std: BlockStdScope,
   doc: Store,
@@ -168,8 +199,9 @@ export async function convertSelectedBlocksToLinkedDoc(
   docTitle?: string
 ) {
   const models = await selectedModels;
-  // The draft is async: the document may be closed by now (ADR 0057).
-  if (doc.disposed) return;
+  // The draft is async: the document may be closed (ADR 0057) or read-only by
+  // now, and the page is created before its card is written.
+  if (stoppedMeanwhile(std, doc)) return;
   const slice = std.clipboard.sliceToSnapshot(Slice.fromModels(doc, models));
   if (!slice) {
     return;
@@ -198,6 +230,23 @@ export async function convertSelectedBlocksToLinkedDoc(
   return linkedDoc;
 }
 
+/**
+ * One after the other: a block with children takes longer to come in, and the
+ * ones that follow would pass it.
+ */
+async function pasteInOrder(
+  std: BlockStdScope,
+  snapshots: BlockSnapshot[],
+  doc: Store,
+  parent: string
+) {
+  for (const snapshot of snapshots) {
+    await std.clipboard
+      .pasteBlockSnapshot(snapshot, doc, parent)
+      .catch(console.error);
+  }
+}
+
 export function createLinkedDocFromSlice(
   std: BlockStdScope,
   doc: Store,
@@ -212,11 +261,7 @@ export function createLinkedDocFromSlice(
     });
     linkedDoc.addBlock('affine:surface', {}, rootId);
     const noteId = linkedDoc.addBlock('affine:note', {}, rootId);
-    snapshots.forEach(snapshot => {
-      std.clipboard
-        .pasteBlockSnapshot(snapshot, linkedDoc, noteId)
-        .catch(console.error);
-    });
+    void pasteInOrder(std, snapshots, linkedDoc, noteId);
   });
   return linkedDoc;
 }

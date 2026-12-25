@@ -70,6 +70,23 @@ export const VIEW_NAME_KANBAN: ChromeWording = [
   'com.labre.data-view.view.default-name.kanban',
   'Kanban View',
 ];
+/** The property a board makes where its source has nothing but text. */
+export const BOARD_PROPERTY_NAME: ChromeWording = [
+  'com.labre.data-view.board-property.name',
+  'Status',
+];
+export const BOARD_PROPERTY_TO_DO: ChromeWording = [
+  'com.labre.data-view.board-property.to-do',
+  'To do',
+];
+export const BOARD_PROPERTY_IN_PROGRESS: ChromeWording = [
+  'com.labre.data-view.board-property.in-progress',
+  'In progress',
+];
+export const BOARD_PROPERTY_DONE: ChromeWording = [
+  'com.labre.data-view.board-property.done',
+  'Done',
+];
 export const VIEW_NAME_GALLERY: ChromeWording = [
   'com.labre.data-view.view.default-name.gallery',
   'Gallery View',
@@ -92,6 +109,15 @@ export const TAG_SELECT_TIP: ChromeWording = [
 export const TAG_SELECT_CREATE: ChromeWording = [
   'com.labre.data-view.tag.create',
   'Create',
+];
+/** Read by a screen reader: the "×" of a picked option, the "⋯" of a row. */
+export const TAG_REMOVE: ChromeWording = [
+  'com.labre.data-view.tag.remove',
+  'Remove {{name}}',
+];
+export const TAG_OPTION_EDIT: ChromeWording = [
+  'com.labre.data-view.tag.edit-option',
+  'Edit option {{name}}',
 ];
 /**
  * What an option whose name is empty or blank is drawn as (a pill, a cell,
@@ -1052,7 +1078,27 @@ export const DATA_VIEW_SORT_DESC: ChromeWording = [
   'Descending',
 ];
 
+export const MINI_APP_VIEW_EMPTY: ChromeWording = [
+  'com.labre.data-view.mini-app.empty',
+  'No mini app selected',
+];
+export const MINI_APP_VIEW_CHOOSE: ChromeWording = [
+  'com.labre.data-view.mini-app.choose',
+  'Choose a mini app',
+];
+export const MINI_APP_VIEW_WITHDRAW: ChromeWording = [
+  'com.labre.data-view.mini-app.withdraw',
+  'Withdraw my permission',
+];
+
 export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
+  MINI_APP_VIEW_EMPTY,
+  MINI_APP_VIEW_CHOOSE,
+  MINI_APP_VIEW_WITHDRAW,
+  BOARD_PROPERTY_NAME,
+  BOARD_PROPERTY_TO_DO,
+  BOARD_PROPERTY_IN_PROGRESS,
+  BOARD_PROPERTY_DONE,
   ...FEED_WORDINGS,
   DATA_VIEW_CHANGE_ROW_ICON,
   VIEW_SHOWN_AS_TABLE,
@@ -1070,6 +1116,8 @@ export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   TAG_SELECT_PLACEHOLDER,
   TAG_SELECT_TIP,
   TAG_SELECT_CREATE,
+  TAG_REMOVE,
+  TAG_OPTION_EDIT,
   TAG_UNTITLED,
   TAG_COLOR_TEAL,
   VIEWS_BAR_MORE,

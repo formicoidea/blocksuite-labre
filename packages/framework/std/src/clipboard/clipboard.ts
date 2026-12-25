@@ -85,6 +85,9 @@ export class Clipboard extends LifeCycleWatcher {
       (a, b) => b.priority - a.priority
     );
     for (const { adapter, mimeType, defer } of byPriority) {
+      // Locked or closed while an adapter waited for the host: the ones after
+      // it cannot write either, and would store the file once more.
+      if (doc.readonly || doc.disposed) return null;
       const item = getItem(mimeType);
       if (Array.isArray(item)) {
         if (item.length === 0) {

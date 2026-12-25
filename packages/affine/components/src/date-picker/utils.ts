@@ -57,6 +57,8 @@ export function getMonthMatrix(maybeDate: MaybeDate) {
   let week = [];
   const day = new Date(firstDayOfFirstWeek);
   while (day <= lastDayOfLastWeek) {
+    // `setDate` keeps the 1 a.m. of a day whose midnight a clock change skips.
+    day.setHours(0, 0, 0, 0);
     week.push(new Date(day));
     if (week.length === 7) {
       matrix.push(week);

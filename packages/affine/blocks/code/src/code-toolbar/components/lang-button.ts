@@ -12,6 +12,7 @@ import {
 import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
 import { noop } from '@labre/global/utils';
+import { TextSelection } from '@labre/std';
 import { css, LitElement, nothing } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { html } from 'lit/static-html.js';
@@ -152,6 +153,11 @@ export class LanguageListButton extends WithDisposable(
           module: 'language selector',
           control: item.name,
         });
+      },
+      onClose: () => {
+        const { selection, range } = this.blockComponent.std;
+        const caret = selection.find(TextSelection);
+        if (caret) range.syncTextSelectionToRange(caret);
       },
       // Against the resolved id, so a block stored as `'TypeScript'` or
       // with an unknown language still marks its entry (Plain Text for the

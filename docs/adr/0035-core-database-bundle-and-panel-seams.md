@@ -635,7 +635,8 @@ zone: no stored field changes; every seam is optional and its absence keeps
   "Linked view of a database" slash entry stay in the bundle. A linked view is
   one `affine:database` block with the host's `externalSourceId`, the
   database title, one view with the picked `sourceId`, inserted as one undo
-  step; a board on a source with nothing to group by lands as a table.
+  step; a board on a source with nothing to group by lands as a table
+  (amended 2026-12-25: it makes its property first, see the end).
 - **The band's option writes.** `TitleBandService.setData?` and
   `TitleBandProperty.dataWritable?` (both optional, `title-band-signature`
   guard): a select chip creates and renames options only when both are
@@ -2099,3 +2100,39 @@ seam, no flag.
 - A readable view is still remapped by `changeViewSource`, unchanged (a host calling
   it directly on an unreadable view still remaps from nothing).
 - Held by `database/editor/src/__tests__/source-pick-unreadable.unit.spec.ts`.
+- 2026-12-25, for a change of source and an imported view alike: a board that loses its
+  grouping takes the one a new board would have over the source (a tag first). Where
+  there is only text, see the next amendment.
+
+### 2026-12-25: a board makes the property it groups by
+
+Product owner's decision of 2026-12-25: whoever asks for a board wants a board, not a
+table. Not a red zone: no stored shape changes, no seam; `DataSource` gains one optional
+member, `sourceMissing$`.
+
+- **Rule.** When a gesture gives a board over a source that offers only text to group by
+  (the title included), the library adds a `select` property "Status" with the options
+  "To do", "In progress" and "Done" to that source and groups by it. The four words are
+  translated (`com.labre.data-view.board-property.*`) and written in the editor's language
+  at the time of the gesture. No row is filled in: they all show in the group without a
+  value.
+- **Gestures.** A new view, a layout changed to a board, a connection, a reconnection, a
+  change of source, an import. `createBoardProperty` (`database/engine`) holds the rule and
+  only gestures call it: `defaultData` is read inside a tracked computation and writes
+  nothing. Opening a stored board writes nothing either.
+- **Nothing is made** when a property groups by something else than text (select, tags,
+  person, checkbox, date, number), or when the board keeps a grouping of its own. So a
+  second gesture finds the first one's property.
+- **Refusals.** On a read-only document, `propertiesLocked$`, a source that is not loaded
+  (`sourceMissing$`, or no property at all: a loaded source has its title) or a host whose
+  `propertyAdd` answers `undefined`, the board groups by title, and is a table where there
+  is not even that. A host that loads a source only once a view reads it has it unloaded at
+  the time of a connection: that board is a table.
+- **Undo.** In a native database the property and the view are one undo step. A hosted
+  source's property is written by the host in its own document: undoing the gesture takes
+  the view back and leaves the property. A host that keeps its sources in the page's own
+  document and closes the undo step in `propertyAdd` or `propertyDataSet` gets one step
+  for a new view on the current source and for a change of layout; a view added on
+  another source, a change of source, an import and a connection may then take several.
+- Held by `database/editor/src/__tests__/board-property.unit.spec.ts` and
+  `integration-test/…/page/database-board-property.spec.ts`.

@@ -15,7 +15,7 @@ import { ifDefined } from 'lit/directives/if-defined.js';
 
 import { MenuFocusable } from './focusable.js';
 import { Menu, type MenuOptions, type SubMenuSide } from './menu.js';
-import { fitToWindowHeight } from './fit-window.js';
+import { fitToWindowHeight, WINDOW_PADDING } from './fit-window.js';
 import {
   POPUP_STRATEGY,
   popMenu,
@@ -38,7 +38,17 @@ export const subMenuOffset = offset({
 export const subMenuPlacements = autoPlacement({
   allowedPlacements: ['right-start', 'left-start', 'right-end', 'left-end'],
 });
-export const subMenuMiddleware = [subMenuOffset, subMenuPlacements];
+// For left/right placements the default shift only corrects y. When
+// neither side fits, let the child overlap its parent inside the window.
+const fitSubMenu = [
+  shift({ crossAxis: true, padding: WINDOW_PADDING }),
+  fitToWindowHeight(),
+];
+export const subMenuMiddleware = [
+  subMenuOffset,
+  subMenuPlacements,
+  ...fitSubMenu,
+];
 
 /**
  * Where a nested sub-menu opens: on the side its parent opened on, right for
@@ -58,17 +68,31 @@ export function nestedSubMenuPosition(parentSide: SubMenuSide | undefined) {
       flip({
         fallbackPlacements: [`${other}-start`, `${side}-end`, `${other}-end`],
       }),
-      shift({ padding: 8 }),
-      fitToWindowHeight(),
+      ...fitSubMenu,
     ],
   };
 }
+
+/** Names `menu` by the entry that opens it, which says it is open. */
+const describeOpened = (entry: MenuFocusable, menu: Menu) => {
+  entry.setAttribute('aria-expanded', 'true');
+  if (!menu.options.title?.text) {
+    menu.menuElement.setAttribute('aria-labelledby', entry.id);
+  }
+};
+
+const describeSubMenuEntry = (entry: MenuFocusable) => {
+  entry.setAttribute('role', 'menuitem');
+  entry.setAttribute('aria-haspopup', 'menu');
+  entry.setAttribute('aria-expanded', 'false');
+};
 
 export class MenuSubMenu extends MenuFocusable {
   createTime = 0;
 
   override connectedCallback() {
     super.connectedCallback();
+    describeSubMenuEntry(this);
     this.createTime = Date.now();
     this.disposables.addFromEvent(this, 'mouseenter', this.onMouseEnter);
     this.disposables.addFromEvent(this, 'click', e => {
@@ -108,11 +132,13 @@ export class MenuSubMenu extends MenuFocusable {
       },
       onClose: () => {
         menu.menuElement.remove();
+        this.setAttribute('aria-expanded', 'false');
         this.menu.focusTo(focus);
         this.data.options.onClose?.();
         unsub();
       },
     });
+    describeOpened(this, menu);
     this.menu.menuElement.parentElement?.append(menu.menuElement);
     menu.menuElement.style.position = POPUP_STRATEGY;
     const position = nestedSubMenuPosition(this.menu.side);
@@ -152,6 +178,7 @@ export class MenuSubMenu extends MenuFocusable {
 export class MobileSubMenu extends MenuFocusable {
   override connectedCallback() {
     super.connectedCallback();
+    describeSubMenuEntry(this);
     this.disposables.addFromEvent(this, 'click', e => {
       e.preventDefault();
       e.stopPropagation();
@@ -176,10 +203,12 @@ export class MobileSubMenu extends MenuFocusable {
         },
         onClose: () => {
           menu.menuElement.remove();
+          this.setAttribute('aria-expanded', 'false');
           this.data.options.onClose?.();
         },
       },
     });
+    describeOpened(this, menu);
     this.menu.openSubMenu(menu);
   }
 

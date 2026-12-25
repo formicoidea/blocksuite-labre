@@ -30,6 +30,7 @@ export const quickActionConfig: QuickActionConfig[] = [
       return !!selectedModels && selectedModels.length > 0;
     },
     action: std => {
+      if (std.store.readonly) return;
       const [_, ctx] = std.command
         .chain()
         .pipe(getSelectedModelsCommand, {
@@ -50,15 +51,15 @@ export const quickActionConfig: QuickActionConfig[] = [
         selectedModels.map(toDraftModel)
       );
       promptDocTitle(std, autofill)
-        .then(title => {
+        .then(async title => {
           if (title === null) return;
-          convertSelectedBlocksToLinkedDoc(
+          const linkedDoc = await convertSelectedBlocksToLinkedDoc(
             std,
             doc,
             draftedModels,
             title
-          ).catch(console.error);
-          notifyDocCreated(std);
+          );
+          if (linkedDoc) notifyDocCreated(std);
         })
         .catch(console.error);
     },

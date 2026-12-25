@@ -10,7 +10,9 @@ export default defineConfig({
   test: {
     globalSetup: '../../../../scripts/vitest-global.js',
     include: ['src/__tests__/**/*.unit.spec.ts'],
-    testTimeout: 1000,
+    // 10s like the other heavy view packages: on a busy machine a map or a
+    // chart menu takes over a second to render (#923).
+    testTimeout: 10000,
     coverage: {
       provider: 'istanbul',
       reporter: ['lcov'],

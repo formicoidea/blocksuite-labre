@@ -15,6 +15,7 @@ import { focusAsBeforeOnPress, keepKeysInBar } from './keyboard.js';
 const styles = css`
   .affine-database-toolbar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 6px;
     opacity: 0;

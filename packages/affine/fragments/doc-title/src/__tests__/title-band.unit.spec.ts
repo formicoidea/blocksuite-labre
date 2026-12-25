@@ -633,9 +633,14 @@ describe('the title band', () => {
     expect(optionMenu.textContent).not.toContain('Delete');
     expect(optionMenu.querySelectorAll('affine-menu-button')).toHaveLength(0);
     const rename = (field.shadowRoot ?? field).querySelector('input')!;
+    rename.focus();
     rename.value = 'In progress';
     rename.dispatchEvent(new InputEvent('input', { bubbles: true }));
+    // Written once, when the field is left.
+    expect(setData).not.toHaveBeenCalled();
+    rename.blur();
 
+    expect(setData).toHaveBeenCalledTimes(1);
     expect(setData).toHaveBeenLastCalledWith(DOC, 'status', {
       options: [
         { id: 'a', value: 'In progress', color: 'var(--affine-tag-blue)' },

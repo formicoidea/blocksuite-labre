@@ -126,6 +126,15 @@ export function seriesLocalTime(
   return resolveLocal(wall, timeZone);
 }
 
+/** The start of a `YYYY-MM-DD` day in this zone, NaN for anything else. */
+export function startOfCalendarDay(day: string, timeZone: string): number {
+  const wall = new Date(/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : NaN);
+  // Reject an invalid day instead of rolling it over.
+  return Number.isNaN(wall.getTime()) || !wall.toISOString().startsWith(day)
+    ? NaN
+    : resolveLocal(wall, timeZone);
+}
+
 export function checkSeriesPosition(
   position: number,
   axis: SeriesAxis

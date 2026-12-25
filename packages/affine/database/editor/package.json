@@ -19,6 +19,7 @@
     "@labre/affine-database-block": "workspace:*",
     "@labre/affine-database-engine": "workspace:*",
     "@labre/affine-ext-loader": "workspace:*",
+    "@labre/affine-model": "workspace:*",
     "@labre/affine-shared": "workspace:*",
     "@labre/affine-widget-slash-menu": "workspace:*",
     "@labre/global": "workspace:*",
@@ -37,9 +38,8 @@
     "!src/__tests__",
     "!dist/__tests__"
   ],
-  "version": "5.5.1",
+  "version": "5.6.0",
   "devDependencies": {
-    "@labre/affine-model": "workspace:*",
     "@typescript/native": "catalog:",
     "@vanilla-extract/vite-plugin": "5.2.6",
     "rxjs": "^7.8.1",

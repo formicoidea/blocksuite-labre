@@ -17,10 +17,13 @@ export const styles = css`
 
     background: var(--affine-background-primary-color);
     user-select: none;
+    overflow: hidden;
   }
 
+  /* The media gives way when the card shrinks; the text keeps its size. */
   .affine-embed-youtube-video {
     flex-grow: 1;
+    min-height: 0;
     width: 100%;
   }
 

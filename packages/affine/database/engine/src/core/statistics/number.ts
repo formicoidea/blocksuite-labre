@@ -10,7 +10,7 @@ import {
   DATA_VIEW_STATS_MAX,
   DATA_VIEW_STATS_RANGE,
 } from '../../translations.js';
-import { type Wording } from '../utils/wording.js';
+import type { Wording } from '../utils/say.js';
 import { LINE_STYLE_NONE } from '@labre/affine-components/translations';
 
 /** The footer's "None", for a column with no number. */

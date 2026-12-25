@@ -5,10 +5,19 @@ import type {
   BlockProps,
   TransformerMiddleware,
 } from '@labre/store';
-import { filter, from, map, mergeMap } from 'rxjs';
+import { filter, from, map, mergeMap, type Subscription } from 'rxjs';
 
 const ALLOWED_FLAVOURS = new Set(['affine:attachment', 'affine:image']);
 
+/**
+ * Stores the files an adapter left in `AssetsManager.uploadingAssetsMap`, then
+ * names them on their blocks. For the adapters of a host: the library's own name
+ * the file before the block is written.
+ *
+ * The trap: the block is written BEFORE it names its file. A page locked or
+ * closed during the upload, or a block taken out of view, keeps for everyone a
+ * block without a file.
+ */
 export const uploadMiddleware = (
   std: BlockStdScope,
   concurrent = 5
@@ -18,7 +27,7 @@ export const uploadMiddleware = (
     filter(payload => ALLOWED_FLAVOURS.has(payload.view.model.flavour))
   );
 
-  return ({ assetsManager }) => {
+  return ({ assetsManager, slots }) => {
     async function upload(
       model: BlockModel,
       {
@@ -79,40 +88,49 @@ export const uploadMiddleware = (
       }
     }
 
-    const blockViewSubscription = blockView$
-      .pipe(
-        map(payload => {
-          if (assetsManager.uploadingAssetsMap.size === 0) return null;
+    const listen = () =>
+      blockView$
+        .pipe(
+          map(payload => {
+            if (assetsManager.uploadingAssetsMap.size === 0) return null;
 
-          const model = payload.view.model;
-          if (!assetsManager.uploadingAssetsMap.has(model.id)) return null;
+            const model = payload.view.model;
+            if (!assetsManager.uploadingAssetsMap.has(model.id)) return null;
 
-          const state = assetsManager.uploadingAssetsMap.get(model.id)!;
+            const state = assetsManager.uploadingAssetsMap.get(model.id)!;
 
-          if (payload.method === 'add') {
-            state.abortController = new AbortController();
-            return { model, state };
-          } else {
-            state.abortController?.abort();
-            assetsManager.uploadingAssetsMap.delete(model.id);
-            return null;
-          }
-        }),
-        filter(Boolean),
-        mergeMap(
-          ({ model, state }) =>
-            from(
-              upload(model, state).then(() => {
-                assetsManager.uploadingAssetsMap.delete(model.id);
-              })
-            ),
-          concurrent
+            if (payload.method === 'add') {
+              state.abortController = new AbortController();
+              return { model, state };
+            } else {
+              state.abortController?.abort();
+              assetsManager.uploadingAssetsMap.delete(model.id);
+              return null;
+            }
+          }),
+          filter(Boolean),
+          mergeMap(
+            ({ model, state }) =>
+              from(
+                upload(model, state).then(() => {
+                  assetsManager.uploadingAssetsMap.delete(model.id);
+                })
+              ),
+            concurrent
+          )
         )
-      )
-      .subscribe();
+        .subscribe();
+
+    // Every copy and every paste makes a transformer, and nothing disposes it:
+    // only the one that brings files to store listens to the views.
+    let views: Subscription | undefined;
+    const imports = slots.beforeImport.subscribe(() => {
+      if (assetsManager.uploadingAssetsMap.size > 0) views ??= listen();
+    });
 
     return () => {
-      blockViewSubscription.unsubscribe();
+      imports.unsubscribe();
+      views?.unsubscribe();
     };
   };
 };

@@ -1,5 +1,53 @@
 # @labre/affine-block-embed
 
+## 5.6.0
+
+### Minor Changes
+
+- 52eb6e3: Hosts can register `MiniAppConfigExtension` to pick and display independent mini app imports in pages and on the canvas. The optional `requestFullscreen` callback adds a Full screen button for interactive mini apps, which a host names through the `com.labre.embed.mini-app.fullscreen` translation key. Without the extension the title stays readable. Legacy HTML blocks remain inert.
+- d397e1b: Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host.
+
+  Mini app blocks, views and insertion menus share a monochrome window icon. A view takes the imported title and follows replacements until renamed.
+
+  The view keeps interaction and full screen on one row. Its optional menu offers replacement and a host-provided withdrawal action.
+
+### Patch Changes
+
+- 70d04da: "Create linked page" keeps the blocks in their order: one with children no longer ends up after the ones that followed it. The notes of a canvas selection keep theirs too.
+- c987b13: Closing a popup with the keyboard gives the selection back to the document. A confirmed equation block is selected again, a confirmed inline equation puts the caret after itself, and a click elsewhere closes the equation editor without moving the caret away from the click. Escape now closes the equation editor (the formula is kept) and the iframe URL popup. The link popup, the code language list and the embed card modal follow the same rule.
+
+  Editing an inline equation no longer loses what someone else types in the same paragraph at the same time. The whole text of the paragraph used to be replaced when the editor closed; only the formula is written now, and undo restores the previous one.
+
+- 14e0596: A gesture that ends after the document turned read-only no longer half-writes: images and files are not uploaded for nothing, and the person is told nothing was imported when the lock came meanwhile; "Create linked page" and "Turn into linked page" no longer leave a page nothing links, nor announce it, and say that nothing was changed. The canvas note menu's image button answers again after an insertion that failed.
+- 5fd712a: A YouTube, Figma or Loom card made smaller on the canvas keeps its title, description and URL inside its frame: the player or banner gives way instead of pushing the text out over what lies below (#920, upstream AFFiNE #16113).
+- Updated dependencies [7460efd]
+- Updated dependencies [6541436]
+- Updated dependencies [62b106b]
+- Updated dependencies [8bddd1a]
+- Updated dependencies [e08ed04]
+- Updated dependencies [3a755ac]
+- Updated dependencies [803555b]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [df94deb]
+- Updated dependencies [76012e7]
+- Updated dependencies [ec36026]
+- Updated dependencies [f93e341]
+- Updated dependencies [c987b13]
+- Updated dependencies [14e0596]
+- Updated dependencies [63b654c]
+- Updated dependencies [6eb3746]
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/std@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/store@5.6.0
+  - @labre/affine-block-surface@5.6.0
+  - @labre/affine-rich-text@5.6.0
+  - @labre/affine-widget-slash-menu@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

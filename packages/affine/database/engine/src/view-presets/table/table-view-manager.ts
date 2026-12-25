@@ -88,7 +88,7 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
     })
   );
 
-  groupTrait = this.traitSet(
+  groupTrait: GroupTrait = this.traitSet(
     groupTraitKey,
     new GroupTrait(this.groupBy$, this, {
       groupBySet: groupBy => {
@@ -99,6 +99,7 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
         });
       },
       ...groupPropertiesOps(
+        () => this.groupTrait.groupInfo$.value?.config,
         () => this.groupProperties,
         groupProperties => {
           this.dataUpdate(() => ({ groupProperties }));

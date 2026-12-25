@@ -94,7 +94,17 @@ export const tagTextStyle = css({
   textOverflow: 'ellipsis',
 });
 
+/** The view toolbar's keyboard ring, inside the box. */
+const keyboardRing = {
+  outline:
+    '2px solid var(--affine-focus-ring-color, var(--affine-primary-color))',
+  outlineOffset: '-2px',
+};
+
 export const tagDeleteIconStyle = css({
+  borderRadius: '4px',
+  cursor: 'pointer',
+  ':focus-visible': keyboardRing,
   display: 'flex',
   alignItems: 'center',
   color: cssVarV2('chip/label/text'),
@@ -116,6 +126,7 @@ export const selectOptionIconStyle = css({
   visibility: 'hidden',
   color: cssVarV2('icon/primary'),
   marginLeft: '4px',
+  ':focus-visible': keyboardRing,
   ':hover': {
     background: cssVarV2('layer/background/hoverOverlay'),
   },

@@ -3,6 +3,7 @@ import {
   popFilterableSimpleMenu,
   type PopupTarget,
 } from '@labre/affine-components/context-menu';
+import { formatLocale } from '@labre/affine-shared/services';
 import {
   ArrowRightBigIcon,
   DeleteIcon,
@@ -22,7 +23,7 @@ import {
   DATA_VIEW_CARD_DELETE,
   DATA_VIEW_UNGROUPED,
 } from '../../../translations.js';
-import { wordingFrom } from '../../../core/utils/wording.js';
+import { stdAround, wordingFrom } from '../../../core/utils/wording.js';
 import { discussRowAction } from '../../../core/view/discuss-row.js';
 
 export const popCardMenu = (
@@ -35,6 +36,7 @@ export const popCardMenu = (
   if (!groupTrait) {
     return;
   }
+  const std = stdAround(ele.element);
   popFilterableSimpleMenu(ele, [
     menu.group({
       items: [
@@ -71,7 +73,10 @@ export const popCardMenu = (
                   return menu.action({
                     name:
                       group.value != null
-                        ? group.name$.value
+                        ? group.nameIn(
+                            wordingFrom(ele.element),
+                            std && formatLocale(std)
+                          )
                         : wordingFrom(ele.element)(DATA_VIEW_UNGROUPED),
                     select: () => {
                       groupTrait.moveCardTo(

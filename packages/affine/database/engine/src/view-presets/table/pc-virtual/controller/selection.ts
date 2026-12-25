@@ -1,5 +1,4 @@
 import { getRangeByPositions } from '@labre/affine-shared/utils';
-import { DisposableGroup } from '@labre/global/disposable';
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
 import { ShadowlessElement } from '@labre/std';
 import { computed, type ReadonlySignal } from '@preact/signals-core';
@@ -26,7 +25,9 @@ import {
 } from './drag-to-fill.js';
 
 export class TableSelectionController implements ReactiveController {
-  disposables = new DisposableGroup();
+  /** The cell in editing. */
+  private _editing?: DatabaseCellContainer;
+
   private _tableViewSelection?: TableViewSelectionWithType;
 
   private readonly getFocusCellContainer = () => {
@@ -117,7 +118,7 @@ export class TableSelectionController implements ReactiveController {
   }
 
   private handleDragEvent() {
-    this.disposables.add(
+    this.host?.disposables.add(
       this.logic.handleEvent('dragStart', context => {
         if (this.logic.view.readonly$.value) {
           return;
@@ -150,7 +151,9 @@ export class TableSelectionController implements ReactiveController {
   }
 
   private handleSelectionChange() {
-    this.disposables.add(
+    // The host's, as in the table: kept past a remount of the host, a second
+    // subscription left and re-entered the cell at each edit.
+    this.host?.disposables.add(
       this.logic.selection$.subscribe(tableSelection => {
         if (!this.isValidSelection(tableSelection)) {
           this.selection = undefined;
@@ -181,32 +184,29 @@ export class TableSelectionController implements ReactiveController {
           });
         }
 
-        if (old) {
-          const container = this.getCellContainer(
-            old.groupKey,
-            old.focus.rowIndex,
-            old.focus.columnIndex
-          );
+        if (old?.isEditing) {
+          // The cell that was opened, not the one now at its place: a row
+          // added or moved meanwhile shifts every index.
+          const container = this._editing;
+          this._editing = undefined;
           if (container) {
             const cell = container.cell;
-            if (old.isEditing) {
-              if (container.draft.pending) {
-                // Left before its editor's frame (Enter, Escape or a click
-                // in the middle of a burst, #762): the editor never had the
-                // focus nor a key, so its exit commit could only write back
-                // the value it opened with, at once (number) or a frame
-                // later (link, progress), over the draft. Nothing of it to
-                // close either: what it opens (a tag picker, a date picker),
-                // it opens on that frame, which no longer runs once the edit
-                // mode is left. The draft is written once instead.
-                cell?.blurCell();
-                container.draft.flush();
-              } else {
-                cell?.beforeExitEditingMode();
-                cell?.blurCell();
-              }
-              container.isEditing$.value = false;
+            if (container.draft.pending) {
+              // Left before its editor's frame (Enter, Escape or a click
+              // in the middle of a burst, #762): the editor never had the
+              // focus nor a key, so its exit commit could only write back
+              // the value it opened with, at once (number) or a frame
+              // later (link, progress), over the draft. Nothing of it to
+              // close either: what it opens (a tag picker, a date picker),
+              // it opens on that frame, which no longer runs once the edit
+              // mode is left. The draft is written once instead.
+              cell?.blurCell();
+              container.draft.flush();
+            } else {
+              cell?.beforeExitEditingMode();
+              cell?.blurCell();
             }
+            container.isEditing$.value = false;
           }
         }
         this._tableViewSelection = tableSelection;
@@ -220,6 +220,7 @@ export class TableSelectionController implements ReactiveController {
           if (container) {
             const cell = container.cell;
             if (newSelection.isEditing) {
+              this._editing = container;
               container.isEditing$.value = true;
               requestAnimationFrame(() => {
                 // Left before this frame (Escape or Enter in the same
@@ -227,9 +228,12 @@ export class TableSelectionController implements ReactiveController {
                 // open on a cell no longer editing. The exit wrote the draft.
                 if (!container.isEditing$.peek()) return;
                 cell?.afterEnterEditingMode();
-                // An editor that does not take the draft (a date, a link):
-                // the draft is written once, as one value (#762).
-                container.draft.flush();
+                // An editor that did not take the draft opens on it (a link,
+                // a progress); without one that holds a value, the draft is
+                // written once, as one value (#762).
+                container.draft.flush(
+                  text => cell?.openOnDraft?.(text) ?? false
+                );
                 cell?.focusCell();
               });
             }

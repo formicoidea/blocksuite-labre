@@ -1,6 +1,8 @@
 import { isFrameBlock } from '@labre/affine-block-frame';
 import { getSurfaceBlock, isNoteBlock } from '@labre/affine-block-surface';
 import {
+  copyMiniApp,
+  EmbedHtmlModel,
   type FrameBlockModel,
   type NoteBlockModel,
   NoteDisplayMode,
@@ -13,7 +15,12 @@ import {
 import { getBlockProps } from '@labre/affine-shared/utils';
 import type { EditorHost } from '@labre/std';
 import { GfxBlockElementModel, type GfxModel } from '@labre/std/gfx';
-import { type Store, Text } from '@labre/store';
+import {
+  type BlockSnapshot,
+  type Store,
+  Text,
+  type Transformer,
+} from '@labre/store';
 
 import {
   getElementProps,
@@ -50,6 +57,18 @@ export function createLinkedDocFromNote(
   return linkedDoc;
 }
 
+/** One after the other: a note with many blocks takes longer to come in. */
+async function addInOrder(
+  transformer: Transformer,
+  notes: BlockSnapshot[],
+  doc: Store,
+  parent: string
+) {
+  for (const note of notes) {
+    await transformer.snapshotToBlock(note, doc, parent).catch(console.error);
+  }
+}
+
 export function createLinkedDocFromEdgelessElements(
   host: EditorHost,
   elements: GfxModel[],
@@ -72,18 +91,22 @@ export function createLinkedDocFromEdgelessElements(
 
     const sortedElements = sortEdgelessElements(elements);
     const ids = new Map<string, string>();
+    const notes: BlockSnapshot[] = [];
     sortedElements.forEach(model => {
       let newId = model.id;
       if (model instanceof GfxBlockElementModel) {
         const blockProps = getBlockProps(model);
         if (isNoteBlock(model)) {
           const blockSnapshot = transformer.blockToSnapshot(model);
-          if (blockSnapshot) {
-            transformer
-              .snapshotToBlock(blockSnapshot, linkedDoc, rootId)
-              .catch(console.error);
-          }
+          if (blockSnapshot) notes.push(blockSnapshot);
         } else {
+          // A direct canvas child bypasses the note snapshot transformer.
+          if (
+            model instanceof EmbedHtmlModel &&
+            blockProps.miniApp !== undefined
+          ) {
+            blockProps.miniApp = copyMiniApp(blockProps.miniApp);
+          }
           if (isFrameBlock(model)) {
             mapFrameIds(blockProps as FrameBlockModel['props'], ids);
           }
@@ -96,6 +119,7 @@ export function createLinkedDocFromEdgelessElements(
       }
       ids.set(model.id, newId);
     });
+    void addInOrder(transformer, notes, linkedDoc, rootId);
   });
 
   host.std.get(DocModeProvider).setPrimaryMode('edgeless', linkedDoc.id);

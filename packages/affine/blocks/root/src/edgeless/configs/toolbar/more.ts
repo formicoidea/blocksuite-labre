@@ -265,8 +265,8 @@ export const moreActions = [
 
           const create = async () => {
             const title = await promptDocTitle(ctx.std, placeholder);
-            // The prompt is async: the document may be closed by now.
-            if (title === null || ctx.store.disposed) return;
+            // Cancelled, or the document was closed or locked meanwhile.
+            if (title === null) return;
 
             const edgeless = getEdgelessWith(ctx);
             if (!edgeless) return;
@@ -346,7 +346,7 @@ export const moreActions = [
             if (!surfaceId) return;
 
             const title = await promptDocTitle(ctx.std);
-            if (title === null || ctx.store.disposed) return;
+            if (title === null) return;
 
             const clonedModels = getSortedCloneElements(models);
             const linkedDoc = createLinkedDocFromEdgelessElements(

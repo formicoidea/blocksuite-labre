@@ -3,7 +3,9 @@ import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import { CheckBoxCheckSolidIcon, CheckBoxUnIcon } from '@blocksuite/icons/lit';
 import { html } from 'lit';
 
+import { getColorByColor } from '../../component/tags/colors.js';
 import { t } from '../../logical/type-presets.js';
+import { conditionDay } from '../condition-day.js';
 import { createLiteral } from './create.js';
 import type { LiteralItemsConfig } from './types.js';
 import { DATA_VIEW_FILTER_VALUE_PLACEHOLDER } from '../../../translations.js';
@@ -17,7 +19,7 @@ export const allLiteralConfig: LiteralItemsConfig[] = [
         () => {
           return html` <date-picker
             .padding="${8}"
-            .value="${value.value}"
+            .value="${value.value && conditionDay(value.value)}"
             .onChange="${(date: Date) => {
               onChange(date.getTime());
             }}"
@@ -99,7 +101,7 @@ export const allLiteralConfig: LiteralItemsConfig[] = [
                 label: () =>
                   html`<span
                     style="
-             background-color: ${tag.color};
+             background-color: ${getColorByColor(tag.color)};
              padding:0 8px;
              border-radius:4px;
              font-size: 14px;
@@ -135,7 +137,7 @@ export const allLiteralConfig: LiteralItemsConfig[] = [
                 label: () =>
                   html`<span
                     style="
-             background-color: ${tag.color};
+             background-color: ${getColorByColor(tag.color)};
              padding:0 8px;
              border-radius:4px;
              font-size: 14px;

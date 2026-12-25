@@ -46,6 +46,8 @@ export class MultiSelectCell extends BaseCellRenderer<
   };
 
   _onOptionsChange = (options: SelectTag[]) => {
+    // The page may have been locked while the menu was open.
+    if (this.readonly) return;
     this.property.dataUpdate(data => {
       return {
         ...data,
@@ -72,6 +74,12 @@ export class MultiSelectCell extends BaseCellRenderer<
       this.closePopup?.();
       this.closePopup = undefined;
     });
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    // No exit comes with the DOM: the tag menu would outlive its cell.
+    this.beforeExitEditingMode();
   }
 
   override render() {

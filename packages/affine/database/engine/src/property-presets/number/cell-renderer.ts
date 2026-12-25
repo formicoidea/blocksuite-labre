@@ -13,6 +13,7 @@ import { numberPropertyModelConfig } from './define.js';
 import type { NumberPropertyDataType } from './types.js';
 import {
   formatNumber,
+  getLocaleDecimalSeparator,
   type NumberFormat,
   parseNumber,
 } from './utils/formatter.js';
@@ -54,20 +55,10 @@ export class NumberCell extends BaseCellRenderer<
     }
   };
 
-  /**
-   * The formatted text the input opened with, bound while editing: a value
-   * committed while typing must not reformat the input under the caret
-   * (`1,` typed, `1` committed, the comma kept).
-   */
-  private _opened: string | undefined;
-
-  /** The number the editor opened with, then the last one committed: a
-   *  commit writes only a change (recette 3, P3-5). */
-  private _base: number | undefined;
-
-  private _baseSet = false;
-
-  private readonly _typing = new TypingCommit(() => this._commitTyped());
+  private readonly _typing = new TypingCommit(() => {
+    // Gone from the DOM, it committed as it left.
+    if (this.isConnected) this.commitEdit();
+  });
 
   /** Parsed input; `null` for text that is not a number yet. */
   private _parse(str: string): number | undefined | null {
@@ -78,46 +69,27 @@ export class NumberCell extends BaseCellRenderer<
     return isNaN(value) ? null : value;
   }
 
-  private _changed(value: number | undefined): boolean {
-    const base = this._baseSet ? this._base : this.value;
-    if (value === base) return false;
-    this._base = value;
-    this._baseSet = true;
-    return true;
+  /**
+   * The exact value as the input shows it: the format the cell is drawn with
+   * rounds it, and what was not typed is not to be lost. The decimal mark is
+   * the reader's, which `parseNumber` reads back.
+   */
+  private _exactText(value: number | null | undefined): string {
+    if (value == null) return '';
+    const text = value.toString();
+    return this.view.featureFlags$.value.enable_number_formatting
+      ? text.replace('.', getLocaleDecimalSeparator())
+      : text;
   }
 
-  /** While typing: a number commits, a half-typed one waits, the input is
-   *  left as typed. */
-  private _commitTyped() {
-    this._typing.cancel();
+  protected override editedValue() {
     const input = this._inputEle;
-    if (!input) return;
+    if (!input) return undefined;
+    const opened = this.openedValue;
+    if (input.value === this._exactText(opened)) return { value: opened };
     const value = this._parse(input.value);
-    if (value === null || !this._changed(value)) return;
-    this.valueSetImmediate(value);
+    return value === null ? undefined : { value };
   }
-
-  private readonly _setValue = (
-    str: string | undefined = this._inputEle?.value
-  ) => {
-    this._typing.cancel();
-    // No input, nothing typed: never read as a cleared value.
-    if (str === undefined) return;
-    const value = this._parse(str);
-    if (value === null) {
-      if (this._inputEle) {
-        this._inputEle.value = this.value
-          ? this._getFormattedString(this.value)
-          : '';
-      }
-      return;
-    }
-
-    if (this._inputEle && value !== undefined) {
-      this._inputEle.value = this._getFormattedString(value);
-    }
-    if (this._changed(value)) this.valueSetNextTick(value);
-  };
 
   focusEnd = () => {
     if (!this._inputEle) return;
@@ -151,28 +123,17 @@ export class NumberCell extends BaseCellRenderer<
     if (input && draft !== undefined && !this.readonly$.peek()) {
       input.value = draft;
       this.property.valueSetFromString(this.cell.rowId, draft);
+      this.editCommitted();
     }
     this.focusEnd();
   }
 
-  override beforeExitEditingMode() {
-    this._setValue();
-  }
-
-  override disconnectedCallback() {
-    if (this.isEditing$?.peek()) this._commitTyped();
-    this._typing.cancel();
-    super.disconnectedCallback();
-  }
-
   override render() {
     if (this.isEditing$.value) {
-      this._opened ??= this.value ? this._getFormattedString(this.value) : '';
-
       return html`<input
         type="text"
         autocomplete="off"
-        .value="${this._opened}"
+        .value="${this._exactText(this.openedValue)}"
         @keydown="${this._keydown}"
         @input="${() => this._typing.schedule()}"
         @blur="${this._blur}"
@@ -181,9 +142,6 @@ export class NumberCell extends BaseCellRenderer<
         @pointerdown="${stopPropagation}"
       />`;
     } else {
-      this._opened = undefined;
-      this._base = undefined;
-      this._baseSet = false;
       return html` <div class="${numberStyle} number">
         ${this._getFormattedString()}
       </div>`;

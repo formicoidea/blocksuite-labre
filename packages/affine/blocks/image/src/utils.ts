@@ -10,6 +10,7 @@ import {
   ImageBlockSchema,
 } from '@labre/affine-model';
 import {
+  FILE_READONLY_MEANWHILE,
   FileSizeLimitProvider,
   NativeClipboardProvider,
   TOAST_DOWNLOAD_IN_PROGRESS,
@@ -308,32 +309,52 @@ export async function fileSourceFromFile(
   }
 }
 
+/**
+ * Whether a document that was awaited can no longer be written: closed (ADR
+ * 0057), or read-only, which the person is told.
+ */
+function lostMeanwhile(std: BlockStdScope): boolean {
+  if (std.store.disposed) return true;
+  if (!std.store.readonly) return false;
+  toast(std.host, translateKey(std, ...FILE_READONLY_MEANWHILE));
+  return true;
+}
+
+/**
+ * Uploads and measures `files`, then hands their props to `write`. Every wait
+ * leaves room for the document to be locked or closed, so it is checked before
+ * the upload (nothing goes to the host for nothing) and again in the same tick
+ * as the write.
+ */
+async function uploadThenWrite(
+  std: BlockStdScope,
+  files: File[],
+  write: (propsArray: ImageBlockSource[]) => string[]
+): Promise<string[]> {
+  const images = await normalizeImageFiles(files);
+  if (!images.length || lostMeanwhile(std)) return [];
+  if (hasExceeded(std, images)) return [];
+
+  const propsArray = await Promise.all(
+    images.map(file => buildPropsWith(std, file))
+  );
+  return lostMeanwhile(std) ? [] : write(propsArray);
+}
+
 export async function addSiblingImageBlocks(
   std: BlockStdScope,
   files: File[],
   targetModel: BlockModel,
   placement: 'after' | 'before' = 'after'
 ) {
-  files = await normalizeImageFiles(files);
-  if (!files.length) return [];
-
-  if (hasExceeded(std, files)) return [];
-
   const flavour = ImageBlockSchema.model.flavour;
-
-  const propsArray = await Promise.all(
-    files.map(file => buildPropsWith(std, file))
+  return uploadThenWrite(std, files, propsArray =>
+    std.store.addSiblingBlocks(
+      targetModel,
+      propsArray.map(props => ({ ...props, flavour })),
+      placement
+    )
   );
-  // The uploads awaited: a document closed meanwhile gets nothing (ADR 0057).
-  if (std.store.disposed) return [];
-
-  const blockIds = std.store.addSiblingBlocks(
-    targetModel,
-    propsArray.map(props => ({ ...props, flavour })),
-    placement
-  );
-
-  return blockIds;
 }
 
 export async function addImageBlocks(
@@ -342,23 +363,14 @@ export async function addImageBlocks(
   parent?: BlockModel | string | null,
   parentIndex?: number
 ) {
-  files = await normalizeImageFiles(files);
-  if (!files.length) return [];
-
-  if (hasExceeded(std, files)) return [];
-
   const flavour = ImageBlockSchema.model.flavour;
-
-  const propsArray = await Promise.all(
-    files.map(file => buildPropsWith(std, file))
+  return uploadThenWrite(std, files, propsArray =>
+    std.store.addBlocks(
+      propsArray.map(blockProps => ({ flavour, blockProps })),
+      parent,
+      parentIndex
+    )
   );
-  if (std.store.disposed) return [];
-
-  const blocks = propsArray.map(blockProps => ({ flavour, blockProps }));
-
-  const blockIds = std.store.addBlocks(blocks, parent, parentIndex);
-
-  return blockIds;
 }
 
 export async function addImages(
@@ -370,17 +382,9 @@ export async function addImages(
     shouldTransformPoint?: boolean; // determines whether we should use `toModelCoord` to convert the point
   }
 ): Promise<string[]> {
-  files = await normalizeImageFiles(files);
-  if (!files.length) return [];
-
-  if (hasExceeded(std, files)) return [];
-
-  const propsArray = await Promise.all(
-    files.map(file => buildPropsWith(std, file))
+  return uploadThenWrite(std, files, propsArray =>
+    placeImagesOnCanvas(std, propsArray, options)
   );
-  if (std.store.disposed) return [];
-
-  return placeImagesOnCanvas(std, propsArray, options);
 }
 
 export type ImageBlockSource = Pick<

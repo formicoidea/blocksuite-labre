@@ -10,6 +10,8 @@
  *   (same name, same type) dropped instead of kept under its new id;
  * - a grouping by a lost property surviving the switch, because the block's
  *   `updateView` merges over the stored view and `remapView` deletes it;
+ * - a board whose grouping has no counterpart left without one: it drew no row
+ *   of the new source;
  * - `openIn` or the colour rules (ADR 0036) lost on the way;
  * - the stored view handed to `remapView` as the block's reactive proxy,
  *   which its `structuredClone` refuses (a fake source never shows it);
@@ -43,6 +45,7 @@ import {
   type PropertyMetaConfig,
   type TypeInstance,
 } from '@labre/affine-database-engine';
+import { propertyPresets } from '@labre/affine-database-engine/property-presets';
 import { Text } from '@labre/store';
 import {
   createAutoIncrementIdGenerator,
@@ -51,6 +54,7 @@ import {
 import { signal } from '@preact/signals-core';
 import { describe, expect, test, vi } from 'vitest';
 
+import { addImportedView } from '../view-transfer/import-view.js';
 import {
   changeViewSource,
   schemaProperties,
@@ -62,6 +66,13 @@ const extensions = [
   ParagraphBlockSchemaExtension,
   DatabaseBlockSchemaExtension,
 ];
+
+/** What a board reads to group by a property. */
+const METAS = {
+  title: propertyPresets.textPropertyConfig,
+  select: propertyPresets.selectPropertyConfig,
+  number: propertyPresets.numberPropertyConfig,
+} as unknown as Record<string, PropertyMetaConfig>;
 
 /** A host source reading the current view's schema block (labre ADR-0046 by shape). */
 class SchemaSource extends HostedDataSourceBase {
@@ -86,8 +97,13 @@ class SchemaSource extends HostedDataSourceBase {
   protected getPropertyData(id: string): Record<string, unknown> {
     return this.column(id)?.data ?? {};
   }
-  protected getPropertyDataType(): TypeInstance | undefined {
-    return undefined;
+  protected getPropertyDataType(id: string): TypeInstance | undefined {
+    return this.propertyMetaGet(
+      this.column(id)?.type ?? ''
+    )?.config.jsonValue.type({
+      data: this.getPropertyData(id),
+      dataSource: this,
+    });
   }
   protected getPropertyMetas(): PropertyMetaConfig[] {
     return [];
@@ -106,8 +122,8 @@ class SchemaSource extends HostedDataSourceBase {
     return undefined;
   }
   propertyDataSet(): void {}
-  propertyMetaGet(): PropertyMetaConfig | undefined {
-    return undefined;
+  override propertyMetaGet(type: string): PropertyMetaConfig | undefined {
+    return METAS[type];
   }
   propertyNameSet(): void {}
   propertyTypeSet(): void {}
@@ -124,7 +140,11 @@ const condition = (name: string, fn: string, value: unknown) => ({
   args: [{ type: 'literal', value }],
 });
 
-function setup(view: Record<string, unknown> = {}, crossDatabaseViews = false) {
+function setup(
+  view: Record<string, unknown> = {},
+  crossDatabaseViews = false,
+  block: Record<string, unknown> = {}
+) {
   const collection = new TestWorkspace({
     id: 'test-collection',
     idGenerator: createAutoIncrementIdGenerator(),
@@ -168,6 +188,7 @@ function setup(view: Record<string, unknown> = {}, crossDatabaseViews = false) {
       title: new Text('Plan'),
       columns: [],
       externalSourceId: 'host:plan',
+      ...block,
       views: [
         {
           id: 'v1',
@@ -211,6 +232,13 @@ function setup(view: Record<string, unknown> = {}, crossDatabaseViews = false) {
   const sources: Record<string, HostedSource> = {
     'src-a': { schema: projects, rows: signal([]) },
     'src-b': { schema: risks, rows: signal([]) },
+    'src-title': {
+      schema: schema('Notes', [
+        { id: 'c-name', type: 'title', name: 'Name', data: {} },
+      ]),
+      rows: signal([]),
+    },
+    'src-empty': { schema: schema('Empty', []), rows: signal([]) },
   };
   const trace = vi.fn();
   const dataSource = new SchemaSource(
@@ -303,6 +331,77 @@ describe('changeViewSource', () => {
       type: 'groupBy',
       columnId: 'b-status',
       name: 'select',
+    });
+  });
+
+  test.each(
+    [
+      ['src-b', { mode: 'kanban', groupBy: { columnId: 'b-status' } }],
+      ['src-title', { mode: 'kanban', groupBy: { columnId: 'c-name' } }],
+      ['src-empty', { mode: 'table', groupBy: undefined }],
+    ].flatMap(([sourceId, expected]) => [
+      { sourceId, expected, block: {} },
+      // Such a block updates its views in place.
+      { sourceId, expected, block: { miniAppContents: {} } },
+    ]) as {
+      sourceId: string;
+      expected: { mode: string; groupBy: unknown };
+      block: Record<string, unknown>;
+    }[]
+  )(
+    'a board that loses its grouping on $sourceId takes a new board’s, or is a table (block: $block)',
+    ({ sourceId, expected, block }) => {
+      const { doc, host, dataSource, trace } = setup(
+        {
+          mode: 'kanban',
+          groupBy: { type: 'groupBy', columnId: 'a-cost', name: 'number' },
+        },
+        false,
+        block
+      );
+      const before = JSON.parse(JSON.stringify(host.props.views));
+      changeViewSource(dataSource, 'v1', sourceId, 'existing');
+      expect(storedView(host)).toMatchObject({
+        name: 'Projects table',
+        openIn: 'center',
+        ...expected,
+      });
+      expect(trace).toHaveBeenCalledExactlyOnceWith(
+        'DatabaseViewSourceChanged',
+        { source: 'existing', viewId: 'v1', viewType: expected.mode }
+      );
+      expect(undoSteps(doc)).toBe(1);
+      doc.undo();
+      expect(host.props.views).toEqual(before);
+    }
+  );
+
+  test('a board keeps its filters, and the current view stays current', () => {
+    const { host, dataSource } = setup({
+      mode: 'kanban',
+      groupBy: { type: 'groupBy', columnId: 'a-cost', name: 'number' },
+    });
+    const other = { id: 'v2', name: 'Other', mode: 'table', sourceId: 'src-a' };
+    dataSource.viewDataAdd(other as never);
+    dataSource.viewManager.setCurrentView('v2');
+    changeViewSource(dataSource, 'v1', 'src-b', 'existing');
+    expect(dataSource.viewManager.currentViewId$.value).toBe('v2');
+    expect(storedView(host)).toMatchObject({
+      groupBy: { columnId: 'b-status' },
+      filter: { conditions: [condition('b-status', 'isOneOf', ['b-todo'])] },
+    });
+  });
+
+  test('an imported board that loses its grouping takes one too', () => {
+    const { host, dataSource } = setup();
+    addImportedView(dataSource, 'src-a', {
+      view: { mode: 'kanban', groupBy: { type: 'groupBy', columnId: 'gone' } },
+      properties: [{ id: 'gone', name: 'Gone', type: 'select' }],
+      mapping: { gone: null },
+    });
+    expect(host.props.views[1]).toMatchObject({
+      mode: 'kanban',
+      groupBy: { columnId: 'a-status' },
     });
   });
 

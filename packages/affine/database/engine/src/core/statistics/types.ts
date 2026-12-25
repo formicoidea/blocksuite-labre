@@ -1,8 +1,7 @@
 import type { DataSource } from '../data-source/index.js';
 import type { TypeInstance, ValueTypeOf } from '../logical/type.js';
-import type { PropertyMetaConfig } from '../property/property-config.js';
-import { type ChromeWording } from '@labre/affine-shared/services';
-import { type Wording } from '../utils/wording.js';
+import type { ChromeWording } from '@labre/affine-shared/services';
+import type { Wording } from '../utils/say.js';
 
 export type StatisticsConfig<T extends TypeInstance = TypeInstance> = {
   group: string;
@@ -17,8 +16,15 @@ export type StatisticsConfig<T extends TypeInstance = TypeInstance> = {
   impl?: (
     data: ReadonlyArray<ValueTypeOf<T> | undefined>,
     info: {
-      meta: PropertyMetaConfig;
-      dataSource: DataSource;
+      /** The one rule a statistic asks of the column's property type. */
+      meta: {
+        config: {
+          jsonValue: {
+            isEmpty: (config: { value: unknown; dataSource: any }) => boolean;
+          };
+        };
+      };
+      dataSource?: DataSource;
       /** The footer's words; absent, English. */
       wording?: Wording;
     }

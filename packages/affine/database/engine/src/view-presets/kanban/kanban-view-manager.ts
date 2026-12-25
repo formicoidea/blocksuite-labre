@@ -61,7 +61,7 @@ export class KanbanSingleView extends SingleViewBase<KanbanViewData> {
     return this.data$.value?.groupBy;
   });
 
-  groupTrait = this.traitSet(
+  groupTrait: GroupTrait = this.traitSet(
     groupTraitKey,
     new GroupTrait(this.groupBy$, this, {
       groupBySet: groupBy => {
@@ -72,6 +72,7 @@ export class KanbanSingleView extends SingleViewBase<KanbanViewData> {
         });
       },
       ...groupPropertiesOps(
+        () => this.groupTrait.groupInfo$.value?.config,
         () => this.view?.groupProperties ?? [],
         groupProperties => {
           this.dataUpdate(() => ({ groupProperties }));

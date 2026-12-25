@@ -1,21 +1,91 @@
-import { EmbedHtmlModel } from '@labre/affine-model';
+import { copyMiniApp, EmbedHtmlModel } from '@labre/affine-model';
 import {
   ActionPlacement,
   TOOLBAR_DELETE,
+  TOOLBAR_CAPTION,
+  TOOLBAR_COPY,
+  TOOLBAR_DUPLICATE,
+  type ToolbarContext,
   type ToolbarModuleConfig,
   ToolbarModuleExtension,
 } from '@labre/affine-shared/services';
-import { DeleteIcon } from '@blocksuite/icons/lit';
+import {
+  CaptionIcon,
+  CopyIcon,
+  DeleteIcon,
+  DuplicateIcon,
+} from '@blocksuite/icons/lit';
 import { BlockFlavourIdentifier } from '@labre/std';
-import type { ExtensionType } from '@labre/store';
+import { type ExtensionType, Slice } from '@labre/store';
 
-/**
- * A retired block can only go (ADR 0048, amendment of 2026-11-04). On a canvas the
- * generic toolbar already deletes it; its duplicate asks the clipboard, which no
- * longer has a config for this flavour and writes nothing.
- */
-const retiredHtmlToolbar = {
+import { EmbedHtmlBlockComponent } from '../embed-html-block.js';
+
+// A retired block still only offers Delete. The canvas has its own clipboard.
+const hasImport = (ctx: ToolbarContext) => {
+  const model = ctx.getCurrentModelByType(EmbedHtmlModel);
+  return (
+    model?.props.miniApp !== undefined &&
+    model.parent?.flavour !== 'affine:surface'
+  );
+};
+const htmlToolbar = {
   actions: [
+    {
+      id: 'a.caption',
+      when: hasImport,
+      tooltipWording: TOOLBAR_CAPTION,
+      icon: CaptionIcon(),
+      run(ctx) {
+        ctx
+          .getCurrentBlockByType(EmbedHtmlBlockComponent)
+          ?.captionEditor?.show();
+      },
+    },
+    {
+      placement: ActionPlacement.More,
+      id: 'b.copy',
+      when: hasImport,
+      labelWording: TOOLBAR_COPY,
+      icon: CopyIcon(),
+      run(ctx) {
+        const model = ctx.getCurrentModelByType(EmbedHtmlModel);
+        if (model)
+          ctx.clipboard
+            .copySlice(Slice.fromModels(ctx.store, [model]))
+            .catch(console.error);
+      },
+    },
+    {
+      placement: ActionPlacement.More,
+      id: 'b.duplicate',
+      when: hasImport,
+      labelWording: TOOLBAR_DUPLICATE,
+      icon: DuplicateIcon(),
+      run(ctx) {
+        const model = ctx.getCurrentModelByType(EmbedHtmlModel);
+        if (
+          !model?.parent ||
+          model.parent.flavour === 'affine:surface' ||
+          ctx.store.readonly ||
+          model.props.miniApp === undefined
+        )
+          return;
+        const { miniApp, caption, html, design, xywh } = model.props;
+        ctx.store.captureSync();
+        ctx.store.addBlock(
+          'affine:embed-html',
+          {
+            miniApp: copyMiniApp(miniApp),
+            caption,
+            html,
+            design,
+            xywh,
+          },
+          model.parent,
+          model.parent.children.indexOf(model) + 1
+        );
+      },
+    },
     {
       placement: ActionPlacement.More,
       id: 'c.delete',
@@ -24,7 +94,7 @@ const retiredHtmlToolbar = {
       variant: 'destructive',
       run(ctx) {
         const model = ctx.getCurrentModelByType(EmbedHtmlModel);
-        if (!model) return;
+        if (!model || ctx.store.readonly) return;
 
         ctx.store.deleteBlock(model);
 
@@ -37,8 +107,8 @@ const retiredHtmlToolbar = {
   when: ctx => Boolean(ctx.getCurrentModelByType(EmbedHtmlModel)),
 } as const satisfies ToolbarModuleConfig;
 
-export const retiredHtmlToolbarExtension = (flavour: string): ExtensionType =>
+export const htmlToolbarExtension = (flavour: string): ExtensionType =>
   ToolbarModuleExtension({
     id: BlockFlavourIdentifier(flavour),
-    config: retiredHtmlToolbar,
+    config: htmlToolbar,
   });

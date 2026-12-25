@@ -21,7 +21,7 @@ export type { DataViewSelection } from './types.js';
 export * from './types.js';
 export * from './utils/index.js';
 // The words a `PropertyConfig.menu` receives (ADR 0062).
-export type { Wording } from './utils/wording.js';
+export { type Wording, wordingOf } from './utils/wording.js';
 export * from './view/index.js';
 export * from './view-manager/index.js';
 export * from './widget/index.js';

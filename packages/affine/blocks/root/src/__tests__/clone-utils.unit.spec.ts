@@ -34,8 +34,12 @@ import type {
 } from '@labre/affine-model';
 import {
   ConnectorMode,
+  EmbedHtmlBlockSchemaExtension,
+  type EmbedHtmlModel,
   FrameBlockSchemaExtension,
   type FrameBlockModel,
+  NoteBlockSchemaExtension,
+  ParagraphBlockSchemaExtension,
   RootBlockSchemaExtension,
 } from '@labre/affine-model';
 import type { EditorHost } from '@labre/std';
@@ -43,7 +47,7 @@ import type { GfxModel } from '@labre/std/gfx';
 import type { Store } from '@labre/store';
 import { Text } from '@labre/store';
 import { TestWorkspace } from '@labre/store/test';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createLinkedDocFromEdgelessElements } from '../edgeless/configs/toolbar/render-linked-doc.js';
 import {
@@ -71,8 +75,11 @@ function createWorkspace() {
   });
   collection.storeExtensions = [
     RootBlockSchemaExtension,
+    EmbedHtmlBlockSchemaExtension,
     SurfaceBlockSchemaExtension,
     FrameBlockSchemaExtension,
+    NoteBlockSchemaExtension,
+    ParagraphBlockSchemaExtension,
     ...manager.get('store'),
   ];
   collection.meta.initialize();
@@ -147,6 +154,68 @@ describe('turning a partial selection into a linked doc', () => {
 
   beforeEach(() => {
     collection = createWorkspace();
+  });
+
+  it('renews a canvas import in the linked document (ADR 0048)', () => {
+    const { store, surface } = authorSourceDoc(
+      collection,
+      ConnectorMode.Orthogonal
+    );
+    const miniApp = {
+      version: 1,
+      title: 'Poll',
+      html: '<p>Poll</p>',
+      fingerprint: 'a'.repeat(64),
+      importId: 'original',
+      manifest: null,
+      bindings: [],
+    };
+    const id = store.addBlock(
+      'affine:embed-html',
+      { miniApp, xywh: INSIDE_XYWH },
+      surface.id
+    );
+    const source = store.getModelById<EmbedHtmlModel>(id)!;
+    const linked = createLinkedDocFromEdgelessElements(hostFor(store), [
+      source,
+    ]);
+    const [copy] = linked.getModelsByFlavour(
+      'affine:embed-html'
+    ) as EmbedHtmlModel[];
+    expect(copy.props.miniApp).toEqual({
+      ...miniApp,
+      importId: expect.any(String),
+    });
+    expect(copy.props.miniApp!.importId).not.toBe(miniApp.importId);
+    expect(source.props.miniApp).toEqual(miniApp);
+  });
+
+  // Each note came in without waiting for the one before, and A, the longest,
+  // came last: B, C, A.
+  it('keeps the notes in their order, however long', async () => {
+    const { store } = authorSourceDoc(collection, ConnectorMode.Orthogonal);
+    const notes = ['A', 'B', 'C'].map((name, i) => {
+      const id = store.addBlock(
+        'affine:note',
+        { index: `a${i}` },
+        store.root!.id
+      );
+      const lines = name === 'A' ? ['A', 'A2', 'A3', 'A4'] : [name];
+      lines.forEach(line =>
+        store.addBlock('affine:paragraph', { text: new Text(line) }, id)
+      );
+      return store.getModelById(id) as unknown as GfxModel;
+    });
+
+    const linked = createLinkedDocFromEdgelessElements(hostFor(store), notes);
+    const read = () =>
+      linked
+        .root!.children.filter(child => child.flavour === 'affine:note')
+        .map(note => note.children.map(line => String(line.text)));
+    await vi.waitFor(
+      () => expect(read()).toEqual([['A', 'A2', 'A3', 'A4'], ['B'], ['C']]),
+      { timeout: 500 }
+    );
   });
 
   it('gives the endpoint left behind an absolute position, not a dangling id', async () => {

@@ -33,6 +33,11 @@ export const EMBED_DOC_CREATED_UNDO_MESSAGE: ChromeWording = [
 
 /* ── The HTML embed (`embed-html-block/`) ─────────────────────────────── */
 
+export {
+  MINI_APP_NAME,
+  MINI_APP_UNAVAILABLE,
+} from '@labre/affine-shared/services';
+
 /** What is left of a stored html block (ADR 0048, amendment of 2026-11-04). */
 export const EMBED_HTML_RETIRED_TITLE: ChromeWording = [
   'com.labre.embed.html.retired-title',

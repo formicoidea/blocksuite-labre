@@ -78,6 +78,7 @@ function openDoc(iframeProps: Record<string, unknown>, inSurface: boolean) {
     },
     getOptional: (id: unknown) =>
       id === CanvasActiveLayer ? { resolve: () => 'front' } : null,
+    event: { active: false },
     selection: { setGroup() {}, create() {} },
   } as unknown as BlockStdScope;
 

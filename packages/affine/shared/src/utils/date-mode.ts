@@ -68,6 +68,18 @@ export function isoDay(day: number): string {
 }
 
 /**
+ * The calendar day (`YYYY-MM-DD`) of a database date that carries no time,
+ * `undefined` when it carries one. A cell holds an instant and no zone, so a
+ * date without time reaches the viewer as the first instant of its day on
+ * their clock: that is what tells it apart, 1 a.m. included on the days a
+ * clock change skips midnight (ADR 0061, amendment of 2026-12-22).
+ */
+export function timelessDay(time: number): string | undefined {
+  const day = calendarDay(time, 'local');
+  return localDateOfDay(day) === time ? isoDay(day) : undefined;
+}
+
+/**
  * Whether a date shows as past (red): its calendar day, read in `zone`, is
  * before the viewer's LOCAL today. A due date today is not late yet. A start
  * date passing is the expected outcome, so a `'start'` date is never shown as

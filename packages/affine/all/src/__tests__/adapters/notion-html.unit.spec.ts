@@ -1,17 +1,16 @@
 import { DefaultTheme, NoteDisplayMode } from '@labre/affine-model';
 import { NotionHtmlAdapter } from '@labre/affine-shared/adapters';
-import { DEFAULT_IMAGE_PROXY_ENDPOINT } from '@labre/affine-shared/consts';
 import {
   AssetsManager,
   type BlockSnapshot,
   MemoryBlobCRUD,
 } from '@labre/store';
-import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'vitest';
 
 import { createJob } from '../utils/create-job.js';
 import { getProvider } from '../utils/get-provider.js';
+import { imageProxyHandler } from '../utils/image-proxy.js';
 import { nanoidReplacement } from '../utils/nanoid-replacement.js';
 
 const provider = getProvider();
@@ -1202,25 +1201,7 @@ describe('notion html to snapshot', () => {
     const originalUrl =
       'https://raw.githubusercontent.com/toeverything/blocksuite/master/assets/logo.svg';
 
-    const imageProxy = DEFAULT_IMAGE_PROXY_ENDPOINT;
-    const imageUrl = `${imageProxy}?url=${encodeURIComponent(originalUrl)}`;
-
-    // Mock the image request
-    const imageRequestHandlers = [
-      http.get(imageUrl.toString(), async () => {
-        // Return a mock image blob
-        const mockImageBlob = new Blob(['mock image data'], {
-          type: 'image/svg+xml',
-        });
-        return new HttpResponse(mockImageBlob, {
-          headers: {
-            'Content-Type': 'image/svg+xml',
-          },
-        });
-      }),
-    ];
-
-    const server = setupServer(...imageRequestHandlers);
+    const server = setupServer(imageProxyHandler(originalUrl, 'image/svg+xml'));
     beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
     afterAll(() => server.close());
     afterEach(() => server.resetHandlers());

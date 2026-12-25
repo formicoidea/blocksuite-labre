@@ -22,15 +22,52 @@ import {
   shift,
 } from '@floating-ui/dom';
 import { consume, ContextEvent, ContextProvider } from '@lit/context';
+import { effect } from '@preact/signals-core';
 import { css, html, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 
-import { fitToWindowHeight } from './fit-window.js';
+import { fitToWindowHeight, WINDOW_PADDING } from './fit-window.js';
 import type { MenuFocusable } from './focusable.js';
 import { Menu, type MenuConfig, type MenuOptions } from './menu.js';
 import type { MenuComponentInterface } from './types.js';
-import { CONTEXT_MENU_DONE, CONTEXT_MENU_NO_RESULTS } from '../translations.js';
+import {
+  CONTEXT_MENU_DONE,
+  CONTEXT_MENU_NAME,
+  CONTEXT_MENU_NO_RESULTS,
+} from '../translations.js';
+
+/**
+ * Named by its title or its search, else by what it opened from, else by a
+ * word of its own. A name already set (a host's, or the entry a sub-menu opens
+ * from) stays.
+ */
+const describeMenu = (
+  element: MenuComponentInterface,
+  std: BlockStdScope | undefined
+) => {
+  element.setAttribute('role', 'menu');
+  if (
+    element.hasAttribute('aria-label') ||
+    element.hasAttribute('aria-labelledby')
+  ) {
+    return;
+  }
+  const { title, search } = element.menu.options;
+  const opener = menuAnchorOf(element.menu)?.element;
+  // A cell or a block opens menus too: its text is content, not a name.
+  const button = opener?.closest('button, [role="button"]');
+  element.setAttribute(
+    'aria-label',
+    title?.text ||
+      search?.placeholder ||
+      opener?.getAttribute('aria-label') ||
+      button?.getAttribute('aria-label') ||
+      button?.textContent?.trim() ||
+      (std ? translateKey(std, ...CONTEXT_MENU_NAME) : CONTEXT_MENU_NAME[1])
+  );
+};
 
 export class MenuComponent
   extends SignalWatcher(WithDisposable(ShadowlessElement))
@@ -55,6 +92,9 @@ export class MenuComponent
       flex-direction: column;
       user-select: none;
       min-width: 180px;
+      /* A menu wider than the window cannot be shifted into view. */
+      max-width: calc(100vw - ${2 * WINDOW_PADDING}px);
+      overflow-wrap: anywhere;
       box-shadow: ${unsafeCSSVar('overlayPanelShadow')};
       border-radius: 4px;
       background-color: ${unsafeCSSVarV2('layer/background/overlayPanel')};
@@ -135,9 +175,22 @@ export class MenuComponent
 
   private readonly searchRef = createRef<HTMLInputElement>();
 
+  override connectedCallback() {
+    super.connectedCallback();
+    describeMenu(this, this.std);
+  }
+
   override firstUpdated() {
     const input = this.searchRef.value;
     if (input) {
+      // Not in `render`: each arrow would draw every entry again.
+      this.disposables.add(
+        effect(() => {
+          const id = this.menu.currentFocused$.value?.id;
+          if (id) input.setAttribute('aria-activedescendant', id);
+          else input.removeAttribute('aria-activedescendant');
+        })
+      );
       requestAnimationFrame(() => {
         this.focusInput();
       });
@@ -243,6 +296,9 @@ export class MenuComponent
         autocomplete="off"
         class="affine-menu-search"
         placeholder="${config?.placeholder ?? ''}"
+        aria-label=${ifDefined(
+          config?.placeholder ?? this.menu.options.title?.text
+        )}
         data-1p-ignore
         ${ref(this.searchRef)}
         type="text"
@@ -373,6 +429,11 @@ export class MobileMenuComponent
       overflow-y: auto;
     }
   `;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    describeMenu(this, this.std);
+  }
 
   onClose = () => {
     const close = this.menu.options.title?.onClose;
@@ -511,6 +572,11 @@ declare global {
  * editor host: a host that clips what it holds names an ancestor outside
  * the clipping box (the database full page, whose scroller masks and
  * contains its editor). `createPopup` gives such a popup the editor's `std`.
+ *
+ * A phone's sheet skips it and hangs from the body, unless its value is
+ * `top-layer`: a host that shows an element in the browser's top layer (a
+ * dialog, a popover, the Fullscreen API), which covers the body, sets
+ * `data-popup-root="top-layer"` on that element.
  */
 export const POPUP_ROOT_ATTR = 'data-popup-root';
 
@@ -705,8 +771,9 @@ const stdAround = (element: HTMLElement | undefined) => {
 };
 
 /**
- * A phone's sheet hangs from the body, out of the editor's DOM, where nothing
- * provides `std`: its modal provides the editor of the element it opens from,
+ * A phone's sheet hangs from the body, or from the top-layer element that
+ * covers it (`POPUP_ROOT_ATTR`): out of the editor's DOM, where nothing
+ * provides `std`. Its modal provides the editor of the element it opens from,
  * so the sheet's "Done" and whatever it renders speak the host's catalogue,
  * and a sub-menu opened from it finds the same editor again.
  */
@@ -714,7 +781,10 @@ const popMobileMenu = (
   options: MenuOptions,
   target?: PopupTarget
 ): MenuHandler => {
-  const model = createModal(document.body);
+  const model = createModal(
+    target?.root.closest<HTMLElement>(`[${POPUP_ROOT_ATTR}="top-layer"]`) ??
+      document.body
+  );
   const std = stdAround(target?.element);
   if (std) {
     new ContextProvider(model, { context: stdContext, initialValue: std });

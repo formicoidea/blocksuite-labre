@@ -105,6 +105,7 @@ export class PageKeyboardManager {
 
   private _createEmbedBlock() {
     const rootComponent = this.rootComponent;
+    const doc = rootComponent.host.store;
     const [_, ctx] = this.rootComponent.std.command
       .chain()
       .pipe(getSelectedModelsCommand, {
@@ -124,20 +125,19 @@ export class PageKeyboardManager {
       return;
     }
 
-    const doc = rootComponent.host.store;
     const autofill = getTitleFromSelectedModels(
       selectedModels.map(toDraftModel)
     );
     promptDocTitle(rootComponent.std, autofill)
-      .then(title => {
+      .then(async title => {
         if (title === null) return;
-        convertSelectedBlocksToLinkedDoc(
+        const linkedDoc = await convertSelectedBlocksToLinkedDoc(
           this.rootComponent.std,
           doc,
           draftedModels,
           title
-        ).catch(console.error);
-        notifyDocCreated(rootComponent.std);
+        );
+        if (linkedDoc) notifyDocCreated(rootComponent.std);
       })
       .catch(console.error);
   }

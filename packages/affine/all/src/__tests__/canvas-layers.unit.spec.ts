@@ -367,9 +367,6 @@ describe('the comparator', () => {
     };
     const threeLayers = measure();
 
-    console.info(
-      `layers budget: 500 elements, no layer ${noLayers.toFixed(2)} ms, three layers ${threeLayers.toFixed(2)} ms (best of ${SAMPLES})`
-    );
     expect(noLayers).toBeLessThan(FRAME_BUDGET_MS);
     expect(threeLayers).toBeLessThan(FRAME_BUDGET_MS);
   });

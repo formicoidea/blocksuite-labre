@@ -44,9 +44,31 @@ export class FontLoaderService extends LifeCycleWatcher {
    */
   private _deferredDone: Promise<void> = Promise.resolve();
 
-  private readonly _loadedFontKeys = new Set<string>();
+  private readonly _loadedFonts = new Map<string, FontFace>();
 
   readonly fontFaces: FontFace[] = [];
+
+  /**
+   * Whether text in this font is laid out in it, and not in a fallback until
+   * its file comes, or for good when it fails. `document.fonts` cannot tell:
+   * it does not know the files that wait for their batch.
+   *
+   * A font that is not in the configuration is the browser's own.
+   */
+  isLoaded(font: string, weight: string, style: string) {
+    const files = (this.std.getOptional(FontConfigIdentifier) ?? []).filter(
+      file => file.font === font
+    );
+    const styled = files.filter(file => file.style === style);
+    // The browser takes the nearest weight there is, the lighter of two.
+    const distance = (file: FontConfig) => Math.abs(+file.weight - +weight);
+    const [file] = (styled.length ? styled : files).sort(
+      (a, b) => distance(a) - distance(b) || +a.weight - +b.weight
+    );
+    return (
+      !file || this._loadedFonts.get(this._fontKey(file))?.status === 'loaded'
+    );
+  }
 
   get ready() {
     return this._deferredDone.then(() =>
@@ -179,11 +201,11 @@ export class FontLoaderService extends LifeCycleWatcher {
       const key = this._fontKey(font);
       // The same face registered twice is a second download and a second
       // entry in `document.fonts`.
-      if (this._loadedFontKeys.has(key)) {
+      if (this._loadedFonts.has(key)) {
         continue;
       }
-      this._loadedFontKeys.add(key);
       const fontFace = initFontFace(font);
+      this._loadedFonts.set(key, fontFace);
       document.fonts.add(fontFace);
       fontFace.load().catch(console.error);
       this.fontFaces.push(fontFace);
@@ -214,7 +236,7 @@ export class FontLoaderService extends LifeCycleWatcher {
       document.fonts.delete(fontFace);
     }
     this.fontFaces.splice(0, this.fontFaces.length);
-    this._loadedFontKeys.clear();
+    this._loadedFonts.clear();
   }
 }
 

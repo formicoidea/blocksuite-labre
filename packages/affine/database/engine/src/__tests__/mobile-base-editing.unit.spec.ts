@@ -64,7 +64,6 @@ import {
   ROW_LONG_PRESS_MS,
   ROW_OPEN_WIDTH,
 } from '../view-presets/table/mobile/row.js';
-import { ROW_THREAD_MARK_ROOM } from '../core/view/row-thread-mark.js';
 import { MobileTableViewUILogic } from '../view-presets/table/mobile/table-view-ui-logic.js';
 import { TableSingleView } from '../view-presets/table/table-view-manager.js';
 import { DataViewHeaderToolsFilter } from '../widget-presets/tools/presets/filter/filter.js';
@@ -364,11 +363,25 @@ describe('a phone table row', () => {
     expect(bubble.nextElementSibling?.getAttribute('data-testid')).toBe(
       'dv-row-open'
     );
-    expect(cell('r2', 'title').style.paddingRight).toBe(
-      `${ROW_OPEN_WIDTH + ROW_THREAD_MARK_ROOM}px`
-    );
+    expect(cell('r2', 'title').style.paddingRight).toBe('');
     bubble.click();
     expect(discussRow).toHaveBeenCalledWith({ view, rowId: 'r2' });
+  });
+
+  it('lets visible actions size themselves in a read-only title and restores the editing layout', async () => {
+    const { ui, cell, readonly$ } = await mountTable({ readonly: true });
+    ui.style.width = '342px'; // A 390px phone with two 24px gutters.
+    const title = cell('r1', 'title');
+    const wrapper = title.closest<HTMLElement>('.mobile-row-title')!;
+    expect(wrapper.hasAttribute('data-readonly')).toBe(true);
+    expect(wrapper.style.width).toContain('50cqw');
+    expect(title.style.paddingRight).toBe('');
+    expect(title.style.width).toBe('');
+    readonly$.value = false;
+    await settle();
+    expect(wrapper.hasAttribute('data-readonly')).toBe(false);
+    expect(wrapper.style.width).toBe('');
+    expect(title.style.paddingRight).toBe(`${ROW_OPEN_WIDTH}px`);
   });
 
   it('keeps the chip on a read-only base, where it is the way in', async () => {

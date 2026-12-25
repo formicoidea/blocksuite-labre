@@ -1,5 +1,6 @@
 import { ConnectorElementModel } from '@labre/affine-model';
 import {
+  FILE_READONLY_MEANWHILE,
   FileSizeLimitProvider,
   fillPlaceholders,
   NotificationProvider,
@@ -357,15 +358,6 @@ const IMPORT_FAILED_FALLBACK = 'This file could not be imported';
  */
 const IMPORT_DEFAULT_NAME_KEY = 'com.labre.interchange.import.default-name';
 const IMPORT_DEFAULT_NAME_FALLBACK = 'Imported diagram';
-/**
- * The document went read-only between the moment the file was accepted and the
- * moment its board was about to be written — see the second guard in
- * {@link importInterchangeFile}. Its own sentence rather than the reader's,
- * because nothing is wrong with the FILE.
- */
-const IMPORT_READONLY_KEY = 'com.labre.interchange.import.readonly';
-const IMPORT_READONLY_FALLBACK =
-  'This page became read-only while the file was being read, so nothing was imported.';
 /**
  * The file is larger than the host's `FileSizeLimitProvider` allows — the same
  * ceiling an attachment or an image upload obeys, refused BEFORE a byte of it
@@ -750,7 +742,7 @@ export async function importInterchangeFile(
   if (std.store.readonly) {
     notifyImport(std, {
       title: translateKey(std, IMPORT_FAILED_KEY, IMPORT_FAILED_FALLBACK),
-      message: translateKey(std, IMPORT_READONLY_KEY, IMPORT_READONLY_FALLBACK),
+      message: translateKey(std, ...FILE_READONLY_MEANWHILE),
       accent: 'error',
     });
     return;

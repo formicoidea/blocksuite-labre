@@ -162,6 +162,11 @@ export type BoxSelectionContext = {
 };
 
 export type GfxViewTransformInterface = {
+  /**
+   * Someone is about to move, resize or rotate the element. Runs before the
+   * gesture reads its bound, so a view can correct what is stored first.
+   */
+  beforeTransform?: () => void;
   onDragStart: (context: DragStartContext) => void;
   onDragMove: (context: DragMoveContext) => void;
   onDragEnd: (context: DragEndContext) => void;

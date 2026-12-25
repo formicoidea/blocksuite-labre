@@ -222,7 +222,7 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
             this.slots.toggleNoteSlicer.next();
           }
         },
-        '@': () => {
+        '@': ctx => {
           const std = this.rootComponent.std;
           if (
             std.selection.getGroup('note').length > 0 ||
@@ -234,9 +234,14 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
           const [_, { insertedLinkType }] = std.command.exec(
             insertLinkByQuickSearchCommand
           );
+          // No picker in this host: the key stays with the browser.
+          if (!insertedLinkType) return;
+          // The picker may hold the focus by now: the browser would type the
+          // "@" in its search field, where it matches no page.
+          ctx.get('defaultState').event.preventDefault();
 
           insertedLinkType
-            ?.then(type => {
+            .then(type => {
               const flavour = type?.flavour;
               if (!flavour) return;
 
@@ -408,7 +413,7 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
         'Alt-ArrowLeft': ctx => this._arrow(ctx, 'ArrowLeft'),
         'Alt-ArrowRight': ctx => this._arrow(ctx, 'ArrowRight'),
 
-        Enter: () => {
+        Enter: ctx => {
           // A highlighted sub-menu button consumes Enter; with nothing
           // highlighted the menu takes nothing and the canvas keeps its own.
           if (this._seniorMenu?.activate()) return;
@@ -432,6 +437,9 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
             if (element.isLocked()) return;
 
             if (element instanceof ConnectorElementModel) {
+              // The label is open: the key is its text's, a line break.
+              if (selection.editing) return;
+
               selection.set({
                 elements: [id],
                 editing: true,
@@ -450,6 +458,9 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
               const textBlock = rootComponent.host.view.getBlock(id);
               if (textBlock instanceof EdgelessTextBlockComponent) {
                 textBlock.tryFocusEnd();
+                // The text now has the focus: the browser would break its last
+                // line with the key that only opens it.
+                ctx.get('defaultState').event.preventDefault();
               }
 
               return;
@@ -769,6 +780,7 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
     ]);
 
     movedElements.forEach(element => {
+      edgeless.gfx.view.get(element)?.beforeTransform?.();
       const bound = Bound.deserialize(element.xywh).clone();
 
       switch (key) {

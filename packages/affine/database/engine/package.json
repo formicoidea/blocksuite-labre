@@ -39,6 +39,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./calculations": "./src/calculations.ts",
+    "./chart-option": "./src/chart-option.ts",
     "./property-presets": "./src/property-presets/index.ts",
     "./property-pure-presets": "./src/property-presets/pure-index.ts",
     "./view-presets": "./src/view-presets/index.ts",
@@ -57,5 +58,5 @@
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "version": "5.5.1"
+  "version": "5.6.0"
 }

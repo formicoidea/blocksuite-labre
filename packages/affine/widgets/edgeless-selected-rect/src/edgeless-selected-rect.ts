@@ -10,6 +10,7 @@ import {
 import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import type { SelectedRect } from '@labre/affine-shared/types';
 import {
+  drawnXYWH,
   getSelectedRect,
   overlayScale,
   requestThrottledConnectedFrame,
@@ -727,7 +728,7 @@ export class EdgelessSelectedRectWidget extends WidgetComponent<RootBlockModel> 
           elements,
           element => element.id,
           element => {
-            const [modelX, modelY, w, h] = deserializeXYWH(element.xywh);
+            const [modelX, modelY, w, h] = deserializeXYWH(drawnXYWH(element));
             const [x, y] = toOverlayCoord(gfx.viewport, modelX, modelY);
             const scale = overlayScale(gfx.viewport);
             const { left, top, borderWidth } = this._selectedRect;

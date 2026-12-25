@@ -31,6 +31,7 @@ import { classMap } from 'lit/directives/class-map.js';
 
 import type { DataViewRootUI } from '../../core/data-view.js';
 import { viewIconOf } from '../../core/view/data-view.js';
+import { viewNameInput } from '../view-name-input.js';
 import { modeShownAsFallback } from '../../core/view-manager/single-view.js';
 import {
   canAddView,
@@ -299,8 +300,10 @@ export class DataViewHeaderViews extends WidgetBase {
     // that is never rewritten (ADR 0035 §6): no rename, no settings, and
     // "Duplicate as table" in place of a duplicate of a mode we cannot draw.
     const fallback = view.shownAsFallback$.value;
+    const rename = viewNameInput(view);
     popMenu(target, {
       options: {
+        onClose: rename.commit,
         items: [
           ...(fallback
             ? []
@@ -308,9 +311,8 @@ export class DataViewHeaderViews extends WidgetBase {
                 menu.input({
                   initialValue: view.name$.value,
                   placeholder: this.wording(VIEWS_BAR_VIEW_NAME),
-                  onChange: text => {
-                    view.nameSet(text);
-                  },
+                  onChange: rename.onChange,
+                  onBlur: rename.commit,
                 }),
               ]),
           menu.group({

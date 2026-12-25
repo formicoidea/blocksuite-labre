@@ -41,6 +41,8 @@ export interface DataSourcePickerProperty {
  * database: never linked, the copy is a new view of this database.
  */
 export interface DataSourcePickerImportedView {
+  /** ADR 0065. Send the referenced entry with the view, outside its data. */
+  miniAppContents?: Readonly<Record<string, string>>;
   /** The stored view as read there (`props.views[i]`, or a template). */
   view: Readonly<Record<string, unknown>>;
   /** The properties of the source the view read there. */
@@ -84,6 +86,8 @@ export interface DataSourcePickerImportRequest {
  * sorts or a manual order: those belong to one view.
  */
 export interface DataSourcePickerViewTemplate {
+  /** Only the entry cited by this template, never its siblings' HTML. */
+  miniAppContents?: Readonly<Record<string, string>>;
   /** The database of the view's source (the view's own, else the block's). */
   databaseId: string;
   sourceId?: string;

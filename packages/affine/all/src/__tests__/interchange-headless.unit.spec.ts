@@ -51,6 +51,8 @@ const ALLOWED_WORKSPACE = [
   // amendment of 2026-12-11 on the polygon area): the Wardley polygon area
   // keeps and stores its corners as the tool does. Its own entry is held below.
   'packages/affine/gfx/shape/',
+  // The icon palette a chart's series take, a table of names and CSS values.
+  'packages/affine/components/src/icon-picker/icon-colors.ts',
 ];
 
 /**
@@ -137,6 +139,12 @@ const ENTRIES: Entry[] = [
     label: 'ddd-aggregate ./interchange',
     dir: 'packages/affine/gfx/ddd-aggregate',
     subpath: './interchange',
+  },
+  // A chart's ECharts option, which a server draws as SVG.
+  {
+    label: 'database engine ./chart-option',
+    dir: 'packages/affine/database/engine',
+    subpath: './chart-option',
   },
   // The mind map is no framework: its builder needs text measurement, which
   // the caller injects (ADR 0045 amendment of 2026-11-10).
@@ -249,6 +257,17 @@ describe('the headless interchange entries', () => {
         'utf8'
       )
     ).toContain("export * from '@labre/affine-gfx-shape/headless';");
+    // The chart drawing a site's server imports.
+    expect(
+      readFileSync(
+        join(
+          ROOT,
+          'packages/affine/all',
+          umbrella.exports['./data-view/chart-option']!
+        ),
+        'utf8'
+      )
+    ).toContain("export * from '@labre/affine-database-engine/chart-option';");
   });
 
   test.each(ENTRIES)(

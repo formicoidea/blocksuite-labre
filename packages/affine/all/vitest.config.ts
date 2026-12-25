@@ -14,6 +14,7 @@ export default defineConfig({
   test: {
     globalSetup: '../../../scripts/vitest-global.js',
     include: ['src/__tests__/**/*.unit.spec.ts'],
+    setupFiles: ['src/__tests__/utils/console-guard.ts'],
     // 10s like the other heavy view packages (components, widgets/toolbar…):
     // on a cold vite transform cache the first test to pull a lazy chunk
     // (image adapter, vanilla-extract .css.ts) pays the transform cost.
@@ -22,23 +23,6 @@ export default defineConfig({
       provider: 'istanbul', // or 'c8'
       reporter: ['lcov'],
       reportsDirectory: '../../../.coverage/blocksuite-affine',
-    },
-    /**
-     * Custom handler for console.log in tests.
-     *
-     * Return `false` to ignore the log.
-     */
-    onConsoleLog(log, type) {
-      if (
-        log.includes('lit.dev/msg/dev-mode') ||
-        log.includes(
-          `KaTeX doesn't work in quirks mode. Make sure your website has a suitable doctype.`
-        )
-      ) {
-        return false;
-      }
-      console.warn(`Unexpected ${type} log`, log);
-      throw new Error(log);
     },
     environment: 'happy-dom',
   },

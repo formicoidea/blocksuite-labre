@@ -1,5 +1,9 @@
-import type { ViewMeta } from '@labre/affine-database-engine';
+import type { DataSourceBase, ViewMeta } from '@labre/affine-database-engine';
+import type { DatabaseBlockModel } from '@labre/affine-model';
+import type { MiniAppConfig } from '@labre/affine-shared/services';
 import {
+  MiniAppViewHostKey,
+  miniAppViewType,
   viewConverts,
   viewPresets,
 } from '@labre/affine-database-engine/view-presets';
@@ -18,6 +22,7 @@ export const databaseBlockRenderableViews: ViewMeta[] = [
   viewPresets.listViewMeta,
   viewPresets.feedViewMeta,
   viewPresets.chartViewMeta,
+  viewPresets.miniAppViewMeta,
 ];
 
 /**
@@ -32,7 +37,25 @@ export const databaseBlockViews: ViewMeta[] = [
   viewPresets.listViewMeta,
   viewPresets.feedViewMeta,
   viewPresets.chartViewMeta,
+  viewPresets.miniAppViewMeta,
 ];
+
+/** A block-only host cannot bind a view. Only creation needs a picker. */
+export function configureMiniAppView(
+  source: DataSourceBase,
+  model: DatabaseBlockModel,
+  config: MiniAppConfig | null | undefined
+) {
+  source.serviceSet(MiniAppViewHostKey, {
+    model,
+    config: config?.views ? config : undefined,
+  });
+  if (!config?.views || !config.pick) {
+    source.viewMetas = source.viewMetas.filter(
+      meta => meta.type !== miniAppViewType.type
+    );
+  }
+}
 
 /** The preset a mode with none of its own is drawn with. */
 export const databaseBlockFallbackView: ViewMeta = viewPresets.tableViewMeta;

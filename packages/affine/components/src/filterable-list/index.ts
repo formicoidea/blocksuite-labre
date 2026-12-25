@@ -85,6 +85,7 @@ export class FilterableListComponent<Props = unknown> extends WithDisposable(
   private _select(item: FilterableListItem) {
     this.abortController?.abort();
     this.options.onSelect(item);
+    this.options.onClose?.();
   }
 
   override connectedCallback() {
@@ -124,8 +125,10 @@ export class FilterableListComponent<Props = unknown> extends WithDisposable(
           break;
         }
         case 'Escape': {
+          if (ev.isComposing) break;
           ev.preventDefault();
           this.abortController?.abort();
+          this.options.onClose?.();
           break;
         }
       }

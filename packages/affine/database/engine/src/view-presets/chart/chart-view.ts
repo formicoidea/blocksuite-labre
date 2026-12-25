@@ -3,12 +3,15 @@ import type {
   MenuConfig,
   PopupTarget,
 } from '@labre/affine-components/context-menu';
-import { ICON_COLORS } from '@labre/affine-components/icon-picker';
 import type {
   ChromeWording,
   TranslationParams,
 } from '@labre/affine-shared/services';
-import { formatLocale } from '@labre/affine-shared/services';
+import {
+  formatLocale,
+  getThemeObserver,
+  ThemeProvider,
+} from '@labre/affine-shared/services';
 import {
   CenterPeekIcon,
   InformationIcon,
@@ -46,7 +49,7 @@ import {
   FlatViewUI,
   FlatViewUILogic,
 } from '../flat/flat-view-ui.js';
-import { chartPalette } from './chart-palette.js';
+import { chartPalette, thresholdColor } from './chart-palette.js';
 import { attachChordArrowFocus } from './echarts-extended.js';
 import { chartSettingsEntry } from './chart-config.js';
 import {
@@ -85,6 +88,7 @@ import {
 import type { ChartSettings, ChartSingleView } from './define.js';
 import { type ChartInstance, loadChartEngine } from './echarts-loader.js';
 import {
+  CHART_FONT_SIZE,
   type ChartColors,
   chartOption,
   chartClickTarget,
@@ -202,6 +206,20 @@ function unawaitedDraw(ui: { drawOrReport(): Promise<void> }) {
   void ui.drawOrReport();
 }
 
+function barLabelMeasure(host: HTMLElement, family: string) {
+  const ctx = host.ownerDocument.createElement('canvas').getContext('2d');
+  if (!ctx) return;
+  ctx.font = `${CHART_FONT_SIZE}px ${family}`;
+  return (text: string) => {
+    const m = ctx.measureText(text);
+    return {
+      width: m.width,
+      height:
+        m.fontBoundingBoxAscent + m.fontBoundingBoxDescent || CHART_FONT_SIZE,
+    };
+  };
+}
+
 /** What the renderer is asked to draw at most, past which D3 asks for a broader grouping. */
 
 const EXCLUSION_WORDINGS: Record<ChartExclusion['reason'], ChromeWording> = {
@@ -242,6 +260,9 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
   readonly showHelp$ = signal(false);
   readonly activeIndex$ = signal<number | undefined>(undefined);
   readonly openKey$ = signal<string | undefined>(undefined);
+
+  /** What had the focus when the list opened: Escape gives it back. */
+  opener: Element | null = null;
   readonly rowsShown$ = signal(ROWS_PAGE);
   readonly notice$ = signal<ChromeWording | undefined>(undefined);
 
@@ -360,6 +381,7 @@ export class ChartViewUILogic extends FlatViewUILogic<ChartSingleView> {
       return;
     }
     this.rowsShown$.value = ROWS_PAGE;
+    this.opener = document.activeElement;
     this.openKey$.value = key;
   };
 
@@ -577,10 +599,6 @@ export const chartTableStyles = css`
     text-align: end;
   }
 `;
-
-const paletteValue = (name: string | undefined) =>
-  ICON_COLORS.find(color => color.name === name)?.value ??
-  'var(--affine-v2-block-callout-icon-red, #c83030)';
 
 export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   static override styles = [
@@ -806,6 +824,16 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
   override connectedCallback() {
     super.connectedCallback();
     this.dataset.testid = 'dv-chart-view';
+    // Canvas colours are resolved at paint time. The editor's canvas can
+    // have a different theme from the surrounding document.
+    const theme$ =
+      this.std?.getOptional(ThemeProvider)?.theme$ ?? getThemeObserver().theme$;
+    this.disposables.add(
+      theme$.subscribe(() => {
+        this.drawn = [];
+        this.requestUpdate();
+      })
+    );
     this.disposables.add(() => this.disposeChart());
   }
 
@@ -1011,7 +1039,7 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
         value => resolveColor(host, value),
         settings?.accent
       ),
-      threshold: resolveColor(host, paletteValue(threshold)),
+      threshold: resolveColor(host, thresholdColor(threshold)),
       text: resolveColor(host, 'var(--affine-text-primary-color, #121212)'),
       secondaryText,
       line: resolveColor(host, 'var(--affine-border-color, #e3e2e4)'),
@@ -1079,7 +1107,8 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       this.session = undefined;
     }
     // Same data, viewport, settings and element: nothing to redraw.
-    const inputs = [result, settings, host, this.session?.revision];
+    const family = getComputedStyle(host).fontFamily || 'sans-serif';
+    const inputs = [result, settings, host, this.session?.revision, family];
     if (inputs.every((input, index) => input === this.drawn[index])) return;
     this.drawn = inputs;
     const engine = await loadChartEngine();
@@ -1091,7 +1120,31 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     if (!host.isConnected || this.drawn !== inputs) return;
     this.mapCredit$.value = scene?.map?.credit;
     this.mapLimited$.value = !!scene?.limited;
+    const fonts = host.ownerDocument.fonts;
+    const font = `${CHART_FONT_SIZE}px ${family}`;
+    const pending = fonts?.check?.(font) === false;
+    if (pending) {
+      // ZRender caches widths by font. Keep fallback measurements under
+      // their own family and repaint only the still-current scene.
+      void fonts.load(font).then(
+        () => {
+          if (host.isConnected && this.drawn === inputs && fonts.check(font)) {
+            this.drawn = [];
+            this.requestUpdate();
+          }
+        },
+        () => {
+          /* Keep the fallback when the font cannot be loaded. */
+        }
+      );
+    }
+    const fontFamily = pending ? 'sans-serif' : family;
     const option = chartOption({
+      fontFamily,
+      measureLabel:
+        result.type === 'bar' && settings?.labels
+          ? barLabelMeasure(host, fontFamily)
+          : undefined,
       worldMap: scene?.map?.name,
       mapDisplay: scene?.mapDisplay,
       mapViewport: scene?.mapViewport,
@@ -1233,8 +1286,30 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
     }
     if (event.key === 'Escape' && this.logic.openKey$.value) {
       event.preventDefault();
+      event.stopPropagation();
       this.logic.openKey$.value = undefined;
     }
+  };
+
+  /** The keyboard is in the list: Escape closes it, and does nothing else. */
+  private readonly onContributorsKeydown = (event: KeyboardEvent) => {
+    if (
+      event.key !== 'Escape' ||
+      event.isComposing ||
+      event.defaultPrevented ||
+      // An open menu closes first, from its own listener on the document.
+      document.querySelector('affine-menu, mobile-menu')
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.logic.openKey$.value = undefined;
+    const { opener } = this.logic;
+    const back =
+      opener instanceof HTMLElement && this.contains(opener)
+        ? opener
+        : this.querySelector<HTMLElement>('.dv-chart-canvas');
+    back?.focus();
   };
 
   private pointText(result: Ready, point: ChartPoint) {
@@ -1472,11 +1547,13 @@ export class ChartViewUI extends FlatViewUI<ChartViewUILogic> {
       count: point.rowIds.length,
       label: this.spokenLabel(result, point),
     });
+    // Labre reads this test id: its full page leaves Escape to an open list.
     return html`<section
       class="dv-chart-panel"
       role="region"
       aria-label="${title}"
       data-testid="dv-chart-contributors"
+      @keydown="${this.onContributorsKeydown}"
     >
       <div class="dv-chart-panel-header">
         <span>${title}</span>

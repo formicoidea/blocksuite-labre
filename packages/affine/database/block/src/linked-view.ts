@@ -8,7 +8,11 @@ import {
   type DataSourcePickerService,
   TelemetryProvider,
 } from '@labre/affine-shared/services';
-import type { DataSourceBase } from '@labre/affine-database-engine';
+import {
+  createBoardProperty,
+  type DataSourceBase,
+  wordingOf,
+} from '@labre/affine-database-engine';
 import type { BlockStdScope } from '@labre/std';
 import { type BlockModel, nanoid, Text } from '@labre/store';
 
@@ -71,7 +75,7 @@ export function insertLinkedDatabaseView(
   try {
     dataSource.viewManager.setCurrentView(viewId);
     const view: ViewBasicDataType = {
-      ...defaultViewData(dataSource, viewType),
+      ...defaultViewData(std, dataSource, viewType),
       id: viewId,
       sourceId,
     };
@@ -124,7 +128,13 @@ export function connectDatabaseToSource(
   const [first] = model.props.views;
   if (!first) return false;
   const { database, sourceId } = choice;
-  const view = { id: first.id, name: first.name, mode: first.mode };
+  const view = {
+    id: first.id,
+    name: first.name,
+    mode: first.mode,
+    ...(first.miniAppRef && { miniAppRef: { ...first.miniAppRef } }),
+  };
+  const removed = model.props.views.slice(1).map(item => item.miniAppRef);
 
   store.captureSync();
   store.transact(() => {
@@ -139,15 +149,19 @@ export function connectDatabaseToSource(
       columns: [],
       views: [{ ...view, sourceId }],
     });
+    for (const ref of removed) if (ref) model.releaseMiniApp(ref);
     const dataSource = provider.createDataSource(model);
     try {
       dataSource.viewManager.setCurrentView(view.id);
       store.updateBlock(model, {
         views: [
           {
-            ...defaultViewData(dataSource, view.mode),
+            // Its own mode: a layout that cannot build over the source falls
+            // back to a table.
+            ...defaultViewData(std, dataSource, view.mode),
             id: view.id,
             name: view.name,
+            ...(view.miniAppRef && { miniAppRef: view.miniAppRef }),
             sourceId,
           },
         ],
@@ -242,7 +256,12 @@ export function reconnectDatabaseView(
     sourceId,
     ...(foreign && !moveBlock ? { databaseId: database.id } : {}),
   };
-  const view = { id: current.id, name: current.name, mode: current.mode };
+  const view = {
+    id: current.id,
+    name: current.name,
+    mode: current.mode,
+    ...(current.miniAppRef && { miniAppRef: { ...current.miniAppRef } }),
+  };
   const withView = (data: ViewBasicDataType) =>
     model.props.views.map((old, i) => (i === index ? data : old));
 
@@ -261,9 +280,10 @@ export function reconnectDatabaseView(
       dataSource.viewManager.setCurrentView(view.id);
       store.updateBlock(model, {
         views: withView({
-          ...defaultViewData(dataSource, view.mode),
+          ...defaultViewData(std, dataSource, view.mode),
           id: view.id,
           name: view.name,
+          ...(view.miniAppRef && { miniAppRef: view.miniAppRef }),
           ...source,
         }),
       });
@@ -316,6 +336,7 @@ export function moveDatabaseIntoSource(
     id: view.id,
     name: view.name,
     mode: view.mode,
+    ...(view.miniAppRef && { miniAppRef: { ...view.miniAppRef } }),
   }));
 
   store.captureSync();
@@ -333,9 +354,10 @@ export function moveDatabaseIntoSource(
         views: views.map(view => {
           dataSource.viewManager.setCurrentView(view.id);
           return {
-            ...defaultViewData(dataSource, view.mode),
+            ...defaultViewData(std, dataSource, view.mode),
             id: view.id,
             name: view.name,
+            ...(view.miniAppRef && { miniAppRef: view.miniAppRef }),
             sourceId,
           };
         }),
@@ -350,19 +372,26 @@ export function moveDatabaseIntoSource(
 
 /**
  * A preset's default view data over `dataSource`, named and typed. A preset
- * that cannot build one over this source (a board with no property to group
- * by, the case of every freshly created host database) gives a table: the
- * view still lands and the user turns it into a board once a property exists.
+ * that cannot build one over this source gives a table: the view still lands
+ * and the user changes its layout later. A board makes the property it groups
+ * by where there is only text (`createBoardProperty`); it is a table where the
+ * source is not loaded or takes no property.
  */
 function defaultViewData(
+  std: BlockStdScope,
   dataSource: DataSourceBase,
   viewType: string
 ): Omit<ViewBasicDataType, 'id'> {
+  const grouping =
+    viewType === 'kanban'
+      ? createBoardProperty(dataSource, wordingOf(std))
+      : undefined;
   for (const type of [viewType, 'table']) {
     try {
       const meta = dataSource.viewMetaGet(type);
       return {
         ...meta.model.defaultData(dataSource.viewManager),
+        ...(type === 'kanban' && grouping),
         name: meta.model.defaultName,
         mode: type,
       };

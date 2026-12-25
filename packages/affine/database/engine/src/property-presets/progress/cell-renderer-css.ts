@@ -4,6 +4,7 @@ import { baseTheme } from '@toeverything/theme';
 export const progressCellStyle = css({
   display: 'block',
   width: '100%',
+  boxSizing: 'border-box',
   padding: '0 4px',
   userSelect: 'none',
 });
@@ -17,7 +18,9 @@ export const progressContainerStyle = css({
 
 export const progressBarStyle = css({
   position: 'relative',
-  width: '100%',
+  // No width of its own: the bar shrinks to nothing before the number does.
+  flex: '1 1 0',
+  minWidth: '0',
 });
 
 export const progressBgStyle = css({
@@ -46,11 +49,12 @@ export const progressDragHandleStyle = css({
 });
 
 export const progressNumberStyle = css({
-  display: 'flex',
-  justifyContent: 'center',
-  alignItems: 'center',
-  height: '18px',
-  width: '25px',
+  minWidth: '25px',
+  lineHeight: '18px',
+  textAlign: 'center',
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
   color: 'var(--affine-text-secondary-color)',
   fontSize: '14px',
   fontFamily: baseTheme.fontSansFamily,

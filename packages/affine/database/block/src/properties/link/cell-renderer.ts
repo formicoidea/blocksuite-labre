@@ -62,19 +62,18 @@ export class LinkCell extends BaseCellRenderer<string, string> {
     }
   };
 
-  private readonly _setValue = (
-    value: string = this._container.value?.value ?? ''
-  ) => {
-    let url = value;
-    if (isValidUrl(value)) {
-      url = normalizeUrl(value);
-    }
-
-    this.valueSetNextTick(url);
-    if (this._container.value) {
-      this._container.value.value = url;
-    }
-  };
+  protected override editedValue() {
+    const input = this._container.value;
+    if (!input) return undefined;
+    const text = input.value;
+    // As stored: an address with no scheme is not rewritten.
+    const stored = this.committedValue;
+    if (text === (stored ?? '')) return { value: stored };
+    if (isValidUrl(text)) return { value: normalizeUrl(text) };
+    // Left on purpose, a text that is no address is kept as text; otherwise
+    // it is half an address.
+    return { value: text, unfinished: text !== '' };
+  }
 
   openDoc = (e: MouseEvent) => {
     e.stopPropagation();
@@ -108,10 +107,6 @@ export class LinkCell extends BaseCellRenderer<string, string> {
 
   override afterEnterEditingMode() {
     this._focusEnd();
-  }
-
-  override beforeExitEditingMode() {
-    this._setValue();
   }
 
   parseDocUrl(url: string) {
@@ -176,11 +171,10 @@ export class LinkCell extends BaseCellRenderer<string, string> {
 
   override render() {
     if (this.isEditing$.value) {
-      const linkText = this.value ?? '';
       return html`<input
         class="${linkEditingStyle} link"
         ${ref(this._container)}
-        .value="${linkText}"
+        .value="${this.openedValue ?? ''}"
         @keydown="${this._onKeydown}"
         @pointerdown="${stopPropagation}"
       />`;

@@ -1,5 +1,169 @@
 # @labre/affine
 
+## 5.6.0
+
+### Minor Changes
+
+- 62b106b: A Node host can draw the charts of a view as the editor does: `@labre/affine/data-view/chart-option` exports `chartOption`, its input types, the default colours, the map's home framing and its offline outline, with no Lit, DOM or stylesheet.
+- 24e53f9: Hosts can reuse chart compatibility and configuration rules from `@labre/affine/data-view/calculations` in Node and workers without loading the editor.
+- 6f8afa2: A formula that writes linked pages in a text (`join(prop("Projects"), ", ")`) gives their names instead of their ids, with the words of a relation's chips: "Untitled", and "No access" for a page the reader may not open. A host that evaluates formulas itself passes `pageName` in the formula context or in `FormulaReaderKey`; without it the id is written, as before. Names can change or repeat: a formula that compares pages compares `id()`, not the text of `join`.
+- e08ed04: A Node host can group the rows of a view and total its columns as the editor does: `@labre/affine/data-view/calculations` exports `groupRows` and `columnTotal`. The hiding and the order of a date group set in one time zone now apply for readers in another.
+- 9d169fb: Hosts can open a base's property menu, new-property menu and sort panel, and list, write and read its number formats, from `@labre/affine/data-view`: `popPropertyMenu`, `propertyMenuItems`, `popNewPropertyMenu`, `inputConfig`, `typeConfig`, `dateModeConfig`, `typeSettingsConfig`, `popSortRoot`, `numberFormats`, `NumberFormatSchema`, `formatNumber`, `parseNumber` and `propertyPresets`.
+- 52eb6e3: Hosts can register `MiniAppConfigExtension` to pick and display independent mini app imports in pages and on the canvas. The optional `requestFullscreen` callback adds a Full screen button for interactive mini apps, which a host names through the `com.labre.embed.mini-app.fullscreen` translation key. Without the extension the title stays readable. Legacy HTML blocks remain inert.
+- d397e1b: Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host.
+
+  Mini app blocks, views and insertion menus share a monochrome window icon. A view takes the imported title and follows replacements until renamed.
+
+  The view keeps interaction and full screen on one row. Its optional menu offers replacement and a host-provided withdrawal action.
+
+### Patch Changes
+
+- f4123a2: A board that loses its grouping, because it now reads another source or was imported, takes the one a new board has there. Where a source has only text to group by, a gesture that makes a board (new view, layout, connection, change of source, import) adds a "Status" select to it, with three options, and groups by it. A source that takes no property keeps a board by title; one that is not loaded gives a table.
+- 7460efd: A date without time is the same calendar day for every reader: a line chart no longer moves it to the day before for a reader east of the chart's time zone, and a "before" or "after" condition means the day its author picked. `calculateChartRows` also takes such a date as `YYYY-MM-DD`. Dates with a time are unchanged.
+- cdac512: The first cell of the frame tool's menu on the canvas is as wide as its translated word, instead of letting it overflow.
+- a25b51a: On the canvas, the `@` that opens the page picker is no longer typed in its search field.
+- e792706: A text, number, date, link or progress cell writes only what its reader changed, when it is left (a text or a number at each pause in typing too): an untouched cell no longer writes over a colleague's value, an edit is no longer lost when the document closes, the view changes or the row leaves the screen, and nothing is written to a deleted row. An empty progress cell opened then left stays empty. A data source that extends `DatabaseBlockDataSource` and overrides `getRows()` must override the new `rowDeleted()` as well.
+- e792706: A date picker, tag menu or page picker closes with its cell when the view or the document goes away.
+- 2f4600a: Charts use the host font and repaint when it loads. Bar charts reserve space for formatted value labels at the edge of the plot.
+  Line charts label actual periods in the source time zone and centre a single observation on its own date.
+- 47a18c6: Repaint charts and maps when the active editor theme changes, keeping the current map position and zoom.
+- 3a755ac: A picture or file that is named on the page before its bytes are stored no longer says "not found" until a reload. It keeps loading while it is asked for again, six times over 90 seconds, once for all the blocks that show it. After that it says "not found", and is still asked for during about an hour, at one, two, four, then every five minutes. Later it is asked for each time the network is back or a block shows it again. An attachment can be replaced while its file is waited for. A host whose `get` throws is not asked again after its first error, even one that is not about the network: answer `null` for a file that may still come.
+- 70d04da: "Create linked page" keeps the blocks in their order: one with children no longer ends up after the ones that followed it. The notes of a canvas selection keep theirs too.
+- df94deb: On a phone, a menu opened inside an element the host shows in the browser's top layer is no longer hidden under it: the host marks that element with `data-popup-root="top-layer"`.
+- e792706: A number cell opens on its exact value, no longer on the rounded text it is displayed with, so leaving it no longer rounds the stored number. 0 opens as 0.
+- ec36026: A picture or file pasted in a page is written once, naming its file: a page locked or closed during the upload, or a block taken out of view, no longer leaves a block that names no file. A file the host refuses is not inserted, and the rest of the paste is; a block that fails to convert no longer drops the ones after it. On a page locked before the host answers, the file is not inserted and the person is told. A paste that brings no file no longer leaves a listener behind. The caret follows the paste only if the person has not moved it meanwhile. A line pasted in another keeps the order of the lines under it, and brings the pictures it had under it.
+- f93e341: A paste that brings pictures waits for the host to store them, and now lands where it was made: under the same block, whatever other people wrote above it or deleted meanwhile. Undoing it no longer takes away the words typed during the wait.
+- f256b40: A progress value stays on one line: in a narrow column or panel the bar shrinks first, and only a value wider than its cell ends in an ellipsis. A negative value draws an empty bar instead of a full one.
+- 14e0596: A gesture that ends after the document turned read-only no longer half-writes: images and files are not uploaded for nothing, and the person is told nothing was imported when the lock came meanwhile; "Create linked page" and "Turn into linked page" no longer leave a page nothing links, nor announce it, and say that nothing was changed. The canvas note menu's image button answers again after an insertion that failed.
+- 63b654c: Keep nested menus inside narrow windows when neither side of the parent has enough room.
+- b90d814: Leaving a table cell closes the cell that was edited, even when a row was added above it meanwhile.
+- 0890e6a: Keys typed in one go on a selected cell of the virtual table (behind its flag) all land, after its view was mounted again.
+- Updated dependencies [7460efd]
+- Updated dependencies [a25b51a]
+- Updated dependencies [6541436]
+- Updated dependencies [e792706]
+- Updated dependencies [e792706]
+- Updated dependencies [2f4600a]
+- Updated dependencies [62b106b]
+- Updated dependencies [badc531]
+- Updated dependencies [24e53f9]
+- Updated dependencies [47a18c6]
+- Updated dependencies [9242e21]
+- Updated dependencies [49fb545]
+- Updated dependencies [8bddd1a]
+- Updated dependencies [6f8afa2]
+- Updated dependencies [e08ed04]
+- Updated dependencies [9d169fb]
+- Updated dependencies [84064b6]
+- Updated dependencies [3a755ac]
+- Updated dependencies [f5e2457]
+- Updated dependencies [c5c0414]
+- Updated dependencies [70d04da]
+- Updated dependencies [803555b]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [df94deb]
+- Updated dependencies [e792706]
+- Updated dependencies [76012e7]
+- Updated dependencies [2745317]
+- Updated dependencies [ec36026]
+- Updated dependencies [f93e341]
+- Updated dependencies [c987b13]
+- Updated dependencies [f256b40]
+- Updated dependencies [14e0596]
+- Updated dependencies [8d81190]
+- Updated dependencies [8bb77e1]
+- Updated dependencies [63b654c]
+- Updated dependencies [b90d814]
+- Updated dependencies [2761fdf]
+- Updated dependencies [6eb3746]
+- Updated dependencies [10a1065]
+- Updated dependencies [5fd712a]
+- Updated dependencies [92ccf28]
+- Updated dependencies [0890e6a]
+  - @labre/affine-database-engine@5.6.0
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/affine-block-root@5.6.0
+  - @labre/std@5.6.0
+  - @labre/affine-database-block@5.6.0
+  - @labre/affine-block-image@5.6.0
+  - @labre/affine-block-attachment@5.6.0
+  - @labre/affine-block-embed-doc@5.6.0
+  - @labre/affine-block-embed@5.6.0
+  - @labre/affine-block-table@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/affine-gfx-note@5.6.0
+  - @labre/affine-database-editor@5.6.0
+  - @labre/store@5.6.0
+  - @labre/affine-block-code@5.6.0
+  - @labre/affine-block-latex@5.6.0
+  - @labre/affine-inline-latex@5.6.0
+  - @labre/affine-inline-link@5.6.0
+  - @labre/affine-block-note@5.6.0
+  - @labre/affine-block-surface@5.6.0
+  - @labre/affine-block-edgeless-text@5.6.0
+  - @labre/affine-gfx-text@5.6.0
+  - @labre/affine-widget-edgeless-selected-rect@5.6.0
+  - @labre/affine-database-view-block@5.6.0
+  - @labre/affine-foundation@5.6.0
+  - @labre/affine-fragment-doc-title@5.6.0
+  - @labre/affine-widget-keyboard-toolbar@5.6.0
+  - @labre/affine-block-bookmark@5.6.0
+  - @labre/affine-block-callout@5.6.0
+  - @labre/affine-block-divider@5.6.0
+  - @labre/affine-block-frame@5.6.0
+  - @labre/affine-block-list@5.6.0
+  - @labre/affine-block-paragraph@5.6.0
+  - @labre/affine-block-surface-ref@5.6.0
+  - @labre/affine-fragment-adapter-panel@5.6.0
+  - @labre/affine-fragment-frame-panel@5.6.0
+  - @labre/affine-fragment-outline@5.6.0
+  - @labre/affine-gfx-bpmn@5.6.0
+  - @labre/affine-gfx-brush@5.6.0
+  - @labre/affine-gfx-c4@5.6.0
+  - @labre/affine-gfx-connector@5.6.0
+  - @labre/affine-gfx-cynefin-estuarine@5.6.0
+  - @labre/affine-gfx-ddd-aggregate@5.6.0
+  - @labre/affine-gfx-ddd-context-map@5.6.0
+  - @labre/affine-gfx-ddd-core-domain@5.6.0
+  - @labre/affine-gfx-ddd-event-storming@5.6.0
+  - @labre/affine-gfx-ddd-shared@5.6.0
+  - @labre/affine-gfx-edgy@5.6.0
+  - @labre/affine-gfx-group@5.6.0
+  - @labre/affine-gfx-link@5.6.0
+  - @labre/affine-gfx-mindmap@5.6.0
+  - @labre/affine-gfx-pointer@5.6.0
+  - @labre/affine-gfx-shape@5.6.0
+  - @labre/affine-gfx-template@5.6.0
+  - @labre/affine-gfx-uml@5.6.0
+  - @labre/affine-gfx-wardley@5.6.0
+  - @labre/affine-inline-comment@5.6.0
+  - @labre/affine-inline-footnote@5.6.0
+  - @labre/affine-inline-mention@5.6.0
+  - @labre/affine-inline-preset@5.6.0
+  - @labre/affine-inline-reference@5.6.0
+  - @labre/affine-rich-text@5.6.0
+  - @labre/affine-widget-drag-handle@5.6.0
+  - @labre/affine-widget-edgeless-auto-connect@5.6.0
+  - @labre/affine-widget-edgeless-dragging-area@5.6.0
+  - @labre/affine-widget-edgeless-toolbar@5.6.0
+  - @labre/affine-widget-edgeless-zoom-toolbar@5.6.0
+  - @labre/affine-widget-frame-title@5.6.0
+  - @labre/affine-widget-linked-doc@5.6.0
+  - @labre/affine-widget-note-slicer@5.6.0
+  - @labre/affine-widget-page-dragging-area@5.6.0
+  - @labre/affine-widget-remote-selection@5.6.0
+  - @labre/affine-widget-scroll-anchoring@5.6.0
+  - @labre/affine-widget-slash-menu@5.6.0
+  - @labre/affine-widget-thread-marks@5.6.0
+  - @labre/affine-widget-toolbar@5.6.0
+  - @labre/affine-widget-viewport-overlay@5.6.0
+  - @labre/affine-gfx-turbo-renderer@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+  - @labre/sync@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

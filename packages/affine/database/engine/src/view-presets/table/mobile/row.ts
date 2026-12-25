@@ -25,6 +25,7 @@ import {
   rowThreadMarkStyles,
 } from '../../../core/view/row-thread-mark.js';
 import {
+  MOBILE_FROZEN_DIVIDER_WIDTH,
   mobileFrozenTitleWidth,
   mobileStickyTitle,
 } from './table-view-style.js';
@@ -95,6 +96,23 @@ export class MobileTableRow extends SignalWatcher(
         right: 8px;
         display: flex;
         gap: 4px;
+      }
+
+      /* A read-only host may hide the Open chip, or all row actions.
+         Only visible controls take space inside the frozen title. */
+      .mobile-row-title[data-readonly] > mobile-table-cell {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .mobile-row-title[data-readonly] > .mobile-row-ops {
+        position: static;
+        flex: none;
+        margin-top: 10px;
+      }
+
+      .mobile-row-title[data-readonly] > .mobile-row-ops > :last-child {
+        margin-right: 8px;
       }
 
       .mobile-row-more {
@@ -253,7 +271,8 @@ export class MobileTableRow extends SignalWatcher(
       this.rowId,
       wordingOf(this.std)
     );
-    // The title leaves the bubble its room beside the ops (always drawn).
+    // Only editable rows overlay their actions on the title.
+    const readonly = view.readonly$.value;
     const titleRoom =
       ROW_OPEN_WIDTH + (thread === nothing ? 0 : ROW_THREAD_MARK_ROOM);
     return html`
@@ -263,21 +282,30 @@ export class MobileTableRow extends SignalWatcher(
         (column, i) => {
           const isTitle =
             column.view.mainProperties$.value.titleColumn === column.id;
+          const fitActions = isTitle && readonly;
+          const width = isTitle
+            ? mobileFrozenTitleWidth(column.width$.value)
+            : `${column.width$.value}px`;
           return html`
             <div
               class="${isTitle ? `${mobileStickyTitle} mobile-row-title` : ''}"
-              style="display: flex;"
+              ?data-readonly=${fitActions}
+              style=${styleMap({
+                display: 'flex',
+                width: fitActions
+                  ? `calc(${width} + ${MOBILE_FROZEN_DIVIDER_WIDTH}px)`
+                  : undefined,
+              })}
             >
               <mobile-table-cell
                 class="mobile-table-cell"
                 style=${styleMap({
                   // Frozen, the title is capped to half the table (#803).
-                  width: isTitle
-                    ? mobileFrozenTitleWidth(column.width$.value)
-                    : `${column.width$.value}px`,
+                  width: fitActions ? undefined : width,
                   border: i === 0 ? 'none' : undefined,
                   // Room for the "Open" chip drawn over its right end.
-                  paddingRight: isTitle ? `${titleRoom}px` : undefined,
+                  paddingRight:
+                    isTitle && !readonly ? `${titleRoom}px` : undefined,
                 })}
                 .tableViewLogic="${this.tableViewLogic}"
                 .column="${column}"
@@ -291,7 +319,6 @@ export class MobileTableRow extends SignalWatcher(
                 data-column-index="${i}"
               >
               </mobile-table-cell>
-              <div class="${cellDivider}"></div>
               ${
                 isTitle
                   ? html`<div class="mobile-row-ops">
@@ -306,7 +333,7 @@ export class MobileTableRow extends SignalWatcher(
                       ${openLabel}
                     </div>
                     ${
-                      view.readonly$.value
+                      readonly
                         ? nothing
                         : html`<div
                           class="mobile-row-more"
@@ -321,6 +348,7 @@ export class MobileTableRow extends SignalWatcher(
                   </div>`
                   : nothing
               }
+              <div class="${cellDivider}"></div>
             </div>
           `;
         }

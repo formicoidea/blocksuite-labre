@@ -1,7 +1,15 @@
-import { FrameBlockModel, GroupElementModel } from '@labre/affine-model';
+import {
+  EdgelessTextBlockModel,
+  FrameBlockModel,
+  GroupElementModel,
+} from '@labre/affine-model';
 import { deserializeXYWH, getQuadBoundWithRotation } from '@labre/global/gfx';
 import type { GfxBlockElementModel, GfxModel } from '@labre/std/gfx';
 import type { BlockModel } from '@labre/store';
+
+/** The external bound of a text is where it is drawn while its box is wrong. */
+export const drawnXYWH = (model: GfxModel) =>
+  (model instanceof EdgelessTextBlockModel && model.externalXYWH) || model.xywh;
 
 export function getSelectedRect(selected: GfxModel[]): DOMRect {
   if (selected.length === 0) {
@@ -20,14 +28,14 @@ export function getSelectedRect(selected: GfxModel[]): DOMRect {
   selected = [...new Set([...selected, ...lockedElementsByFrame])];
 
   if (selected.length === 1) {
-    const [x, y, w, h] = deserializeXYWH(selected[0].xywh);
+    const [x, y, w, h] = deserializeXYWH(drawnXYWH(selected[0]));
     return new DOMRect(x, y, w, h);
   }
 
   return getElementsWithoutGroup(selected).reduce(
     (bounds, selectable, index) => {
       const rotate = isTopLevelBlock(selectable) ? 0 : selectable.rotate;
-      const [x, y, w, h] = deserializeXYWH(selectable.xywh);
+      const [x, y, w, h] = deserializeXYWH(drawnXYWH(selectable));
       let { left, top, right, bottom } = getQuadBoundWithRotation({
         x,
         y,

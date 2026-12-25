@@ -152,27 +152,72 @@ class PasteTr {
   private readonly _mergeMultiple = () => {
     this._updateFlavour();
 
-    const { lastTextSnapshot, toDelta, firstDelta, lastDelta } =
-      this._getDeltas();
+    const { firstDelta } = this._getDeltas();
+    const { point, text } = this.pointState;
+    const tailLength = text.length - point.index - point.length;
 
-    this.pointState.text.applyDelta([
-      { retain: this.pointState.point.index },
-      this.pointState.text.length - this.pointState.point.index > 0
-        ? { delete: this.pointState.text.length - this.pointState.point.index }
-        : {},
+    text.applyDelta([
+      { retain: point.index },
+      point.length ? { delete: point.length } : {},
       ...firstDelta,
     ]);
+    // The end of the line stays in it until the last block is written: the host
+    // may be storing a file first, and the page be locked before it answers.
+    if (tailLength > 0) {
+      this.tail = Y.createRelativePositionFromTypeIndex(
+        text.yText,
+        text.length - tailLength
+      );
+    }
 
-    const removedFirstSnapshot = this.snapshot.content.shift();
-    removedFirstSnapshot?.children.forEach(block => {
-      this.snapshot.content.unshift(block);
-    });
-    this.pasteStartModelChildrenCount =
-      removedFirstSnapshot?.children.length ?? 0;
+    this._dropMerged();
+  };
 
+  /**
+   * The first block is in the line now; what was under it is still to write.
+   * A paragraph holds it until then: what the line stands in may take lines
+   * only (a callout, a database).
+   */
+  private readonly _dropMerged = () => {
+    const { content } = this.snapshot;
+    const merged = content.shift();
+    // A code block takes the text alone.
+    const isCode = matchModels(this.pointState.model, [CodeBlockModel]);
+    const children = (!isCode && merged?.children) || [];
+    content.unshift(...children);
     this._updateSnapshot();
+    if (!children.length) return;
+    this.holder = {
+      type: 'block',
+      id: this.std.store.workspace.idGenerator(),
+      flavour: 'affine:paragraph',
+      props: {
+        type: 'text',
+        text: { '$blocksuite:internal:text$': true, delta: [] },
+      },
+      children,
+    };
+    content.splice(0, children.length, this.holder);
+  };
 
-    lastTextSnapshot.delta = [...lastDelta, ...toDelta];
+  private readonly _moveTail = () => {
+    const { model, text } = this.pointState;
+    const { lastSnapshot, tail } = this;
+    const last =
+      lastSnapshot && this.std.store.getBlock(lastSnapshot.id)?.model.text;
+    const index =
+      tail &&
+      Y.createAbsolutePositionFromRelativePosition(tail, model.store.spaceDoc)
+        ?.index;
+    if (!last || index === undefined || index >= text.length) return;
+
+    const delta = text.sliceToDelta(index, text.length);
+    this.std.store.transact(() => {
+      text.delete(index, text.length - index);
+      last.applyDelta([{ retain: last.length }, ...delta]);
+    });
+    // `convertToLinkedDoc` writes the text again from its snapshot.
+    this._textFromSnapshot(lastSnapshot).delta.push(...delta);
   };
 
   private readonly _mergeSingle = () => {
@@ -191,8 +236,7 @@ class PasteTr {
       this.pointState.text.applyDelta(ops);
     }
 
-    this.snapshot.content.splice(0, 1);
-    this._updateSnapshot();
+    this._dropMerged();
   };
 
   private readonly _textFromSnapshot = (snapshot: BlockSnapshot) => {
@@ -219,11 +263,16 @@ class PasteTr {
 
   private lastSnapshot?: BlockSnapshot;
 
+  private merged = false;
+
+  /** Written after the line, for its children to be moved under the line. */
+  private holder?: BlockSnapshot;
+
   private needCleanup = false;
 
-  private pasteStartModelChildrenCount = 0;
-
   private readonly pointState: PointState;
+
+  private tail?: Y.RelativePosition;
 
   canMerge = () => {
     if (this.snapshot.content.length === 0) {
@@ -250,7 +299,10 @@ class PasteTr {
 
     const linkToDocId = new Map<string, string | null>();
 
-    for (const blockSnapshot of this.snapshot.content) {
+    for (const blockSnapshot of [
+      ...(this.holder?.children ?? []),
+      ...this.snapshot.content,
+    ]) {
       if (blockSnapshot.props.text) {
         const [delta, transformed] = this._transformLinkDelta(
           this._textFromSnapshot(blockSnapshot).delta,
@@ -335,28 +387,43 @@ class PasteTr {
       .catch(console.error);
   };
 
-  pasted = () => {
-    if (!(this.needCleanup || this.pointState.text.length === 0)) {
-      return;
-    }
+  /** Whether the caret is still where the paste left it. */
+  caretStayed = () => {
+    const { blockId, index } = this.pointState.point;
+    const from = this.std.selection.find(TextSelection)?.from;
+    // The browser moves the caret itself in a line the paste wrote in.
+    return from?.blockId === blockId && (this.merged || from.index === index);
+  };
 
-    if (this.lastSnapshot) {
-      const lastModel = this.std.store.getBlock(this.lastSnapshot.id)?.model;
+  pasted = () => {
+    this._moveTail();
+
+    const { store } = this.std;
+    const { model, text } = this.pointState;
+    const own = [...model.children];
+    const holder = this.holder && store.getBlock(this.holder.id)?.model;
+    // A file the host refused was not written.
+    const children = [...(holder?.children ?? [])];
+    if (holder) {
+      store.moveBlocks(children, model, own[0], true);
+      store.deleteBlock(holder);
+    }
+    if (!this.needCleanup && text.length > 0 && !children.length) return;
+
+    if (this.lastSnapshot && (this.needCleanup || !children.length)) {
+      const lastModel = store.getBlock(this.lastSnapshot.id)?.model;
       if (!lastModel) {
         return;
       }
-      this.std.store.moveBlocks(this.pointState.model.children, lastModel);
+      store.moveBlocks(own, lastModel);
     }
 
-    this.std.store.moveBlocks(
-      this.std.store
-        .getNexts(this.pointState.model.id)
-        .slice(0, this.pasteStartModelChildrenCount),
-      this.pointState.model
-    );
-
-    if (!this.firstSnapshotIsPlainText && this.pointState.text.length == 0) {
-      this.std.store.deleteBlock(this.pointState.model);
+    if (
+      !this.firstSnapshotIsPlainText &&
+      text.length === 0 &&
+      !model.children.length
+    ) {
+      store.deleteBlock(model);
     }
   };
 
@@ -502,6 +569,7 @@ class PasteTr {
   }
 
   merge() {
+    this.merged = true;
     if (this.firstSnapshot === this.lastSnapshot) {
       this._mergeSingle();
       return;
@@ -529,7 +597,8 @@ export const pasteMiddleware = (
   return ({ slots }) => {
     let tr: PasteTr | undefined;
     const beforeImportSubscription = slots.beforeImport.subscribe(payload => {
-      if (payload.type === 'slice') {
+      // Locked while the host stored a file: a text would still take the write.
+      if (payload.type === 'slice' && !std.store.readonly) {
         const { snapshot } = payload;
         flatNote(snapshot);
 
@@ -545,8 +614,10 @@ export const pasteMiddleware = (
     });
     const afterImportSubscription = slots.afterImport.subscribe(payload => {
       if (tr && payload.type === 'slice') {
+        // The host may have been slow: the reader may be writing elsewhere.
+        const caretStayed = tr.caretStayed();
         tr.pasted();
-        tr.focusPasted();
+        if (caretStayed) tr.focusPasted();
         tr.convertToLinkedDoc();
       }
     });

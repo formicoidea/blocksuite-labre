@@ -27,12 +27,15 @@ export class ProgressCell extends BaseCellRenderer<number, number> {
   startDrag = (event: MouseEvent) => {
     if (!this.isEditing$.value) return;
 
-    const bgRect = this._progressBg.getBoundingClientRect();
-    const min = bgRect.left;
-    const max = bgRect.right;
     const setValue = (x: number) => {
+      // A drag can outlive the edit it began in.
+      if (!this.isEditing$.value) return;
+      // Read at each move: the bar's width follows the length of the number,
+      // down to nothing, where a position means no value.
+      const { left, width } = this._progressBg.getBoundingClientRect();
+      if (!width) return;
       this.tempValue = Math.round(
-        ((Math.min(max, Math.max(min, x)) - min) / (max - min)) * 100
+        Math.min(1, Math.max(0, (x - left) / width)) * 100
       );
     };
     startDrag(event, {
@@ -55,7 +58,7 @@ export class ProgressCell extends BaseCellRenderer<number, number> {
 
   get _value() {
     return this.isEditing$.value
-      ? (this.tempValue ?? this.value ?? 0)
+      ? (this.tempValue ?? this.openedValue ?? 0)
       : (this.value ?? 0);
   }
 
@@ -98,8 +101,14 @@ export class ProgressCell extends BaseCellRenderer<number, number> {
   }
 
   override beforeExitEditingMode() {
-    const value = this._value;
-    this.valueSetNextTick(value);
+    super.beforeExitEditingMode();
+    // Left here, it would be written again by the next edit, over a
+    // colleague's value.
+    this.tempValue = undefined;
+  }
+
+  protected override editedValue() {
+    return { value: this.tempValue ?? this.openedValue };
   }
 
   override onPaste(_e: ClipboardEvent) {
@@ -112,8 +121,10 @@ export class ProgressCell extends BaseCellRenderer<number, number> {
     if (progress === 100) {
       backgroundColor = progressColors.success;
     }
+    // The bar stops at its ends; the number says the stored value.
+    const filled = Math.min(100, Math.max(0, progress));
     const fgStyles = styleMap({
-      width: `${progress}%`,
+      width: `${filled}%`,
       backgroundColor,
     });
     const bgStyles = styleMap({
@@ -137,14 +148,17 @@ export class ProgressCell extends BaseCellRenderer<number, number> {
                     class="${progressDragHandleStyle}"
                     data-testid="progress-drag-handle"
                     style=${styleMap({
-                      left: `calc(${progress}% - 3px)`,
+                      left: `calc(${filled}% - 3px)`,
                     })}
                   ></div>`
                   : ''
               }
             </div>
           </div>
-          <span class="${progressNumberStyle}" data-testid="progress"
+          <span
+            class="${progressNumberStyle}"
+            data-testid="progress"
+            title=${progress}
             >${progress}</span
           >
         </div>

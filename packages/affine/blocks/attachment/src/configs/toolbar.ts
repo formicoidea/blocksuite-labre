@@ -190,9 +190,9 @@ const replaceAction = {
     const block = ctx.getCurrentBlockByType(AttachmentBlockComponent);
     if (!block) return true;
 
-    const { downloading = false, uploading = false } =
-      block.resourceController.state$.value;
-    return downloading || uploading;
+    // The rule of `replace()`. Not while downloading: a file that may never
+    // come is waited for that way, and must stay replaceable.
+    return block.resourceController.state$.value.uploading ?? false;
   },
   run(ctx) {
     const block = ctx.getCurrentBlockByType(AttachmentBlockComponent);

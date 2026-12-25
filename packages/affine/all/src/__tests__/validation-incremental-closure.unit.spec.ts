@@ -574,11 +574,6 @@ describe('an incremental pass answers exactly what a full pass would', () => {
           `over and this test proved nothing`
       ).toBe(true);
 
-      console.info(
-        `[fuzz] ${pack.name}: ${narrowed}/${steps} batches took a NARROWED ` +
-          `pass (the rest fell back to a full one — a touched frame, a level ` +
-          `moved, a deletion, or a batch past the crossover)`
-      );
       // A fifth is a floor, not a target: the generator deletes, re-types and
       // re-levels on purpose, and every one of those is a legitimate full pass.
       // What this refuses is a suite that never took the path it exists to
@@ -778,10 +773,6 @@ describe('a selection audit equals the full recomputation (PF12.4)', () => {
         );
       }
 
-      console.info(
-        `[audit] ${pack.name}: ${narrowed} rule/selection pairs answered ` +
-          `strictly about the selection (the rest took a legitimate full pass)`
-      );
       // A floor, not a target — but a suite where nothing ever narrowed would
       // be asserting that a full pass equals a full pass. Low on purpose: a
       // pack of four quiet rules (`ddd-core-domain`) legitimately spends most

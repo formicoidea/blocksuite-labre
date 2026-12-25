@@ -1,3 +1,4 @@
+import { toast } from '@labre/affine-components/toast';
 import { lonePastedUrl, proposeLinkViews } from '@labre/affine-inline-link';
 import { deleteTextCommand } from '@labre/affine-inline-preset';
 import {
@@ -16,6 +17,10 @@ import {
   getTextSelectionCommand,
   retainFirstModelCommand,
 } from '@labre/affine-shared/commands';
+import {
+  FILE_READONLY_MEANWHILE,
+  translateKey,
+} from '@labre/affine-shared/services';
 import { DisposableGroup } from '@labre/global/disposable';
 import type { UIEventHandler } from '@labre/std';
 import type { BlockSnapshot, Store } from '@labre/store';
@@ -36,6 +41,7 @@ export class PageClipboard extends ReadOnlyClipboard {
     // When pastina a surface-ref block to another doc
     const surfaceRefToEmbedMiddleware = surfaceRefToEmbed(this.std);
     const replaceId = replaceIdMiddleware(this.std.store.workspace.idGenerator);
+    // Idle for the library's own adapters; the adapter of a host may count on it.
     const upload = uploadMiddleware(this.std);
     this.std.clipboard.use(paste);
     this.std.clipboard.use(surfaceRefToEmbedMiddleware);
@@ -155,7 +161,16 @@ export class PageClipboard extends ReadOnlyClipboard {
             ctx.parentBlock.model.id,
             ctx.blockIndex ? ctx.blockIndex + 1 : 1
           )
-          .then(() => (url ? proposeLinkViews(this.std, url) : false))
+          .then(slice => {
+            const { store } = this.std;
+            if (!slice && store.readonly && !store.disposed) {
+              toast(
+                this.std.host,
+                translateKey(this.std, ...FILE_READONLY_MEANWHILE)
+              );
+            }
+            return url ? proposeLinkViews(this.std, url) : false;
+          })
           .catch(console.error);
 
         return next();

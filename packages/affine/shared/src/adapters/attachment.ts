@@ -1,5 +1,6 @@
 import { AttachmentBlockSchema } from '@labre/affine-model';
 import { BlockSuiteError, ErrorCode } from '@labre/global/exceptions';
+import { sha } from '@labre/global/utils';
 import {
   type AssetsManager,
   BaseAdapter,
@@ -100,19 +101,19 @@ export class AttachmentAdapter extends BaseAdapter<Attachment> {
     const flavour = AttachmentBlockSchema.model.flavour;
 
     for (const blob of files) {
-      const id = nanoid();
       const { name, size, type } = blob;
 
-      assets?.uploadingAssetsMap.set(id, {
-        blob,
-        mapInto: sourceId => ({ sourceId }),
-      });
+      // Named from the first write: the block's transformer stores the file
+      // before the block is inserted, and a refused one is not inserted.
+      const sourceId = await sha(await blob.arrayBuffer());
+      assets?.getAssets().set(sourceId, blob);
 
       content.push({
         type: 'block',
         flavour,
-        id,
+        id: nanoid(),
         props: {
+          sourceId,
           name,
           size,
           type,

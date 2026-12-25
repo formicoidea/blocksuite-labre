@@ -1,5 +1,4 @@
 import {
-  menu,
   popMenu,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
@@ -9,10 +8,12 @@ import { styleMap } from '@labre/global/lit';
 
 import { TAG_UNTITLED } from '../../../translations.js';
 import { selectOptionColorGrid } from '../../component/tags/color-menu.js';
+import { getColorByColor } from '../../component/tags/colors.js';
+import { optionRename } from '../../component/tags/option-rename.js';
 import { tagLabel } from '../../component/tags/tag-label.js';
 import type { SelectTag } from '../../logical/index.js';
-import { t } from '../../logical/type-presets.js';
 import { wordingOf } from '../../utils/wording.js';
+import { tagsOf } from '../rules.js';
 import { BaseGroup } from './base.js';
 
 export class SelectGroupView extends BaseGroup<
@@ -54,16 +55,17 @@ export class SelectGroupView extends BaseGroup<
       return;
     }
     e.stopPropagation();
+    const rename = optionRename({
+      name: this.tag?.value ?? '',
+      placeholder: wordingOf(this.std)(TAG_UNTITLED),
+      write: value => {
+        this.updateTag({ value });
+      },
+    });
     popMenu(popupTargetFromElement(this), {
       options: {
         items: [
-          menu.input({
-            initialValue: this.tag?.value ?? '',
-            placeholder: wordingOf(this.std)(TAG_UNTITLED),
-            onChange: text => {
-              this.updateTag({ value: text });
-            },
-          }),
+          rename,
           ...selectOptionColorGrid({
             current: this.tag?.color,
             say: wordingOf(this.std),
@@ -84,10 +86,7 @@ export class SelectGroupView extends BaseGroup<
    * relation group "Ungrouped".
    */
   private get typeTags(): SelectTag[] | undefined {
-    const type = this.type;
-    if (!type) return undefined;
-    const tag = t.array.is(type) ? type.element : type;
-    return t.tag.is(tag) ? tag.data : undefined;
+    return tagsOf(this.type);
   }
 
   /** A tag the column stores, so a rename or a colour can be written. */
@@ -109,7 +108,7 @@ export class SelectGroupView extends BaseGroup<
       </div>`;
     }
     const style = styleMap({
-      backgroundColor: tag.color,
+      backgroundColor: getColorByColor(tag.color),
     });
     const classList = classMap({
       'data-view-group-title-select-view': true,
@@ -123,6 +122,10 @@ export class SelectGroupView extends BaseGroup<
   }
 
   updateTag(tag: Partial<SelectTag>) {
+    // The page may have been locked, or the option deleted, while the menu was
+    // open. The view's own signal: a title taken off the board keeps its
+    // `readonly` of then.
+    if (this.group.manager.view.readonly$.peek() || !this.storedTag) return;
     this.updateData?.({
       ...this.data,
       options: this.data.options.map(v => {

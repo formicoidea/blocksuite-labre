@@ -1,4 +1,4 @@
-import { ICON_COLORS } from '@labre/affine-components/icon-picker';
+import { ICON_COLORS } from '@labre/affine-components/icon-picker/colors';
 
 /**
  * Grey reads as disabled and slate is the axis text colour: a series drawn
@@ -15,6 +15,11 @@ const SERIES_ORDER = [
   'yellow',
 ];
 const DEFAULT_ACCENT = 'blue';
+
+/** The CSS colour of a stored threshold accent, red by default. */
+export const thresholdColor = (accent: string | undefined) =>
+  ICON_COLORS.find(color => color.name === accent)?.value ??
+  'var(--affine-v2-block-callout-icon-red, #c83030)';
 
 /**
  * The editor's icon palette as series colours, from the stored accent on:

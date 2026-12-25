@@ -38,6 +38,9 @@ export type ChartColors = {
 };
 
 export type ChartOptionInput = {
+  /** Resolved by the host. A canvas cannot inherit a CSS font family. */
+  fontFamily?: string;
+  measureLabel?: (text: string) => { width: number; height: number };
   mapArea?: MapArea;
   mapRadius?: number;
   mapMeridian?: Meridian;
@@ -77,8 +80,25 @@ const WORLD: [[number, number], [number, number]] = [
 ];
 const GRATICULE = { longitude: 60, latitude: 30 };
 const THRESHOLD_WIDTH = 2;
-/** The 4px spacing base (DESIGN.md): 8 around, 16 right for the last label, 24 above for value labels. */
+export const CHART_FONT_SIZE = 12;
+/** Minimum insets. Outside bar values need their own room at the axis limit. */
 const GRID = { left: 8, right: 16, top: 24, bottom: 8 };
+const LABEL_DISTANCE = 5;
+const LABEL_INSET = 8;
+
+function barGrid(input: ChartOptionInput, horizontal: boolean) {
+  if (!input.labels || !input.measureLabel) return GRID;
+  let extent = 0;
+  for (const { value } of input.result.points) {
+    if (value == null) continue;
+    const size = input.measureLabel(input.format(value));
+    extent = Math.max(extent, horizontal ? size.width : size.height);
+  }
+  const space = Math.ceil(extent) + LABEL_DISTANCE + LABEL_INSET;
+  return horizontal
+    ? { ...GRID, right: Math.max(GRID.right, space) }
+    : { ...GRID, top: Math.max(GRID.top, space) };
+}
 
 const markThreshold = (
   input: ChartOptionInput,
@@ -125,6 +145,7 @@ function thresholdExtent({ result }: ChartOptionInput) {
 const valueLabel = (input: ChartOptionInput, position: string) => ({
   show: !!input.labels,
   position,
+  distance: LABEL_DISTANCE,
   color: input.colors.text,
   formatter: (params: { value: unknown }) => {
     const value = Array.isArray(params.value) ? params.value[1] : params.value;
@@ -163,6 +184,52 @@ export function chartPointPosition(result: Plotted, index: number) {
 }
 
 const LEGEND_SPACE = 40;
+// Absolute positions already encode the source calendar and its time zone.
+// ECharts' time scale invents intermediate dates, even for one bucket.
+// Keep elapsed distances on a numeric scale and tick only actual periods.
+function lineAxis(input: ChartOptionInput) {
+  const { result, colors } = input;
+  const style = axisStyle(colors);
+  const axisLabel = { ...style.axisLabel, hideOverlap: true };
+  if (result.axisKind === 'relative') {
+    return {
+      type: 'value',
+      ...style,
+      axisLabel: { ...axisLabel, formatter: input.formatX },
+    };
+  }
+  const ticks: number[] = [];
+  const labels = new Map<number, string>();
+  const seen = new Set<string>();
+  // Split curves share the positions of their first series, gaps included.
+  for (const point of result.points.slice(0, seriesLength(result))) {
+    if (point.x === undefined) continue;
+    ticks.push(point.x);
+    const text = input.labelOf(point);
+    if (seen.has(text)) continue;
+    seen.add(text);
+    labels.set(point.x, text);
+  }
+  const first = ticks[0];
+  const last = ticks.at(-1);
+  // Give a lone point a symmetric extent without creating extra ticks.
+  const padding = ticks.length === 1 ? 1 : 0;
+  return {
+    type: 'value',
+    ...style,
+    scale: true,
+    min: first === undefined ? undefined : first - padding,
+    max: last === undefined ? undefined : last + padding,
+    axisLine: { ...style.axisLine, show: true, onZero: false },
+    axisTick: { show: true, customValues: ticks },
+    axisLabel: {
+      ...axisLabel,
+      customValues: [...labels.keys()],
+      formatter: (x: number) => labels.get(x) ?? '',
+    },
+  };
+}
+
 const LINE_SYMBOLS = ['circle', 'rect', 'triangle', 'diamond', 'roundRect'];
 function lineSeries(input: ChartOptionInput) {
   const { result, colors } = input;
@@ -238,6 +305,7 @@ const BUILD: Record<
       },
     };
     return {
+      grid: barGrid(input, horizontal),
       xAxis: horizontal ? value : category,
       yAxis: horizontal ? { ...category, inverse: true } : value,
       series: [
@@ -254,15 +322,7 @@ const BUILD: Record<
   },
   donut: round('donut'),
   line: input => ({
-    xAxis: {
-      type: input.result.axisKind === 'relative' ? 'value' : 'time',
-      ...axisStyle(input.colors),
-      axisLabel: {
-        color: input.colors.secondaryText,
-        formatter: input.formatX,
-        hideOverlap: true,
-      },
-    },
+    xAxis: lineAxis(input),
     yAxis: {
       ...thresholdExtent(input),
       type: 'value',
@@ -358,16 +418,26 @@ const onGraticule = (input: ChartOptionInput): Option => {
  */
 export function chartOption(input: ChartOptionInput): Option | undefined {
   if (input.result.type === 'number') return;
+  const fontFamily = input.fontFamily || 'sans-serif';
+  const plot = BUILD[input.result.type](input);
   return {
     animation: !input.reducedMotion,
     // Our own label and table describe the chart: ECharts' generated
     // description would be English and say less.
     aria: { enabled: true, label: { enabled: false }, decal: { show: true } },
-    textStyle: { fontFamily: 'inherit' },
+    // Axes, series labels and legends inherit the ECharts text style.
+    textStyle: { fontFamily, fontSize: CHART_FONT_SIZE },
     // What no series colours itself (a treemap, a chord) takes the editor palette.
     color: input.colors.series,
     grid: GRID,
-    ...BUILD[input.result.type](input),
+    ...plot,
+    ...(typeof plot.tooltip === 'object' &&
+      plot.tooltip !== null && {
+        tooltip: {
+          ...plot.tooltip,
+          textStyle: { fontFamily, fontSize: 14 },
+        },
+      }),
   };
 }
 

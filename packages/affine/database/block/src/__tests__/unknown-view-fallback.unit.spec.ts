@@ -54,7 +54,6 @@ import {
   duplicateAsShownPreset,
   type FilterGroup,
 } from '@labre/affine-database-engine';
-import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import { propertyModelPresets } from '@labre/affine-database-engine/property-pure-presets';
 import {
   type TableSingleView,
@@ -76,6 +75,7 @@ import {
   databaseBlockViewMetaGet,
   databaseBlockViews,
 } from '../views/index.js';
+import { registerEngineElements } from './engine-elements.js';
 
 const TIMELINE = {
   id: 'v-timeline',
@@ -158,7 +158,7 @@ function createDatabase() {
 
 beforeAll(() => {
   // The table UI logic builds its controllers' elements at construction.
-  if (!customElements.get('affine-data-view-renderer')) dataViewEffects();
+  registerEngineElements();
   if (!customElements.get('affine-menu')) contextMenuEffects();
 });
 
@@ -345,7 +345,7 @@ describe('#680: a stored calendar is read, never rewritten, and can leave as a t
 
   /**
    * The views bar of a database, as its header builds it: the element
-   * `dataViewEffects()` registers. Typed by shape, as `DataViewHeaderViews`
+   * `registerEngineElements()` registers. Typed by shape, as `DataViewHeaderViews`
    * is exported from no entry point of the engine.
    */
   function viewsBar(source: DatabaseBlockDataSource, viewId: string) {
