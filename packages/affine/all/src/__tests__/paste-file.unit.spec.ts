@@ -11,7 +11,7 @@ import { pasteMiddleware } from '@labre/affine-shared/adapters';
 import { FILE_READONLY_MEANWHILE } from '@labre/affine-shared/services';
 import { TextSelection } from '@labre/std';
 import { sha } from '@labre/global/utils';
-import { Slice, Text } from '@labre/store';
+import { type DeltaInsert, Slice, Text } from '@labre/store';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
@@ -312,7 +312,11 @@ describe('a page that changes while the host is slow to answer', () => {
   /** Three written lines, the caret at the end of the middle one, or in it. */
   async function pasteBetween(
     index?: number,
-    { copied, at = 'here'.length }: { copied?: boolean; at?: number } = {}
+    {
+      copied,
+      at = 'here'.length,
+      written = [{ insert: 'here' }],
+    }: { copied?: boolean; at?: number; written?: DeltaInsert[] } = {}
   ) {
     const server = new FileServer();
     const answered = Promise.withResolvers<void>();
@@ -324,7 +328,7 @@ describe('a page that changes while the host is slow to answer', () => {
     const line = (text: string, at?: number) =>
       store.addBlock('affine:paragraph', { text: new Text(text) }, note.id, at);
     line('above', 0);
-    paragraph.text!.insert('here', 0);
+    paragraph.text!.applyDelta(written);
     const last = line('below');
     store.resetHistory();
     // The paste reads its place from what is drawn.
@@ -450,6 +454,44 @@ describe('a page that changes while the host is slow to answer', () => {
     expect(page()).toEqual(['above', 'here', 'below']);
   });
 
+  test('text pasted with it: what another person types where they join stays', async () => {
+    const { author, other, here, arrive, page } = await pasteBetween(
+      undefined,
+      { copied: true, at: 2 }
+    );
+    other.store.getModelById(here)!.text!.insert('+', 'heone'.length);
+    expect(author.store.getModelById(here)!.text!.toString()).toBe('heone+re');
+    await arrive();
+    await settled();
+    expect(page()).toEqual(['above', 'heone+', 'PICTURE', 'twore', 'below']);
+  });
+
+  test('text pasted with it: the end of the line keeps its style and link', async () => {
+    const link = 'https://example.com/';
+    const end: DeltaInsert[] = [
+      { insert: 'r', attributes: { bold: true } },
+      { insert: 'e', attributes: { link } },
+    ];
+    const written = [{ insert: 'he' }, ...end];
+    const { author, below, here, arrive } = await pasteBetween(undefined, {
+      copied: true,
+      at: 2,
+      written,
+    });
+    await arrive();
+    await settled();
+    const { store } = author;
+    expect(store.getPrev(below)!.text!.toDelta()).toEqual([
+      { insert: 'two' },
+      ...end,
+    ]);
+    expect(store.getModelById(here)!.text!.toDelta()).toEqual([
+      { insert: 'heone' },
+    ]);
+    store.undo();
+    expect(store.getModelById(here)!.text!.toDelta()).toEqual(written);
+  });
+
   test('text pasted with it, the page locked: the end of the line stays', async () => {
     const log = silenceRefusals();
     const { author, answer, page } = await pasteBetween(undefined, {
@@ -472,5 +514,45 @@ describe('a page that changes while the host is slow to answer', () => {
     await settled();
     expect(page()).toEqual(before);
     expect(log).not.toHaveBeenCalled();
+  });
+});
+
+test('a line pasted in another keeps the order of the lines under it', async () => {
+  const from = await enter(new FileServer());
+  from.paragraph.text!.insert('A', 0);
+  for (const text of ['B', 'C']) {
+    from.store.addBlock(
+      'affine:paragraph',
+      { text: new Text(text) },
+      from.paragraph.id
+    );
+  }
+  const copy = from.store
+    .getTransformer()
+    .sliceToSnapshot(Slice.fromModels(from.store, [from.paragraph]))!;
+
+  const { std, store, paragraph } = await enter(new FileServer());
+  paragraph.text!.insert('here', 0);
+  std.selection.setGroup('note', [
+    std.selection.create(TextSelection, {
+      from: { blockId: paragraph.id, index: 2, length: 0 },
+      to: null,
+    }),
+  ]);
+  await store
+    .getTransformer([pasteMiddleware(std)])
+    .snapshotToSlice(copy, store, store.getParent(paragraph.id)!.id, 1);
+  await settled();
+
+  const line = store.getModelById(paragraph.id)!;
+  expect(line.text!.toString()).toBe('heA');
+  // The end of the line, and the caret, are on the last one.
+  expect(line.children.map(({ text }) => text!.toString())).toEqual([
+    'B',
+    'Cre',
+  ]);
+  expect(std.selection.find(TextSelection)!.from).toMatchObject({
+    blockId: line.children[1]!.id,
+    index: 1,
   });
 });

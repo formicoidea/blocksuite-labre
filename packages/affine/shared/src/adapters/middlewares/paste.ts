@@ -170,12 +170,9 @@ class PasteTr {
       );
     }
 
-    const removedFirstSnapshot = this.snapshot.content.shift();
-    removedFirstSnapshot?.children.forEach(block => {
-      this.snapshot.content.unshift(block);
-    });
-    this.pasteStartModelChildrenCount =
-      removedFirstSnapshot?.children.length ?? 0;
+    const children = this.snapshot.content.shift()?.children ?? [];
+    this.snapshot.content.unshift(...children);
+    this.pasteStartModelChildrenCount = children.length;
 
     this._updateSnapshot();
   };
