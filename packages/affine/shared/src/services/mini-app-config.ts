@@ -1,7 +1,7 @@
 import type { MiniAppImport } from '@labre/affine-model';
 import { createIdentifier } from '@labre/global/di';
 import { type BlockStdScope, ConfigExtensionFactory } from '@labre/std';
-import { computed, signal } from '@preact/signals-core';
+import { computed, signal, untracked } from '@preact/signals-core';
 
 import type { ChromeWording } from './translation-service/chrome.js';
 
@@ -65,11 +65,13 @@ export function createMiniAppSession(
   const started = signal(false);
   const interactive = signal(false);
   const body = computed(() => {
+    const scripts = started.value;
     try {
-      return config.renderBody({
-        ...structuredClone(request),
-        scripts: started.value,
-      });
+      // Untracked: a signal the host reads here would ask for a new body when
+      // it changes, and lose what the reader does in a running one.
+      return untracked(() =>
+        config.renderBody({ ...structuredClone(request), scripts })
+      );
     } catch {
       return null;
     }
