@@ -4,6 +4,7 @@
 
 ### Patch Changes
 
+- cdac512: The first cell of the frame tool's menu on the canvas is as wide as its translated word, instead of letting it overflow.
 - Updated dependencies [7460efd]
 - Updated dependencies [6541436]
 - Updated dependencies [62b106b]

@@ -12,7 +12,7 @@
 
 ### Patch Changes
 
-- f4123a2: A board that loses its grouping, because it now reads another source or was imported, takes the one a new board has there: a label first, the title last. With nothing to group by, it becomes a table.
+- f4123a2: A board that loses its grouping, because it now reads another source or was imported, takes the one a new board has there. Where a source has only text to group by, a gesture that makes a board (new view, layout, connection, change of source, import) adds a "Status" select to it, with three options, and groups by it. A source that takes no property keeps a board by title; one that is not loaded gives a table.
 - Updated dependencies [7460efd]
 - Updated dependencies [6541436]
 - Updated dependencies [e792706]
