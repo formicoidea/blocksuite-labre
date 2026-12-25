@@ -15,7 +15,6 @@ import {
   type PropertyMetaConfig,
   type StandaloneCellSource,
 } from '@labre/affine-database-engine';
-import { effects as engineEffects } from '@labre/affine-database-engine/effects';
 import type { Store } from '@labre/store';
 import {
   createAutoIncrementIdGenerator,
@@ -28,6 +27,7 @@ import {
   LinkCell,
   linkColumnConfig,
 } from '../properties/link/cell-renderer.js';
+import { registerEngineElements } from './engine-elements.js';
 
 const TAG = 'affine-database-link-cell';
 const LINK_URL = 'https://example.com/a';
@@ -36,7 +36,7 @@ const frame = () =>
   new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 
 beforeAll(() => {
-  if (!customElements.get('uni-lit')) engineEffects();
+  registerEngineElements();
   if (!customElements.get(TAG)) customElements.define(TAG, LinkCell);
 });
 

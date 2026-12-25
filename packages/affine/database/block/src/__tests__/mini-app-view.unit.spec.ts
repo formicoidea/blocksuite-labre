@@ -8,7 +8,6 @@ import {
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
 import { DataViewRootUILogic } from '@labre/affine-database-engine';
-import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import {
   MiniAppSingleView,
   type MiniAppViewData,
@@ -38,6 +37,7 @@ import { afterEach, beforeAll, expect, test, vi } from 'vitest';
 
 import { DatabaseBlockDataSource } from '../data-source.js';
 import { configureMiniAppView } from '../views/index.js';
+import { registerEngineElements } from './engine-elements.js';
 
 // The engine registers these elements via effects but does not export their
 // classes. Only the public gestures we exercise are needed here.
@@ -76,7 +76,7 @@ const app: MiniAppImport = {
 };
 
 beforeAll(() => {
-  if (!customElements.get('affine-data-view-renderer')) dataViewEffects();
+  registerEngineElements();
   if (!customElements.get('affine-menu')) menuEffects();
 });
 

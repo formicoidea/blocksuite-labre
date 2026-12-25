@@ -59,7 +59,6 @@ import {
   t,
   type TypeInstance,
 } from '@labre/affine-database-engine';
-import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import { propertyPresets } from '@labre/affine-database-engine/property-presets';
 import type { BlockStdScope, EditorHost } from '@labre/std';
 import { signal } from '@preact/signals-core';
@@ -105,6 +104,7 @@ import {
   type RelationHost,
   type RelationHostItem,
 } from '../properties/index.js';
+import { registerEngineElements } from './engine-elements.js';
 
 const EDITOR_TAG = 'affine-database-formula-editor';
 
@@ -113,7 +113,7 @@ beforeAll(() => {
     customElements.define(EDITOR_TAG, FormulaEditor);
   }
   // The row picker is the base's button and menu: drawn, not just named.
-  if (!customElements.get('data-view-component-button')) dataViewEffects();
+  registerEngineElements();
   if (!customElements.get('affine-menu')) contextMenuEffects();
 });
 

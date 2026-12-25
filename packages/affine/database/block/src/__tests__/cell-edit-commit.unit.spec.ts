@@ -19,7 +19,6 @@
 import { effects as datePickerEffects } from '@labre/affine-components/date-picker';
 import { effects as portalEffects } from '@labre/affine-components/portal';
 import { BaseCellRenderer } from '@labre/affine-database-engine';
-import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import {
   type DatabaseBlockModel,
   DatabaseBlockSchemaExtension,
@@ -42,6 +41,7 @@ import { DatabaseBlockDataSource } from '../data-source.js';
 import { databaseBlockProperties } from '../properties/index.js';
 import { LinkCell } from '../properties/link/cell-renderer.js';
 import { addProperty, getCell, updateCell } from '../utils/block-utils.js';
+import { registerEngineElements } from './engine-elements.js';
 
 type CellElement = HTMLElement & {
   cell: unknown;
@@ -149,7 +149,7 @@ const kinds: [string, Kind][] = [
 ];
 
 beforeAll(() => {
-  if (!customElements.get('affine-data-view-renderer')) dataViewEffects();
+  registerEngineElements();
   if (!customElements.get('date-picker')) datePickerEffects();
   if (!customElements.get('blocksuite-portal')) portalEffects();
   if (!customElements.get('affine-database-link-cell')) {

@@ -5,7 +5,6 @@
  * then left untouched wrote its value back, which could win over a change
  * still on its way. Two copies of one document, exchanged as a provider does.
  */
-import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import {
   type DatabaseBlockModel,
   DatabaseBlockSchemaExtension,
@@ -26,6 +25,7 @@ import { applyUpdate, encodeStateAsUpdate } from 'yjs';
 import { DatabaseBlockDataSource } from '../data-source.js';
 import { databaseBlockProperties } from '../properties/index.js';
 import { addProperty, getCell, updateCell } from '../utils/block-utils.js';
+import { registerEngineElements } from './engine-elements.js';
 
 type ProgressCell = HTMLElement & {
   cell: unknown;
@@ -45,7 +45,7 @@ const frame = () =>
   new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 
 beforeAll(() => {
-  if (!customElements.get('affine-data-view-renderer')) dataViewEffects();
+  registerEngineElements();
 });
 afterEach(() => document.body.replaceChildren());
 

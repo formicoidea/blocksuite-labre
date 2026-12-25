@@ -38,7 +38,6 @@ import {
   firstFilterInGroup,
   renderUniLit,
 } from '@labre/affine-database-engine';
-import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import { VIEWS_BAR_ADD_VIEW } from '@labre/affine-database-engine/translations';
 import type { TableSingleView } from '@labre/affine-database-engine/view-presets';
 import { widgetPresets } from '@labre/affine-database-engine/widget-presets';
@@ -52,6 +51,7 @@ import { html } from 'lit';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 
 import { DatabaseBlockDataSource } from '../data-source.js';
+import { registerEngineElements } from './engine-elements.js';
 
 /** A stored table view: what the table preset's defaultData writes. */
 const tableView = (id: string, name: string) => ({
@@ -98,7 +98,7 @@ function database(views: readonly object[]): {
 }
 
 beforeAll(() => {
-  if (!customElements.get('affine-data-view-renderer')) dataViewEffects();
+  registerEngineElements();
   if (!customElements.get('affine-menu')) contextMenuEffects();
 });
 

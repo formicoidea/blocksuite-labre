@@ -29,7 +29,6 @@
  *   reading lacks is never marked as a fall.
  */
 import { effects as contextMenuEffects } from '@labre/affine-components/context-menu';
-import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import type { SingleView } from '@labre/affine-database-engine';
 import {
   DatabaseBlockSchemaExtension,
@@ -60,9 +59,10 @@ import {
   type SeriesViewState,
 } from '../time-series/host.js';
 import { renderSeriesCompareGrid } from '../time-series/mount.js';
+import { registerEngineElements } from './engine-elements.js';
 
 beforeAll(() => {
-  if (!customElements.get('affine-data-view-renderer')) dataViewEffects();
+  registerEngineElements();
   if (!customElements.get('affine-menu')) contextMenuEffects();
   // The title column's renderer, without the block's other effects; its
   // rich text is the editor's, absent here.

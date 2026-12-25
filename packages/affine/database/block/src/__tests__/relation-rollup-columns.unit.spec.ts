@@ -36,7 +36,6 @@ import {
   type StandaloneCellSource,
   t,
 } from '@labre/affine-database-engine';
-import { effects as engineEffects } from '@labre/affine-database-engine/effects';
 import { type ReadonlySignal, signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -61,13 +60,14 @@ import {
 } from '../properties/relation/host.js';
 import { RollupCell } from '../properties/rollup/cell-renderer.js';
 import { DATABASE_ROLLUP_CALCULATION_WORDINGS } from '../translations.js';
+import { registerEngineElements } from './engine-elements.js';
 
 const RELATION_TAG = 'affine-database-relation-cell';
 const ROLLUP_TAG = 'affine-database-rollup-cell';
 const FORMULA_TAG = 'affine-database-formula-cell';
 
 beforeAll(() => {
-  if (!customElements.get('uni-lit')) engineEffects();
+  registerEngineElements();
   if (!customElements.get('affine-menu')) contextMenuEffects();
   if (!customElements.get(RELATION_TAG)) {
     customElements.define(RELATION_TAG, RelationCell);

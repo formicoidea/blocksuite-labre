@@ -68,7 +68,6 @@ import {
   NoViewActionKey,
   ViewCreationOffKey,
 } from '@labre/affine-database-engine';
-import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import { type Store, Text } from '@labre/store';
 import {
   createAutoIncrementIdGenerator,
@@ -86,6 +85,7 @@ import { hostNoViewAction } from '../no-view-action.js';
 import { focusAfterLastViewRemoved } from '../no-view-focus.js';
 import { DatabaseDataSourceProvider } from '../service/index.js';
 import { moveDatabaseRowsIntoSource } from '../turn-into-source.js';
+import { registerEngineElements } from './engine-elements.js';
 
 const TABLE = { id: 'v1', name: 'Table View', mode: 'table' };
 const BOARD = { id: 'v2', name: 'Board', mode: 'kanban' };
@@ -137,7 +137,7 @@ function database(
 }
 
 beforeAll(() => {
-  if (!customElements.get('affine-data-view-renderer')) dataViewEffects();
+  registerEngineElements();
   if (!customElements.get('affine-menu')) contextMenuEffects();
 });
 
