@@ -11,3 +11,31 @@ export {
   keyboardOpener,
   popupTargetReturningFocus,
 } from './widget-presets/tools/keyboard.js';
+// The menus and the formats a host draws a property with outside a base: its
+// properties panel, its settings, its own lists.
+export {
+  dateModeConfig,
+  inputConfig,
+  popNewPropertyMenu,
+  popPropertyMenu,
+  type PropertyMenuSlots,
+  propertyMenuItems,
+  typeConfig,
+  typeSettingsConfig,
+} from './core/common/property-menu.js';
+export type { Variable, VariableRef } from './core/expression/types.js';
+export type { Sort, SortBy } from './core/sort/types.js';
+export type { SortUtils } from './core/sort/utils.js';
+export { propertyPresets } from './property-presets/index.js';
+export {
+  formatNumber,
+  type NumberFormat,
+  NumberFormatSchema,
+  parseNumber,
+} from './property-presets/number/utils/formatter.js';
+export {
+  type NumberCellFormat,
+  numberFormats,
+} from './property-presets/number/utils/formats.js';
+// The sort panel, over the rules of a view or a list the host sorts itself.
+export { popSortRoot } from './widget-presets/quick-setting-bar/sort/root-panel.js';
