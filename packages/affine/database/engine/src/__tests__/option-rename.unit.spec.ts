@@ -7,7 +7,15 @@ import {
   type TagOptionEdits,
 } from '../core/component/tags/multi-tag-select.js';
 import { SelectGroupView } from '../core/group-by/renderer/select-group.js';
+import { coreEffects } from '../core/effect.js';
+import {
+  createStandaloneCell,
+  type PropertyMetaConfig,
+  type StandaloneCellSource,
+} from '../core/index.js';
 import type { SelectTag } from '../core/logical/index.js';
+import { propertyPresetsEffects } from '../property-presets/effect.js';
+import { propertyPresets } from '../property-presets/index.js';
 
 /**
  * An option is renamed once, when its field is left.
@@ -20,7 +28,10 @@ import type { SelectTag } from '../core/logical/index.js';
  * What it would have caught:
  * - a write per letter, or a second one when the menu closes after the field;
  * - Escape keeping the typed name, or writing the old one back;
- * - a name lost when a click elsewhere closes the menu;
+ * - a name lost when a click elsewhere closes the menu, or when the editor
+ *   leaves the page;
+ * - a name written on a page locked while it was typed, or an option deleted
+ *   meanwhile written back;
  * - a menu closed untouched undoing the rename someone else made meanwhile.
  */
 
@@ -31,6 +42,10 @@ const OPTIONS: SelectTag[] = [
 
 beforeAll(() => {
   if (!customElements.get('affine-menu')) menuEffects();
+  if (!customElements.get('uni-lit')) coreEffects();
+  if (!customElements.get('affine-database-text-cell')) {
+    propertyPresetsEffects();
+  }
   const elements: [string, CustomElementConstructor][] = [
     ['affine-multi-tag-select', MultiTagSelect],
     ['data-view-group-title-select-view', SelectGroupView],
@@ -91,12 +106,14 @@ const cell = async (optionEdits: TagOptionEdits) => {
 const board = async () => {
   const title = new SelectGroupView();
   const data$ = signal({ options: OPTIONS });
+  const readonly$ = signal(false);
   const names: (string | undefined)[] = [];
   title.readonly = false;
   title.group = {
     value: 'a',
     property: { data$ },
     manager: {
+      view: { readonly$ },
       updateData: (next: { options: SelectTag[] }) => {
         data$.value = next;
         names.push(next.options.find(tag => tag.id === 'a')?.value);
@@ -108,7 +125,7 @@ const board = async () => {
   title
     .querySelector<HTMLElement>('.data-view-group-title-select-view')!
     .click();
-  return { field: await nameField(), names: () => names };
+  return { field: await nameField(), names: () => names, readonly$ };
 };
 
 const PLACES = [
@@ -135,6 +152,15 @@ describe.each(PLACES)('an option renamed from %s', (_place, open) => {
     expect(names()).toEqual(['In progress']);
   });
 
+  // An editor that leaves the page closes no menu. Chromium blurs a focused
+  // field it removes, the standard does not, nor does this DOM.
+  it('is written once, when the page takes the field away', async () => {
+    const { field, names } = await open();
+    type(field, 'In progress');
+    document.body.replaceChildren();
+    expect(names()).toEqual(['In progress']);
+  });
+
   it('keeps its name on Escape', async () => {
     const { field, names } = await open();
     type(field, 'In progress');
@@ -150,4 +176,54 @@ it('a menu closed untouched leaves the name someone else gave', async () => {
   options.value = [{ ...OPTIONS[0]!, value: 'Renamed' }, OPTIONS[1]!];
   clickElsewhere();
   expect(names()).toEqual([]);
+});
+
+it('an option deleted meanwhile is not written', async () => {
+  const { field, names, options } = await cell('all');
+  type(field, 'In progress');
+  options.value = [OPTIONS[1]!];
+  clickElsewhere();
+  expect(names()).toEqual([]);
+});
+
+/** A select's cell as a table draws it, its option menu open. */
+const table = (config: unknown, value: unknown) => async () => {
+  const readonly$ = signal(false);
+  const names: (string | undefined)[] = [];
+  const host = document.createElement('dv-standalone-cell');
+  host.cell = createStandaloneCell(
+    config as PropertyMetaConfig,
+    {
+      propertyId: 'p',
+      name$: signal('Status'),
+      data$: signal({ options: OPTIONS }),
+      value$: signal<unknown>(value),
+      readonly$,
+      valueSet: vi.fn(),
+      dataSet: (data: { options: SelectTag[] }) =>
+        names.push(data.options.find(tag => tag.id === 'a')?.value),
+    } as unknown as StandaloneCellSource
+  );
+  document.body.append(host);
+  await host.updateComplete;
+  host.edit();
+  const more = await vi.waitUntil(() =>
+    document.querySelector<HTMLElement>('[data-testid="option-more"]')
+  );
+  more.click();
+  return { field: await nameField(), names: () => names, readonly$ };
+};
+
+describe.each([
+  ['a select', table(propertyPresets.selectPropertyConfig, 'b')],
+  ['a multi-select', table(propertyPresets.multiSelectPropertyConfig, ['b'])],
+  ["a board's column", board],
+])('a page locked while an option of %s is renamed', (_place, open) => {
+  it('takes no name', async () => {
+    const { field, names, readonly$ } = await open();
+    type(field, 'In progress');
+    readonly$.value = true;
+    clickElsewhere();
+    expect(names()).toEqual([]);
+  });
 });

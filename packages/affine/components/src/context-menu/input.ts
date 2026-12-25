@@ -24,11 +24,16 @@ export type MenuInputData = {
    */
   onEnter?: (value: string) => boolean | void;
   /**
-   * Escape gives the field back the text it had when it took the focus,
-   * through `onChange`, before it is left. Absent, Escape leaves the field
-   * with what was typed, which `onComplete` and `onBlur` then receive.
+   * Escape gives the field back the text it opened on, through `onChange`,
+   * before it is left. Absent, Escape leaves the field with what was typed,
+   * which `onComplete` and `onBlur` then receive.
    */
   cancelOnEscape?: boolean;
+  /**
+   * The field left the page: its menu closed, or went with the editor. A field
+   * that leaves with the focus gives no `onBlur`.
+   */
+  onRemove?: () => void;
   disableAutoFocus?: boolean;
   /** Names the field itself, for a host's end-to-end selectors. */
   testId?: string;
@@ -65,8 +70,6 @@ export class MenuInput extends MenuFocusable {
     }
   `;
 
-  private valueAtFocus = '';
-
   private readonly onCompositionEnd = () => {
     this.data.onChange?.(this.inputRef.value);
   };
@@ -86,8 +89,11 @@ export class MenuInput extends MenuFocusable {
     if (e.isComposing) return;
     if (e.key === 'Escape') {
       if (this.data.cancelOnEscape) {
-        this.inputRef.value = this.valueAtFocus;
-        this.data.onChange?.(this.valueAtFocus);
+        // Not the text at the last focus: a trip to another window blurs the
+        // field and focuses it again, half typed.
+        const opened = this.data.initialValue ?? '';
+        this.inputRef.value = opened;
+        this.data.onChange?.(opened);
       }
       this.complete();
       this.inputRef.blur();
@@ -128,6 +134,11 @@ export class MenuInput extends MenuFocusable {
     });
   }
 
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.data.onRemove?.();
+  }
+
   override onPressEnter() {
     this.inputRef.focus();
   }
@@ -141,7 +152,6 @@ export class MenuInput extends MenuFocusable {
 
     return html`<input
       @focus="${() => {
-        this.valueAtFocus = this.inputRef.value;
         this.menu.setFocusOnly(this);
       }}"
       @blur="${this.onBlur}"
@@ -199,6 +209,11 @@ export class MobileMenuInput extends MenuFocusable {
 
   complete() {
     this.data.onComplete?.(this.inputRef.value);
+  }
+
+  override disconnectedCallback() {
+    super.disconnectedCallback();
+    this.data.onRemove?.();
   }
 
   override onPressEnter() {
@@ -261,6 +276,7 @@ export const menuInputItems = {
       onBlur?: (value: string) => void;
       onEnter?: (value: string) => boolean | void;
       cancelOnEscape?: boolean;
+      onRemove?: () => void;
       class?: string;
       style?: Readonly<StyleInfo>;
       testId?: string;
@@ -278,6 +294,7 @@ export const menuInputItems = {
         onBlur: config.onBlur,
         onEnter: config.onEnter,
         cancelOnEscape: config.cancelOnEscape,
+        onRemove: config.onRemove,
         testId: config.testId,
       };
       const style = styleMap({

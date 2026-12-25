@@ -64,9 +64,8 @@ export class SelectGroupView extends BaseGroup<
     });
     popMenu(popupTargetFromElement(this), {
       options: {
-        onClose: rename.commit,
         items: [
-          rename.field,
+          rename,
           ...selectOptionColorGrid({
             current: this.tag?.color,
             say: wordingOf(this.std),
@@ -123,6 +122,10 @@ export class SelectGroupView extends BaseGroup<
   }
 
   updateTag(tag: Partial<SelectTag>) {
+    // The page may have been locked, or the option deleted, while the menu was
+    // open. The view's own signal: a title taken off the board keeps its
+    // `readonly` of then.
+    if (this.group.manager.view.readonly$.peek() || !this.storedTag) return;
     this.updateData?.({
       ...this.data,
       options: this.data.options.map(v => {

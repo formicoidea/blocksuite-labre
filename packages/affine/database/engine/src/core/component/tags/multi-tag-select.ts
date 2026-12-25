@@ -136,6 +136,7 @@ export function consumeTagDraftFromTableCellHost(
 
 class TagManager {
   changeTag = (option: Partial<SelectTag>) => {
+    if (!this.ops.options.value.some(item => item.id === option.id)) return;
     this.ops.onOptionsChange?.(
       this.ops.options.value.map(item => {
         if (item.id === option.id) {
@@ -278,7 +279,6 @@ export class MultiTagSelect extends SignalWatcher(
       opener
     );
     const onClose = () => {
-      rename.commit();
       if (!opener) return;
       // Deleted, the option took its button and the focus with it.
       this.updateComplete
@@ -288,14 +288,14 @@ export class MultiTagSelect extends SignalWatcher(
         .catch(console.error);
     };
     if (this.optionEdits === 'create-rename') {
-      popMenu(target, { options: { onClose, items: [rename.field] } });
+      popMenu(target, { options: { onClose, items: [rename] } });
       return;
     }
     popMenu(target, {
       options: {
         onClose,
         items: [
-          rename.field,
+          rename,
           menu.action({
             name: this.say(TOOLBAR_DELETE),
             prefix: DeleteIcon(),

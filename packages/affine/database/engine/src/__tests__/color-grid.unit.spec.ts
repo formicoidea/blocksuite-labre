@@ -185,7 +185,7 @@ describe('the kanban group header', () => {
       value: 'a',
       rows: [],
       property: { data$: signal({ options }) },
-      manager: { updateData },
+      manager: { updateData, view: { readonly$: signal(readonly) } },
     };
     element.readonly = readonly;
     document.body.append(element);

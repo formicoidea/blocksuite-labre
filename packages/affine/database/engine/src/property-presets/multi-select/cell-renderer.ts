@@ -46,6 +46,8 @@ export class MultiSelectCell extends BaseCellRenderer<
   };
 
   _onOptionsChange = (options: SelectTag[]) => {
+    // The page may have been locked while the menu was open.
+    if (this.readonly) return;
     this.property.dataUpdate(data => {
       return {
         ...data,
