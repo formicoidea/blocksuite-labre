@@ -10,10 +10,12 @@ import {
   type InsertToPosition,
 } from '@labre/affine-shared/utils';
 import {
+  addViewWithBoardProperty,
   type CalculationStatus,
   type PropertyMetaConfig,
   type TypeInstance,
   viewDefaultName,
+  wordingOf,
 } from '@labre/affine-database-engine';
 import { propertyPresets } from '@labre/affine-database-engine/property-presets';
 import type { BlockStdScope, EditorHost } from '@labre/std';
@@ -585,9 +587,11 @@ export const databaseViewInitTemplate = (
   Array.from({ length: rows }).forEach(() => {
     datasource.rowAdd('end');
   });
-  datasource.viewManager.viewAdd(
-    viewType,
-    viewDefaultName(datasource.viewMetaGet(viewType), std)
+  addViewWithBoardProperty(datasource, viewType, wordingOf(std), () =>
+    datasource.viewManager.viewAdd(
+      viewType,
+      viewDefaultName(datasource.viewMetaGet(viewType), std)
+    )
   );
 };
 /**
@@ -633,9 +637,11 @@ export const convertToDatabase = (host: EditorHost, viewType: string) => {
     return;
   }
   const datasource = new DatabaseBlockDataSource(databaseModel);
-  datasource.viewManager.viewAdd(
-    viewType,
-    viewDefaultName(datasource.viewMetaGet(viewType), host.std)
+  addViewWithBoardProperty(datasource, viewType, wordingOf(host.std), () =>
+    datasource.viewManager.viewAdd(
+      viewType,
+      viewDefaultName(datasource.viewMetaGet(viewType), host.std)
+    )
   );
   host.store.moveBlocks(selectedModels, databaseModel);
 

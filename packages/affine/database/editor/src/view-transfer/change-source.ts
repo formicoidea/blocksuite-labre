@@ -28,8 +28,9 @@ import { defaultMapping, remapView } from './remap-view.js';
  * as `remapView` carries them.
  *
  * The layout has one exception: a board draws no row without a grouping. One
- * that loses its own takes a new board's over the other source, and becomes a
- * table where there is nothing to group by (`regroupBoard`).
+ * that loses its own takes a new board's over the other source, which is given
+ * a property to group by where it has only text (`regroupBoard`). It becomes a
+ * table where that source takes none and offers nothing.
  *
  * A source of another database (ADR 0035 amendment of 2026-10-30, under a
  * host with `crossDatabaseViews`) is named by its `databaseId` too, stored

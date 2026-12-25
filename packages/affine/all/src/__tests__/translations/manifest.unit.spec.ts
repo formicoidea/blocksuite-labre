@@ -99,6 +99,7 @@ const KEPT_SEPARATE_CHROME_WORDS: Readonly<Record<string, string>> = {
     "a Cynefin domain's name (framework-owned) vs the date picker's clear button",
   Code: 'view toggle vs inline code format',
   Custom: 'custom colour tab vs custom frame preset (gender differs in French)',
+  Done: "a menu's closing button vs the last option of a board's own property",
   Elements: 'catalogue category header (derived table) vs C4 legend section',
   // The view actions' sections (ADR 0034, amendment of 2026-10-13) are command
   // categories, so their header keys are DERIVED and cannot point at the

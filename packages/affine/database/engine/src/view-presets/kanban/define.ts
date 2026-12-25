@@ -2,9 +2,10 @@ import { BlockSuiteError, ErrorCode } from '@labre/global/exceptions';
 
 import type { GroupBy, GroupProperty } from '../../core/common/types.js';
 import type { FilterGroup } from '../../core/filter/types.js';
-import { defaultGroupBy, getGroupByService, t } from '../../core/index.js';
+import { defaultGroupBy } from '../../core/index.js';
 import type { Sort } from '../../core/sort/types.js';
 import { type BasicViewDataType, viewType } from '../../core/view/data-view.js';
+import { boardGroupingWeight } from '../../core/view-manager/board-property.js';
 import { VIEW_NAME_KANBAN } from '../../translations.js';
 import { KanbanSingleView } from './kanban-view-manager.js';
 
@@ -36,26 +37,13 @@ export const kanbanViewModel = kanbanViewType.createModel<KanbanViewData>({
   defaultNameKey: VIEW_NAME_KANBAN[0],
   dataViewManager: KanbanSingleView,
   defaultData: viewManager => {
-    const groupByService = getGroupByService(viewManager.dataSource);
     const columns = viewManager.dataSource.properties$.value;
-    const allowList = columns.filter(columnId => {
-      const dataType = viewManager.dataSource.propertyDataTypeGet(columnId);
-      return dataType && !!groupByService?.matcher.match(dataType);
-    });
-    const getWeight = (columnId: string) => {
-      const dataType = viewManager.dataSource.propertyDataTypeGet(columnId);
-      if (!dataType || t.string.is(dataType) || t.richText.is(dataType)) {
-        return 0;
-      }
-      if (t.tag.is(dataType)) {
-        return 3;
-      }
-      if (t.array.is(dataType)) {
-        return 2;
-      }
-      return 1;
-    };
-    const columnId = allowList.sort((a, b) => getWeight(b) - getWeight(a))[0];
+    const columnId = columns
+      .flatMap(id => {
+        const weight = boardGroupingWeight(viewManager.dataSource, id);
+        return weight === undefined ? [] : [{ id, weight }];
+      })
+      .sort((a, b) => b.weight - a.weight)[0]?.id;
     if (!columnId) {
       throw new BlockSuiteError(
         ErrorCode.DatabaseBlockError,

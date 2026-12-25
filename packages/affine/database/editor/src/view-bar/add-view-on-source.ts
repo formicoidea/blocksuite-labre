@@ -1,8 +1,12 @@
 import type { HostedDataSourceBase } from '@labre/affine-database-block';
-import type {
-  AddViewMenuContext,
-  DataViewDataType,
+import {
+  type AddViewMenuContext,
+  createBoardProperty,
+  type DataViewDataType,
+  wordingOf,
 } from '@labre/affine-database-engine';
+
+import { regroupBoard } from '../view-transfer/import-view.js';
 
 /**
  * Adds a view of preset `type` that reads `sourceId`, selects it and returns
@@ -42,14 +46,20 @@ export function addViewOnSource(
       DataViewDataType & { sourceId?: string; databaseId?: string }
     >(id, () => source);
   }
+  const wording = wordingOf(context.std);
   if (dataSource.schema$.peek()?.id === schemaBefore) {
+    const grouping =
+      type === 'kanban' ? createBoardProperty(dataSource, wording) : undefined;
+    if (grouping) dataSource.viewDataUpdate(id, () => grouping);
     return id;
   }
-  const meta = dataSource.viewMetaGet(type);
+  const layout = type === 'kanban' ? regroupBoard(dataSource, wording) : {};
+  const meta = dataSource.viewMetaGet(layout.mode ?? type);
   dataSource.viewDataUpdate<
     DataViewDataType & { sourceId?: string; databaseId?: string }
   >(id, () => ({
     ...meta.model.defaultData(context.viewManager),
+    ...layout,
     ...source,
   }));
   return id;

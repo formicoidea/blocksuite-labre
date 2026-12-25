@@ -47,6 +47,8 @@ export interface DataSource extends DataSourceHydration {
    * Absent, nothing is locked. Read through `SingleView.propertiesLocked$`.
    */
   propertiesLocked$?: ReadonlySignal<boolean>;
+  /** The current view's source cannot be read, or not yet; absent, it can. */
+  sourceMissing$?: ReadonlySignal<boolean>;
   /** The current view's source refuses new rows; absent, it takes them. */
   rowsLocked$?: ReadonlySignal<boolean>;
   /**

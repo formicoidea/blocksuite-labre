@@ -70,6 +70,23 @@ export const VIEW_NAME_KANBAN: ChromeWording = [
   'com.labre.data-view.view.default-name.kanban',
   'Kanban View',
 ];
+/** The property a board makes where its source has nothing but text. */
+export const BOARD_PROPERTY_NAME: ChromeWording = [
+  'com.labre.data-view.board-property.name',
+  'Status',
+];
+export const BOARD_PROPERTY_TO_DO: ChromeWording = [
+  'com.labre.data-view.board-property.to-do',
+  'To do',
+];
+export const BOARD_PROPERTY_IN_PROGRESS: ChromeWording = [
+  'com.labre.data-view.board-property.in-progress',
+  'In progress',
+];
+export const BOARD_PROPERTY_DONE: ChromeWording = [
+  'com.labre.data-view.board-property.done',
+  'Done',
+];
 export const VIEW_NAME_GALLERY: ChromeWording = [
   'com.labre.data-view.view.default-name.gallery',
   'Gallery View',
@@ -1078,6 +1095,10 @@ export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   MINI_APP_VIEW_EMPTY,
   MINI_APP_VIEW_CHOOSE,
   MINI_APP_VIEW_WITHDRAW,
+  BOARD_PROPERTY_NAME,
+  BOARD_PROPERTY_TO_DO,
+  BOARD_PROPERTY_IN_PROGRESS,
+  BOARD_PROPERTY_DONE,
   ...FEED_WORDINGS,
   DATA_VIEW_CHANGE_ROW_ICON,
   VIEW_SHOWN_AS_TABLE,

@@ -11,7 +11,9 @@ import type { BlockStdScope } from '@labre/std';
 import { html } from 'lit';
 
 import type { DataSource } from '../data-source/base.js';
+import { wordingOf } from '../utils/wording.js';
 import { viewDefaultName } from '../view/default-name.js';
+import { addViewWithBoardProperty } from './board-property.js';
 import {
   type AddViewMenuContext,
   AddViewMenuIdentifier,
@@ -90,7 +92,9 @@ export function popAddViewMenu(target: PopupTarget, gesture: AddViewGesture) {
         testId: 'database-add-view-preset',
         prefix: html`<uni-lit .uni=${meta.renderer.icon}></uni-lit>`,
         select: () => {
-          addView(meta.type);
+          addViewWithBoardProperty(dataSource, meta.type, wordingOf(std), () =>
+            addView(meta.type)
+          );
         },
       })
     );

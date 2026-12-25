@@ -166,6 +166,9 @@ function fakeSource(initial: View[]) {
     resolve(view?.sourceId)?.schemaId;
   const currentView = () => views.peek().find(v => v.id === current.peek());
   const dataSource = {
+    // No property at all: nothing is made for a board (board-property spec).
+    readonly$: signal(false),
+    properties$: signal<string[]>([]),
     schema$: {
       peek: () => {
         const id = schemaOf(currentView());

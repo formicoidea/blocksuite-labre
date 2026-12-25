@@ -1,5 +1,6 @@
 import { copyMiniAppRef, type ViewBasicDataType } from '@labre/affine-model';
 import {
+  EditorHostKey,
   HostedDataSourceBase,
   viewDatabaseId,
 } from '@labre/affine-database-block';
@@ -11,11 +12,12 @@ import type {
   DataSourcePickerViewTemplate,
 } from '@labre/affine-shared/services';
 import {
+  createBoardProperty,
   type DataSource,
   type DataViewDataType,
   DataViewEventTraceKey,
+  wordingOf,
 } from '@labre/affine-database-engine';
-import type { KanbanViewData } from '@labre/affine-database-engine/view-presets';
 import { nanoid } from '@labre/store';
 
 import { remapView, viewTemplateData } from './remap-view.js';
@@ -58,16 +60,25 @@ export function sourceProperties(
 
 /**
  * The layout of a board that lost its grouping: the grouping a new board would
- * have over the current view's source, or a table where there is none.
+ * have over the current view's source, which may be given a property for it
+ * (`createBoardProperty`), or a table where there is none.
  */
 export function regroupBoard(
-  dataSource: DataSource
+  dataSource: DataSource,
+  wording = wordingOf(dataSource.serviceGet(EditorHostKey)?.std)
 ): Partial<DataViewDataType> {
+  const created = createBoardProperty(dataSource, wording);
+  if (created) return created;
   try {
     const { groupBy, groupProperties } = dataSource
       .viewMetaGet('kanban')
-      .model.defaultData(dataSource.viewManager) as Partial<KanbanViewData>;
-    if (groupBy) return { groupBy, groupProperties } as Partial<KanbanViewData>;
+      .model.defaultData(dataSource.viewManager) as {
+      groupBy?: unknown;
+      groupProperties?: unknown;
+    };
+    if (groupBy) {
+      return { groupBy, groupProperties } as Partial<DataViewDataType>;
+    }
   } catch {
     // Nothing to group by.
   }

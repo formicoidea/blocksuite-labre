@@ -358,8 +358,8 @@ describe('linked views (B12)', () => {
 
     expect(createDatabase).toHaveBeenCalledTimes(1);
     const model = doc.getModelById(id!) as DatabaseBlockModel;
-    // A fresh source has nothing to group by: the board lands as a table.
     expect(model.props.views[0]).toMatchObject({ sourceId: 'src-1' });
+    // A board, or a table where the source is not loaded yet (ADR 0035).
     expect(['kanban', 'table']).toContain(model.props.views[0]!.mode);
     // The slash entry's empty line made way for the view.
     expect(doc.getModelById(lineId)).toBeNull();
