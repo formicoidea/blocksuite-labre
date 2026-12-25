@@ -1,11 +1,23 @@
 // related component
 
-import type { InsertToPosition } from '@labre/affine-shared/utils';
+import {
+  getScrollContainer,
+  type InsertToPosition,
+} from '@labre/affine-shared/utils';
+import { computed } from '@preact/signals-core';
 import type { ReactiveController } from 'lit';
 
+import { autoScrollOnBoundary } from '../../../../core/utils/auto-scroll.js';
 import { startDrag } from '../../../../core/utils/drag.js';
 import { TableRowView } from '../row/row.js';
 import type { TableViewUILogic } from '../table-view-ui-logic.js';
+
+/**
+ * How far inside the edge a held row starts the scroll, in CSS pixels. The
+ * box that scrolls a table is the page, whose edge is often the window's:
+ * the pointer cannot go past it, as it does past a kanban's.
+ */
+const EDGE_BAND = 50;
 
 export class TableDragController implements ReactiveController {
   dragStart = (rowView: TableRowView, evt: PointerEvent) => {
@@ -19,7 +31,7 @@ export class TableDragController implements ReactiveController {
     );
     const fromGroup = rowView.groupKey;
 
-    startDrag<
+    const drag = startDrag<
       | undefined
       | {
           type: 'self';
@@ -56,6 +68,7 @@ export class TableDragController implements ReactiveController {
       onClear: () => {
         preview.remove();
         this.dropPreview.remove();
+        cancelScroll();
       },
       onDrop: result => {
         if (!result) {
@@ -71,6 +84,21 @@ export class TableDragController implements ReactiveController {
         }
       },
     });
+    const cancelScroll = autoScrollOnBoundary(
+      getScrollContainer(this.host ?? rowView),
+      computed(() => {
+        const { y } = drag.mousePosition.value;
+        return {
+          // A row moves up and down: the columns never scroll under it.
+          left: Infinity,
+          right: -Infinity,
+          top: y - EDGE_BAND,
+          bottom: y + EDGE_BAND,
+        };
+      }),
+      // The rows pass under a pointer at rest: the drop line follows them.
+      { onScroll: () => drag.move(drag.last) }
+    );
   };
 
   dropPreview = createDropPreview();
