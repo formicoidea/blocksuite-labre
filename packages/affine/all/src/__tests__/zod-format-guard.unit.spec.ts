@@ -161,8 +161,11 @@ describe('zod format guard — block schemas and surface elements', () => {
     );
     const warnings = new Set(warned.mock.calls.map(args => args.join(' ')));
     warned.mockRestore();
+    // Contained, not equal: Yjs colours its line where the console has colours.
     expect([...warnings]).toEqual([
-      'Invalid access: Add Yjs type to a document before reading data.',
+      expect.stringContaining(
+        'Invalid access: Add Yjs type to a document before reading data.'
+      ),
     ]);
     expect(byFlavour).toMatchSnapshot();
   });
