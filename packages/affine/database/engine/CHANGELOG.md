@@ -18,7 +18,7 @@
 ### Patch Changes
 
 - 7460efd: A date without time is the same calendar day for every reader: a line chart no longer moves it to the day before for a reader east of the chart's time zone, and a "before" or "after" condition means the day its author picked. `calculateChartRows` also takes such a date as `YYYY-MM-DD`. Dates with a time are unchanged.
-- e792706: A text, number, date, link or progress cell writes what its reader changed, once, and nothing else: an untouched cell no longer writes over a colleague's value, an edit is no longer lost when the document closes, the view changes or the row leaves the screen, and nothing is written to a deleted row. An empty progress cell opened then left stays empty. A data source that extends `DatabaseBlockDataSource` and overrides `getRows()` must override the new `rowDeleted()` as well.
+- e792706: A text, number, date, link or progress cell writes only what its reader changed, when it is left (a text or a number at each pause in typing too): an untouched cell no longer writes over a colleague's value, an edit is no longer lost when the document closes, the view changes or the row leaves the screen, and nothing is written to a deleted row. An empty progress cell opened then left stays empty. A data source that extends `DatabaseBlockDataSource` and overrides `getRows()` must override the new `rowDeleted()` as well.
 - e792706: A date picker, tag menu or page picker closes with its cell when the view or the document goes away.
 - 2f4600a: Charts use the host font and repaint when it loads. Bar charts reserve space for formatted value labels at the edge of the plot.
   Line charts label actual periods in the source time zone and centre a single observation on its own date.

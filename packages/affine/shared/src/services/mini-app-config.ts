@@ -29,6 +29,12 @@ export interface MiniAppConfig {
    * unless scripts is true. Dispose the frame and bridge on disconnection.
    * Omit the extension on public surfaces (ADR 0048).
    *
+   * Isolation is the host's: the HTML is foreign. An iframe with
+   * `sandbox="allow-scripts"` alone, never `allow-same-origin`, no popups, no
+   * navigation of the parent, no delegated full screen. Check `event.source`
+   * and the origin `'null'` of its messages, hand it one `MessagePort`, and
+   * bound the size of the HTML: the library sets no limit.
+   *
    * The first Interact click requests a new body with scripts enabled.
    * Only subsequent Interact clicks dispatch `labre:mini-app-interact` on
    * that same body before it becomes interactive again. Dragging and
