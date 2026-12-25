@@ -413,7 +413,7 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
         'Alt-ArrowLeft': ctx => this._arrow(ctx, 'ArrowLeft'),
         'Alt-ArrowRight': ctx => this._arrow(ctx, 'ArrowRight'),
 
-        Enter: () => {
+        Enter: ctx => {
           // A highlighted sub-menu button consumes Enter; with nothing
           // highlighted the menu takes nothing and the canvas keeps its own.
           if (this._seniorMenu?.activate()) return;
@@ -437,6 +437,9 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
             if (element.isLocked()) return;
 
             if (element instanceof ConnectorElementModel) {
+              // The label is open: the key is its text's, a line break.
+              if (selection.editing) return;
+
               selection.set({
                 elements: [id],
                 editing: true,
@@ -455,6 +458,9 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
               const textBlock = rootComponent.host.view.getBlock(id);
               if (textBlock instanceof EdgelessTextBlockComponent) {
                 textBlock.tryFocusEnd();
+                // The text now has the focus: the browser would break its last
+                // line with the key that only opens it.
+                ctx.get('defaultState').event.preventDefault();
               }
 
               return;

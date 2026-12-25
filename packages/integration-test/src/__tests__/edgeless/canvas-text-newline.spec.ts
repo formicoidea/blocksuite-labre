@@ -19,6 +19,7 @@ import {
 import type { RichText } from '@labre/affine/rich-text';
 import { getRegisteredCommands, runCommand } from '@labre/affine/std';
 import { mountConnectorLabelEditor } from '@labre/affine-gfx-connector';
+import { Text } from '@labre/store';
 import { beforeEach, describe, expect, test } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import * as Y from 'yjs';
@@ -83,7 +84,7 @@ describe('Enter in a text of the canvas', () => {
     expect(Math.abs(label.h - 2 * lineHeight)).toBeLessThanOrEqual(1);
   });
 
-  test('the label of a connector', async () => {
+  const addConnector = () => {
     const id = surface().addElement({
       type: 'connector',
       source: { position: [0, 0] },
@@ -92,16 +93,76 @@ describe('Enter in a text of the canvas', () => {
       labelXYWH: [180, -10, 40, 20],
       labelStyle: { fontFamily: FontFamily.Inter, fontSize: 16 },
     });
-    const connector = surface().getElementById(id) as ConnectorElementModel;
-    mountConnectorLabelEditor(connector, edgeless);
-    const lines = await breakLine(
-      'edgeless-connector-label-editor',
-      '{Shift>}{Enter}{/Shift}'
-    );
+    return surface().getElementById(id) as ConnectorElementModel;
+  };
 
-    expect(connector.text?.toString()).toBe('uses\n');
-    expect(lines).toHaveLength(2);
-    const [first, second] = lines;
-    expect(second.offsetHeight).toBe(first.offsetHeight);
+  const LABEL_EDITOR = 'edgeless-connector-label-editor';
+
+  test.each(['{Enter}', '{Shift>}{Enter}{/Shift}'])(
+    'the label of a connector: %s',
+    async keys => {
+      const connector = addConnector();
+      mountConnectorLabelEditor(connector, edgeless);
+      const lines = await breakLine(LABEL_EDITOR, keys);
+
+      expect(connector.text?.toString()).toBe('uses\n');
+      expect(lines).toHaveLength(2);
+      const [first, second] = lines;
+      expect(second.offsetHeight).toBe(first.offsetHeight);
+    }
+  );
+
+  // Enter is also the canvas' key to open the label of the selected connector:
+  // pressed in the label, it opened a second editor over the first, and the
+  // next letter went before the text.
+  test('the label of a connector takes the letter typed after Enter, and Escape keeps both', async () => {
+    const connector = addConnector();
+    edgeless.std.event.active = true;
+    edgeless.gfx.selection.set({ elements: [connector.id], editing: false });
+    await wait(SETTLE_MS);
+    await userEvent.keyboard('{Enter}');
+    await wait(SETTLE_MS);
+    expect(document.querySelectorAll(LABEL_EDITOR)).toHaveLength(1);
+
+    await breakLine(LABEL_EDITOR, '{Enter}');
+    expect(document.querySelectorAll(LABEL_EDITOR)).toHaveLength(1);
+    await userEvent.keyboard('b');
+    await wait(SETTLE_MS);
+    await userEvent.keyboard('{Escape}');
+    await wait(SETTLE_MS);
+
+    expect(document.querySelector(LABEL_EDITOR)).toBeNull();
+    expect(connector.text?.toString()).toBe('uses\nb');
+  });
+
+  // The same key opens the selected text block. The browser then ran it in the
+  // text that had just taken the focus, and added a line to it.
+  test('a selected text block opens on Enter as it was left', async () => {
+    const id = window.doc.addBlock(
+      'affine:edgeless-text',
+      { xywh: '[0,0,200,60]' },
+      surface()
+    );
+    const lineId = window.doc.addBlock(
+      'affine:paragraph',
+      { text: new Text('Alpha') },
+      id
+    );
+    const lines = () =>
+      window.doc.getBlock(id)!.model.children.map(c => c.text?.toString());
+    await wait(SETTLE_MS);
+    edgeless.std.event.active = true;
+    edgeless.gfx.selection.set({ elements: [id], editing: false });
+    await wait(SETTLE_MS);
+
+    await userEvent.keyboard('{Enter}');
+    await wait(SETTLE_MS);
+    expect(edgeless.gfx.selection.editing).toBe(true);
+    expect(lines()).toEqual(['Alpha']);
+
+    await breakLine(`[data-block-id="${lineId}"]`, '{Enter}');
+    await userEvent.keyboard('b');
+    await wait(SETTLE_MS);
+    expect(lines()).toEqual(['Alpha', 'b']);
   });
 });
