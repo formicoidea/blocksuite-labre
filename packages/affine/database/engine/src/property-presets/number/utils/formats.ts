@@ -20,7 +20,7 @@ export type NumberCellFormat = {
   symbol: string; // New property for symbol
 };
 
-export const numberFormats: NumberCellFormat[] = [
+export const numberFormats: readonly NumberCellFormat[] = [
   {
     type: 'number',
     label: DATA_VIEW_TYPE_NUMBER[1],

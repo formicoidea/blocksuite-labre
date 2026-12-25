@@ -50,7 +50,7 @@ export type FormulaContext = {
   timeZone?: string;
   locale?: string;
   /**
-   * The name a page takes in a text (`join`, `+`, `format`), as the reader
+   * The name a page takes in a text (`join`, `format`), as the reader
    * sees it elsewhere: a page they may not open gives the host's word for it,
    * never its title. Absent or undefined: the page's id.
    */
