@@ -526,7 +526,13 @@ describe('a page that changes while the host is slow to answer', () => {
  */
 async function pasteLineOver(
   under: (string | File)[],
-  { server = new FileServer(), copied = 'A', type = 'text', over = [2, 0] } = {}
+  {
+    server = new FileServer(),
+    copied = 'A',
+    type = 'text',
+    over = [2, 0],
+    callout = false,
+  } = {}
 ) {
   const from = await enter(new FileServer());
   const files: [string, File][] = [];
@@ -547,7 +553,12 @@ async function pasteLineOver(
     .sliceToSnapshot(Slice.fromModels(from.store, [from.paragraph]))!;
 
   const { std, store, paragraph } = await enter(server);
-  const note = store.getParent(paragraph.id)!;
+  let note = store.getParent(paragraph.id)!;
+  if (callout) {
+    const id = store.addBlock('affine:callout', {}, note.id);
+    note = store.getModelById(id)!;
+    store.moveBlocks([paragraph], note);
+  }
   paragraph.text!.insert('here', 0);
   store.addBlock('affine:paragraph', { text: new Text('old') }, paragraph.id);
   store.addBlock('affine:paragraph', { text: new Text('below') }, note.id);
@@ -604,6 +615,20 @@ test('a picture under it refused: the line below is not taken for it', async () 
   expect(several.page()).toEqual([['heA', [['Bre', ['old']]]], 'below']);
   expect(log).toHaveBeenCalled();
 });
+
+// A callout takes lines and lists only: a picture is written under a line.
+test.each([[[picture()]], [[picture(), 'B']]])(
+  'a line pasted in a callout keeps the pictures under it',
+  async under => {
+    const { store, page } = await pasteLineOver(under, { callout: true });
+    const [first] = page();
+    expect(page()).toHaveLength(2);
+    expect(JSON.stringify(first)).toContain('PICTURE');
+    expect(JSON.stringify(first)).toContain('old');
+    store.undo();
+    expect(page()).toEqual([['here', ['old']], 'below']);
+  }
+);
 
 test('an empty title pasted over a whole line keeps the picture under it', async () => {
   const { page } = await pasteLineOver([picture()], {

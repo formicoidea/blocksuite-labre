@@ -173,11 +173,31 @@ class PasteTr {
     this._dropMerged();
   };
 
-  /** The first block is in the line now; what was under it is still to write. */
+  /**
+   * The first block is in the line now; what was under it is still to write.
+   * A paragraph holds it until then: what the line stands in may take lines
+   * only (a callout, a database).
+   */
   private readonly _dropMerged = () => {
-    this.mergedChildren = this.snapshot.content.shift()?.children ?? [];
-    this.snapshot.content.unshift(...this.mergedChildren);
+    const { content } = this.snapshot;
+    const merged = content.shift();
+    // A code block takes the text alone.
+    const isCode = matchModels(this.pointState.model, [CodeBlockModel]);
+    const children = (!isCode && merged?.children) || [];
+    content.unshift(...children);
     this._updateSnapshot();
+    if (!children.length) return;
+    this.holder = {
+      type: 'block',
+      id: this.std.store.workspace.idGenerator(),
+      flavour: 'affine:paragraph',
+      props: {
+        type: 'text',
+        text: { '$blocksuite:internal:text$': true, delta: [] },
+      },
+      children,
+    };
+    content.splice(0, children.length, this.holder);
   };
 
   private readonly _moveTail = () => {
@@ -245,8 +265,8 @@ class PasteTr {
 
   private merged = false;
 
-  /** Written after the line, then moved under it. */
-  private mergedChildren: BlockSnapshot[] = [];
+  /** Written after the line, for its children to be moved under the line. */
+  private holder?: BlockSnapshot;
 
   private needCleanup = false;
 
@@ -279,7 +299,10 @@ class PasteTr {
 
     const linkToDocId = new Map<string, string | null>();
 
-    for (const blockSnapshot of this.snapshot.content) {
+    for (const blockSnapshot of [
+      ...(this.holder?.children ?? []),
+      ...this.snapshot.content,
+    ]) {
       if (blockSnapshot.props.text) {
         const [delta, transformed] = this._transformLinkDelta(
           this._textFromSnapshot(blockSnapshot).delta,
@@ -377,10 +400,14 @@ class PasteTr {
 
     const { store } = this.std;
     const { model, text } = this.pointState;
+    const own = [...model.children];
+    const holder = this.holder && store.getBlock(this.holder.id)?.model;
     // A file the host refused was not written.
-    const children = this.mergedChildren.flatMap(
-      ({ id }) => store.getBlock(id)?.model ?? []
-    );
+    const children = [...(holder?.children ?? [])];
+    if (holder) {
+      store.moveBlocks(children, model, own[0], true);
+      store.deleteBlock(holder);
+    }
     if (!this.needCleanup && text.length > 0 && !children.length) return;
 
     if (this.lastSnapshot && (this.needCleanup || !children.length)) {
@@ -388,10 +415,8 @@ class PasteTr {
       if (!lastModel) {
         return;
       }
-      store.moveBlocks(model.children, lastModel);
+      store.moveBlocks(own, lastModel);
     }
-
-    store.moveBlocks(children, model, model.children[0], true);
 
     if (
       !this.firstSnapshotIsPlainText &&
