@@ -117,32 +117,34 @@ export function changeViewSource(
       : 'databaseId' in view
         ? { databaseId: undefined }
         : {};
-  const { store } = dataSource.hostModel;
-  store.captureSync();
-  store.transact(() => {
-    dataSource.viewDataUpdate(
-      viewId,
-      () =>
-        ({
-          ...cleared,
-          ...data,
-          sourceId,
-          ...database,
-        }) as unknown as Partial<DataViewDataType>
-    );
-    if (view.mode !== 'kanban' || data.groupBy) return;
-    // The data source answers for the current view, now on the other source.
+  let viewType = view.mode;
+  dataSource.hostModel.store.captureSync();
+  dataSource.viewDataUpdate(
+    viewId,
+    () =>
+      ({
+        ...cleared,
+        ...data,
+        sourceId,
+        ...database,
+      }) as unknown as Partial<DataViewDataType>
+  );
+  if (viewType === 'kanban' && !data.groupBy) {
+    // The data source answers for the current view, and for its new source only
+    // once the write above is over: no transaction around the two. With no
+    // `captureSync` between them, they are one undo step.
     const { viewManager } = dataSource;
     const current = viewManager.currentViewId$.peek();
     viewManager.setCurrentView(viewId);
     const regrouped = regroupBoard(dataSource);
     if (current) viewManager.setCurrentView(current);
     dataSource.viewDataUpdate(viewId, () => regrouped);
-  });
+    viewType = regrouped.mode ?? viewType;
+  }
   dataSource.serviceGet(DataViewEventTraceKey)?.('DatabaseViewSourceChanged', {
     source: added,
     viewId,
-    viewType: view.mode,
+    viewType,
   });
   return true;
 }

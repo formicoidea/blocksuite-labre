@@ -140,7 +140,11 @@ const condition = (name: string, fn: string, value: unknown) => ({
   args: [{ type: 'literal', value }],
 });
 
-function setup(view: Record<string, unknown> = {}, crossDatabaseViews = false) {
+function setup(
+  view: Record<string, unknown> = {},
+  crossDatabaseViews = false,
+  block: Record<string, unknown> = {}
+) {
   const collection = new TestWorkspace({
     id: 'test-collection',
     idGenerator: createAutoIncrementIdGenerator(),
@@ -184,6 +188,7 @@ function setup(view: Record<string, unknown> = {}, crossDatabaseViews = false) {
       title: new Text('Plan'),
       columns: [],
       externalSourceId: 'host:plan',
+      ...block,
       views: [
         {
           id: 'v1',
@@ -329,17 +334,31 @@ describe('changeViewSource', () => {
     });
   });
 
-  test.each([
-    ['src-b', { mode: 'kanban', groupBy: { columnId: 'b-status' } }],
-    ['src-title', { mode: 'kanban', groupBy: { columnId: 'c-name' } }],
-    ['src-empty', { mode: 'table', groupBy: undefined }],
-  ])(
-    'a board that loses its grouping on %s takes a new board’s, or is a table',
-    (sourceId, expected) => {
-      const { doc, host, dataSource } = setup({
-        mode: 'kanban',
-        groupBy: { type: 'groupBy', columnId: 'a-cost', name: 'number' },
-      });
+  test.each(
+    [
+      ['src-b', { mode: 'kanban', groupBy: { columnId: 'b-status' } }],
+      ['src-title', { mode: 'kanban', groupBy: { columnId: 'c-name' } }],
+      ['src-empty', { mode: 'table', groupBy: undefined }],
+    ].flatMap(([sourceId, expected]) => [
+      { sourceId, expected, block: {} },
+      // Such a block updates its views in place.
+      { sourceId, expected, block: { miniAppContents: {} } },
+    ]) as {
+      sourceId: string;
+      expected: { mode: string; groupBy: unknown };
+      block: Record<string, unknown>;
+    }[]
+  )(
+    'a board that loses its grouping on $sourceId takes a new board’s, or is a table (block: $block)',
+    ({ sourceId, expected, block }) => {
+      const { doc, host, dataSource, trace } = setup(
+        {
+          mode: 'kanban',
+          groupBy: { type: 'groupBy', columnId: 'a-cost', name: 'number' },
+        },
+        false,
+        block
+      );
       const before = JSON.parse(JSON.stringify(host.props.views));
       changeViewSource(dataSource, 'v1', sourceId, 'existing');
       expect(storedView(host)).toMatchObject({
@@ -347,6 +366,10 @@ describe('changeViewSource', () => {
         openIn: 'center',
         ...expected,
       });
+      expect(trace).toHaveBeenCalledExactlyOnceWith(
+        'DatabaseViewSourceChanged',
+        { source: 'existing', viewId: 'v1', viewType: expected.mode }
+      );
       expect(undoSteps(doc)).toBe(1);
       doc.undo();
       expect(host.props.views).toEqual(before);
