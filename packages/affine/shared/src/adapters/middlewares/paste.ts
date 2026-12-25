@@ -170,10 +170,13 @@ class PasteTr {
       );
     }
 
-    const children = this.snapshot.content.shift()?.children ?? [];
-    this.snapshot.content.unshift(...children);
-    this.pasteStartModelChildrenCount = children.length;
+    this._dropMerged();
+  };
 
+  /** The first block is in the line now; what was under it is still to write. */
+  private readonly _dropMerged = () => {
+    this.mergedChildren = this.snapshot.content.shift()?.children ?? [];
+    this.snapshot.content.unshift(...this.mergedChildren);
     this._updateSnapshot();
   };
 
@@ -213,8 +216,7 @@ class PasteTr {
       this.pointState.text.applyDelta(ops);
     }
 
-    this.snapshot.content.splice(0, 1);
-    this._updateSnapshot();
+    this._dropMerged();
   };
 
   private readonly _textFromSnapshot = (snapshot: BlockSnapshot) => {
@@ -243,9 +245,10 @@ class PasteTr {
 
   private merged = false;
 
-  private needCleanup = false;
+  /** Written after the line, then moved under it. */
+  private mergedChildren: BlockSnapshot[] = [];
 
-  private pasteStartModelChildrenCount = 0;
+  private needCleanup = false;
 
   private readonly pointState: PointState;
 
@@ -372,27 +375,30 @@ class PasteTr {
   pasted = () => {
     this._moveTail();
 
-    if (!(this.needCleanup || this.pointState.text.length === 0)) {
-      return;
-    }
+    const { store } = this.std;
+    const { model, text } = this.pointState;
+    // A file the host refused was not written.
+    const children = this.mergedChildren.flatMap(
+      ({ id }) => store.getBlock(id)?.model ?? []
+    );
+    if (!this.needCleanup && text.length > 0 && !children.length) return;
 
-    if (this.lastSnapshot) {
-      const lastModel = this.std.store.getBlock(this.lastSnapshot.id)?.model;
+    if (this.lastSnapshot && (this.needCleanup || !children.length)) {
+      const lastModel = store.getBlock(this.lastSnapshot.id)?.model;
       if (!lastModel) {
         return;
       }
-      this.std.store.moveBlocks(this.pointState.model.children, lastModel);
+      store.moveBlocks(model.children, lastModel);
     }
 
-    this.std.store.moveBlocks(
-      this.std.store
-        .getNexts(this.pointState.model.id)
-        .slice(0, this.pasteStartModelChildrenCount),
-      this.pointState.model
-    );
+    store.moveBlocks(children, model, model.children[0], true);
 
-    if (!this.firstSnapshotIsPlainText && this.pointState.text.length == 0) {
-      this.std.store.deleteBlock(this.pointState.model);
+    if (
+      !this.firstSnapshotIsPlainText &&
+      text.length === 0 &&
+      !model.children.length
+    ) {
+      store.deleteBlock(model);
     }
   };
 

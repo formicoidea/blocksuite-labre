@@ -7,11 +7,14 @@
  * file. The real page editor, a real paste event; the host is the one a
  * product has (`utils/mounted-page.ts`).
  */
-import { pasteMiddleware } from '@labre/affine-shared/adapters';
+import {
+  pasteMiddleware,
+  replaceIdMiddleware,
+} from '@labre/affine-shared/adapters';
 import { FILE_READONLY_MEANWHILE } from '@labre/affine-shared/services';
 import { TextSelection } from '@labre/std';
 import { sha } from '@labre/global/utils';
-import { type DeltaInsert, Slice, Text } from '@labre/store';
+import { type BlockModel, type DeltaInsert, Slice, Text } from '@labre/store';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
@@ -517,42 +520,96 @@ describe('a page that changes while the host is slow to answer', () => {
   });
 });
 
-test('a line pasted in another keeps the order of the lines under it', async () => {
+/**
+ * A line and what is under it, copied from another page, pasted in the middle
+ * of a line; what the page then holds, a line as its text and what is under it.
+ */
+async function pasteLineOver(
+  under: (string | File)[],
+  { server = new FileServer(), copied = 'A', type = 'text', over = [2, 0] } = {}
+) {
   const from = await enter(new FileServer());
-  from.paragraph.text!.insert('A', 0);
-  for (const text of ['B', 'C']) {
-    from.store.addBlock(
-      'affine:paragraph',
-      { text: new Text(text) },
-      from.paragraph.id
-    );
+  const files: [string, File][] = [];
+  from.paragraph.text!.insert(copied, 0);
+  from.store.updateBlock(from.paragraph, { type });
+  for (const one of under) {
+    if (typeof one === 'string') {
+      const text = new Text(one);
+      from.store.addBlock('affine:paragraph', { text }, from.paragraph.id);
+    } else {
+      const sourceId = await idOf(one);
+      files.push([sourceId, one]);
+      from.store.addBlock('affine:image', { sourceId }, from.paragraph.id);
+    }
   }
   const copy = from.store
     .getTransformer()
     .sliceToSnapshot(Slice.fromModels(from.store, [from.paragraph]))!;
 
-  const { std, store, paragraph } = await enter(new FileServer());
+  const { std, store, paragraph } = await enter(server);
+  const note = store.getParent(paragraph.id)!;
   paragraph.text!.insert('here', 0);
+  store.addBlock('affine:paragraph', { text: new Text('old') }, paragraph.id);
+  store.addBlock('affine:paragraph', { text: new Text('below') }, note.id);
+  store.resetHistory();
   std.selection.setGroup('note', [
     std.selection.create(TextSelection, {
-      from: { blockId: paragraph.id, index: 2, length: 0 },
+      from: { blockId: paragraph.id, index: over[0]!, length: over[1]! },
       to: null,
     }),
   ]);
-  await store
-    .getTransformer([pasteMiddleware(std)])
-    .snapshotToSlice(copy, store, store.getParent(paragraph.id)!.id, 1);
-  await settled();
-
-  const line = store.getModelById(paragraph.id)!;
-  expect(line.text!.toString()).toBe('heA');
-  // The end of the line, and the caret, are on the last one.
-  expect(line.children.map(({ text }) => text!.toString())).toEqual([
-    'B',
-    'Cre',
+  // The clipboard renews the ids; here the two pages number theirs alike.
+  const job = store.getTransformer([
+    replaceIdMiddleware(() => crypto.randomUUID()),
+    pasteMiddleware(std),
   ]);
-  expect(std.selection.find(TextSelection)!.from).toMatchObject({
-    blockId: line.children[1]!.id,
-    index: 1,
+  files.forEach(([id, file]) => job.assets.set(id, file));
+  await job.snapshotToSlice(copy, store, note.id, 1);
+  await settled();
+  type Line = string | [string, Line[]];
+  const read = ({ text, children }: BlockModel): Line => {
+    const line = text?.toString() ?? 'PICTURE';
+    return children.length ? [line, children.map(read)] : line;
+  };
+  return { std, store, page: () => note.children.map(read) };
+}
+
+test('a line pasted in another keeps the order of the lines under it', async () => {
+  const { std, store, page } = await pasteLineOver(['B', 'C']);
+  // The end of the line, what was under it, and the caret, are on the last one.
+  expect(page()).toEqual([['heA', ['B', ['Cre', ['old']]]], 'below']);
+  const { blockId, index } = std.selection.find(TextSelection)!.from;
+  expect(store.getModelById(blockId)!.text!.toString()).toBe('Cre');
+  expect(index).toBe(1);
+});
+
+test('a line pasted in another keeps the pictures under it', async () => {
+  const { store, page } = await pasteLineOver([picture(1), picture(2)]);
+  expect(page()).toEqual([['heAre', ['PICTURE', 'PICTURE', 'old']], 'below']);
+  expect(namedFiles(store)).toEqual([
+    await idOf(picture(1)),
+    await idOf(picture(2)),
+  ]);
+  store.undo();
+  expect(page()).toEqual([['here', ['old']], 'below']);
+});
+
+test('a picture under it refused: the line below is not taken for it', async () => {
+  const log = silenceRefusals();
+  const server = new FileServer();
+  server.isRefused = () => true;
+  const single = await pasteLineOver([picture()], { server });
+  expect(single.page()).toEqual([['heAre', ['old']], 'below']);
+  const several = await pasteLineOver([picture(), 'B'], { server });
+  expect(several.page()).toEqual([['heA', [['Bre', ['old']]]], 'below']);
+  expect(log).toHaveBeenCalled();
+});
+
+test('an empty title pasted over a whole line keeps the picture under it', async () => {
+  const { page } = await pasteLineOver([picture()], {
+    copied: '',
+    type: 'h1',
+    over: [0, 'here'.length],
   });
+  expect(page()).toEqual([['', ['PICTURE', 'old']], 'below']);
 });
