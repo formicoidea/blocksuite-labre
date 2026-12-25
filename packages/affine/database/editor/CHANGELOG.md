@@ -12,6 +12,7 @@
 
 ### Patch Changes
 
+- f4123a2: A board that loses its grouping, because it now reads another source or was imported, takes the one a new board has there: a label first, the title last. With nothing to group by, it becomes a table.
 - Updated dependencies [7460efd]
 - Updated dependencies [6541436]
 - Updated dependencies [e792706]

@@ -13,6 +13,7 @@
 
 ### Patch Changes
 
+- f4123a2: A board that loses its grouping, because it now reads another source or was imported, takes the one a new board has there: a label first, the title last. With nothing to group by, it becomes a table.
 - e792706: A text, number, date, link or progress cell writes only what its reader changed, when it is left (a text or a number at each pause in typing too): an untouched cell no longer writes over a colleague's value, an edit is no longer lost when the document closes, the view changes or the row leaves the screen, and nothing is written to a deleted row. An empty progress cell opened then left stays empty. A data source that extends `DatabaseBlockDataSource` and overrides `getRows()` must override the new `rowDeleted()` as well.
 - e792706: A date picker, tag menu or page picker closes with its cell when the view or the document goes away.
 - 803555b: The menus say what they are to a screen reader: the menu and its name, its entries, the ones that are checked (`menuitemradio`, `menuitemcheckbox`), the highlighted one, and a sub-menu that is open. A menu without a title or a search takes the name of the button it opened from, else "Options" (`com.labre.context-menu.name`). `menu.action` takes `multiple` for a list in which several entries can be selected at once. The two decimals buttons of a number's format measure 44 pixels on a touch screen, unchanged with a mouse.
