@@ -144,6 +144,7 @@ export class RelationCell extends BaseCellRenderer<
                     host.title$(docId).value ||
                     say(DATABASE_RELATION_NO_ACCESS),
                   isSelected: true,
+                  multiple: !limitOne,
                   closeOnSelect: false,
                   testId: 'relation-picker-stale',
                   select: () => {
@@ -155,6 +156,7 @@ export class RelationCell extends BaseCellRenderer<
               menu.action({
                 name: row.title || untitled,
                 isSelected: linked.has(row.id),
+                multiple: !limitOne,
                 closeOnSelect: limitOne,
                 testId: 'relation-picker-row',
                 select: () => {

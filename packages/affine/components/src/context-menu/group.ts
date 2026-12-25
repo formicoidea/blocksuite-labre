@@ -13,6 +13,7 @@ export const menuGroupItems = {
     }
     if (IS_MOBILE) {
       return html` <div
+        role="group"
         style="
           display: flex;
           flex-direction: column;
@@ -28,10 +29,11 @@ export const menuGroupItems = {
       index === 0
         ? ''
         : html` <div
+            role="separator"
             style="height: 0.5px;background-color: var(--affine-divider-color);margin: 4px 0"
           ></div>`
     }
-      <div style="display: flex;flex-direction: column;gap:4px">${items}</div>`;
+      <div role="group" style="display: flex;flex-direction: column;gap:4px">${items}</div>`;
     return result;
   },
 } satisfies Record<string, MenuItemRender<never>>;

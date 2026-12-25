@@ -30,6 +30,26 @@ export type MenuButtonData = {
    */
   closeOnSelect?: boolean;
   testId?: string;
+  /**
+   * An entry that holds a state: one of a list of which one is picked
+   * (`radio`), or one that is on or off by itself (`checkbox`). Absent, an
+   * entry that does something.
+   */
+  choice?: 'radio' | 'checkbox';
+  checked?: () => boolean;
+};
+
+/** What an entry is to a screen reader; its check mark is only drawn. */
+const describeEntry = (entry: HTMLElement, data: MenuButtonData) => {
+  entry.setAttribute(
+    'role',
+    data.choice ? `menuitem${data.choice}` : 'menuitem'
+  );
+  if (data.choice) {
+    entry.setAttribute('aria-checked', String(data.checked?.() ?? false));
+  } else {
+    entry.removeAttribute('aria-checked');
+  }
 };
 
 export class MenuButton extends MenuFocusable {
@@ -127,6 +147,10 @@ export class MenuButton extends MenuFocusable {
     this.onClick();
   }
 
+  protected override updated() {
+    describeEntry(this, this.data);
+  }
+
   protected override render(): unknown {
     const classString = classMap({
       'affine-menu-button': true,
@@ -192,6 +216,10 @@ export class MobileMenuButton extends MenuFocusable {
     this.onClick();
   }
 
+  protected override updated() {
+    describeEntry(this, this.data);
+  }
+
   protected override render(): unknown {
     const classString = classMap({
       'mobile-menu-button': true,
@@ -230,6 +258,8 @@ export const menuButtonItems = {
       prefix?: TemplateResult;
       postfix?: TemplateResult;
       isSelected?: boolean;
+      /** Several entries of the list can be selected at once. */
+      multiple?: boolean;
       select: (ele: HTMLElement) => void | false;
       onHover?: (hover: boolean) => void;
       class?: MenuClass;
@@ -259,6 +289,13 @@ export const menuButtonItems = {
           ...config.class,
         },
         testId: config.testId,
+        choice:
+          config.isSelected === undefined
+            ? undefined
+            : config.multiple
+              ? 'checkbox'
+              : 'radio',
+        checked: () => config.isSelected ?? false,
       };
       return renderButton(data, menu);
     },
@@ -296,6 +333,8 @@ export const menuButtonItems = {
         },
         class: config.class ?? {},
         testId: config.testId,
+        choice: 'checkbox',
+        checked: () => config.checked.value,
       };
       return html`${keyed(config.name, renderButton(data, menu))}`;
     },
@@ -344,6 +383,8 @@ export const menuButtonItems = {
         },
         class: config.class ?? {},
         testId: config.testId,
+        choice: 'checkbox',
+        checked: () => config.on,
       };
       return html`${keyed(config.name, renderButton(data, menu))}`;
     },

@@ -22,8 +22,10 @@ import {
   shift,
 } from '@floating-ui/dom';
 import { consume, ContextEvent, ContextProvider } from '@lit/context';
+import { effect } from '@preact/signals-core';
 import { css, html, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
+import { ifDefined } from 'lit/directives/if-defined.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 
 import { fitToWindowHeight, WINDOW_PADDING } from './fit-window.js';
@@ -31,6 +33,22 @@ import type { MenuFocusable } from './focusable.js';
 import { Menu, type MenuConfig, type MenuOptions } from './menu.js';
 import type { MenuComponentInterface } from './types.js';
 import { CONTEXT_MENU_DONE, CONTEXT_MENU_NO_RESULTS } from '../translations.js';
+
+/**
+ * A name already set (a host's, or the entry a sub-menu opens from) stays.
+ */
+const describeMenu = (element: MenuComponentInterface) => {
+  element.setAttribute('role', 'menu');
+  const { title, search } = element.menu.options;
+  const name = title?.text || search?.placeholder;
+  if (
+    name &&
+    !element.hasAttribute('aria-label') &&
+    !element.hasAttribute('aria-labelledby')
+  ) {
+    element.setAttribute('aria-label', name);
+  }
+};
 
 export class MenuComponent
   extends SignalWatcher(WithDisposable(ShadowlessElement))
@@ -138,9 +156,22 @@ export class MenuComponent
 
   private readonly searchRef = createRef<HTMLInputElement>();
 
+  override connectedCallback() {
+    super.connectedCallback();
+    describeMenu(this);
+  }
+
   override firstUpdated() {
     const input = this.searchRef.value;
     if (input) {
+      // Not in `render`: each arrow would draw every entry again.
+      this.disposables.add(
+        effect(() => {
+          const id = this.menu.currentFocused$.value?.id;
+          if (id) input.setAttribute('aria-activedescendant', id);
+          else input.removeAttribute('aria-activedescendant');
+        })
+      );
       requestAnimationFrame(() => {
         this.focusInput();
       });
@@ -246,6 +277,9 @@ export class MenuComponent
         autocomplete="off"
         class="affine-menu-search"
         placeholder="${config?.placeholder ?? ''}"
+        aria-label=${ifDefined(
+          config?.placeholder ?? this.menu.options.title?.text
+        )}
         data-1p-ignore
         ${ref(this.searchRef)}
         type="text"
@@ -376,6 +410,11 @@ export class MobileMenuComponent
       overflow-y: auto;
     }
   `;
+
+  override connectedCallback() {
+    super.connectedCallback();
+    describeMenu(this);
+  }
 
   onClose = () => {
     const close = this.menu.options.title?.onClose;

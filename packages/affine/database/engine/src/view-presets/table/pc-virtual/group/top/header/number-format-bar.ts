@@ -73,6 +73,13 @@ export class DatabaseNumberFormatBar extends WithDisposable(LitElement) {
       user-select: none;
     }
 
+    @media (pointer: coarse) {
+      .number-format-toolbar-button {
+        min-width: 44px;
+        min-height: 44px;
+      }
+    }
+
     .number-format-toolbar-button svg {
       width: 16px;
       height: 16px;
