@@ -60,8 +60,13 @@ export class EdgelessFrameMenu extends EdgelessToolbarToolMixin(LitElement) {
       background: var(--affine-hover-color);
     }
 
+    /* As wide as its translated word; 60px with its padding at least. */
     .custom {
-      width: 60px;
+      width: auto;
+      min-width: 44px;
+      padding: 0 8px;
+      white-space: nowrap;
+      flex-shrink: 0;
       background: var(--affine-hover-color);
     }
 
