@@ -112,27 +112,34 @@ const drag = async (to: [number, number]) => {
 
 const WRONG = '[400,300,320,90]';
 
+/** Two editors in turn, each up to seven seconds before it asks for Lora. */
+const TWICE_LATE = 30_000;
+
 describe('opening a text', () => {
   beforeEach(() => setupTextEditor());
 
-  test('keeps a right box whose font is still to come', async () => {
-    const { id, paragraph } = await addText(
-      { fontFamily: FontFamily.Lora, hasMaxWidth: true },
-      LONG
-    );
-    await fontIsIn(FontFamily.Lora);
-    type(me(), paragraph);
-    await until(() => expectBox(me(), id));
-    const right = storedBox(me(), id);
+  test(
+    'keeps a right box whose font is still to come',
+    async () => {
+      const { id, paragraph } = await addText(
+        { fontFamily: FontFamily.Lora, hasMaxWidth: true },
+        LONG
+      );
+      await fontIsIn(FontFamily.Lora);
+      type(me(), paragraph);
+      await until(() => expectBox(me(), id));
+      const right = storedBox(me(), id);
 
-    await reopen();
-    // Otherwise this proves nothing: the fallback has another height.
-    expect(layoutOf(me(), id).h).not.toBe(modelOf(me(), id).h);
-    await allFontsAreIn();
-    expectBox(me(), id);
-    expect(storedBox(me(), id)).toBe(right);
-    expect(updates).toBe(0);
-  });
+      await reopen();
+      // Otherwise this proves nothing: the fallback has another height.
+      expect(layoutOf(me(), id).h).not.toBe(modelOf(me(), id).h);
+      await allFontsAreIn();
+      expectBox(me(), id);
+      expect(storedBox(me(), id)).toBe(right);
+      expect(updates).toBe(0);
+    },
+    TWICE_LATE
+  );
 
   test('keeps a right box looked at, then left off screen', async () => {
     const { id, paragraph } = await addText({}, LONG);

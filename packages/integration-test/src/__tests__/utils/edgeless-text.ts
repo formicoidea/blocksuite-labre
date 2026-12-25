@@ -61,11 +61,20 @@ export async function setupTextEditor({
 export const until = <T>(check: () => T, timeout = 5000) =>
   vi.waitFor(check, { timeout, interval: 16 });
 
+/**
+ * The loader asks for Lora after five seconds, then waits up to two more for
+ * the browser to be idle: a busy runner needs them.
+ */
+const FONT_TIMEOUT = 10_000;
+
 export const fontIsIn = (family: FontFamily) =>
-  until(() =>
-    expect(
-      fontLoader().fontFaces.find(face => face.family.includes(family))?.status
-    ).toBe('loaded')
+  until(
+    () =>
+      expect(
+        fontLoader().fontFaces.find(face => face.family.includes(family))
+          ?.status
+      ).toBe('loaded'),
+    FONT_TIMEOUT
   );
 
 export const fontLoader = () => window.editor.std.get(FontLoaderService);
