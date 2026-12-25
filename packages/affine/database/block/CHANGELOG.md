@@ -1,5 +1,70 @@
 # @labre/affine-block-database
 
+## 5.6.0
+
+### Minor Changes
+
+- 6f8afa2: A formula that writes linked pages in a text (`join(prop("Projects"), ", ")`) gives their names instead of their ids, with the words of a relation's chips: "Untitled", and "No access" for a page the reader may not open. A host that evaluates formulas itself passes `pageName` in the formula context or in `FormulaReaderKey`; without it the id is written, as before. Names can change or repeat: a formula that compares pages compares `id()`, not the text of `join`.
+- d397e1b: Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host.
+
+  Mini app blocks, views and insertion menus share a monochrome window icon. A view takes the imported title and follows replacements until renamed.
+
+  The view keeps interaction and full screen on one row. Its optional menu offers replacement and a host-provided withdrawal action.
+
+### Patch Changes
+
+- e792706: A text, number, date, link or progress cell writes what its reader changed, once, and nothing else: an untouched cell no longer writes over a colleague's value, an edit is no longer lost when the document closes, the view changes or the row leaves the screen, and nothing is written to a deleted row. An empty progress cell opened then left stays empty. A data source that extends `DatabaseBlockDataSource` and overrides `getRows()` must override the new `rowDeleted()` as well.
+- e792706: A date picker, tag menu or page picker closes with its cell when the view or the document goes away.
+- 803555b: The menus say what they are to a screen reader: the menu and its name, its entries, the ones that are checked (`menuitemradio`, `menuitemcheckbox`), the highlighted one, and a sub-menu that is open. A menu without a title or a search takes the name of the button it opened from, else "Options" (`com.labre.context-menu.name`). `menu.action` takes `multiple` for a list in which several entries can be selected at once. The two decimals buttons of a number's format measure 44 pixels on a touch screen, unchanged with a mouse.
+- 14e0596: A gesture that ends after the document turned read-only no longer half-writes: images and files are not uploaded for nothing, and the person is told nothing was imported when the lock came meanwhile; "Create linked page" and "Turn into linked page" no longer leave a page nothing links, nor announce it, and say that nothing was changed. The canvas note menu's image button answers again after an insertion that failed.
+- Updated dependencies [7460efd]
+- Updated dependencies [6541436]
+- Updated dependencies [e792706]
+- Updated dependencies [e792706]
+- Updated dependencies [2f4600a]
+- Updated dependencies [62b106b]
+- Updated dependencies [badc531]
+- Updated dependencies [24e53f9]
+- Updated dependencies [47a18c6]
+- Updated dependencies [49fb545]
+- Updated dependencies [8bddd1a]
+- Updated dependencies [6f8afa2]
+- Updated dependencies [e08ed04]
+- Updated dependencies [9d169fb]
+- Updated dependencies [3a755ac]
+- Updated dependencies [803555b]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [df94deb]
+- Updated dependencies [e792706]
+- Updated dependencies [76012e7]
+- Updated dependencies [2745317]
+- Updated dependencies [ec36026]
+- Updated dependencies [f93e341]
+- Updated dependencies [c987b13]
+- Updated dependencies [f256b40]
+- Updated dependencies [14e0596]
+- Updated dependencies [8bb77e1]
+- Updated dependencies [63b654c]
+- Updated dependencies [b90d814]
+- Updated dependencies [2761fdf]
+- Updated dependencies [6eb3746]
+- Updated dependencies [92ccf28]
+- Updated dependencies [0890e6a]
+  - @labre/affine-database-engine@5.6.0
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/std@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/store@5.6.0
+  - @labre/affine-inline-preset@5.6.0
+  - @labre/affine-inline-reference@5.6.0
+  - @labre/affine-rich-text@5.6.0
+  - @labre/affine-widget-drag-handle@5.6.0
+  - @labre/affine-widget-slash-menu@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

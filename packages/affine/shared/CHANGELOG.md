@@ -1,5 +1,34 @@
 # @labre/affine-shared
 
+## 5.6.0
+
+### Minor Changes
+
+- e08ed04: A Node host can group the rows of a view and total its columns as the editor does: `@labre/affine/data-view/calculations` exports `groupRows` and `columnTotal`. The hiding and the order of a date group set in one time zone now apply for readers in another.
+- 52eb6e3: Hosts can register `MiniAppConfigExtension` to pick and display independent mini app imports in pages and on the canvas. The optional `requestFullscreen` callback adds a Full screen button for interactive mini apps, which a host names through the `com.labre.embed.mini-app.fullscreen` translation key. Without the extension the title stays readable. Legacy HTML blocks remain inert.
+- d397e1b: Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host.
+
+  Mini app blocks, views and insertion menus share a monochrome window icon. A view takes the imported title and follows replacements until renamed.
+
+  The view keeps interaction and full screen on one row. Its optional menu offers replacement and a host-provided withdrawal action.
+
+### Patch Changes
+
+- 7460efd: A date without time is the same calendar day for every reader: a line chart no longer moves it to the day before for a reader east of the chart's time zone, and a "before" or "after" condition means the day its author picked. `calculateChartRows` also takes such a date as `YYYY-MM-DD`. Dates with a time are unchanged.
+- ec36026: A picture or file pasted in a page is written once, naming its file: a page locked or closed during the upload, or a block taken out of view, no longer leaves a block that names no file. A file the host refuses is not inserted, and the rest of the paste is; a block that fails to convert no longer drops the ones after it. On a page locked before the host answers, nothing is inserted and the person is told. A paste that brings no file no longer leaves a listener behind.
+- 14e0596: A gesture that ends after the document turned read-only no longer half-writes: images and files are not uploaded for nothing, and the person is told nothing was imported when the lock came meanwhile; "Create linked page" and "Turn into linked page" no longer leave a page nothing links, nor announce it, and say that nothing was changed. The canvas note menu's image button answers again after an insertion that failed.
+- 6eb3746: The stored box of a canvas text is the size its text is laid out at, whatever the zoom, the rotation or the part of the canvas in view: a rotated text no longer stores the box around its rotation, and the 50px minimum width no longer grows with the zoom. Only the author of a change stores it: a viewer writes nothing, so a text moved right after typing stays where it was put, and a viewer gets no undo step for someone else's words. An undo made at another zoom can be redone, and an undo no longer sends a text two people typed in to the origin. Opening a document or looking at it writes nothing: a missing or wrong box is corrected, outside the undo history, by the first click on the text, edit, move, resize or rotation, once its font is in and the text is on screen. Until then the pointer, the marquee and the selection frame go by the text as drawn. A new text whose font is still to come keeps the width it is drawn at when it is left, not the 50px it started with. A view can implement `beforeTransform()` to correct what a gesture is about to read; `store.history.correct()` writes outside the history without hiding the step below; `FontLoaderService.isLoaded()` tells whether a font file is in (#921, upstream AFFiNE #16109).
+- Updated dependencies [6541436]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [ec36026]
+- Updated dependencies [f93e341]
+- Updated dependencies [6eb3746]
+  - @labre/std@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/store@5.6.0
+  - @labre/global@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

@@ -1,5 +1,90 @@
 # @labre/affine-block-root
 
+## 5.6.0
+
+### Minor Changes
+
+- 52eb6e3: Hosts can register `MiniAppConfigExtension` to pick and display independent mini app imports in pages and on the canvas. The optional `requestFullscreen` callback adds a Full screen button for interactive mini apps, which a host names through the `com.labre.embed.mini-app.fullscreen` translation key. Without the extension the title stays readable. Legacy HTML blocks remain inert.
+
+### Patch Changes
+
+- a25b51a: On the canvas, the `@` that opens the page picker is no longer typed in its search field.
+- 9242e21: Enter in the label of a connector goes to a new line. The canvas took the key for its own, the one that opens the label of the selected connector: it opened a second editor over the first, no line was added, and the next letter was typed before the text. Enter on a selected connector still opens its label, and Escape or Ctrl+Enter still closes it with its text. Enter on a selected text block opens it without adding a line to it.
+- f5e2457: The root block's own `Mod-Shift-l` handler asks for the title of the linked page instead of throwing a ReferenceError on any selected block.
+- 70d04da: "Create linked page" keeps the blocks in their order: one with children no longer ends up after the ones that followed it. The notes of a canvas selection keep theirs too.
+- ec36026: A picture or file pasted in a page is written once, naming its file: a page locked or closed during the upload, or a block taken out of view, no longer leaves a block that names no file. A file the host refuses is not inserted, and the rest of the paste is; a block that fails to convert no longer drops the ones after it. On a page locked before the host answers, nothing is inserted and the person is told. A paste that brings no file no longer leaves a listener behind.
+- 14e0596: A gesture that ends after the document turned read-only no longer half-writes: images and files are not uploaded for nothing, and the person is told nothing was imported when the lock came meanwhile; "Create linked page" and "Turn into linked page" no longer leave a page nothing links, nor announce it, and say that nothing was changed. The canvas note menu's image button answers again after an insertion that failed.
+- Updated dependencies [7460efd]
+- Updated dependencies [6541436]
+- Updated dependencies [e792706]
+- Updated dependencies [e792706]
+- Updated dependencies [2f4600a]
+- Updated dependencies [62b106b]
+- Updated dependencies [badc531]
+- Updated dependencies [24e53f9]
+- Updated dependencies [47a18c6]
+- Updated dependencies [49fb545]
+- Updated dependencies [8bddd1a]
+- Updated dependencies [6f8afa2]
+- Updated dependencies [e08ed04]
+- Updated dependencies [9d169fb]
+- Updated dependencies [84064b6]
+- Updated dependencies [3a755ac]
+- Updated dependencies [70d04da]
+- Updated dependencies [803555b]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [df94deb]
+- Updated dependencies [e792706]
+- Updated dependencies [76012e7]
+- Updated dependencies [2745317]
+- Updated dependencies [ec36026]
+- Updated dependencies [f93e341]
+- Updated dependencies [c987b13]
+- Updated dependencies [f256b40]
+- Updated dependencies [14e0596]
+- Updated dependencies [8d81190]
+- Updated dependencies [8bb77e1]
+- Updated dependencies [63b654c]
+- Updated dependencies [b90d814]
+- Updated dependencies [2761fdf]
+- Updated dependencies [6eb3746]
+- Updated dependencies [10a1065]
+- Updated dependencies [5fd712a]
+- Updated dependencies [92ccf28]
+- Updated dependencies [0890e6a]
+  - @labre/affine-database-engine@5.6.0
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/std@5.6.0
+  - @labre/affine-database-block@5.6.0
+  - @labre/affine-block-image@5.6.0
+  - @labre/affine-block-attachment@5.6.0
+  - @labre/affine-block-embed@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/affine-gfx-note@5.6.0
+  - @labre/store@5.6.0
+  - @labre/affine-inline-link@5.6.0
+  - @labre/affine-block-note@5.6.0
+  - @labre/affine-block-surface@5.6.0
+  - @labre/affine-block-edgeless-text@5.6.0
+  - @labre/affine-gfx-text@5.6.0
+  - @labre/affine-block-bookmark@5.6.0
+  - @labre/affine-block-frame@5.6.0
+  - @labre/affine-block-paragraph@5.6.0
+  - @labre/affine-gfx-brush@5.6.0
+  - @labre/affine-gfx-connector@5.6.0
+  - @labre/affine-gfx-group@5.6.0
+  - @labre/affine-gfx-mindmap@5.6.0
+  - @labre/affine-gfx-pointer@5.6.0
+  - @labre/affine-gfx-shape@5.6.0
+  - @labre/affine-inline-preset@5.6.0
+  - @labre/affine-rich-text@5.6.0
+  - @labre/affine-widget-edgeless-toolbar@5.6.0
+  - @labre/affine-widget-linked-doc@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

@@ -1,5 +1,54 @@
 # @labre/affine-block-data-view
 
+## 5.6.0
+
+### Patch Changes
+
+- Updated dependencies [7460efd]
+- Updated dependencies [6541436]
+- Updated dependencies [e792706]
+- Updated dependencies [e792706]
+- Updated dependencies [2f4600a]
+- Updated dependencies [62b106b]
+- Updated dependencies [badc531]
+- Updated dependencies [24e53f9]
+- Updated dependencies [47a18c6]
+- Updated dependencies [49fb545]
+- Updated dependencies [8bddd1a]
+- Updated dependencies [6f8afa2]
+- Updated dependencies [e08ed04]
+- Updated dependencies [9d169fb]
+- Updated dependencies [3a755ac]
+- Updated dependencies [803555b]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [df94deb]
+- Updated dependencies [e792706]
+- Updated dependencies [76012e7]
+- Updated dependencies [2745317]
+- Updated dependencies [ec36026]
+- Updated dependencies [f93e341]
+- Updated dependencies [c987b13]
+- Updated dependencies [f256b40]
+- Updated dependencies [14e0596]
+- Updated dependencies [8bb77e1]
+- Updated dependencies [63b654c]
+- Updated dependencies [b90d814]
+- Updated dependencies [2761fdf]
+- Updated dependencies [6eb3746]
+- Updated dependencies [92ccf28]
+- Updated dependencies [0890e6a]
+  - @labre/affine-database-engine@5.6.0
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/std@5.6.0
+  - @labre/affine-database-block@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/store@5.6.0
+  - @labre/affine-widget-slash-menu@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

@@ -1,5 +1,64 @@
 # @labre/data-view
 
+## 5.6.0
+
+### Minor Changes
+
+- 62b106b: A Node host can draw the charts of a view as the editor does: `@labre/affine/data-view/chart-option` exports `chartOption`, its input types, the default colours, the map's home framing and its offline outline, with no Lit, DOM or stylesheet.
+- 24e53f9: Hosts can reuse chart compatibility and configuration rules from `@labre/affine/data-view/calculations` in Node and workers without loading the editor.
+- 6f8afa2: A formula that writes linked pages in a text (`join(prop("Projects"), ", ")`) gives their names instead of their ids, with the words of a relation's chips: "Untitled", and "No access" for a page the reader may not open. A host that evaluates formulas itself passes `pageName` in the formula context or in `FormulaReaderKey`; without it the id is written, as before. Names can change or repeat: a formula that compares pages compares `id()`, not the text of `join`.
+- e08ed04: A Node host can group the rows of a view and total its columns as the editor does: `@labre/affine/data-view/calculations` exports `groupRows` and `columnTotal`. The hiding and the order of a date group set in one time zone now apply for readers in another.
+- 9d169fb: Hosts can open a base's property menu, new-property menu and sort panel, and list, write and read its number formats, from `@labre/affine/data-view`: `popPropertyMenu`, `propertyMenuItems`, `popNewPropertyMenu`, `inputConfig`, `typeConfig`, `dateModeConfig`, `typeSettingsConfig`, `popSortRoot`, `numberFormats`, `NumberFormatSchema`, `formatNumber`, `parseNumber` and `propertyPresets`.
+- d397e1b: Add a Mini app database view. Hosts opt in with `MiniAppConfigExtension({ views: true, pick, renderBody })` and connect each import to its view's source. Stored views stay readable without a host.
+
+  Mini app blocks, views and insertion menus share a monochrome window icon. A view takes the imported title and follows replacements until renamed.
+
+  The view keeps interaction and full screen on one row. Its optional menu offers replacement and a host-provided withdrawal action.
+
+### Patch Changes
+
+- 7460efd: A date without time is the same calendar day for every reader: a line chart no longer moves it to the day before for a reader east of the chart's time zone, and a "before" or "after" condition means the day its author picked. `calculateChartRows` also takes such a date as `YYYY-MM-DD`. Dates with a time are unchanged.
+- e792706: A text, number, date, link or progress cell writes what its reader changed, once, and nothing else: an untouched cell no longer writes over a colleague's value, an edit is no longer lost when the document closes, the view changes or the row leaves the screen, and nothing is written to a deleted row. An empty progress cell opened then left stays empty. A data source that extends `DatabaseBlockDataSource` and overrides `getRows()` must override the new `rowDeleted()` as well.
+- e792706: A date picker, tag menu or page picker closes with its cell when the view or the document goes away.
+- 2f4600a: Charts use the host font and repaint when it loads. Bar charts reserve space for formatted value labels at the edge of the plot.
+  Line charts label actual periods in the source time zone and centre a single observation on its own date.
+- badc531: Escape closes the list of rows opened from a chart's point when the focus is in that list, gives the focus back to the chart or the table row it was opened from, and goes no further. The key left the list open and reached the page.
+- 47a18c6: Repaint charts and maps when the active editor theme changes, keeping the current map position and zoom.
+- 49fb545: The title of a date group, and its name in a kanban card's "Move To" menu, name its months in the editor's language, and a month kept whole no longer reads "Next 30 days" beside the group of that name. The same menu reads "30 - 39" for a group of numbers and "Checked" or "Unchecked" for a checkbox, no longer "3" and "true".
+- 803555b: The menus say what they are to a screen reader: the menu and its name, its entries, the ones that are checked (`menuitemradio`, `menuitemcheckbox`), the highlighted one, and a sub-menu that is open. A menu without a title or a search takes the name of the button it opened from, else "Options" (`com.labre.context-menu.name`). `menu.action` takes `multiple` for a list in which several entries can be selected at once. The two decimals buttons of a number's format measure 44 pixels on a touch screen, unchanged with a mouse.
+- e792706: A number cell opens on its exact value, no longer on the rounded text it is displayed with, so leaving it no longer rounds the stored number. 0 opens as 0.
+- 76012e7: Renaming an option of a select writes its name once, when the field is left with Enter or a click elsewhere, instead of at each letter, and Escape gives the old name back: in a cell, in the title band and on the title of a board's column. A page locked meanwhile takes no name. `menu.input` takes `cancelOnEscape` for a field that works this way, and `onRemove`, called when the field leaves the page; without them, nothing changes.
+- 2745317: A select option stored without a colour, or with one no browser reads, is drawn with its name on a neutral chip in a cell, the tag menu, a group title and a filter. Without a colour, its cell threw and stayed empty. The document is not rewritten.
+- f256b40: A progress value stays on one line: in a narrow column or panel the bar shrinks first, and only a value wider than its cell ends in an ellipsis. A negative value draws an empty bar instead of a full one.
+- 8bb77e1: The "⋯" of an option and the "×" of a picked one are buttons the keyboard reaches: Tab from the field goes to the menu of the option the arrows selected, Enter opens it, and the focus comes back once it closes. Two wordings to translate: `com.labre.data-view.tag.edit-option` and `com.labre.data-view.tag.remove`.
+- b90d814: Leaving a table cell closes the cell that was edited, even when a row was added above it meanwhile.
+- 2761fdf: A row dragged to the top or bottom edge of the page scrolls the table, as a card does in a board, and the drop line follows the rows that pass under the pointer. A row could only be dropped among the rows in view when it was picked up. A drag that the browser cancels stops there: nothing moves, and the preview goes away.
+- 92ccf28: The tools of a base's view (filter, sort, search, options, New) go to a second line in a column narrower than them, instead of past its edge.
+- 0890e6a: Keys typed in one go on a selected cell of the virtual table (behind its flag) all land, after its view was mounted again.
+- Updated dependencies [7460efd]
+- Updated dependencies [6541436]
+- Updated dependencies [62b106b]
+- Updated dependencies [8bddd1a]
+- Updated dependencies [e08ed04]
+- Updated dependencies [3a755ac]
+- Updated dependencies [803555b]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [df94deb]
+- Updated dependencies [76012e7]
+- Updated dependencies [ec36026]
+- Updated dependencies [f93e341]
+- Updated dependencies [c987b13]
+- Updated dependencies [14e0596]
+- Updated dependencies [63b654c]
+- Updated dependencies [6eb3746]
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/std@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/store@5.6.0
+  - @labre/global@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

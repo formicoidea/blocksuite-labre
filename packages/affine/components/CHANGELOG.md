@@ -1,5 +1,41 @@
 # @labre/affine-components
 
+## 5.6.0
+
+### Minor Changes
+
+- 62b106b: A Node host can draw the charts of a view as the editor does: `@labre/affine/data-view/chart-option` exports `chartOption`, its input types, the default colours, the map's home framing and its offline outline, with no Lit, DOM or stylesheet.
+- e08ed04: A Node host can group the rows of a view and total its columns as the editor does: `@labre/affine/data-view/calculations` exports `groupRows` and `columnTotal`. The hiding and the order of a date group set in one time zone now apply for readers in another.
+- 803555b: The menus say what they are to a screen reader: the menu and its name, its entries, the ones that are checked (`menuitemradio`, `menuitemcheckbox`), the highlighted one, and a sub-menu that is open. A menu without a title or a search takes the name of the button it opened from, else "Options" (`com.labre.context-menu.name`). `menu.action` takes `multiple` for a list in which several entries can be selected at once. The two decimals buttons of a number's format measure 44 pixels on a touch screen, unchanged with a mouse.
+- 76012e7: Renaming an option of a select writes its name once, when the field is left with Enter or a click elsewhere, instead of at each letter, and Escape gives the old name back: in a cell, in the title band and on the title of a board's column. A page locked meanwhile takes no name. `menu.input` takes `cancelOnEscape` for a field that works this way, and `onRemove`, called when the field leaves the page; without them, nothing changes.
+
+### Patch Changes
+
+- 7460efd: A date without time is the same calendar day for every reader: a line chart no longer moves it to the day before for a reader east of the chart's time zone, and a "before" or "after" condition means the day its author picked. `calculateChartRows` also takes such a date as `YYYY-MM-DD`. Dates with a time are unchanged.
+- 8bddd1a: The date picker draws a new value in one render: the month is computed before the render instead of after it, which drew the previous one first.
+- 3a755ac: A picture or file that is named on the page before its bytes are stored no longer says "not found" until a reload. It keeps loading while it is asked for again, six times over 90 seconds, once for all the blocks that show it. After that it says "not found", and is still asked for during about an hour, at one, two, four, then every five minutes. Later it is asked for each time the network is back or a block shows it again. An attachment can be replaced while its file is waited for. A host whose `get` throws is not asked again after its first error, even one that is not about the network: answer `null` for a file that may still come.
+- df94deb: On a phone, a menu opened inside an element the host shows in the browser's top layer is no longer hidden under it: the host marks that element with `data-popup-root="top-layer"`.
+- c987b13: Closing a popup with the keyboard gives the selection back to the document. A confirmed equation block is selected again, a confirmed inline equation puts the caret after itself, and a click elsewhere closes the equation editor without moving the caret away from the click. Escape now closes the equation editor (the formula is kept) and the iframe URL popup. The link popup, the code language list and the embed card modal follow the same rule.
+
+  Editing an inline equation no longer loses what someone else types in the same paragraph at the same time. The whole text of the paragraph used to be replaced when the editor closed; only the formula is written now, and undo restores the previous one.
+
+- 63b654c: Keep nested menus inside narrow windows when neither side of the parent has enough room.
+- Updated dependencies [7460efd]
+- Updated dependencies [6541436]
+- Updated dependencies [e08ed04]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [ec36026]
+- Updated dependencies [f93e341]
+- Updated dependencies [14e0596]
+- Updated dependencies [6eb3746]
+  - @labre/affine-shared@5.6.0
+  - @labre/std@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/store@5.6.0
+  - @labre/global@5.6.0
+  - @labre/sync@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

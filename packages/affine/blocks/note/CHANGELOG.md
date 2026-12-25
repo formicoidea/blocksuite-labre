@@ -1,5 +1,44 @@
 # @labre/affine-block-note
 
+## 5.6.0
+
+### Patch Changes
+
+- 14e0596: A gesture that ends after the document turned read-only no longer half-writes: images and files are not uploaded for nothing, and the person is told nothing was imported when the lock came meanwhile; "Create linked page" and "Turn into linked page" no longer leave a page nothing links, nor announce it, and say that nothing was changed. The canvas note menu's image button answers again after an insertion that failed.
+- Updated dependencies [7460efd]
+- Updated dependencies [6541436]
+- Updated dependencies [62b106b]
+- Updated dependencies [8bddd1a]
+- Updated dependencies [e08ed04]
+- Updated dependencies [3a755ac]
+- Updated dependencies [70d04da]
+- Updated dependencies [803555b]
+- Updated dependencies [52eb6e3]
+- Updated dependencies [d397e1b]
+- Updated dependencies [df94deb]
+- Updated dependencies [76012e7]
+- Updated dependencies [ec36026]
+- Updated dependencies [f93e341]
+- Updated dependencies [c987b13]
+- Updated dependencies [14e0596]
+- Updated dependencies [63b654c]
+- Updated dependencies [6eb3746]
+- Updated dependencies [5fd712a]
+  - @labre/affine-shared@5.6.0
+  - @labre/affine-components@5.6.0
+  - @labre/std@5.6.0
+  - @labre/affine-block-embed@5.6.0
+  - @labre/affine-model@5.6.0
+  - @labre/store@5.6.0
+  - @labre/affine-block-surface@5.6.0
+  - @labre/affine-fragment-doc-title@5.6.0
+  - @labre/affine-inline-preset@5.6.0
+  - @labre/affine-rich-text@5.6.0
+  - @labre/affine-widget-slash-menu@5.6.0
+  - @labre/affine-gfx-turbo-renderer@5.6.0
+  - @labre/affine-ext-loader@5.6.0
+  - @labre/global@5.6.0
+
 ## 5.5.1
 
 ### Patch Changes

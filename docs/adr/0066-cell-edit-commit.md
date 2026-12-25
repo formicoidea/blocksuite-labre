@@ -1,6 +1,6 @@
 # ADR 0066 · What an open cell editor writes, and when
 
-Proposed 2026-12-23. Awaits the product owner. No stored format changes.
+Accepted 2026-12-23 by the product owner. No stored format changes.
 Related decisions are ADR 0035 (hosted sources) and ADR 0057.
 
 ## Context
