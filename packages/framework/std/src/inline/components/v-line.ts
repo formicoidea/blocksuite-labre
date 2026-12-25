@@ -89,9 +89,9 @@ export class VLine extends LitElement {
   renderVElements() {
     if (this.elements.length === 0) {
       // don't use v-element because it not correspond to the actual delta
-      return html`
-        <div><v-text empty .str=${ZERO_WIDTH_FOR_EMPTY_LINE}></v-text></div>
-      `;
+      // No line break around the div: a host that sets `white-space: pre-wrap`
+      // lays it out as text, and the empty line grows by as many lines.
+      return html`<div><v-text empty .str=${ZERO_WIDTH_FOR_EMPTY_LINE}></v-text></div>`;
     }
 
     const inlineEditor = this.inlineEditor;
