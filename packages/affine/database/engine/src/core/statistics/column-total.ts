@@ -35,7 +35,7 @@ export const statsFunctionsOf = (type: TypeInstance | undefined) => {
 };
 
 export type ColumnTotalInput = {
-  /** The column's stored `statCalcOp`. */
+  /** The column's stored `statCalcType`. */
   operation: string;
   /** What the column holds: `t.number.instance()`, `t.boolean.instance()`… */
   type: TypeInstance;
