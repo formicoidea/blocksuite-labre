@@ -152,8 +152,12 @@ export function connectDatabaseToSource(
       store.updateBlock(model, {
         views: [
           {
+            // Its own mode: a layout that cannot build over the source falls
+            // back to a table.
             ...defaultViewData(dataSource, view.mode),
-            ...view,
+            id: view.id,
+            name: view.name,
+            ...(view.miniAppRef && { miniAppRef: view.miniAppRef }),
             sourceId,
           },
         ],
@@ -273,7 +277,9 @@ export function reconnectDatabaseView(
       store.updateBlock(model, {
         views: withView({
           ...defaultViewData(dataSource, view.mode),
-          ...view,
+          id: view.id,
+          name: view.name,
+          ...(view.miniAppRef && { miniAppRef: view.miniAppRef }),
           ...source,
         }),
       });

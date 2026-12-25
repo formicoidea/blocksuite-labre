@@ -16,7 +16,9 @@
  * - the native data source left writable under such a host (`locked$`);
  * - a reconnection rewriting the other views, losing the view's id, name or
  *   mode, writing on a read-only document or a block with no source, or
- *   taking more than one undo step.
+ *   taking more than one undo step;
+ * - a board kept over a source with nothing to group by: an empty view, no
+ *   row of the source in sight, where a table shows them all.
  */
 import {
   DatabaseBlockSchemaExtension,
@@ -72,10 +74,11 @@ const picker = (requireSource?: boolean): DataSourcePickerService => ({
 
 function stdWith(
   store: Store,
-  service: DataSourcePickerService | null
+  service: DataSourcePickerService | null,
+  Source = DatabaseBlockDataSource
 ): BlockStdScope {
   const provider: DatabaseDataSourceProvider = {
-    createDataSource: (model, init) => new DatabaseBlockDataSource(model, init),
+    createDataSource: (model, init) => new Source(model, init),
   };
   return {
     store,
@@ -210,6 +213,34 @@ describe('reconnectDatabaseView', () => {
     store.undo();
     expect(model.props.externalSourceId).toBe('host:gone');
     expect(model.props.views[0]).toMatchObject({ sourceId: 'src-gone' });
+  });
+
+  class NoProperty extends DatabaseBlockDataSource {
+    override properties$ = signal([]);
+  }
+
+  test('a board over a source with no property to group by becomes a table', () => {
+    const { store, model } = emptyDatabase();
+    const board = { id: 'v-1', name: 'Board', mode: 'kanban' };
+    store.updateBlock(model, { views: [board] as never });
+    const std = stdWith(store, picker(true), NoProperty);
+    const choice = {
+      database: { id: 'host:live', title: 'Live' },
+      sourceId: 'src-1',
+    };
+    const table = { id: 'v-1', name: 'Board', mode: 'table' };
+    connectDatabaseToSource(std, model, choice);
+    expect
+      .soft(model.props.views[0])
+      .toMatchObject({ ...table, sourceId: 'src-1' });
+
+    store.updateBlock(model, {
+      views: [{ ...board, sourceId: 'src-gone' }] as never,
+    });
+    reconnectDatabaseView(std, model, { ...choice, viewId: 'v-1' });
+    expect
+      .soft(model.props.views[0])
+      .toMatchObject({ ...table, sourceId: 'src-1' });
   });
 
   test('writes nothing read-only, on a block with no source, or for no such view', () => {
