@@ -5,6 +5,7 @@
  * Would have caught:
  * - a header toggle writing `false` instead of deleting the key, or writing
  *   (and pushing an undo entry) when nothing changed;
+ * - a toggle read by a screen reader as one choice among several;
  * - a write from a readonly store (header, resize, fit);
  * - a gesture split over several undo steps (`captureSync` once per call);
  * - the fit ignoring the other columns, the container's padding or the
@@ -17,11 +18,17 @@ import {
   type TableBlockModel,
   TableBlockSchemaExtension,
 } from '@labre/affine-model';
+import type {
+  Menu,
+  MenuButtonData,
+} from '@labre/affine-components/context-menu';
 import { Text } from '@labre/store';
 import { TestWorkspace } from '@labre/store/test';
+import { render } from 'lit';
 import { describe, expect, test, vi } from 'vitest';
 
 import { ColumnMinWidth } from '../consts.js';
+import { headerToggleMenuItem } from '../header-menu.js';
 import {
   remainingColumnWidth,
   SelectionController,
@@ -69,6 +76,25 @@ function setup() {
 }
 
 describe('header toggles (ADR 0043)', () => {
+  test('each is a box of its own in the menu', () => {
+    const menu = { search: () => true } as unknown as Menu;
+    const drawn = (['row', 'column'] as const).map(kind => {
+      const box = document.createElement('div');
+      render(
+        headerToggleMenuItem(undefined, kind, true, () => {})(menu, 0),
+        box
+      );
+      const { data } = box.firstElementChild as HTMLElement & {
+        data: MenuButtonData;
+      };
+      return [data.choice, data.checked?.()];
+    });
+    expect(drawn).toEqual([
+      ['checkbox', true],
+      ['checkbox', true],
+    ]);
+  });
+
   test('on writes true, off deletes the key, one undo step each', () => {
     const { model, manager, capture } = setup();
 

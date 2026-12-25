@@ -100,6 +100,11 @@ export const CONTEXT_MENU_NO_RESULTS: ChromeWording = [
   'com.labre.context-menu.no-results',
   'No Results',
 ];
+/** Read by a screen reader: a menu nothing else names. */
+export const CONTEXT_MENU_NAME: ChromeWording = [
+  'com.labre.context-menu.name',
+  'Options',
+];
 export const CONTEXT_MENU_DONE: ChromeWording = [
   'com.labre.context-menu.done',
   'Done',
@@ -584,6 +589,7 @@ export const COMPONENTS_WORDINGS: readonly ChromeWording[] = [
   PALETTE_GROUP_CHOOSE,
   BORDER_COLOR_LABEL,
   CONTEXT_MENU_NO_RESULTS,
+  CONTEXT_MENU_NAME,
   CONTEXT_MENU_DONE,
   LINE_STYLE_SOLID,
   LINE_STYLE_DASH,

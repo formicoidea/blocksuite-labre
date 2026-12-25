@@ -32,22 +32,41 @@ import { fitToWindowHeight, WINDOW_PADDING } from './fit-window.js';
 import type { MenuFocusable } from './focusable.js';
 import { Menu, type MenuConfig, type MenuOptions } from './menu.js';
 import type { MenuComponentInterface } from './types.js';
-import { CONTEXT_MENU_DONE, CONTEXT_MENU_NO_RESULTS } from '../translations.js';
+import {
+  CONTEXT_MENU_DONE,
+  CONTEXT_MENU_NAME,
+  CONTEXT_MENU_NO_RESULTS,
+} from '../translations.js';
 
 /**
- * A name already set (a host's, or the entry a sub-menu opens from) stays.
+ * Named by its title or its search, else by what it opened from, else by a
+ * word of its own. A name already set (a host's, or the entry a sub-menu opens
+ * from) stays.
  */
-const describeMenu = (element: MenuComponentInterface) => {
+const describeMenu = (
+  element: MenuComponentInterface,
+  std: BlockStdScope | undefined
+) => {
   element.setAttribute('role', 'menu');
-  const { title, search } = element.menu.options;
-  const name = title?.text || search?.placeholder;
   if (
-    name &&
-    !element.hasAttribute('aria-label') &&
-    !element.hasAttribute('aria-labelledby')
+    element.hasAttribute('aria-label') ||
+    element.hasAttribute('aria-labelledby')
   ) {
-    element.setAttribute('aria-label', name);
+    return;
   }
+  const { title, search } = element.menu.options;
+  const opener = menuAnchorOf(element.menu)?.element;
+  // A cell or a block opens menus too: its text is content, not a name.
+  const button = opener?.closest('button, [role="button"]');
+  element.setAttribute(
+    'aria-label',
+    title?.text ||
+      search?.placeholder ||
+      opener?.getAttribute('aria-label') ||
+      button?.getAttribute('aria-label') ||
+      button?.textContent?.trim() ||
+      (std ? translateKey(std, ...CONTEXT_MENU_NAME) : CONTEXT_MENU_NAME[1])
+  );
 };
 
 export class MenuComponent
@@ -158,7 +177,7 @@ export class MenuComponent
 
   override connectedCallback() {
     super.connectedCallback();
-    describeMenu(this);
+    describeMenu(this, this.std);
   }
 
   override firstUpdated() {
@@ -413,7 +432,7 @@ export class MobileMenuComponent
 
   override connectedCallback() {
     super.connectedCallback();
-    describeMenu(this);
+    describeMenu(this, this.std);
   }
 
   onClose = () => {

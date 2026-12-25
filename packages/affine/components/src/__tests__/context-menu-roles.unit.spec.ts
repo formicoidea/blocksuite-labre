@@ -7,8 +7,8 @@
  * the roles from outside, by watching the DOM.
  *
  * What it would have caught:
- * - a panel without `menu`, or without a name when it has a title, a search
- *   or the entry it opened from;
+ * - a panel without `menu`, or without a name: its title, its search, the
+ *   entry or the button it opened from, else a word of its own;
  * - an entry without `menuitem`, or a picked one read as any other;
  * - several entries that can be picked together read as a list of which one
  *   is;
@@ -92,6 +92,25 @@ describe('a menu for a screen reader', () => {
     expect(
       search.panel.querySelector('input')?.getAttribute('aria-label')
     ).toBe('Find a page');
+  });
+
+  test('without either, is named by its button, or by a word', async () => {
+    const named = async (html: string) => {
+      document.body.innerHTML = html;
+      const { menu: opened } = popMenu(
+        popupTargetFromElement(document.querySelector<HTMLElement>('.at')!),
+        { options: { items: [] } }
+      );
+      return (await drawn(opened.menuElement)).getAttribute('aria-label');
+    };
+    expect(
+      await named('<div role="button" class="at" aria-label="More"></div>')
+    ).toBe('More');
+    expect(await named('<button>Sort by <i class="at"></i></button>')).toBe(
+      'Sort by'
+    );
+    // The text of a cell is what someone wrote, not the name of a menu.
+    expect(await named('<div class="at">A long text</div>')).toBe('Options');
   });
 
   test('tells an action, a pick, picks and switches apart', async () => {
