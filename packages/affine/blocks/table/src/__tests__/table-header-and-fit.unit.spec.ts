@@ -80,10 +80,7 @@ describe('header toggles (ADR 0043)', () => {
     const menu = { search: () => true } as unknown as Menu;
     const drawn = (['row', 'column'] as const).map(kind => {
       const box = document.createElement('div');
-      render(
-        headerToggleMenuItem(undefined, kind, true, () => {})(menu, 0),
-        box
-      );
+      render(headerToggleMenuItem(undefined, kind, true, () => {})(menu), box);
       const { data } = box.firstElementChild as HTMLElement & {
         data: MenuButtonData;
       };
