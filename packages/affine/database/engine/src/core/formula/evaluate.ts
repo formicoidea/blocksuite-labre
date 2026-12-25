@@ -124,7 +124,7 @@ class Evaluation {
       case 'person':
         return v.name;
       case 'page':
-        return v.id;
+        return this.context.pageName?.(v.id) ?? v.id;
       case 'text':
         return v.text;
     }

@@ -84,7 +84,10 @@ import { EditorHostKey } from './context/host-context.js';
 import { DatabaseBlockDataSource } from './data-source.js';
 import { configureMiniAppView } from './views/index.js';
 import { HostedDataSourceBase } from './external-data-source.js';
-import { FormulaReaderKey } from './properties/formula/values.js';
+import {
+  formulaPageName,
+  FormulaReaderKey,
+} from './properties/formula/values.js';
 import { localTimeZone } from './time-series/format.js';
 import {
   renderSeriesBar,
@@ -269,6 +272,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       dataSource.serviceSet(FormulaReaderKey, {
         locale: formatLocale(this.std),
         timeZone: localTimeZone(),
+        pageName: formulaPageName(dataSource, this.std),
       });
       // A local block id must never be treated as a page id by the host.
       if (

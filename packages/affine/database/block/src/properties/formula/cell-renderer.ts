@@ -6,7 +6,7 @@ import {
   type FormulaValue,
   type PropertyMetaConfig,
 } from '@labre/affine-database-engine';
-import { formatLocale } from '@labre/affine-shared/services';
+import { DOC_UNTITLED, formatLocale } from '@labre/affine-shared/services';
 import { css } from '@labre/affine-shared/styles';
 import { cssVarV2 } from '@labre/affine-shared/theme';
 import { CheckBoxCheckSolidIcon, CheckBoxUnIcon } from '@blocksuite/icons/lit';
@@ -16,6 +16,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import {
   DATABASE_FORMULA_COVERAGE,
   DATABASE_FORMULA_ERROR_WORDINGS,
+  DATABASE_RELATION_NO_ACCESS,
 } from '../../translations.js';
 import {
   relationCellStyle,
@@ -88,7 +89,7 @@ export class FormulaCell extends BaseCellRenderer<
     const title = host?.title$(id).value;
     if (!host || title === undefined) {
       return html`<span class="${relationChipStyle} ${relationChipMutedStyle}"
-        >${id}</span
+        >${host ? this.wording(DATABASE_RELATION_NO_ACCESS) : id}</span
       >`;
     }
     const open = (event: Event) => {
@@ -105,7 +106,7 @@ export class FormulaCell extends BaseCellRenderer<
       tabindex="0"
       @click="${open}"
       @keydown="${open}"
-      >${title}</span
+      >${title || this.wording(DOC_UNTITLED)}</span
     >`;
   }
 

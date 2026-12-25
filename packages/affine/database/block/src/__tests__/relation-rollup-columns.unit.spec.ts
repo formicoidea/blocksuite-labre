@@ -52,6 +52,8 @@ import {
   type RelationHostItem,
   type RelationHostProperty,
 } from '../properties/index.js';
+import { FormulaCell } from '../properties/formula/cell-renderer.js';
+import { formulaColumnConfig } from '../properties/index.js';
 import { RelationCell } from '../properties/relation/cell-renderer.js';
 import {
   setRelationLinks,
@@ -62,6 +64,7 @@ import { DATABASE_ROLLUP_CALCULATION_WORDINGS } from '../translations.js';
 
 const RELATION_TAG = 'affine-database-relation-cell';
 const ROLLUP_TAG = 'affine-database-rollup-cell';
+const FORMULA_TAG = 'affine-database-formula-cell';
 
 beforeAll(() => {
   if (!customElements.get('uni-lit')) engineEffects();
@@ -71,6 +74,9 @@ beforeAll(() => {
   }
   if (!customElements.get(ROLLUP_TAG)) {
     customElements.define(ROLLUP_TAG, RollupCell);
+  }
+  if (!customElements.get(FORMULA_TAG)) {
+    customElements.define(FORMULA_TAG, FormulaCell);
   }
 });
 
@@ -559,6 +565,23 @@ describe('the relation cell', () => {
       new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })
     );
     expect(openRow.mock.calls).toEqual([['d1'], ['d3']]);
+  });
+
+  // A formula cell drew the id of a page its reader may not open, and an
+  // empty chip for an untitled one.
+  it('gives a page in a formula cell the same words', async () => {
+    const { host } = fakeHost();
+    const { el } = await mount(FORMULA_TAG, formulaColumnConfig, {
+      value: {
+        status: 'ready',
+        value: ['d1', 'd3', 'd9'].map(id => ({ kind: 'page', id })),
+      },
+      host,
+    });
+    const words = [...el.querySelectorAll('span')].map(chip =>
+      chip.textContent?.trim()
+    );
+    expect(words).toEqual(['Alpha', 'Untitled', 'No access']);
   });
 
   it('opens no picker before a target is chosen', async () => {

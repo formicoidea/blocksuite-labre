@@ -49,6 +49,12 @@ export type FormulaContext = {
   now?: number;
   timeZone?: string;
   locale?: string;
+  /**
+   * The name a page takes in a text (`join`, `+`, `format`), as the reader
+   * sees it elsewhere: a page they may not open gives the host's word for it,
+   * never its title. Absent or undefined: the page's id.
+   */
+  pageName?: (pageId: string) => string | undefined;
 };
 
 export type FormulaError = {

@@ -9,8 +9,11 @@ import {
   t,
   type TypeInstance,
 } from '@labre/affine-database-engine';
+import { DOC_UNTITLED, translateKey } from '@labre/affine-shared/services';
 import { createIdentifier } from '@labre/global/di';
+import type { BlockStdScope } from '@labre/std';
 
+import { DATABASE_RELATION_NO_ACCESS } from '../../translations.js';
 import {
   readRelationLinks,
   relationHostOf,
@@ -30,12 +33,36 @@ export const FORMULA_TYPE = 'formula';
  * Absent (a host's own source, a server), the engine's UTC and `en-US`.
  * A host that builds its own source for `evaluateFormulaCell` gives it
  * `serviceGet(key)` answering this key, so its values read as the
- * block's cells do.
+ * block's cells do. Its `pageName` names a page in a text, as
+ * `join(prop("Relation"), ", ")` writes it ({@link formulaPageName}); a
+ * reader without it writes the page's id.
  */
 export const FormulaReaderKey = createIdentifier<{
   locale: string;
   timeZone: string;
+  pageName?: (pageId: string) => string | undefined;
 }>('database-formula-reader');
+
+/**
+ * Names a linked page in a formula's text with the words of its chip in a
+ * relation cell: its title, "Untitled", or "No access" for a page this reader
+ * may not open. Undefined without a relation host.
+ */
+export function formulaPageName(
+  source: unknown,
+  std: BlockStdScope
+): (pageId: string) => string | undefined {
+  return pageId => {
+    // Read at each call: a hosted source sets its host after its services.
+    const host = relationHostOf(source);
+    if (!host) return undefined;
+    const title = host.title$(pageId).value;
+    if (title === undefined) {
+      return translateKey(std, ...DATABASE_RELATION_NO_ACCESS);
+    }
+    return title || translateKey(std, ...DOC_UNTITLED);
+  };
+}
 
 /** `formula` column data: absent `definition`, a formula not written yet. */
 export type FormulaPropertyData = { definition?: FormulaDefinition };

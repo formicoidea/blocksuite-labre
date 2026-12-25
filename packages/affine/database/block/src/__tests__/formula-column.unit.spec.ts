@@ -26,6 +26,8 @@
  * - the search's Escape closing the editor over a text it should clear, or
  *   the row field's Escape closing it over an open list;
  * - the column missing from the inline database's type list;
+ * - `join` over a relation writing the ids of the pages, or the title of a
+ *   page closed to this reader;
  * - a relation link the reader cannot see (no right, host still loading,
  *   no host) entering a formula, even as a count;
  * - a statistic or a chart over a failing formula, or over a relation not
@@ -59,7 +61,7 @@ import {
 } from '@labre/affine-database-engine';
 import { effects as dataViewEffects } from '@labre/affine-database-engine/effects';
 import { propertyPresets } from '@labre/affine-database-engine/property-presets';
-import type { EditorHost } from '@labre/std';
+import type { BlockStdScope, EditorHost } from '@labre/std';
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -86,6 +88,7 @@ import {
   openFormulaEditor,
 } from '../properties/formula/menu.js';
 import {
+  formulaPageName,
   FormulaReaderKey,
   formulaResultJson,
   formulaResultText,
@@ -450,6 +453,53 @@ describe('a formula over a relation', () => {
     rows$.value = [{ id: 'p1', title: 'Alpha' }];
     expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(1);
     expect(formulaCalculationStatus(source, ['total'])).toBe('ready');
+  });
+
+  // `join(prop("Relation"), ", ")` wrote the ids of the pages.
+  it('writes the names of the pages in a text, as their chips do', () => {
+    const source = new FormulaSource();
+    const titles = new Map([
+      ['p1', signal<string | undefined>('Alpha')],
+      ['p2', signal<string | undefined>('')],
+      ['p3', signal<string | undefined>(undefined)],
+    ]);
+    withHost(
+      source,
+      [...titles.keys()].map(id => ({ id, title: 'the picker title' }))
+    );
+    source.relationHost = {
+      ...source.relationHost!,
+      title$: id => titles.get(id)!,
+    };
+    source.cellValueChange('r1', 'rel', {
+      links: [...titles.keys()].map(docId => ({ docId })),
+    });
+    source.define('total', 'join(prop("Projects"), ", ")');
+    // Without a namer (a host's own source, a server): the ids.
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe('p1, p2, p3');
+
+    const std = { getOptional: () => null } as unknown as BlockStdScope;
+    const reader = { locale: 'en-US', timeZone: 'UTC' };
+    source.serviceSet(FormulaReaderKey, {
+      ...reader,
+      pageName: formulaPageName(source, std),
+    });
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(
+      'Alpha, Untitled, No access'
+    );
+    // A rename shows, and a page closed since hides its title.
+    titles.get('p2')!.value = 'Beta';
+    titles.get('p1')!.value = undefined;
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe(
+      'No access, Beta, No access'
+    );
+    // The page itself keeps its id: `id()`, filters and exports read it.
+    source.define('total', 'id(first(prop("Projects")))');
+    expect(valueOf(source.cellValueGet('r1', 'total'))).toBe('p1');
+    source.define('total', 'prop("Projects")');
+    expect(
+      formulaResultJson(source.cellValueGet('r1', 'total') as FormulaResult)
+    ).toEqual(['p1', 'p2', 'p3']);
   });
 
   it('never reads the stored ids without a host', () => {
