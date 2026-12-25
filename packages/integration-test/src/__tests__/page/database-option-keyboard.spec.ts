@@ -25,6 +25,8 @@ import { setupEditor } from '../utils/setup.js';
  * - the focus lost to the page once the option's menu closes, or once the
  *   option it was opened from is deleted;
  * - Enter on "×" not removing the pick, or neither button having a name.
+ *
+ * The single write of a rename is in `option-rename.unit.spec.ts`.
  */
 
 const OPTIONS = [
@@ -116,6 +118,7 @@ describe('the options of a select, from the keyboard', () => {
     );
     expect(more.getAttribute('aria-expanded')).toBe('true');
     await userEvent.keyboard('Closed');
+    expect(names()).toEqual(['Doing', 'Done']);
     await userEvent.keyboard('{Enter}');
     expect(names()).toEqual(['Doing', 'Closed']);
     await until(() => expect(focused()).toBe(more));

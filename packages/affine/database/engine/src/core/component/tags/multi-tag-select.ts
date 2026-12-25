@@ -62,6 +62,7 @@ import {
 } from '../../../widget-presets/tools/keyboard.js';
 import { selectOptionColorGrid } from './color-menu.js';
 import { getColorByColor, getTagColor } from './colors.js';
+import { optionRename } from './option-rename.js';
 import {
   selectedStyle,
   selectOptionContentStyle,
@@ -264,14 +265,11 @@ export class MultiTagSelect extends SignalWatcher(
     if (!option || this.optionEdits === 'create') {
       return;
     }
-    const rename = menu.input({
-      initialValue: option.value,
+    const rename = optionRename({
+      name: option.value,
       placeholder: this.say(TAG_UNTITLED),
-      onChange: text => {
-        this.tagManager.changeTag({
-          id: option.id,
-          value: text,
-        });
+      write: value => {
+        this.tagManager.changeTag({ id: option.id, value });
       },
     });
     const opener = keyboardOpener(e);
@@ -280,6 +278,7 @@ export class MultiTagSelect extends SignalWatcher(
       opener
     );
     const onClose = () => {
+      rename.commit();
       if (!opener) return;
       // Deleted, the option took its button and the focus with it.
       this.updateComplete
@@ -289,14 +288,14 @@ export class MultiTagSelect extends SignalWatcher(
         .catch(console.error);
     };
     if (this.optionEdits === 'create-rename') {
-      popMenu(target, { options: { onClose, items: [rename] } });
+      popMenu(target, { options: { onClose, items: [rename.field] } });
       return;
     }
     popMenu(target, {
       options: {
         onClose,
         items: [
-          rename,
+          rename.field,
           menu.action({
             name: this.say(TOOLBAR_DELETE),
             prefix: DeleteIcon(),

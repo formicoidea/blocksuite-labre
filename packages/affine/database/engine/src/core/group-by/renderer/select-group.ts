@@ -1,5 +1,4 @@
 import {
-  menu,
   popMenu,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
@@ -10,6 +9,7 @@ import { styleMap } from '@labre/global/lit';
 import { TAG_UNTITLED } from '../../../translations.js';
 import { selectOptionColorGrid } from '../../component/tags/color-menu.js';
 import { getColorByColor } from '../../component/tags/colors.js';
+import { optionRename } from '../../component/tags/option-rename.js';
 import { tagLabel } from '../../component/tags/tag-label.js';
 import type { SelectTag } from '../../logical/index.js';
 import { wordingOf } from '../../utils/wording.js';
@@ -55,16 +55,18 @@ export class SelectGroupView extends BaseGroup<
       return;
     }
     e.stopPropagation();
+    const rename = optionRename({
+      name: this.tag?.value ?? '',
+      placeholder: wordingOf(this.std)(TAG_UNTITLED),
+      write: value => {
+        this.updateTag({ value });
+      },
+    });
     popMenu(popupTargetFromElement(this), {
       options: {
+        onClose: rename.commit,
         items: [
-          menu.input({
-            initialValue: this.tag?.value ?? '',
-            placeholder: wordingOf(this.std)(TAG_UNTITLED),
-            onChange: text => {
-              this.updateTag({ value: text });
-            },
-          }),
+          rename.field,
           ...selectOptionColorGrid({
             current: this.tag?.color,
             say: wordingOf(this.std),
