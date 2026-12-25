@@ -1,7 +1,7 @@
 import type { HostedDataSourceBase } from '@labre/affine-database-block';
 import {
   type AddViewMenuContext,
-  createBoardProperty,
+  addViewWithBoardProperty,
   type DataViewDataType,
   wordingOf,
 } from '@labre/affine-database-engine';
@@ -34,30 +34,34 @@ export function addViewOnSource(
   added: 'existing' | 'new' = 'existing',
   databaseId?: string
 ): string {
-  const schemaBefore = dataSource.schema$.peek()?.id;
-  const id = context.addView(type, added);
   // Never an own `sourceId: undefined` key: absent is the stored reading.
   const source: { sourceId?: string; databaseId?: string } = {
     ...(sourceId === undefined ? {} : { sourceId }),
     ...(databaseId === undefined ? {} : { databaseId }),
   };
-  if (sourceId !== undefined || databaseId !== undefined) {
-    dataSource.viewDataUpdate<
-      DataViewDataType & { sourceId?: string; databaseId?: string }
-    >(id, () => source);
-  }
-  const wording = wordingOf(context.std);
-  if (dataSource.schema$.peek()?.id === schemaBefore) {
-    const grouping =
-      type === 'kanban' ? createBoardProperty(dataSource, wording) : undefined;
-    if (grouping) dataSource.viewDataUpdate(id, () => grouping);
+  const add = () => {
+    const id = context.addView(type, added);
+    if (sourceId !== undefined || databaseId !== undefined) {
+      dataSource.viewDataUpdate<
+        DataViewDataType & { sourceId?: string; databaseId?: string }
+      >(id, () => source);
+    }
     return id;
+  };
+  const wording = wordingOf(context.std);
+  const schema = dataSource.sourceOf(sourceId, databaseId)?.schema;
+  if (schema?.id === dataSource.schema$.peek()?.id) {
+    return addViewWithBoardProperty(dataSource, type, wording, add);
   }
+  const id = add();
   const layout = type === 'kanban' ? regroupBoard(dataSource, wording) : {};
   const meta = dataSource.viewMetaGet(layout.mode ?? type);
   dataSource.viewDataUpdate<
     DataViewDataType & { sourceId?: string; databaseId?: string }
   >(id, () => ({
+    // A table in place of the board leaves the grouping by the source the
+    // view was added on.
+    ...(layout.mode && { groupBy: undefined, groupProperties: undefined }),
     ...meta.model.defaultData(context.viewManager),
     ...layout,
     ...source,

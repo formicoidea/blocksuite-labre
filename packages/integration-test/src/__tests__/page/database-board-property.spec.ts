@@ -7,7 +7,7 @@ import type { DatabaseBlockModel } from '@labre/affine/model';
 import type { BlockStdScope } from '@labre/std';
 import type { ExtensionType, Store } from '@labre/store';
 import { Text } from '@labre/store';
-import { afterEach, describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';
 import { setupEditor } from '../utils/setup.js';
@@ -38,6 +38,7 @@ type DatabasePage = HTMLElement & {
 let cleanup: (() => void) | undefined;
 
 afterEach(() => {
+  vi.restoreAllMocks();
   document.querySelectorAll('affine-menu').forEach(menu => menu.remove());
   cleanup?.();
   cleanup = undefined;
@@ -146,6 +147,15 @@ describe.each([
   });
 
   test('a table turned into a board makes it too', async () => {
+    // A host may close the undo step before each of its writes.
+    const write = DatabaseBlockDataSource.prototype.propertyDataSet;
+    vi.spyOn(
+      DatabaseBlockDataSource.prototype,
+      'propertyDataSet'
+    ).mockImplementation(function (this: DatabaseBlockDataSource, ...args) {
+      doc.captureSync();
+      write.apply(this, args);
+    });
     const opened = await open({ mode: 'table' }, block);
     const before = read(opened.model);
     await toBoard(opened);

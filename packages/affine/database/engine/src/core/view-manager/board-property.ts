@@ -82,8 +82,9 @@ export function createBoardProperty(
 }
 
 /**
- * `add`, which adds a view of preset `type` on the current source, with the
- * property a board needs: one undo step where both are in this document.
+ * `add`, which gives a view of preset `type` (a new one, or one whose layout
+ * changes) on the current source, with the property a board needs: one undo
+ * step where both are in this document.
  */
 export function addViewWithBoardProperty(
   dataSource: DataSource,

@@ -175,6 +175,11 @@ function fakeSource(initial: View[]) {
         return id ? { id } : null;
       },
     },
+    sourceOf: (sourceId?: string) => {
+      const id = resolve(sourceId)?.schemaId;
+      return id ? { schema: { id } } : null;
+    },
+    serviceGet: () => null,
     viewDataUpdate: vi.fn(
       (id: string, update: (view: View) => Partial<View>) => {
         views.value = views

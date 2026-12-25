@@ -67,7 +67,7 @@ const FRENCH: Record<string, string> = {
   'com.labre.data-view.board-property.done': 'Terminé',
 };
 
-type HostState = 'open' | 'loading' | 'refuses';
+type HostState = 'open' | 'loading' | 'loading-bare' | 'refuses';
 
 /** A host whose sources live in a document of their own. */
 class HostSource extends HostedDataSourceBase {
@@ -83,9 +83,10 @@ class HostSource extends HostedDataSourceBase {
   protected getRows(): string[] {
     return [];
   }
-  /** Not loaded, it still lists a title, as a fixed property. */
+  /** Not loaded, it lists a title, as a fixed property, or nothing. */
   protected getProperties(): string[] {
-    return this.schema$.value ? this.columns.map(({ id }) => id) : ['title'];
+    if (this.schema$.value) return this.columns.map(({ id }) => id);
+    return this.state === 'loading' ? ['title'] : [];
   }
   protected getCellValue(): unknown {
     return undefined;
@@ -120,6 +121,7 @@ class HostSource extends HostedDataSourceBase {
   ): string | undefined {
     HostSource.asked++;
     const schema = this.schema$.peek();
+    schema?.store.captureSync();
     if (this.state !== 'open' || !schema) return undefined;
     const id = `made-${schema.props.columns.length}`;
     schema.store.updateBlock(schema, {
@@ -136,6 +138,7 @@ class HostSource extends HostedDataSourceBase {
   }
   propertyDataSet(id: string, data: Record<string, unknown>): void {
     const schema = this.schema$.peek()!;
+    schema.store.captureSync();
     schema.store.updateBlock(schema, {
       columns: schema.props.columns.map(column =>
         column.id === id ? { ...column, data } : column
@@ -173,8 +176,13 @@ function openDocument(id: string) {
   return { store, note: store.addBlock('affine:note', {}, root) };
 }
 
-function setup(state: HostState = 'open', extra: ColumnDataType[] = []) {
-  const host = openDocument('host');
+function setup(
+  state: HostState = 'open',
+  extra: ColumnDataType[] = [],
+  oneDocument = false
+) {
+  const page = openDocument('page');
+  const host = oneDocument ? page : openDocument('host');
   const source = (id: string, columns: unknown[]): HostedSource => ({
     schema: host.store.getModelById(
       host.store.addBlock(
@@ -197,7 +205,7 @@ function setup(state: HostState = 'open', extra: ColumnDataType[] = []) {
     ]),
   };
 
-  const { store, note } = openDocument('page');
+  const { store, note } = page;
   const line = store.addBlock('affine:paragraph', {}, note);
   const add = (props: object) =>
     store.getModelById(
@@ -230,7 +238,7 @@ function setup(state: HostState = 'open', extra: ColumnDataType[] = []) {
   } as unknown as BlockStdScope;
   const createDataSource = (model: DatabaseBlockModel) => {
     const created = new HostSource(model, id =>
-      id === 'src-text' && state === 'loading'
+      id === 'src-text' && state.startsWith('loading')
         ? { unavailable: 'loading' }
         : (sources[id ?? 'src-choice'] ?? null)
     );
@@ -361,8 +369,27 @@ test.each(each)('%s: nothing is made next to a number', (_, gesture) => {
   ]);
 });
 
-test.each(each)('%s: nothing is made in a source not loaded', (_, gesture) => {
-  const page = setup('loading');
+test('a host that keeps its sources in the page: one step for both', () => {
+  const page = setup('open', [], true);
+  GESTURES['a view added on the current source']!(page);
+  expect(page.columns()).toHaveLength(3);
+  expect(page.store.history.undoManager.undoStack).toHaveLength(1);
+  page.store.undo();
+  expect(page.columns()).toHaveLength(2);
+  expect(page.onText()).toEqual([]);
+});
+
+test.each(
+  (['loading', 'loading-bare'] as const).flatMap(state =>
+    each
+      // The bar adds nothing next to a view that lists no property at all.
+      .filter(
+        ([name]) => state === 'loading' || !name.endsWith('current source')
+      )
+      .map(([name, gesture]) => [name, state, gesture] as const)
+  )
+)('%s: nothing is made in a source %s', (_, state, gesture) => {
+  const page = setup(state);
   HostSource.asked = 0;
   gesture(page);
   expect(HostSource.asked).toBe(0);

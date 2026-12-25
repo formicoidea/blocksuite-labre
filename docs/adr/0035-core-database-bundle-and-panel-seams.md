@@ -2130,6 +2130,9 @@ member, `sourceMissing$`.
   the time of a connection: that board is a table.
 - **Undo.** In a native database the property and the view are one undo step. A hosted
   source's property is written by the host in its own document: undoing the gesture takes
-  the view back and leaves the property.
+  the view back and leaves the property. A host that keeps its sources in the page's own
+  document and closes the undo step in `propertyAdd` or `propertyDataSet` gets one step
+  for a new view on the current source and for a change of layout; a view added on
+  another source, a change of source, an import and a connection may then take several.
 - Held by `database/editor/src/__tests__/board-property.unit.spec.ts` and
   `integration-test/…/page/database-board-property.spec.ts`.
