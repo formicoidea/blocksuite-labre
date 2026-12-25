@@ -7,10 +7,11 @@
  * file. The real page editor, a real paste event; the host is the one a
  * product has (`utils/mounted-page.ts`).
  */
+import { pasteMiddleware } from '@labre/affine-shared/adapters';
 import { FILE_READONLY_MEANWHILE } from '@labre/affine-shared/services';
 import { TextSelection } from '@labre/std';
 import { sha } from '@labre/global/utils';
-import { Text } from '@labre/store';
+import { Slice, Text } from '@labre/store';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import {
@@ -290,8 +291,29 @@ test('a text file the text adapter fails on becomes an attachment', async () => 
 });
 
 describe('a page that changes while the host is slow to answer', () => {
-  /** Three written lines, the caret at the end of the middle one. */
-  async function pasteBetween(index?: number) {
+  /** The paste of a picture between two lines, copied from another page. */
+  async function pasteAroundPicture({ std, store, paragraph }: MountedPage) {
+    const from = await enter(new FileServer());
+    const note = from.store.getParent(from.paragraph.id)!;
+    const sourceId = await idOf(picture());
+    from.paragraph.text!.insert('one', 0);
+    from.store.addBlock('affine:image', { sourceId }, note.id);
+    from.store.addBlock('affine:paragraph', { text: new Text('two') }, note.id);
+    const copy = from.store
+      .getTransformer()
+      .sliceToSnapshot(Slice.fromModels(from.store, note.children))!;
+
+    const job = store.getTransformer([pasteMiddleware(std)]);
+    job.assets.set(sourceId, picture());
+    return () =>
+      job.snapshotToSlice(copy, store, store.getParent(paragraph.id)!.id, 2);
+  }
+
+  /** Three written lines, the caret at the end of the middle one, or in it. */
+  async function pasteBetween(
+    index?: number,
+    { copied, at = 'here'.length }: { copied?: boolean; at?: number } = {}
+  ) {
     const server = new FileServer();
     const answered = Promise.withResolvers<void>();
     server.answer = answered.promise;
@@ -309,11 +331,14 @@ describe('a page that changes while the host is slow to answer', () => {
     await vi.waitFor(() => expect(std.view.getBlock(last)).toBeTruthy(), SLOW);
 
     const caret = std.selection.create(TextSelection, {
-      from: { blockId: paragraph.id, index: 'here'.length, length: 0 },
+      from: { blockId: paragraph.id, index: at, length: 0 },
       to: null,
     });
     std.selection.setGroup('note', [caret]);
-    if (index === undefined) {
+    if (copied) {
+      const paste = await pasteAroundPicture(author);
+      void paste();
+    } else if (index === undefined) {
       firePaste(std.host, [picture()]);
     } else {
       void std.clipboard.paste(
@@ -330,6 +355,7 @@ describe('a page that changes while the host is slow to answer', () => {
       author,
       other,
       here: paragraph.id,
+      below: last,
       /** The other person writes a line at the top. */
       writeAbove: () =>
         other.store.addBlock(
@@ -338,6 +364,7 @@ describe('a page that changes while the host is slow to answer', () => {
           note.id,
           0
         ),
+      answer: answered.resolve,
       arrive: async () => {
         answered.resolve();
         await vi.waitFor(() => expect(namedFiles(store)).toHaveLength(1), SLOW);
@@ -385,5 +412,65 @@ describe('a page that changes while the host is slow to answer', () => {
     expect(page()).toEqual(['above', 'here, typed', 'below']);
     author.store.undo();
     expect(page()).toEqual(['above', 'here', 'below']);
+  });
+
+  test('is selected once there, unless the caret went elsewhere', async () => {
+    const selected = ({ std }: MountedPage) =>
+      std.selection.value.map(({ type, blockId }) => [type, blockId]);
+    const stayed = await pasteBetween();
+    await stayed.arrive();
+    await settled();
+    const [image] = stayed.author.store.getModelsByFlavour('affine:image');
+    expect(selected(stayed.author)).toEqual([['image', image!.id]]);
+
+    const left = await pasteBetween();
+    left.author.std.selection.setGroup('note', [
+      left.author.std.selection.create(TextSelection, {
+        from: { blockId: left.below, index: 0, length: 0 },
+        to: null,
+      }),
+    ]);
+    await left.arrive();
+    await settled();
+    expect(selected(left.author)).toEqual([['text', left.below]]);
+  });
+
+  test('text pasted with it: the end of the line follows the last one', async () => {
+    const { author, arrive, page } = await pasteBetween(undefined, {
+      copied: true,
+      at: 2,
+    });
+    await arrive();
+    await settled();
+    expect(page()).toEqual(['above', 'heone', 'PICTURE', 'twore', 'below']);
+    const caret = author.std.selection.find(TextSelection)!.from;
+    const line = author.store.getModelById(caret.blockId)!.text!;
+    expect([line.toString(), caret.index]).toEqual(['twore', 'two'.length]);
+    author.store.undo();
+    expect(page()).toEqual(['above', 'here', 'below']);
+  });
+
+  test('text pasted with it, the page locked: the end of the line stays', async () => {
+    const log = silenceRefusals();
+    const { author, answer, page } = await pasteBetween(undefined, {
+      copied: true,
+      at: 2,
+    });
+    author.store.readonly = true;
+    answer();
+    await vi.waitFor(() => expect(log).toHaveBeenCalled(), SLOW);
+    expect(page()).toEqual(['above', 'heonere', 'below']);
+  });
+
+  test('text pasted with it, the page locked before: nothing is written', async () => {
+    const log = silenceRefusals();
+    const { author, page } = await pasteBetween();
+    const before = page();
+    const paste = await pasteAroundPicture(author);
+    author.store.readonly = true;
+    void paste();
+    await settled();
+    expect(page()).toEqual(before);
+    expect(log).not.toHaveBeenCalled();
   });
 });

@@ -152,16 +152,23 @@ class PasteTr {
   private readonly _mergeMultiple = () => {
     this._updateFlavour();
 
-    const { lastTextSnapshot, toDelta, firstDelta, lastDelta } =
-      this._getDeltas();
+    const { firstDelta } = this._getDeltas();
+    const { point, text } = this.pointState;
+    const tailLength = text.length - point.index - point.length;
 
-    this.pointState.text.applyDelta([
-      { retain: this.pointState.point.index },
-      this.pointState.text.length - this.pointState.point.index > 0
-        ? { delete: this.pointState.text.length - this.pointState.point.index }
-        : {},
+    text.applyDelta([
+      { retain: point.index },
+      point.length ? { delete: point.length } : {},
       ...firstDelta,
     ]);
+    // The end of the line stays in it until the last block is written: the host
+    // may be storing a file first, and the page be locked before it answers.
+    if (tailLength > 0) {
+      this.tail = Y.createRelativePositionFromTypeIndex(
+        text.yText,
+        text.length - tailLength
+      );
+    }
 
     const removedFirstSnapshot = this.snapshot.content.shift();
     removedFirstSnapshot?.children.forEach(block => {
@@ -171,8 +178,26 @@ class PasteTr {
       removedFirstSnapshot?.children.length ?? 0;
 
     this._updateSnapshot();
+  };
 
-    lastTextSnapshot.delta = [...lastDelta, ...toDelta];
+  private readonly _moveTail = () => {
+    const { model, text } = this.pointState;
+    const { lastSnapshot, tail } = this;
+    const last =
+      lastSnapshot && this.std.store.getBlock(lastSnapshot.id)?.model.text;
+    const index =
+      tail &&
+      Y.createAbsolutePositionFromRelativePosition(tail, model.store.spaceDoc)
+        ?.index;
+    if (!last || index === undefined || index >= text.length) return;
+
+    const delta = text.sliceToDelta(index, text.length);
+    this.std.store.transact(() => {
+      text.delete(index, text.length - index);
+      last.applyDelta([{ retain: last.length }, ...delta]);
+    });
+    // `convertToLinkedDoc` writes the text again from its snapshot.
+    this._textFromSnapshot(lastSnapshot).delta.push(...delta);
   };
 
   private readonly _mergeSingle = () => {
@@ -219,11 +244,15 @@ class PasteTr {
 
   private lastSnapshot?: BlockSnapshot;
 
+  private merged = false;
+
   private needCleanup = false;
 
   private pasteStartModelChildrenCount = 0;
 
   private readonly pointState: PointState;
+
+  private tail?: Y.RelativePosition;
 
   canMerge = () => {
     if (this.snapshot.content.length === 0) {
@@ -335,7 +364,17 @@ class PasteTr {
       .catch(console.error);
   };
 
+  /** Whether the caret is still where the paste left it. */
+  caretStayed = () => {
+    const { blockId, index } = this.pointState.point;
+    const from = this.std.selection.find(TextSelection)?.from;
+    // The browser moves the caret itself in a line the paste wrote in.
+    return from?.blockId === blockId && (this.merged || from.index === index);
+  };
+
   pasted = () => {
+    this._moveTail();
+
     if (!(this.needCleanup || this.pointState.text.length === 0)) {
       return;
     }
@@ -502,6 +541,7 @@ class PasteTr {
   }
 
   merge() {
+    this.merged = true;
     if (this.firstSnapshot === this.lastSnapshot) {
       this._mergeSingle();
       return;
@@ -529,7 +569,8 @@ export const pasteMiddleware = (
   return ({ slots }) => {
     let tr: PasteTr | undefined;
     const beforeImportSubscription = slots.beforeImport.subscribe(payload => {
-      if (payload.type === 'slice') {
+      // Locked while the host stored a file: a text would still take the write.
+      if (payload.type === 'slice' && !std.store.readonly) {
         const { snapshot } = payload;
         flatNote(snapshot);
 
@@ -545,8 +586,10 @@ export const pasteMiddleware = (
     });
     const afterImportSubscription = slots.afterImport.subscribe(payload => {
       if (tr && payload.type === 'slice') {
+        // The host may have been slow: the reader may be writing elsewhere.
+        const caretStayed = tr.caretStayed();
         tr.pasted();
-        tr.focusPasted();
+        if (caretStayed) tr.focusPasted();
         tr.convertToLinkedDoc();
       }
     });
