@@ -3,7 +3,6 @@ import {
   menu,
   popMenu,
   type PopupTarget,
-  popupTargetFromElement,
   capToRoom,
   scrollDeltaToShow,
   scrollViewOf,
@@ -11,7 +10,9 @@ import {
 } from '@labre/affine-components/context-menu';
 import {
   type ChromeWording,
+  fillPlaceholders,
   TOOLBAR_DELETE,
+  type TranslationParams,
 } from '@labre/affine-shared/services';
 import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import { rangeWrap } from '@labre/affine-shared/utils';
@@ -35,6 +36,8 @@ import { repeat } from 'lit/directives/repeat.js';
 import { html } from 'lit/static-html.js';
 
 import {
+  TAG_OPTION_EDIT,
+  TAG_REMOVE,
   TAG_SELECT_CREATE,
   TAG_SELECT_PLACEHOLDER,
   TAG_SELECT_TIP,
@@ -51,6 +54,12 @@ import {
 } from '../../utils/wc-dnd/sort/sort-context.js';
 import { verticalListSortingStrategy } from '../../utils/wc-dnd/sort/strategies/index.js';
 import { arrayMove } from '../../utils/wc-dnd/utils/array-move.js';
+import {
+  activateOnEnterOrSpace,
+  keepKeysInBar,
+  keyboardOpener,
+  popupTargetReturningFocus,
+} from '../../../widget-presets/tools/keyboard.js';
 import { selectOptionColorGrid } from './color-menu.js';
 import { getColorByColor, getTagColor } from './colors.js';
 import {
@@ -108,7 +117,7 @@ export type TagManagerOptions = {
    * Resolves the menu's own wordings; the caller holds the editor, the
    * popup renders outside it. Absent, the English fallbacks.
    */
-  wording?: (wording: ChromeWording) => string;
+  wording?: (wording: ChromeWording, params?: TranslationParams) => string;
 };
 
 const englishWording = (wording: ChromeWording) => wording[1];
@@ -265,14 +274,27 @@ export class MultiTagSelect extends SignalWatcher(
         });
       },
     });
+    const opener = keyboardOpener(e);
+    const target = popupTargetReturningFocus(
+      e.currentTarget as HTMLElement,
+      opener
+    );
+    const onClose = () => {
+      if (!opener) return;
+      // Deleted, the option took its button and the focus with it.
+      this.updateComplete
+        .then(() => {
+          if (!opener.isConnected) this._selectInput.value?.focus();
+        })
+        .catch(console.error);
+    };
     if (this.optionEdits === 'create-rename') {
-      popMenu(popupTargetFromElement(e.currentTarget as HTMLElement), {
-        options: { items: [rename] },
-      });
+      popMenu(target, { options: { onClose, items: [rename] } });
       return;
     }
-    popMenu(popupTargetFromElement(e.currentTarget as HTMLElement), {
+    popMenu(target, {
       options: {
+        onClose,
         items: [
           rename,
           menu.action({
@@ -406,13 +428,20 @@ export class MultiTagSelect extends SignalWatcher(
     const style = styleMap({
       backgroundColor: getColorByColor(color),
     });
+    const label = tagLabel(name, wording => this.say(wording));
     return html` <div class="${tagContainerStyle}" style=${style}>
-      <div data-testid="tag-name" class="${tagTextStyle}">
-        ${tagLabel(name, wording => this.say(wording))}
-      </div>
+      <div data-testid="tag-name" class="${tagTextStyle}">${label}</div>
       ${
         onDelete
-          ? html` <div class="${tagDeleteIconStyle}" @click="${onDelete}">
+          ? html` <div
+            class="${tagDeleteIconStyle}"
+            role="button"
+            tabindex="0"
+            aria-label="${this.say(TAG_REMOVE, { name: label })}"
+            data-testid="tag-remove"
+            @click="${onDelete}"
+            @keydown="${activateOnEnterOrSpace}"
+          >
             ${CloseIcon()}
           </div>`
           : nothing
@@ -486,7 +515,16 @@ export class MultiTagSelect extends SignalWatcher(
                   editable && !select.isCreate && this.optionEdits !== 'create'
                     ? html` <div
                       class="${selectOptionIconStyle}"
+                      role="button"
+                      tabindex="${isSelected ? 0 : -1}"
+                      aria-haspopup="menu"
+                      aria-label="${this.say(TAG_OPTION_EDIT, {
+                        name: tagLabel(select.value, wording =>
+                          this.say(wording)
+                        ),
+                      })}"
                       @click="${clickOption}"
+                      @keydown="${activateOnEnterOrSpace}"
                       data-testid="option-more"
                     >
                       ${MoreHorizontalIcon()}
@@ -544,6 +582,8 @@ export class MultiTagSelect extends SignalWatcher(
     requestAnimationFrame(() => {
       this._selectInput.value?.focus();
     });
+    // Its buttons take the focus: their keys are not the view's.
+    disposables.addFromEvent(this, 'keydown', keepKeysInBar);
     disposables.addFromEvent(this, 'click', () => {
       this._selectInput.value?.focus();
     });
@@ -591,15 +631,18 @@ export class MultiTagSelect extends SignalWatcher(
   accessor initialDraftText: string | undefined;
 
   @property({ attribute: false })
-  accessor wording: ((wording: ChromeWording) => string) | undefined =
-    undefined;
+  accessor wording: TagManagerOptions['wording'] = undefined;
 
   /** See `TagSelectOptions.std`: the popup renders outside the editor. */
   @property({ attribute: false })
   accessor std: BlockStdScope | undefined = undefined;
 
-  private say(wording: ChromeWording) {
-    return (this.wording ?? englishWording)(wording);
+  private say(wording: ChromeWording, params: TranslationParams = {}) {
+    // Filled here too: a host's own resolver may take the wording alone.
+    return fillPlaceholders(
+      (this.wording ?? englishWording)(wording, params),
+      params
+    );
   }
 }
 

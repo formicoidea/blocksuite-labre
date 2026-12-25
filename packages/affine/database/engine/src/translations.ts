@@ -93,6 +93,15 @@ export const TAG_SELECT_CREATE: ChromeWording = [
   'com.labre.data-view.tag.create',
   'Create',
 ];
+/** Read by a screen reader: the "×" of a picked option, the "⋯" of a row. */
+export const TAG_REMOVE: ChromeWording = [
+  'com.labre.data-view.tag.remove',
+  'Remove {{name}}',
+];
+export const TAG_OPTION_EDIT: ChromeWording = [
+  'com.labre.data-view.tag.edit-option',
+  'Edit option {{name}}',
+];
 /**
  * What an option whose name is empty or blank is drawn as (a pill, a cell,
  * a group title) and the placeholder of its rename field, so it stays
@@ -1086,6 +1095,8 @@ export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   TAG_SELECT_PLACEHOLDER,
   TAG_SELECT_TIP,
   TAG_SELECT_CREATE,
+  TAG_REMOVE,
+  TAG_OPTION_EDIT,
   TAG_UNTITLED,
   TAG_COLOR_TEAL,
   VIEWS_BAR_MORE,
