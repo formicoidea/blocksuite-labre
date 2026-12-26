@@ -15,7 +15,7 @@ import {
   DATA_VIEW_FILTER_NEW,
   DATA_VIEW_FILTER_ADD_GROUP,
 } from '../../translations.js';
-import { wordingFrom } from '../utils/wording.js';
+import { variableLabel, wordingFrom } from '../utils/wording.js';
 
 export const popCreateFilter = (
   target: PopupTarget,
@@ -39,20 +39,26 @@ export const popCreateFilter = (
       },
       items: [
         menu.group({
-          items: props.vars.value.map(v =>
-            menu.action({
-              name: v.name,
-              prefix: renderUniLit(v.icon, {}),
-              select: () => {
-                props.onSelect(
-                  firstFilterByRef(props.vars.value, {
-                    type: 'ref',
-                    name: v.id,
-                  })
-                );
-              },
-            })
-          ),
+          items: [
+            menu.dynamic(() =>
+              props.vars.value.map(v =>
+                menu.action({
+                  name: variableLabel(v, wordingFrom(target.element)),
+                  prefix: renderUniLit(v.icon, {}),
+                  select: () => {
+                    if (!props.vars.peek().some(current => current.id === v.id))
+                      return;
+                    props.onSelect(
+                      firstFilterByRef(props.vars.value, {
+                        type: 'ref',
+                        name: v.id,
+                      })
+                    );
+                  },
+                })
+              )
+            ),
+          ],
         }),
         menu.group({
           name: '',

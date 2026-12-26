@@ -37,7 +37,7 @@ import {
   DATA_VIEW_SORT_INVALID,
 } from '../../../translations.js';
 import { TOOLBAR_DELETE } from '@labre/affine-shared/services';
-import { wordingFrom } from '../../../core/utils/wording.js';
+import { variableLabel, wordingFrom } from '../../../core/utils/wording.js';
 
 export class SortRootView extends SignalWatcher(
   WithDisposable(ShadowlessElement)
@@ -119,19 +119,31 @@ export class SortRootView extends SignalWatcher(
                 popupTargetFromElement(event.currentTarget as HTMLElement),
                 {
                   options: {
-                    items: this.sortUtils.vars$.value.map(v => {
-                      return menu.action({
-                        name: v.name,
-                        prefix: renderUniLit(v.icon),
-                        isSelected: v.id === id,
-                        select: () => {
-                          changeRule({
-                            ...sort,
-                            ref: { type: 'ref', name: v.id },
+                    items: [
+                      menu.dynamic(() =>
+                        this.sortUtils.vars$.value.map(v => {
+                          return menu.action({
+                            name: variableLabel(v, wordingFrom(this)),
+                            prefix: renderUniLit(v.icon),
+                            isSelected: v.id === id,
+                            select: () => {
+                              if (
+                                !this.sortUtils.vars$
+                                  .peek()
+                                  .some(current => current.id === v.id) ||
+                                this.sortUtils.sortList$.peek()[index]?.ref
+                                  .name !== id
+                              )
+                                return;
+                              changeRule({
+                                ...sort,
+                                ref: { type: 'ref', name: v.id },
+                              });
+                            },
                           });
-                        },
-                      });
-                    }),
+                        })
+                      ),
+                    ],
                   },
                 }
               );
@@ -161,7 +173,7 @@ export class SortRootView extends SignalWatcher(
                 style="margin-right: 6px;margin-left: 4px"
                 @click="${clickField}"
                 .icon="${renderUniLit(variable.icon)}"
-                .text="${variable.name}"
+                .text="${variableLabel(variable, wordingFrom(this))}"
                 .postfix="${ArrowDownSmallIcon()}"
               ></data-view-component-button>
               <data-view-component-button

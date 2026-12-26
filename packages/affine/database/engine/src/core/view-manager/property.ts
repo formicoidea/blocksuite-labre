@@ -3,6 +3,7 @@ import type { InsertToPosition } from '@labre/affine-shared/utils';
 import { computed, type ReadonlySignal } from '@preact/signals-core';
 
 import type { TagOptionEdits } from '../component/tags/multi-tag-select.js';
+import { isWorkspaceId } from '../data-source/base.js';
 import type { TypeInstance } from '../logical/type.js';
 import type { CellRenderer, PropertyMetaConfig } from '../property/index.js';
 import type { PropertyDataUpdater } from '../types.js';
@@ -15,6 +16,7 @@ export interface Property<
   Data extends Record<string, unknown> = Record<string, unknown>,
 > {
   readonly id: string;
+  readonly workspace?: boolean;
   readonly index$: ReadonlySignal<number | undefined>;
   readonly view: SingleView;
   readonly isFirst$: ReadonlySignal<boolean>;
@@ -146,8 +148,16 @@ export abstract class PropertyBase<
    * that hide them: every menu, header and panel of every preset edits a
    * property through this class. Cell values never pass here.
    */
+  get workspace(): boolean {
+    return isWorkspaceId(this.dataSource, this.id);
+  }
+
+  get dataCanSet(): boolean {
+    return !this.workspace;
+  }
+
   private get locked(): boolean {
-    return this.view.propertiesLocked$.peek();
+    return this.workspace || this.view.propertiesLocked$.peek();
   }
 
   get delete(): (() => void) | undefined {
@@ -256,6 +266,7 @@ export abstract class PropertyBase<
    * `mode`, ADR 0061) leaves the data exactly as it was before it was set.
    */
   dataUpdate(updater: PropertyDataUpdater<Data>): void {
+    if (!this.dataCanSet) return;
     const data = this.data$.value;
     const next: Record<string, unknown> = { ...data, ...updater(data) };
     for (const key of Object.keys(next)) {
@@ -292,6 +303,7 @@ export abstract class PropertyBase<
         data?: Record<string, unknown>;
       }
     | undefined {
+    if (this.workspace) return;
     const type = this.type$.value;
     if (!type) {
       return;

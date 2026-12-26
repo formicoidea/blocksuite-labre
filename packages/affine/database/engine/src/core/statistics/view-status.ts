@@ -51,7 +51,11 @@ function sourceStatus(view: SingleView, ids: ReadonlySet<string>): Status {
 
 const inSchema = (view: SingleView, ids: Iterable<string>) => {
   const schema = view.manager.dataSource.properties$.value;
-  return [...ids].every(id => schema.includes(id));
+  return [...ids].every(
+    id =>
+      schema.includes(id) ||
+      view.manager.dataSource.workspacePropertyMap$?.value.has(id)
+  );
 };
 
 /**

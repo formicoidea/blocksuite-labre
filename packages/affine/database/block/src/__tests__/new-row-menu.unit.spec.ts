@@ -1,6 +1,16 @@
+import {
+  type DataSourceBase,
+  type NewRowMenuOpener,
+  NewRowMenuOpenerKey,
+} from '@labre/affine-database-engine';
 import { Container } from '@labre/global/di';
 import { describe, expect, it, vi } from 'vitest';
 
+// Keep the unrelated canvas styles out of this headless mount.
+vi.mock('@labre/affine-widget-drag-handle', () => ({ getDropResult: vi.fn() }));
+
+import { DatabaseBlockComponent } from '../database-block.js';
+import { DatabaseDataSourceProvider } from '../service/index.js';
 import {
   DatabaseNewRowMenuExtension,
   DatabaseNewRowMenuProvider,
@@ -74,5 +84,60 @@ describe('DatabaseNewRowMenuExtension', () => {
       'Templates and options',
     ]);
     expect(DATABASE_WORDINGS).toContain(DATABASE_NEW_RECORD_MORE);
+  });
+
+  it('passes the source of the opening mount only to open, even with identical block and view ids', () => {
+    const menu = {
+      open: vi.fn<DatabaseNewRowMenuService['open']>(),
+      canOpen: vi.fn(() => true),
+    };
+    const mount = () => {
+      const services = new Map<unknown, unknown>();
+      const source = {
+        viewMetas: [],
+        serviceSet: (key: unknown, value: unknown) => services.set(key, value),
+      } as unknown as DataSourceBase;
+      const provider = {
+        createDataSource: (
+          _model: unknown,
+          init: (dataSource: DataSourceBase) => void
+        ) => {
+          init(source);
+          return source;
+        },
+      };
+      const std = {
+        provider: { getAll: () => new Map() },
+        getOptional: (key: unknown) =>
+          key === DatabaseNewRowMenuProvider
+            ? menu
+            : key === DatabaseDataSourceProvider
+              ? provider
+              : null,
+      };
+      const block = Object.create(DatabaseBlockComponent.prototype, {
+        model: { value: { id: 'b', props: { externalSourceId: 'external' } } },
+        std: { value: std },
+        host: { value: {} },
+        standalone$: { value: undefined },
+      }) as DatabaseBlockComponent;
+      expect(block.dataSource).toBe(source);
+      return {
+        source,
+        opener: services.get(NewRowMenuOpenerKey) as NewRowMenuOpener,
+      };
+    };
+    const a = mount(),
+      b = mount();
+    const anchor = document.createElement('button');
+    a.opener.canOpen?.('v');
+    expect(menu.canOpen).toHaveBeenCalledExactlyOnceWith({
+      blockId: 'b',
+      viewId: 'v',
+    });
+    b.opener.open(anchor, 'v');
+    a.opener.open(anchor, 'v');
+    expect(menu.open.mock.calls[0]?.[0].dataSource).toBe(b.source);
+    expect(menu.open.mock.calls[1]?.[0].dataSource).toBe(a.source);
   });
 });

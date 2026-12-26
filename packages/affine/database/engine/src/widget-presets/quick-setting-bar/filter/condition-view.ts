@@ -1,3 +1,4 @@
+import { variableLabel } from '../../../core/utils/wording.js';
 import {
   menu,
   popFilterableSimpleMenu,
@@ -227,6 +228,9 @@ export class FilterConditionView extends SignalWatcher(ShadowlessElement) {
           this.setFilter({
             ...filter,
             function: v.name,
+            // A no-argument operator must not carry a previous text operand
+            // into either the private preference or a subsequent shared save.
+            args: filter.args.slice(0, v.args.length),
           });
           onSelect?.();
           this.popConditionEdit(target);
@@ -246,7 +250,8 @@ export class FilterConditionView extends SignalWatcher(ShadowlessElement) {
   };
 
   text$ = computed(() => {
-    const name = this.leftVar$.value?.name ?? '';
+    const variable = this.leftVar$.value;
+    const name = variable ? variableLabel(variable, this.wording) : '';
     const data = this.fnConfig$.value;
     const type = this.fnType$.value;
     const argValues = this.args$.value;

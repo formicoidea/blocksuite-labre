@@ -22,6 +22,7 @@ import { createRef, ref } from 'lit/directives/ref.js';
 import { html } from 'lit/static-html.js';
 
 import {
+  propertyLabel,
   popNewPropertyMenu,
   popPropertyMenu,
   whenPropertyShown,
@@ -206,8 +207,7 @@ export class DatabaseHeaderColumn extends SignalWatcher(
     });
 
     filterTrait.filterSet({
-      type: 'group',
-      op: 'and',
+      ...filterTrait.filter$.value,
       conditions: [filter, ...filterTrait.filter$.value.conditions],
     });
 
@@ -265,7 +265,7 @@ export class DatabaseHeaderColumn extends SignalWatcher(
               menu.subMenu({
                 name: wordingFrom(this)(DATA_VIEW_NUMBER_FORMAT),
                 hide: () =>
-                  !this.column.dataUpdate ||
+                  this.column.dataCanSet === false ||
                   this.column.type$.value !== 'number',
                 options: {
                   items: [
@@ -300,16 +300,22 @@ export class DatabaseHeaderColumn extends SignalWatcher(
             menu.action({
               name: wordingFrom(this)(DATA_VIEW_FILTER),
               prefix: FilterIcon(),
+              hide: () =>
+                this.column.workspace && !this.tableViewManager.criteria,
               select: () => this._addFilter(),
             }),
             menu.action({
               name: wordingFrom(this)(DATA_VIEW_SORT_ASCENDING),
               prefix: SortIcon(),
+              hide: () =>
+                this.column.workspace && !this.tableViewManager.criteria,
               select: () => this._addSort(false),
             }),
             menu.action({
               name: wordingFrom(this)(DATA_VIEW_SORT_DESCENDING),
               prefix: SortIcon(),
+              hide: () =>
+                this.column.workspace && !this.tableViewManager.criteria,
               select: () => this._addSort(true),
             }),
           ],
@@ -437,7 +443,7 @@ export class DatabaseHeaderColumn extends SignalWatcher(
           </div>
           <div class="affine-database-column-text-content">
             <div class="affine-database-column-text-input">
-              ${column.name$.value}
+              ${propertyLabel(column, wordingFrom(this))}
             </div>
           </div>
         </div>

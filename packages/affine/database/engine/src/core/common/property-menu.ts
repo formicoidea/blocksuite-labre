@@ -22,6 +22,8 @@ import { autoPlacement, offset, shift } from '@floating-ui/dom';
 import { html } from 'lit/static-html.js';
 
 import {
+  DATA_VIEW_WORKSPACE,
+  DATA_VIEW_WORKSPACE_PROPERTIES,
   DATA_VIEW_PROPERTIES_LOCKED,
   DATA_VIEW_PROPERTY_HIDE_IN_VIEW,
   DATA_VIEW_PROPERTY_NAME,
@@ -36,6 +38,24 @@ import {
 } from '../utils/wording.js';
 import type { Property } from '../view-manager/property.js';
 import type { SingleView } from '../view-manager/single-view.js';
+
+export function propertyLabel(property: Property, wording: Wording): string {
+  const name = property.name$.value;
+  return property.workspace && name
+    ? name + ' · ' + wording(DATA_VIEW_WORKSPACE)
+    : name;
+}
+
+function availableProperties(view: SingleView) {
+  return view.propertiesRaw$.value.filter(p => p.workspace && p.hide$.value);
+}
+
+export function canOpenNewPropertyMenu(view: SingleView) {
+  return (
+    !view.readonly$.value &&
+    (!view.propertiesLocked$.value || availableProperties(view).length > 0)
+  );
+}
 
 /** The name of the type `property` has, in the host language. */
 const currentTypeName = (property: Property, wording: Wording) => {
@@ -69,7 +89,7 @@ const lockedNameConfig =
       <div
         style="font-size:12px;line-height:20px;color:var(--affine-text-secondary-color);"
       >
-        ${wording(DATA_VIEW_PROPERTIES_LOCKED)}
+        ${wording(property.workspace ? DATA_VIEW_WORKSPACE : DATA_VIEW_PROPERTIES_LOCKED)}
       </div>
     </div>
   `;
@@ -368,15 +388,24 @@ export const popNewPropertyMenu = (
     onAdd?: (id: string) => void;
     wording?: Wording;
     position?: InsertToPosition;
+    includeWorkspace?: boolean;
   }
 ) => {
   const wording = options.wording ?? englishWording;
   return popMenu(target, {
     options: {
-      title: { text: options.title },
+      title: {
+        text:
+          options.includeWorkspace && view.propertiesLocked$.value
+            ? wording(DATA_VIEW_WORKSPACE_PROPERTIES)
+            : options.title,
+      },
       items: [
         menu.group({
-          items: view.propertyMetas$.value.map(meta =>
+          items: (options.includeWorkspace && view.propertiesLocked$.value
+            ? []
+            : view.propertyMetas$.value
+          ).map(meta =>
             menu.action({
               name: propertyTypeName(wording, meta.config),
               prefix: renderUniLit(meta.renderer.icon),
@@ -391,6 +420,39 @@ export const popNewPropertyMenu = (
             })
           ),
         }),
+        ...(options.includeWorkspace
+          ? [
+              menu.dynamic(() => {
+                const available = availableProperties(view);
+                if (!available.length) return [];
+                return [
+                  menu.group({
+                    items: [
+                      ...(!view.propertiesLocked$.value
+                        ? [
+                            () =>
+                              html`<div class="properties-group-title" style="padding:4px 6px">${wording(DATA_VIEW_WORKSPACE_PROPERTIES)}</div>`,
+                          ]
+                        : []),
+                      ...available.map(property =>
+                        menu.action({
+                          name: property.name$.value,
+                          prefix: renderUniLit(property.icon),
+                          select: () => {
+                            if (view.readonly$.peek()) return;
+                            // A menu can outlive a permission change.
+                            availableProperties(view)
+                              .find(p => p.id === property.id)
+                              ?.hideSet(false);
+                          },
+                        })
+                      ),
+                    ],
+                  }),
+                ];
+              }),
+            ]
+          : []),
       ],
     },
   });

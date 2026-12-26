@@ -193,6 +193,21 @@ export class TitleBand extends SignalWatcher(
       padding: 0 6px !important;
     }
 
+    /* Hang the toggle's padding in the page gutter so its SVG starts at
+       the text edge. Keep its flex slot intact when the chips wrap. */
+    .labre-title-band[data-surface='page']
+      .labre-title-band-row
+      > button[aria-expanded] {
+      position: relative;
+      inset-inline-start: -8px;
+    }
+
+    .labre-title-band[data-surface='page']
+      .labre-title-band-row
+      > button[aria-expanded='true'] {
+      inset-inline-start: -6px;
+    }
+
     .labre-title-band-chip {
       display: inline-flex;
       align-items: center;

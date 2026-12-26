@@ -14,6 +14,10 @@
  * The six chrome wordings `@labre/affine-components/translations` builds on and
  * the calendar-day helpers let a server name a view's groups and totals.
  */
+export {
+  SELECT_OPTION_GROUPS,
+  type SelectOptionGroup,
+} from './consts/select-option-groups.js';
 export { HEADING_SCALE } from './consts/heading.js';
 export { NOTATION_NEUTRALS } from './consts/notation.js';
 export {

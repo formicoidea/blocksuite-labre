@@ -7,6 +7,7 @@
  * in the page view; inside the page's note on the canvas, so it scales with
  * the zoom like the note's own text instead of floating at a fixed size; and
  * nowhere at all, in either view, when the host registers no provider.
+ * Both page chevrons used to sit a button's padding inside the text edge.
  *
  * Its values are the inline table's own cells (ADR 0035 §11 amended
  * 2026-10-13): only the real editor registers the database block's link
@@ -22,6 +23,7 @@
  * row existed: a linked or synced card of it renders on the canvas.
  */
 import type { EdgelessRootBlockComponent } from '@labre/affine/blocks/root';
+import type { DocTitle, TitleBand } from '@labre/affine/fragments/doc-title';
 import { NoteDisplayMode } from '@labre/affine/model';
 import {
   type TitleBandProperty,
@@ -31,6 +33,7 @@ import {
 } from '@labre/affine/shared/services';
 import { Text } from '@labre/store';
 import { signal } from '@preact/signals-core';
+import { html } from 'lit';
 import { userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -149,6 +152,42 @@ describe('the title band', () => {
     expect(band!.querySelectorAll(CHIP)).toHaveLength(2);
     // The "Not shown" row is the band's in the page view too.
     expect(band!.querySelector(NOT_SHOWN)).not.toBeNull();
+  });
+
+  test('both chevrons start at the page edge with or without a title icon', async () => {
+    cleanup = await setupEditor('page', [TitleBandExtension(service())]);
+    await vi.waitFor(() =>
+      expect(document.querySelector(`doc-title ${BAND}`)).not.toBeNull()
+    );
+    const title = document.querySelector<DocTitle>('doc-title')!;
+    const band = title.querySelector<TitleBand>('labre-title-band')!;
+
+    const edge = title
+      .querySelector('.doc-title-container > rich-text')!
+      .getBoundingClientRect().left;
+    const checkToggle = (expanded: boolean) => {
+      const button = band.querySelector<HTMLButtonElement>(
+        `.labre-title-band-row > button[aria-expanded="${expanded}"]`
+      )!;
+      const svg = button.querySelector('svg')!.getBoundingClientRect();
+      expect(svg.left).toBeCloseTo(edge, 0);
+      expect([svg.width, svg.height]).toEqual([16, 16]);
+      expect(button.getBoundingClientRect().height).toBe(28);
+      return button;
+    };
+
+    checkToggle(true).click();
+    await band.updateComplete;
+    checkToggle(false);
+
+    title.titleIcon = () => html`<span>★</span>`;
+    await title.updateComplete;
+    expect(
+      title.querySelector('.doc-title-icon')!.getBoundingClientRect().left
+    ).toBeCloseTo(edge, 0);
+    checkToggle(false).click();
+    await band.updateComplete;
+    checkToggle(true);
   });
 
   test('"Show here" ends the last note with a card of the page', async () => {

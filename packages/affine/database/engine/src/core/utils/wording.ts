@@ -6,6 +6,7 @@ import {
 import { type BlockStdScope, stdContext } from '@labre/std';
 import { ContextEvent } from '@lit/context';
 
+import { DATA_VIEW_WORKSPACE } from '../../translations.js';
 import { sayLabel, type Wording } from './say.js';
 
 // The words themselves load no editor: a server says them too.
@@ -45,6 +46,15 @@ export const stdAround = (
 /** {@link wordingOf} the editor `element` sits in. */
 export const wordingFrom = (element: Element | null | undefined): Wording =>
   wordingOf(stdAround(element));
+
+export function variableLabel(
+  variable: { name: string; workspace?: boolean },
+  wording: Wording
+) {
+  return variable.workspace
+    ? variable.name + ' · ' + wording(DATA_VIEW_WORKSPACE)
+    : variable.name;
+}
 
 /** {@link sayLabel} for a property type. */
 export const propertyTypeName = (

@@ -111,7 +111,7 @@ const board = async () => {
   title.readonly = false;
   title.group = {
     value: 'a',
-    property: { data$ },
+    property: { data$, type$: signal('select') },
     manager: {
       view: { readonly$ },
       updateData: (next: { options: SelectTag[] }) => {
@@ -125,8 +125,21 @@ const board = async () => {
   title
     .querySelector<HTMLElement>('.data-view-group-title-select-view')!
     .click();
-  return { field: await nameField(), names: () => names, readonly$ };
+  return { field: await nameField(), names: () => names, readonly$, data$ };
 };
+
+it('the board edits the same option and keeps the rename on category change', async () => {
+  const { field, data$ } = await board();
+  type(field, 'Review');
+  field.blur();
+  document
+    .querySelector<HTMLElement>('[data-testid="option-group-doing"]')!
+    .click();
+  expect(data$.value.options).toEqual([
+    { ...OPTIONS[0], value: 'Review', group: 'doing' },
+    OPTIONS[1],
+  ]);
+});
 
 const PLACES = [
   ['a cell', () => cell('all')],

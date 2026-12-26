@@ -19,6 +19,7 @@ import { property } from 'lit/decorators.js';
 import { html } from 'lit/static-html.js';
 
 import {
+  propertyLabel,
   popNewPropertyMenu,
   propertyMenuItems,
   whenPropertyShown,
@@ -125,7 +126,7 @@ export class MobileTableColumnHeader extends SignalWatcher(
                 menu.subMenu({
                   name: wording(DATA_VIEW_NUMBER_FORMAT),
                   hide: () =>
-                    !this.column.dataUpdate ||
+                    this.column.dataCanSet === false ||
                     this.column.type$.value !== 'number',
                   options: {
                     title: {
@@ -224,7 +225,7 @@ export class MobileTableColumnHeader extends SignalWatcher(
           class="mobile-table-column-header-icon"
           .uni="${column.icon}"
         ></uni-lit>
-        <div class="mobile-table-column-header-name">${column.name$.value}</div>
+        <div class="mobile-table-column-header-name">${propertyLabel(column, wordingOf(this.std))}</div>
       </div>
     `;
   }

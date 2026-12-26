@@ -115,6 +115,14 @@ export const TAG_REMOVE: ChromeWording = [
   'com.labre.data-view.tag.remove',
   'Remove {{name}}',
 ];
+export const TAG_GROUP_TITLE: ChromeWording = [
+  'com.labre.data-view.tag.group.title',
+  'Category',
+];
+export const TAG_GROUP_NONE: ChromeWording = [
+  'com.labre.data-view.tag.group.none',
+  'Uncategorized',
+];
 export const TAG_OPTION_EDIT: ChromeWording = [
   'com.labre.data-view.tag.edit-option',
   'Edit option {{name}}',
@@ -307,6 +315,28 @@ export const DATA_VIEW_PROPERTIES: ChromeWording = [
 export const DATA_VIEW_NEW_PROPERTY: ChromeWording = [
   'com.labre.data-view.properties.new',
   'New property',
+];
+
+export const DATA_VIEW_CRITERIA_SAVE: ChromeWording = [
+  'com.labre.data-view.criteria.save',
+  'Save for everyone',
+];
+export const DATA_VIEW_CRITERIA_RESET: ChromeWording = [
+  'com.labre.data-view.criteria.reset',
+  'Reset to shared settings',
+];
+export const DATA_VIEW_CRITERIA_CONFLICT: ChromeWording = [
+  'com.labre.data-view.criteria.conflict',
+  'Shared settings have changed',
+];
+
+export const DATA_VIEW_WORKSPACE_PROPERTIES: ChromeWording = [
+  'com.labre.data-view.properties.workspace',
+  'Workspace properties',
+];
+export const DATA_VIEW_WORKSPACE: ChromeWording = [
+  'com.labre.data-view.property.workspace',
+  'Workspace',
 ];
 
 /**
@@ -1117,6 +1147,8 @@ export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   TAG_SELECT_TIP,
   TAG_SELECT_CREATE,
   TAG_REMOVE,
+  TAG_GROUP_TITLE,
+  TAG_GROUP_NONE,
   TAG_OPTION_EDIT,
   TAG_UNTITLED,
   TAG_COLOR_TEAL,
@@ -1146,6 +1178,11 @@ export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   DATA_VIEW_COLOR_RULE_MOVE_DOWN,
   DATA_VIEW_PROPERTIES,
   DATA_VIEW_NEW_PROPERTY,
+  DATA_VIEW_CRITERIA_SAVE,
+  DATA_VIEW_CRITERIA_RESET,
+  DATA_VIEW_CRITERIA_CONFLICT,
+  DATA_VIEW_WORKSPACE_PROPERTIES,
+  DATA_VIEW_WORKSPACE,
   DATA_VIEW_PROPERTY_TYPE,
   DATA_VIEW_PROPERTY_HIDE_IN_VIEW,
   DATA_VIEW_PROPERTY_WRAP,

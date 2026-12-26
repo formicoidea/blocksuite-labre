@@ -1,3 +1,4 @@
+import type { DataSource } from '@labre/affine-database-engine';
 import { createIdentifier } from '@labre/global/di';
 import type { ExtensionType } from '@labre/store';
 
@@ -27,6 +28,8 @@ export interface DatabaseNewRowMenuRequest {
   anchor: HTMLElement;
   blockId: string;
   viewId: string;
+  /** The source of this mount, even when the same view is mounted twice. */
+  dataSource?: DataSource;
   newReading?: { readonly label: string; open(): void };
 }
 
@@ -52,7 +55,7 @@ export interface DatabaseNewRowMenuService {
 /** Which "New" asks: the request without its anchor, not drawn yet. */
 export type DatabaseNewRowMenuTarget = Omit<
   DatabaseNewRowMenuRequest,
-  'anchor' | 'newReading'
+  'anchor' | 'newReading' | 'dataSource'
 >;
 
 export const DatabaseNewRowMenuProvider =

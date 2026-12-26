@@ -69,6 +69,7 @@ export const groupPropertiesOps = (
   const groupHidden = (key: string) =>
     read().find(v => v.key === key)?.hide === true;
   return {
+    storedGroups: read,
     sortGroup: (keys: string[]) =>
       sortByManually(
         keys,

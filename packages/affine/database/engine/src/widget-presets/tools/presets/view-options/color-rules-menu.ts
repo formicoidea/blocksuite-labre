@@ -106,6 +106,7 @@ export function popColorRules(
   wording: Wording
 ): void {
   const view = dataViewLogic.view;
+  const localVars = computed(() => view.vars$.value.filter(v => !v.workspace));
   const rules = viewColorRules(view.manager.dataSource.viewDataGet(view.id));
   const self = () => popColorRules(target, dataViewLogic, reopen, wording);
   popMenu(target, {
@@ -115,7 +116,7 @@ export function popColorRules(
         menu.group({
           items: rules.map(rule =>
             menu.action({
-              name: ruleSummary(rule.filter, view.vars$.value, wording),
+              name: ruleSummary(rule.filter, localVars.value, wording),
               prefix: swatch(rule.color),
               postfix: html`<div style="font-size: 14px;">
                   ${colorName(rule.color, wording)}
@@ -136,7 +137,7 @@ export function popColorRules(
               testId: 'dv-color-rule-add',
               select: () => {
                 popCreateFilter(target, {
-                  vars: view.vars$,
+                  vars: localVars,
                   onBack: self,
                   onSelect: filter => {
                     const id = colorRuleAdd(view, filter);
@@ -167,6 +168,7 @@ export function popColorRule(
   wording: Wording
 ): void {
   const view = dataViewLogic.view;
+  const localVars = computed(() => view.vars$.value.filter(v => !v.workspace));
   const dataSource = view.manager.dataSource;
   const rule$ = computed((): ViewColorRule | undefined =>
     viewColorRules(dataSource.viewDataGet(view.id)).find(
@@ -190,7 +192,7 @@ export function popColorRule(
               html`<filter-root-view
                 data-testid="dv-color-rule-conditions"
                 .onBack="${back}"
-                .vars="${view.vars$}"
+                .vars="${localVars}"
                 .filterGroup="${filter$}"
                 .onChange="${setFilter}"
               ></filter-root-view>`,
@@ -205,7 +207,7 @@ export function popColorRule(
                 popCreateFilter(
                   popupTargetFromElement(ele),
                   {
-                    vars: view.vars$,
+                    vars: localVars,
                     onSelect: filter => {
                       const value = filter$.peek();
                       setFilter({

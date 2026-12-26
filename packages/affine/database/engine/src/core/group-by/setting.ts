@@ -363,7 +363,7 @@ export const selectGroupByProperty = (
       menu.group({
         items: view.propertiesRaw$.value
           .filter(property => {
-            if (property.type$.value === 'title') {
+            if (property.workspace || property.type$.value === 'title') {
               return false;
             }
             const dataType = property.dataType$.value;

@@ -52,6 +52,14 @@ export const selectOptionsTipsStyle = css({
   userSelect: 'none',
 });
 
+export const optionHeadingStyle = css({
+  padding: '8px 4px 4px',
+  fontSize: '12px',
+  fontWeight: 500,
+  lineHeight: '18px',
+  color: cssVarV2('text/primary'),
+});
+
 export const selectOptionsContainerStyle = css({
   maxHeight: '400px',
   overflowY: 'auto',
@@ -101,6 +109,18 @@ const keyboardRing = {
   outlineOffset: '-2px',
 };
 
+export const mobileEditStyle = css({
+  display: 'grid',
+  placeItems: 'center',
+  minWidth: '44px',
+  minHeight: '44px',
+  margin: '-11px 0',
+  border: 'none',
+  background: 'transparent',
+  color: cssVarV2('icon/primary'),
+  ':focus-visible': keyboardRing,
+});
+
 export const tagDeleteIconStyle = css({
   borderRadius: '4px',
   cursor: 'pointer',
@@ -130,6 +150,12 @@ export const selectOptionIconStyle = css({
   ':hover': {
     background: cssVarV2('layer/background/hoverOverlay'),
   },
+  '@media (pointer: coarse)': {
+    visibility: 'visible',
+    minWidth: '44px',
+    minHeight: '44px',
+  },
+  ':focus': { visibility: 'visible' },
   [`.${selectedStyle} &`]: {
     visibility: 'visible',
   },

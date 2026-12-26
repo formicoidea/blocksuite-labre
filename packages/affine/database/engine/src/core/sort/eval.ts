@@ -1,3 +1,4 @@
+import { isWorkspaceId } from '../data-source/base.js';
 import type { VariableRef } from '../expression/types.js';
 import type { ArrayTypeInstance } from '../logical/composite-type.js';
 import type { DataTypeOf } from '../logical/data-type.js';
@@ -37,6 +38,7 @@ const compareList = <T>(
     const a = listA[i];
     const b = listB[i];
     if (a == null || b == null) {
+      i++;
       continue;
     }
     const result = compare(a, b);
@@ -155,12 +157,20 @@ export const evalSort = (
   view: SingleView
 ): ((rowA: Row, rowB: Row) => number) | undefined => {
   if (sort.sortBy.length) {
-    const sortBy = sort.sortBy.map(sort => {
-      return {
-        ref: evalRef(view, sort.ref),
-        desc: sort.desc,
-      };
-    });
+    const sortBy = sort.sortBy
+      .filter(rule => {
+        const id = rule.ref.name;
+        return (
+          !isWorkspaceId(view.manager.dataSource, id) ||
+          view.manager.dataSource.workspacePropertyMap$?.value.has(id)
+        );
+      })
+      .map(sort => {
+        return {
+          ref: evalRef(view, sort.ref),
+          desc: sort.desc,
+        };
+      });
     return (rowA, rowB) => {
       for (const sort of sortBy) {
         const refA = sort.ref?.(rowA);

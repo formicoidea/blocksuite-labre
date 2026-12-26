@@ -1,4 +1,24 @@
-import { effects as menuEffects } from '@labre/affine-components/context-menu';
+import { FilterConditionView } from '../widget-presets/quick-setting-bar/filter/condition-view.js';
+import { firstFilterByRef } from '../core/filter/utils.js';
+import {
+  effects as menuEffects,
+  popMenu,
+  popupTargetFromElement,
+} from '@labre/affine-components/context-menu';
+import { TranslationProvider } from '@labre/affine-shared/services';
+import { type BlockStdScope, stdContext } from '@labre/std';
+import { ContextProvider } from '@lit/context';
+import { render } from 'lit';
+import type {
+  PersonalCriteria,
+  ViewCriteria,
+} from '../core/data-source/base.js';
+import { renderUniLit } from '../core/utils/uni-component/index.js';
+import type { DataViewWidgetProps } from '../core/widget/types.js';
+import { widgetQuickSettingBar } from '../widget-presets/quick-setting-bar/index.js';
+import { sortTraitKey } from '../core/sort/manager.js';
+import { createSortUtils } from '../core/sort/utils.js';
+import { SortRootView } from '../widget-presets/quick-setting-bar/sort/root-panel.js';
 import { signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -11,6 +31,9 @@ import { propertyPresets } from '../property-presets/index.js';
 import { viewPresets } from '../view-presets/index.js';
 import { KanbanSingleView } from '../view-presets/kanban/kanban-view-manager.js';
 import { TableSingleView } from '../view-presets/table/table-view-manager.js';
+import { TableSelectionController } from '../view-presets/table/pc/controller/selection.js';
+import { TableSelectionController as VirtualSelectionController } from '../view-presets/table/pc-virtual/controller/selection.js';
+import { MobileTableViewUILogic } from '../view-presets/table/mobile/table-view-ui-logic.js';
 
 /**
  * A view's properties list as a property manager (PO decision of
@@ -35,6 +58,9 @@ import { TableSingleView } from '../view-presets/table/table-view-manager.js';
 
 beforeAll(() => {
   if (!customElements.get('uni-lit')) coreEffects();
+  if (!customElements.get('filter-condition-view')) {
+    customElements.define('filter-condition-view', FilterConditionView);
+  }
   if (!customElements.get('affine-database-text-cell')) {
     propertyPresetsEffects();
   }
@@ -51,7 +77,11 @@ const metas: Record<string, PropertyMetaConfig> = {
   number: propertyPresets.numberPropertyConfig as unknown as PropertyMetaConfig,
 };
 
-function setup(options: { mode: 'table' | 'kanban'; readonly?: boolean }) {
+function setup(options: {
+  mode: 'table' | 'kanban';
+  readonly?: boolean;
+  hosted?: boolean;
+}) {
   const properties = signal(['title', 'note']);
   const types: Record<string, string> = { title: 'title', note: 'text' };
   const names: Record<string, string> = { title: 'Name', note: 'Note' };
@@ -87,7 +117,41 @@ function setup(options: { mode: 'table' | 'kanban'; readonly?: boolean }) {
   });
   const readonly$ = signal(options.readonly ?? false);
   const services = new Map<unknown, unknown>();
+  const personal = signal<PersonalCriteria>({});
+  const allowed = signal(true);
+  const fields = signal(
+    new Map([
+      [
+        'workspace:1',
+        {
+          id: 'workspace:1',
+          name: 'Note',
+          type: 'text',
+          data: {},
+          read: () => undefined,
+        },
+      ],
+    ])
+  );
+  if (options.hosted) {
+    types['workspace:1'] = 'text';
+    names['workspace:1'] = 'Note';
+  }
   const dataSource = {
+    ...(options.hosted
+      ? {
+          workspaceProperties: () => [...fields.value.values()],
+          workspacePropertyMap$: fields,
+          viewPreferences: () => ({
+            read: () => personal.value,
+            write: (next: PersonalCriteria) => {
+              personal.value = next;
+            },
+            canShare: (_change: ViewCriteria) => allowed.value,
+            shareReason: () => 'Unavailable',
+          }),
+        }
+      : {}),
     rows$: signal([]),
     properties$: properties,
     readonly$,
@@ -123,12 +187,25 @@ function setup(options: { mode: 'table' | 'kanban'; readonly?: boolean }) {
       return services.get(key);
     },
   };
-  const manager = { dataSource, readonly$ } as unknown as ViewManager;
+  const manager = {
+    dataSource,
+    readonly$,
+    currentViewId$: signal('view-1'),
+  } as unknown as ViewManager;
   const view =
     options.mode === 'table'
       ? new TableSingleView(manager, 'view-1')
       : new KanbanSingleView(manager, 'view-1');
-  return { view, viewData, viewDataUpdate, propertyAdd, propertyDelete };
+  return {
+    view,
+    viewData,
+    viewDataUpdate,
+    propertyAdd,
+    propertyDelete,
+    fields,
+    allowed,
+    personal,
+  };
 }
 
 async function mount(
@@ -177,7 +254,199 @@ const menuButton = (name: string) =>
     button => button.textContent?.includes(name)
   );
 
+it('passes the requested group before positioning a new row on desktop, virtual and mobile tables', () => {
+  const { view } = setup({ mode: 'table' });
+  if (!(view instanceof TableSingleView)) throw Error('table');
+  const create = vi.spyOn(view, 'rowAdd').mockReturnValue('');
+  const move = vi.spyOn(view.groupTrait, 'moveCardTo');
+  for (const Controller of [
+    TableSelectionController,
+    VirtualSelectionController,
+  ]) {
+    const controller = Object.create(Controller.prototype, {
+      logic: { value: { view } },
+    }) as TableSelectionController | VirtualSelectionController;
+    controller.insertRowAfter('A', 'row');
+    expect(create).toHaveBeenLastCalledWith({ before: false, id: 'row' }, 'A');
+    controller.insertRowBefore('A', 'row');
+    expect(create).toHaveBeenLastCalledWith({ before: true, id: 'row' }, 'A');
+  }
+  new MobileTableViewUILogic({} as never, view).addRow('end', 'A');
+  expect(create).toHaveBeenLastCalledWith('end', 'A');
+  expect(move).not.toHaveBeenCalled();
+});
+
+it('refreshes an open sort replacement menu and rejects a stale click after revocation', async () => {
+  const { view, fields } = setup({ mode: 'table', hosted: true });
+  const sort = view.traitGet(sortTraitKey)!;
+  sort.setSortList([{ ref: { type: 'ref', name: 'note' }, desc: false }]);
+  // Isolate this element from suites that stub the sort root.
+  if (!customElements.get('test-sort-root'))
+    customElements.define('test-sort-root', class extends SortRootView {});
+  const root = document.createElement('test-sort-root') as SortRootView;
+  root.sortUtils = createSortUtils(sort, vi.fn());
+  const change = vi.spyOn(root.sortUtils, 'change');
+  document.body.append(root);
+  await settle();
+  root.querySelector<HTMLElement>('data-view-component-button')!.click();
+  await settle();
+  expect(menuButton('Workspace')).toBeDefined();
+  const old = fields.value;
+  fields.value = new Map();
+  await settle();
+  expect(menuButton('Workspace')).toBeUndefined();
+  fields.value = old;
+  await settle();
+  const stale = menuButton('Workspace')!;
+  fields.value = new Map();
+  stale.click();
+  await settle();
+  expect(change).not.toHaveBeenCalled();
+  expect(sort.sortList$.value[0]?.ref.name).toBe('note');
+});
+
+it('drops hidden text when changing Contains to Is empty before sharing', async () => {
+  const { view, personal, viewData } = setup({ mode: 'table', hosted: true });
+  const read = vi.spyOn(view.manager.dataSource, 'cellValueGet');
+  const filter = firstFilterByRef(view.vars$.value, {
+    type: 'ref',
+    name: 'note',
+  });
+  expect(filter.args).toEqual([]);
+  expect(read).not.toHaveBeenCalled();
+  view.filterTrait.filterSet({
+    type: 'group',
+    op: 'and',
+    conditions: [
+      {
+        ...filter,
+        function: 'contains',
+        args: [{ type: 'literal', value: 'private text' }],
+      },
+    ],
+  });
+  expect(read).not.toHaveBeenCalled();
+  const chip = document.createElement('filter-condition-view');
+  chip.index = 0;
+  chip.vars = view.vars$;
+  chip.value = signal(view.filterTrait.filter$.value.conditions);
+  chip.onChange = conditions =>
+    view.filterTrait.filterSet({ type: 'group', op: 'and', conditions });
+  document.body.append(chip);
+  await settle();
+  const anchor = popupTargetFromElement(chip);
+  popMenu(anchor, { options: { items: chip.getFunctionItems(anchor) } });
+  await settle();
+  menuButton('Is empty')!.click();
+  await settle();
+  expect(JSON.stringify(personal.value)).not.toContain('private text');
+  view.criteria!.save();
+  expect(viewData.value.filter).toMatchObject({
+    conditions: [{ function: 'isEmpty', args: [] }],
+  });
+  expect(JSON.stringify(viewData.value)).not.toContain('private text');
+});
+
 describe.each(['table', 'kanban'] as const)('the %s properties list', mode => {
+  it('distinguishes workspace names and shows without copying, even after reopening', async () => {
+    const { view, propertyAdd, fields } = setup({ mode, hosted: true });
+    const list = await mount(view);
+    const eye = rowOf(list, 'workspace:1').querySelector<HTMLElement>(
+      '[data-testid="data-view-property-visibility"]'
+    )!;
+    expect(eye.tabIndex).toBe(0);
+    expect(eye.getAttribute('aria-disabled')).toBe('false');
+    expect(eye.getAttribute('aria-pressed')).toBe('false');
+    expect(eye.getAttribute('aria-label')).toContain('Workspace');
+    expect(rowOf(list, 'note').textContent).not.toContain('Workspace');
+    newRowOf(list)!.click();
+    await settle();
+    expect(openMenus()[0]).toContain('Workspace properties');
+    expect(openMenus()[0]).toContain(metas.number!.config.name);
+    menuButton('Note')!.click();
+    await settle();
+    expect(view.propertyIds$.value).toContain('workspace:1');
+    expect(propertyAdd).not.toHaveBeenCalled();
+    newRowOf(list)!.click();
+    await settle();
+    expect(menuButton('Note')).toBeUndefined();
+    fields.value = new Map();
+    await settle();
+    expect(rowOf(list, 'workspace:1')).toBeNull();
+  });
+
+  it('reveals one save action in a closed bar, including after clearing the final shared key', async () => {
+    const { view, allowed, viewDataUpdate } = setup({ mode, hosted: true });
+    const props = {
+      dataViewLogic: { view, eventTrace: vi.fn() },
+    } as unknown as DataViewWidgetProps;
+    const parent = document.createElement('div');
+    parent.style.width = '280px';
+    document.body.append(parent);
+    const toolbar = document.createElement('button');
+    toolbar.dataset.testid = 'dv-tools-filter';
+    new ContextProvider(parent, {
+      context: stdContext,
+      initialValue: {
+        getOptional: (key: unknown) =>
+          key === TranslationProvider
+            ? {
+                t: (key: string) =>
+                  key === 'com.labre.data-view.criteria.reset'
+                    ? 'Rétablir les réglages partagés'
+                    : undefined,
+                language: 'fr',
+              }
+            : null,
+      } as unknown as BlockStdScope,
+    });
+    render(renderUniLit(widgetQuickSettingBar, props), parent);
+    parent.append(toolbar);
+    const sort = view.traitGet(sortTraitKey)!;
+    sort.setSortList([{ ref: { type: 'ref', name: 'note' }, desc: true }]);
+    await settle();
+    const save = () =>
+      document.querySelector<HTMLButtonElement>(
+        '.labre-save-view-for-everyone'
+      );
+    expect(save()?.tabIndex).toBe(0);
+    expect(save()?.textContent).toContain('Save for everyone');
+    expect(viewDataUpdate).not.toHaveBeenCalled();
+    const leaked = vi.fn();
+    parent.addEventListener('keydown', leaked);
+    save()!.focus();
+    for (const key of ['Enter', ' ']) {
+      save()!.dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true })
+      );
+    }
+    expect(leaked).not.toHaveBeenCalled();
+    expect(viewDataUpdate).not.toHaveBeenCalled();
+    save()!.click();
+    await settle();
+    expect(save()).toBeNull();
+    expect(document.activeElement).toBe(toolbar);
+    expect(viewDataUpdate).toHaveBeenCalledTimes(1);
+    sort.setSortList([]);
+    await settle();
+    expect(save()).not.toBeNull();
+    allowed.value = false;
+    await settle();
+    expect(save()).toBeNull();
+    expect(document.querySelector('[role="status"]')?.textContent).toContain(
+      'Unavailable'
+    );
+    const reset = document.querySelector<HTMLButtonElement>(
+      'button[aria-label="Rétablir les réglages partagés"]'
+    )!;
+    reset.focus();
+    reset.click();
+    await settle();
+    expect(sort.sortList$.value).toHaveLength(1);
+    expect(document.querySelector('.dv-criteria-actions')).toBeNull();
+    expect(viewDataUpdate).toHaveBeenCalledTimes(1);
+  });
+
   it("opens the property's header menu on a row click", async () => {
     const { view } = setup({ mode });
     const list = await mount(view);
@@ -273,10 +542,20 @@ describe.each(['table', 'kanban'] as const)('the %s properties list', mode => {
   });
 
   it('is inert when read-only', async () => {
-    const { view, propertyAdd } = setup({ mode, readonly: true });
+    const { view, propertyAdd, viewDataUpdate } = setup({
+      mode,
+      readonly: true,
+    });
     const list = await mount(view);
 
     expect(newRowOf(list)).toBeNull();
+    const eye = rowOf(list, 'note').querySelector<HTMLElement>(
+      '[data-testid="data-view-property-visibility"]'
+    )!;
+    expect(eye.tabIndex).toBe(-1);
+    expect(eye.getAttribute('aria-disabled')).toBe('true');
+    eye.click();
+    expect(viewDataUpdate).not.toHaveBeenCalled();
     rowOf(list, 'note').click();
     await settle();
     expect(openMenus()).toHaveLength(0);

@@ -239,6 +239,32 @@ export class DataViewRootUI extends SignalWatcher(
 ) {
   static override styles = css`
     ${unsafeCSS(dataViewCommonStyle('affine-data-view-renderer'))}
+    affine-data-view-renderer .dv-criteria-actions button:focus-visible,
+    affine-data-view-renderer [data-testid="dv-table-add-column"]:focus-visible,
+    data-view-properties-setting [role="button"]:focus-visible {
+      outline: 2px solid var(--affine-primary-color);
+      outline-offset: -2px;
+    }
+
+    affine-data-view-renderer .dv-criteria-reset {
+      background: transparent;
+      border: 0;
+      min-height: 28px;
+      min-width: 28px;
+    }
+
+    affine-data-view-renderer .labre-save-view-for-everyone {
+      min-height: 28px;
+      background: var(--affine-background-primary-color);
+    }
+
+    @media (pointer: coarse) {
+      affine-data-view-renderer .dv-criteria-actions button {
+        min-height: 44px;
+        min-width: 44px;
+      }
+    }
+
     affine-data-view-renderer {
       background-color: var(--affine-background-primary-color);
       display: contents;

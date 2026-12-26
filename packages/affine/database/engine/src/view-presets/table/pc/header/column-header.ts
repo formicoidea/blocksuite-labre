@@ -7,14 +7,22 @@ import { nothing, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { html } from 'lit/static-html.js';
-import { popupTargetFromElement } from '@labre/affine-components/context-menu';
+import {
+  activateOnEnterOrSpace,
+  keyboardOpener,
+  popupTargetReturningFocus,
+} from '../../../../widget-presets/tools/keyboard.js';
 
 import {
+  canOpenNewPropertyMenu,
   popNewPropertyMenu,
   whenPropertyShown,
 } from '../../../../core/common/property-menu.js';
 import { wordingFrom } from '../../../../core/utils/wording.js';
-import { DATA_VIEW_PROPERTY_TYPE } from '../../../../translations.js';
+import {
+  DATA_VIEW_NEW_PROPERTY,
+  DATA_VIEW_PROPERTY_TYPE,
+} from '../../../../translations.js';
 import { PageLayoutKey } from '../../../../core/view-manager/page-layout.js';
 import { cellDivider } from '../../styles.js';
 import type { TableGroup } from '../group.js';
@@ -35,19 +43,24 @@ export class DatabaseColumnHeader extends SignalWatcher(
    * (whenPropertyShown says why).
    */
   private readonly _onAddColumn = (e: MouseEvent) => {
-    if (this.readonly || this.tableViewManager.propertiesLocked$.value) return;
+    if (!canOpenNewPropertyMenu(this.tableViewManager)) return;
     const ele = e.currentTarget as HTMLElement;
     const wording = wordingFrom(ele);
-    popNewPropertyMenu(popupTargetFromElement(ele), this.tableViewManager, {
-      title: wording(DATA_VIEW_PROPERTY_TYPE),
-      wording,
-      onAdd: id => {
-        whenPropertyShown(this.tableViewManager, id, () => {
-          ele.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-          this.editColumnTitle(id);
-        });
-      },
-    });
+    popNewPropertyMenu(
+      popupTargetReturningFocus(ele, keyboardOpener(e)),
+      this.tableViewManager,
+      {
+        includeWorkspace: true,
+        title: wording(DATA_VIEW_PROPERTY_TYPE),
+        wording,
+        onAdd: id => {
+          whenPropertyShown(this.tableViewManager, id, () => {
+            ele.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            this.editColumnTitle(id);
+          });
+        },
+      }
+    );
   };
 
   editColumnTitle = (id: string) => {
@@ -146,13 +159,18 @@ export class DatabaseColumnHeader extends SignalWatcher(
           }
         )}
         ${
-          this.readonly || this.tableViewManager.propertiesLocked$.value
+          !canOpenNewPropertyMenu(this.tableViewManager)
             ? // The column keeps its place, so the header stays aligned.
               html`<div class="header-add-column-button"></div>`
             : html`<div
               @click="${this._onAddColumn}"
+              @keydown="${activateOnEnterOrSpace}"
+              tabindex="0"
+              aria-haspopup="menu"
               class="header-add-column-button dv-hover"
               data-testid="dv-table-add-column"
+              role="button"
+              aria-label="${wordingFrom(this)(DATA_VIEW_NEW_PROPERTY)}"
             >
               ${PlusIcon()}
             </div>`

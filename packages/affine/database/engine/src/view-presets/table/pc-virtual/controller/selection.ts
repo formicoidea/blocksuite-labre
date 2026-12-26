@@ -248,7 +248,7 @@ export class TableSelectionController implements ReactiveController {
     rowId: string,
     before: boolean
   ) {
-    const id = this.view.rowAdd({ before, id: rowId });
+    const id = this.view.rowAdd({ before, id: rowId }, groupKey);
     if (!id) return;
     if (groupKey != null) {
       this.view.groupTrait.moveCardTo(id, undefined, groupKey, {

@@ -325,7 +325,8 @@ test.each(each)('%s: the board makes its property, once', (_, gesture) => {
       type: 'select',
       name: 'Statut',
       data: {
-        options: ['À faire', 'En cours', 'Terminé'].map(value => ({
+        options: ['À faire', 'En cours', 'Terminé'].map((value, i) => ({
+          group: ['todo', 'doing', 'done'][i],
           id: expect.any(String),
           value,
           color: expect.stringContaining('chip'),

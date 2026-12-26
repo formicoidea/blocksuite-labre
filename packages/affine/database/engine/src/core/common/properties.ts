@@ -4,6 +4,11 @@ import {
   type PopupTarget,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
+import {
+  activateOnEnterOrSpace,
+  keyboardOpener,
+  popupTargetReturningFocus,
+} from '../../widget-presets/tools/keyboard.js';
 import { SignalWatcher, WithDisposable } from '@labre/global/lit';
 import { InvisibleIcon, PlusIcon, ViewIcon } from '@blocksuite/icons/lit';
 import { ShadowlessElement } from '@labre/std';
@@ -32,6 +37,8 @@ import type { Property } from '../view-manager/property.js';
 import type { SingleView } from '../view-manager/single-view.js';
 import { englishWording, type Wording } from '../utils/wording.js';
 import {
+  canOpenNewPropertyMenu,
+  propertyLabel,
   popNewPropertyMenu,
   popPropertyMenu,
   whenPropertyShown,
@@ -193,27 +200,35 @@ export class DataViewPropertiesSettingView extends SignalWatcher(
   };
 
   private readonly _newProperty = (event: MouseEvent) => {
-    if (this.view.readonly$.value || this.view.propertiesLocked$.value) return;
+    if (!canOpenNewPropertyMenu(this.view)) return;
     const button = event.currentTarget as HTMLElement;
-    popNewPropertyMenu(popupTargetFromElement(button), this.view, {
-      title: this.wording(DATA_VIEW_PROPERTY_TYPE),
-      wording: this.wording,
-      onAdd: id => {
-        this.disposables.add(
-          whenPropertyShown(
-            { properties$: this.view.propertiesRaw$ },
-            id,
-            () => {
-              const row = this.querySelector<HTMLElement>(
-                `.property-item[data-property-id="${CSS.escape(id)}"]`
-              );
-              row?.scrollIntoView({ block: 'nearest' });
-              this._openMenu(this.view.propertyGetOrCreate(id), row ?? button);
-            }
-          )
-        );
-      },
-    });
+    popNewPropertyMenu(
+      popupTargetReturningFocus(button, keyboardOpener(event)),
+      this.view,
+      {
+        includeWorkspace: true,
+        title: this.wording(DATA_VIEW_PROPERTY_TYPE),
+        wording: this.wording,
+        onAdd: id => {
+          this.disposables.add(
+            whenPropertyShown(
+              { properties$: this.view.propertiesRaw$ },
+              id,
+              () => {
+                const row = this.querySelector<HTMLElement>(
+                  `.property-item[data-property-id="${CSS.escape(id)}"]`
+                );
+                row?.scrollIntoView({ block: 'nearest' });
+                this._openMenu(
+                  this.view.propertyGetOrCreate(id),
+                  row ?? button
+                );
+              }
+            )
+          );
+        },
+      }
+    );
   };
 
   renderProperty = (property: Property) => {
@@ -222,13 +237,14 @@ export class DataViewPropertiesSettingView extends SignalWatcher(
     // the property's menu, so they stop it.
     const changeVisible = (event: MouseEvent) => {
       event.stopPropagation();
-      if (property.hideCanSet) {
+      if (property.hideCanSet && !this.view.readonly$.peek()) {
         property.hideSet(!property.hide$.value);
       }
     };
+    const disabled = !property.hideCanSet || this.view.readonly$.value;
     const classList = classMap({
       'property-item-op-icon': true,
-      disabled: !property.hideCanSet,
+      disabled,
     });
     return html` <div
       ${dragHandler(property.id)}
@@ -244,10 +260,16 @@ export class DataViewPropertiesSettingView extends SignalWatcher(
         @click="${(event: MouseEvent) => event.stopPropagation()}"
       ></div>
       <uni-lit class="property-item-icon" .uni="${property.icon}"></uni-lit>
-      <div class="property-item-name">${property.name$.value}</div>
+      <div class="property-item-name">${propertyLabel(property, this.wording)}</div>
       <div
         class="${classList}"
         data-testid="data-view-property-visibility"
+        role="button"
+        tabindex="${disabled ? -1 : 0}"
+        aria-disabled="${disabled}"
+        aria-pressed="${!property.hide$.value}"
+        aria-label="${propertyLabel(property, this.wording)}"
+        @keydown="${activateOnEnterOrSpace}"
         @click="${changeVisible}"
       >
         ${icon}
@@ -256,12 +278,16 @@ export class DataViewPropertiesSettingView extends SignalWatcher(
   };
 
   private _renderNewProperty() {
-    if (this.view.readonly$.value || this.view.propertiesLocked$.value) {
+    if (!canOpenNewPropertyMenu(this.view)) {
       return nothing;
     }
     return html`<div
       class="property-item property-item-new"
       data-testid="data-view-properties-new"
+      role="button"
+      tabindex="0"
+      aria-haspopup="menu"
+      @keydown="${activateOnEnterOrSpace}"
       @click="${this._newProperty}"
     >
       <div class="property-item-icon">${PlusIcon()}</div>

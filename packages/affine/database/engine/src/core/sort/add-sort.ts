@@ -7,7 +7,7 @@ import {
 import { renderUniLit } from '../utils/index.js';
 import type { SortUtils } from './utils.js';
 import { DATA_VIEW_SORT_NEW } from '../../translations.js';
-import { wordingFrom } from '../utils/wording.js';
+import { variableLabel, wordingFrom } from '../utils/wording.js';
 
 export const popCreateSort = (
   target: PopupTarget,
@@ -26,28 +26,38 @@ export const popCreateSort = (
       },
       items: [
         menu.group({
-          items: props.sortUtils.vars$.value
-            .filter(
-              v =>
-                !props.sortUtils.sortList$.value.some(
-                  sort => sort.ref.name === v.id
+          items: [
+            menu.dynamic(() =>
+              props.sortUtils.vars$.value
+                .filter(
+                  v =>
+                    !props.sortUtils.sortList$.value.some(
+                      sort => sort.ref.name === v.id
+                    )
                 )
-            )
-            .map(v =>
-              menu.action({
-                name: v.name,
-                prefix: renderUniLit(v.icon, {}),
-                select: () => {
-                  props.sortUtils.add({
-                    ref: {
-                      type: 'ref',
-                      name: v.id,
+                .map(v =>
+                  menu.action({
+                    name: variableLabel(v, wordingFrom(target.element)),
+                    prefix: renderUniLit(v.icon, {}),
+                    select: () => {
+                      if (
+                        !props.sortUtils.vars$
+                          .peek()
+                          .some(current => current.id === v.id)
+                      )
+                        return;
+                      props.sortUtils.add({
+                        ref: {
+                          type: 'ref',
+                          name: v.id,
+                        },
+                        desc: false,
+                      });
                     },
-                    desc: false,
-                  });
-                },
-              })
+                  })
+                )
             ),
+          ],
         }),
       ],
     },

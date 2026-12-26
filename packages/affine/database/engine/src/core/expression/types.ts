@@ -8,6 +8,7 @@ export type VariableRef = {
 };
 
 export type Variable = {
+  workspace?: boolean;
   name: string;
   type: TypeInstance;
   propertyType: string;
