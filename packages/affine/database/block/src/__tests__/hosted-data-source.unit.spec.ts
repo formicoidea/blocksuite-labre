@@ -1198,6 +1198,59 @@ describe('workspace fields in a hosted view', () => {
     }
   });
 
+  it('rejects group B before creation when amount 5 excludes the only other branch', () => {
+    const { view, source, initialize, write } = setup(
+      'kanban',
+      [
+        rule(field, 'equal', 5),
+        rule(field, 'greatThan', 0),
+        or(rule('p1', 'isOneOf', ['A']), rule(field, 'equal', 3)),
+      ],
+      false,
+      { grouped: 'select' }
+    );
+    if (!(view instanceof KanbanSingleView)) throw Error('kanban');
+    const create = vi.spyOn(source, 'rowAdd');
+    const edit = vi.spyOn(source, 'cellValueChange');
+    expect(view.groupTrait.groupDataMap$.value?.B).toBeDefined();
+    expect(view.addCard('end', 'B')).toBe('');
+    expect(create).not.toHaveBeenCalled();
+    expect(edit).not.toHaveBeenCalled();
+    expect(initialize).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['A', rule(field, 'equal', 3)],
+    ['B', rule(field, 'equal', 5)],
+    ['B', rule('title', 'isNotEmpty')],
+  ] as const)(
+    'allows group %s when a branch is compatible or still undecided (%j)',
+    (key, other) => {
+      const { view, source, initialize } = setup(
+        'kanban',
+        [
+          rule(field, 'equal', 5),
+          rule(field, 'greatThan', 0),
+          or(rule('p1', 'isOneOf', ['A']), other),
+        ],
+        false,
+        { grouped: 'select' }
+      );
+      if (!(view instanceof KanbanSingleView)) throw Error('kanban');
+      const create = vi.spyOn(source, 'rowAdd');
+      const edit = vi.spyOn(source, 'cellValueChange');
+      expect(view.addCard('end', key)).toBe('new');
+      expect(create).toHaveBeenCalledExactlyOnceWith('end', {
+        columnId: 'p1',
+        key,
+      });
+      expect(edit).toHaveBeenCalledExactlyOnceWith('new', 'p1', key);
+      expect(initialize).toHaveBeenCalledExactlyOnceWith('new', { [field]: 5 });
+      expect(view.rowIds$.value).toContain('new');
+    }
+  );
+
   it('does not pick an arbitrary amount when two branches match the chosen group', () => {
     const status = rule('p1', 'isOneOf', ['B']);
     const { view, initialize, single } = setup(

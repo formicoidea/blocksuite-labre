@@ -8,6 +8,7 @@
  * the zoom like the note's own text instead of floating at a fixed size; and
  * nowhere at all, in either view, when the host registers no provider.
  * Both page chevrons used to sit a button's padding inside the text edge.
+ * On touch screens a wrapped chip also intercepted taps just below the chevron.
  *
  * Its values are the inline table's own cells (ADR 0035 §11 amended
  * 2026-10-13): only the real editor registers the database block's link
@@ -34,7 +35,7 @@ import {
 import { Text } from '@labre/store';
 import { signal } from '@preact/signals-core';
 import { html } from 'lit';
-import { userEvent } from 'vitest/browser';
+import { cdp, userEvent } from 'vitest/browser';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';
@@ -188,6 +189,65 @@ describe('the title band', () => {
     checkToggle(false).click();
     await band.updateComplete;
     checkToggle(true);
+  });
+
+  test('wrapped page properties keep both lines of touch targets usable', async () => {
+    cleanup = await setupEditor('page', [
+      TitleBandExtension({ ...service(), add: vi.fn() }),
+    ]);
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll(`doc-title ${CHIP}`)).toHaveLength(2)
+    );
+    await document.fonts.ready;
+    const band = document.querySelector(`doc-title ${BAND}`)!;
+    const row = band.querySelector('.labre-title-band-row')!;
+    const childPages = band.querySelector(NOT_SHOWN)!;
+    const groupGap = () =>
+      childPages.getBoundingClientRect().top -
+      row.getBoundingClientRect().bottom;
+    // Force the second chip below the chevron regardless of font metrics.
+    for (const chip of row.querySelectorAll<HTMLElement>(CHIP)) {
+      chip.style.flexBasis = '50%';
+    }
+    const toggle = row.querySelector('button[aria-expanded="true"]')!;
+    const next = row.querySelector('[data-property-id="owner"]')!;
+    const before = toggle.getBoundingClientRect();
+    expect(next.getBoundingClientRect().top - before.bottom).toBe(4);
+    expect(groupGap()).toBe(6);
+
+    const session = cdp() as unknown as {
+      send: (method: string, params: object) => Promise<unknown>;
+    };
+    const touch = (enabled: boolean) =>
+      session.send('Emulation.setTouchEmulationEnabled', { enabled });
+    try {
+      await touch(true);
+      expect(matchMedia('(pointer: coarse)').matches).toBe(true);
+      const box = toggle.getBoundingClientRect();
+      expect([box.left, box.top]).toEqual([before.left, before.top]);
+      expect(next.getBoundingClientRect().top - box.bottom).toBe(16);
+      expect(groupGap()).toBe(16);
+      // Check who receives each CSS pixel, including the two shared edges.
+      for (const item of [
+        ...row.children,
+        ...childPages.querySelectorAll('button'),
+      ]) {
+        const { left, right, width, top, height } =
+          item.getBoundingClientRect();
+        expect(height).toBe(28);
+        for (const x of [left + 2, left + width / 2, right - 2]) {
+          const hits = Array.from({ length: 44 }, (_, i) =>
+            item.contains(document.elementFromPoint(x, Math.ceil(top) - 8 + i))
+          );
+          expect(
+            hits.filter(Boolean),
+            `${item.className} at x=${x}`
+          ).toHaveLength(44);
+        }
+      }
+    } finally {
+      await touch(false);
+    }
   });
 
   test('"Show here" ends the last note with a card of the page', async () => {

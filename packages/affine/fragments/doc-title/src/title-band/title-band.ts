@@ -288,6 +288,13 @@ export class TitleBand extends SignalWatcher(
 
     /* A 44px target under a coarse pointer, without changing the drawing. */
     @media (pointer: coarse) {
+      /* Each 28px control reaches 8px above and below. Keep their centres
+         44px apart across wrapped lines and the optional child-page row. */
+      .labre-title-band[data-surface='page'],
+      .labre-title-band[data-surface='page'] > .labre-title-band-row {
+        row-gap: 16px;
+      }
+
       .labre-title-band button,
       .labre-title-band-chip {
         position: relative;
