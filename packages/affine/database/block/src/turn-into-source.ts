@@ -109,9 +109,17 @@ export function databaseContent(
           ...(Array.isArray(options)
             ? {
                 options: options.map(
-                  (option: { id: string; value: string }) => ({
+                  (
+                    option: NonNullable<
+                      DataSourcePickerProperty['options']
+                    >[number]
+                  ) => ({
                     id: option.id,
                     value: option.value,
+                    ...(typeof option.color === 'string'
+                      ? { color: option.color }
+                      : {}),
+                    ...(option.group ? { group: option.group } : {}),
                   })
                 ),
               }

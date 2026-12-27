@@ -2,6 +2,8 @@ import { createIdentifier } from '@labre/global/di';
 import type { BlockSnapshot, DeltaInsert, ExtensionType } from '@labre/store';
 import type { ReadonlySignal } from '@preact/signals-core';
 
+import type { SelectOptionGroup } from '../consts/select-option-groups.js';
+
 /** One source of a host database, as the picker lists it. */
 export interface DataSourcePickerSource {
   /** What a view stores as its `sourceId` (ADR 0035 §8). */
@@ -33,7 +35,12 @@ export interface DataSourcePickerProperty {
   /** The property type (`title`, `select`, `number`…). */
   type: string;
   /** A select's options: a filter on it stores their ids. */
-  options?: readonly { id: string; value: string }[];
+  options?: readonly {
+    id: string;
+    value: string;
+    color?: string;
+    group?: SelectOptionGroup;
+  }[];
 }
 
 /**

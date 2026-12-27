@@ -10,7 +10,11 @@ import {
 } from '@preact/signals-core';
 
 import type { GroupBy, GroupProperty } from '../common/types.js';
+import { creationDefaults } from '../filter/generate-default-values.js';
+import type { FilterGroup } from '../filter/types.js';
+import type { DVJSON } from '../property/types.js';
 import type { TypeInstance } from '../logical/type.js';
+import { sortTraitKey } from '../sort/manager.js';
 import { traceViewEvent } from '../telemetry.js';
 import { createTraitKey } from '../traits/key.js';
 import { computedLock } from '../utils/lock.js';
@@ -142,7 +146,7 @@ export class GroupTrait {
       return;
     }
     const property = this.view.propertyGetOrCreate(groupBy.columnId);
-    if (!property) {
+    if (!property || property.workspace) {
       return;
     }
     const tType = property.dataType$.value;
@@ -219,7 +223,10 @@ export class GroupTrait {
       );
       sortedGroup.forEach(key => {
         if (!groupMap[key]) return;
-        groupMap[key].rows = this.ops.sortRow(key, groupMap[key].rows);
+        // Manual card order only breaks ties while an explicit sort is active.
+        const rows = this.ops.sortRow(key, groupMap[key].rows);
+        const sort = this.view.criteria && this.view.traitGet(sortTraitKey);
+        groupMap[key].rows = sort?.sort(rows) ?? rows;
       });
       return sortedGroup
         .map(key => groupMap[key])
@@ -305,6 +312,7 @@ export class GroupTrait {
       groupBySet: (groupBy: GroupBy | undefined) => void;
       sortGroup: (keys: string[]) => string[];
       sortRow: (groupKey: string, rows: Row[]) => Row[];
+      storedGroups?: () => readonly GroupProperty[];
       changeGroupSort: (keys: string[]) => void;
       changeRowSort: (
         groupKeys: string[],
@@ -370,6 +378,27 @@ export class GroupTrait {
     }
   }
 
+  /** Resolve the live target before creating anything. A selected group
+   * can refine a filter default, but cannot contradict a required value. */
+  creationTarget(key: string, filter: FilterGroup | undefined) {
+    const info = this.groupInfo$.peek();
+    const group = this.groupDataMap$.peek()?.[key];
+    if (!info || !group || !info.config.addToGroup) return;
+    const columnId = info.property.id;
+    const belongs = (value: DVJSON) =>
+      info.config.valuesGroup(value, info.tType).some(g => g.key === key);
+    const add = info.config.addToGroup;
+    const defaults = filter?.conditions.length
+      ? creationDefaults(filter, {
+          columnId,
+          belongs,
+          add: value => (group.value == null ? null : add(group.value, value)),
+        })
+      : (Object.create(null) as Record<string, DVJSON>);
+    if (!defaults) return;
+    return { request: { columnId, key }, defaults };
+  }
+
   addToGroup(rowId: string, key: string) {
     this.view.lockRows(false);
     const groupMap = this.groupDataMap$.value;
@@ -383,29 +412,26 @@ export class GroupTrait {
     }
     const v = groupMap[key]?.value;
     if (v != null) {
-      const newValue = addTo(
-        v,
-        this.view.cellGetOrCreate(rowId, groupInfo.property.id).jsonValue$.value
-      );
+      const cell = this.view.cellGetOrCreate(rowId, groupInfo.property.id);
+      const current = cell.jsonValue$.value;
+      // The filter may have put the new row into this group already.
+      if (
+        groupInfo.config
+          .valuesGroup(current, groupInfo.tType)
+          .some(group => group.key === key)
+      )
+        return;
+      const newValue = addTo(v, current);
       // The group config works on the json value (a tag id, a list of
       // ids): written as json, so a type whose raw value holds more (a
       // relation's links, ADR 0062) merges instead of being replaced.
-      this.view
-        .cellGetOrCreate(rowId, groupInfo.property.id)
-        .jsonValueSet(newValue);
+      cell.jsonValueSet(newValue);
     }
   }
 
-  changeCardSort(groupKey: string, cardIds: string[]) {
-    const groups = this.groupsDataList$.value;
-    if (!groups) {
-      return;
-    }
-    this.ops.changeRowSort(
-      groups.map(v => v.key),
-      groupKey,
-      cardIds
-    );
+  changeCardSort(groupKey: string, cardIds: string[], sharedKeys?: string[]) {
+    const keys = sharedKeys ?? this.groupsDataList$.value?.map(v => v.key);
+    if (keys) this.ops.changeRowSort(keys, groupKey, cardIds);
   }
 
   changeGroup(columnId: string | undefined) {
@@ -417,6 +443,7 @@ export class GroupTrait {
       return;
     }
     const column = this.view.propertyGetOrCreate(columnId);
+    if (column.workspace) return;
     const propertyMeta = this.view.manager.dataSource.propertyMetaGet(
       column.type$.value
     );
@@ -459,11 +486,21 @@ export class GroupTrait {
     position: InsertToPosition
   ) {
     this.view.lockRows(false);
+    if (
+      this.view.criteria &&
+      !this.view.rowsRaw$.value.some(row => row.rowId === rowId)
+    )
+      return;
     const groupMap = this.groupDataMap$.value;
-    if (!groupMap) {
+    const target = groupMap?.[toGroupKey];
+    if (!groupMap || !target) {
       return;
     }
-    if (fromGroupKey !== toGroupKey) {
+    if (fromGroupKey == null) {
+      // Positioning a newly created row must preserve the filter's other tags.
+      if (!this.groupInfo$.value?.config.addToGroup) return;
+      this.addToGroup(rowId, toGroupKey);
+    } else if (fromGroupKey !== toGroupKey) {
       const propertyId = this.property$.value?.id;
       if (!propertyId) {
         return;
@@ -482,16 +519,55 @@ export class GroupTrait {
       if (addTo === false || addTo == null) {
         return;
       }
-      newValue = addTo(groupMap[toGroupKey]?.value ?? null, newValue);
+      newValue = addTo(target.value, newValue);
       this.view.cellGetOrCreate(rowId, propertyId).jsonValueSet(newValue);
     }
-    const rows =
-      groupMap[toGroupKey]?.rows
-        .filter(row => row.rowId !== rowId)
-        .map(row => row.rowId) ?? [];
+    // Display order can include private criteria. Rebuild the manual order
+    // from authorized source rows and the local grouping field alone.
+    const info = this.groupInfo$.value;
+    let ids: string[];
+    let sharedKeys: string[] | undefined;
+    if (this.view.criteria && info) {
+      const raw = this.view.rowsRaw$.value;
+      const buckets = bucketRows(
+        info.config,
+        info.tType,
+        raw,
+        row =>
+          this.view.cellGetOrCreate(row.rowId, info.property.id).jsonValue$
+            .value
+      );
+      const stored = this.ops.storedGroups?.() ?? [];
+      sharedKeys = orderGroupKeys(
+        [
+          ...new Set([
+            ...Object.keys(buckets),
+            ...stored.map(g => g.key),
+            toGroupKey,
+          ]),
+        ],
+        info,
+        this.ops.sortGroup,
+        this.sortAsc$.value
+      );
+      const order = this.ops.sortRow(
+        toGroupKey,
+        buckets[toGroupKey]?.rows ?? []
+      );
+      // Retain already stored opaque ids outside this reader's source without
+      // constructing a row or fetching any cell for them.
+      const known = new Set(raw.map(row => row.rowId));
+      ids = order.map(row => row.rowId);
+      stored
+        .find(g => g.key === toGroupKey)
+        ?.manuallyCardSort.forEach((id, index) => {
+          if (!known.has(id)) ids.splice(index, 0, id);
+        });
+    } else ids = groupMap[toGroupKey]?.rows.map(row => row.rowId) ?? [];
+    const rows = ids.filter(id => id !== rowId);
     const index = insertPositionToIndex(position, rows, row => row);
     rows.splice(index, 0, rowId);
-    this.changeCardSort(toGroupKey, rows);
+    this.changeCardSort(toGroupKey, rows, sharedKeys);
   }
 
   moveGroupTo(groupKey: string, position: InsertToPosition) {

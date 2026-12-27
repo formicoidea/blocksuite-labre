@@ -47,7 +47,9 @@ vi.mock('@labre/global/env', async importOriginal => ({
   IS_MOBILE: true,
 }));
 
+import type { PersonalCriteria } from '../core/data-source/base.js';
 import { coreEffects } from '../core/effect.js';
+import { createUniComponentFromWebComponent, t } from '../core/index.js';
 import type { PropertyMetaConfig } from '../core/property/property-config.js';
 import type { ViewManager } from '../core/view-manager/view-manager.js';
 import { propertyPresetsEffects } from '../property-presets/effect.js';
@@ -183,7 +185,9 @@ function source(mode: 'table' | 'gallery', readonly = false) {
     },
     cellValueGet: (rowId: string, propertyId: string) =>
       values.get(`${rowId}:${propertyId}`),
-    cellValueChange: vi.fn(),
+    cellValueChange: vi.fn((row: string, id: string, value: unknown) => {
+      values.set(`${row}:${id}`, value);
+    }),
     rowAdd,
     rowDelete,
     propertyAdd,
@@ -277,9 +281,41 @@ async function mountTable(
     readonly?: boolean;
     std?: BlockStdScope;
     config?: Record<string, unknown>;
+    personal?: boolean;
   } = {}
 ) {
   const context = source('table', options.readonly);
+  if (options.personal) {
+    const own = signal<PersonalCriteria>({});
+    const dataSource = context.manager.dataSource;
+    const field = {
+      id: 'workspace:1',
+      type: 'select',
+      name: 'Status',
+      data: statusOptions,
+      read: (id: string) => (id === 'r1' ? 'todo' : null),
+    };
+    const { propertyTypeGet, propertyDataGet, cellValueGet } = dataSource;
+    Object.assign(context.manager, { currentViewId$: signal('view-1') });
+    Object.assign(dataSource, {
+      viewPreferences: () => ({
+        read: () => own.value,
+        write: (next: PersonalCriteria) => {
+          own.value = next;
+        },
+        canShare: () => true,
+      }),
+      workspaceProperties: () => [field],
+      workspacePropertyMap$: signal(new Map([[field.id, field]])),
+      propertyDataTypeGet: () => t.tag.instance(field.data.options),
+      propertyTypeGet: (id: string) =>
+        id === field.id ? field.type : propertyTypeGet(id),
+      propertyDataGet: (id: string) =>
+        id === field.id ? field.data : propertyDataGet(id),
+      cellValueGet: (row: string, id: string) =>
+        id === field.id ? field.read(row) : cellValueGet(row, id),
+    });
+  }
   Object.assign(context.root.config, options.config);
   const view = new TableSingleView(context.manager, 'view-1');
   const logic = new MobileTableViewUILogic(context.root as never, view);
@@ -592,6 +628,88 @@ describe('a phone title left in editing without the focus', () => {
 });
 
 describe('filter and sort on a phone', () => {
+  it.each([
+    ['filter', DataViewHeaderToolsFilter],
+    ['sort', DataViewHeaderToolsSort],
+  ] as const)(
+    'leaves title editing when activating %s and applies the personal filter without remounting',
+    async (kind, tool) => {
+      const { logic, ui, cell, view, row } = await mountTable({
+        config: { headerWidget: createUniComponentFromWebComponent(tool) },
+        personal: true,
+      });
+      // Let Lit mount the new cells before the frame that selects the title.
+      const frames: FrameRequestCallback[] = [];
+      vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) =>
+        frames.push(cb)
+      );
+      const nextFrame = async () => {
+        await settle();
+        frames.splice(0).forEach(cb => cb(0));
+        await settle();
+      };
+      logic.addRow('start');
+      await nextFrame();
+      await nextFrame();
+      const title = cell('r4', 'title');
+      const input = title.querySelector('input')!;
+      input.focus();
+      input.value = 'Draft';
+      input.dispatchEvent(new Event('input'));
+      // One gesture follows a blur, the other leaves the input directly.
+      if (kind === 'filter') input.blur();
+      row('r4')
+        .querySelector<HTMLElement>('[data-testid="dv-row-open"]')!
+        .click();
+      await settle();
+      expect(title.dataset.editing).toBe('true');
+      expect(view.isLocked).toBe(true);
+
+      ui.querySelector<HTMLElement>(
+        `[data-testid="dv-tools-${kind}"]`
+      )!.click();
+      // Editing exit commits pending text in the next frame (ADR 0066).
+      await nextFrame();
+      if (kind === 'sort') {
+        view.dataUpdate(() => ({
+          sort: {
+            manuallySort: [],
+            sortBy: [{ ref: { type: 'ref', name: 'title' }, desc: true }],
+          },
+        }));
+        await settle();
+        expect(view.rows$.value.map(item => item.rowId)).toEqual([
+          'r4',
+          'r3',
+          'r2',
+          'r1',
+        ]);
+      }
+      view.filterTrait.filterSet({
+        type: 'group',
+        op: 'and',
+        conditions: [
+          {
+            type: 'filter',
+            left: { type: 'ref', name: 'workspace:1' },
+            function: 'isOneOf',
+            args: [{ type: 'literal', value: ['todo'] }],
+          },
+        ],
+      });
+      await settle();
+      expect(view.data$.value?.filter?.conditions).toHaveLength(0);
+      expect(view.isShow('r4')).toBe(false);
+      expect(view.rows$.value.map(item => item.rowId)).toEqual(['r1']);
+      expect(view.manager.dataSource.cellValueGet('r4', 'title')).toBe('Draft');
+      expect(view.manager.dataSource.cellValueChange).toHaveBeenCalledTimes(1);
+      expect(row('r4')).toBeNull();
+      expect(row('r1')).not.toBeNull();
+      expect(logic.selection$.value).toBeUndefined();
+      expect(view.isLocked).toBe(false);
+    }
+  );
+
   it.each([
     ['filter', 'test-dv-tools-filter', DataViewHeaderToolsFilter],
     ['sort', 'test-dv-tools-sort', DataViewHeaderToolsSort],

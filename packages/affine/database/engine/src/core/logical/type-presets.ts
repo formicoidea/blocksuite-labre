@@ -1,3 +1,4 @@
+import { SELECT_OPTION_GROUPS } from '@labre/affine-shared/headless';
 import type {
   UserListService,
   UserService,
@@ -11,11 +12,17 @@ import { defineDataType } from './data-type.js';
 import type { TypeConvertConfig, TypeInstance, ValueTypeOf } from './type.js';
 import { tv } from './type-variable.js';
 
+export {
+  SELECT_OPTION_GROUPS,
+  type SelectOptionGroup,
+} from '@labre/affine-shared/headless';
+
 export type SelectTag = Zod.TypeOf<typeof SelectTagSchema>;
 export const SelectTagSchema = Zod.object({
   id: Zod.string(),
   color: Zod.string(),
   value: Zod.string(),
+  group: Zod.enum(SELECT_OPTION_GROUPS).optional().catch(undefined),
 });
 export const UserInfoSchema = Zod.object({
   userService: Zod.custom<UserService>(() => true),

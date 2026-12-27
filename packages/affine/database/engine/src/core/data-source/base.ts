@@ -8,6 +8,8 @@ import {
 } from '@labre/global/di';
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
 
+import type { FilterGroup } from '../filter/types.js';
+import type { Sort } from '../sort/types.js';
 import type { FormulaHistory } from '../formula/types.js';
 import type { TypeInstance } from '../logical/type.js';
 import type { PropertyMetaConfig } from '../property/property-config.js';
@@ -26,7 +28,67 @@ export type RowIcon =
   | { type: 'emoji'; unicode: string }
   | { type: 'affine-icon'; name: string; color: string };
 
+/** A viewer-authorized virtual field. Its id starts with workspace: (ADR 0069). */
+export interface WorkspaceProperty {
+  readonly id: string;
+  readonly type: string;
+  readonly name: string;
+  readonly data: Record<string, unknown>;
+  read(rowId: string): unknown;
+}
+
+export type ViewCriteria = { filter?: FilterGroup; sort?: Sort };
+type PersonalLayer<T> = {
+  value: T;
+  base: T;
+  /** A projected baseline is private even if access is later restored. */
+  partialBase?: true;
+};
+export type PersonalCriteria = {
+  filter?: PersonalLayer<FilterGroup>;
+  sort?: PersonalLayer<Sort>;
+};
+
+export interface ViewPreferences {
+  read(): PersonalCriteria;
+  /** With touched, preserve other layers even when read() hides them. */
+  write(
+    next: PersonalCriteria,
+    touched?: readonly (keyof PersonalCriteria)[]
+  ): void;
+  /** Reactive. Recheck view rights and operand disclosure at the gesture. */
+  canShare(changes: ViewCriteria): boolean;
+  /** Localized, safe to display, never used to authorize a write. */
+  shareReason?(changes: ViewCriteria): string | undefined;
+}
+
+/** Local schema wins, even for an id that predates the reserved namespace. */
+export function isWorkspaceId(source: DataSource, id: string) {
+  return (
+    !!source.workspaceProperties &&
+    id.startsWith('workspace:') &&
+    !source.properties$.value.includes(id)
+  );
+}
+
+/** A transient creation gesture. Do not persist it or derive a cell from it. */
+export type RowAddGroup = { readonly columnId: string; readonly key: string };
+
 export interface DataSource extends DataSourceHydration {
+  /** Without this port the original shared view gestures are unchanged. */
+  viewPreferences?(viewId: string): ViewPreferences;
+  /** Read signals here. The host checks membership again on each read. */
+  workspaceProperties?(): readonly WorkspaceProperty[];
+  /** A separate catalogue so schema consumers never copy or group these fields. */
+  readonly workspacePropertyMap$?: ReadonlySignal<
+    ReadonlyMap<string, WorkspaceProperty>
+  >;
+  /** Only on the row just created. The host rechecks creation and write access. */
+  initializeWorkspaceValues?(
+    rowId: string,
+    values: Readonly<Record<string, unknown>>
+  ): void;
+
   /** Pure discovery. Showing the formula catalogue must not load history. */
   isFormulaSeriesProperty?(propertyId: string): boolean;
   /** Restricted to this source, viewer and selected period. */
@@ -74,7 +136,7 @@ export interface DataSource extends DataSourceHydration {
   cellValueChange(rowId: string, propertyId: string, value: unknown): void;
 
   rows$: ReadonlySignal<string[]>;
-  rowAdd(InsertToPosition: InsertToPosition | number): string;
+  rowAdd(position: InsertToPosition | number, group?: RowAddGroup): string;
   rowDelete(ids: string[]): void;
   rowMove(rowId: string, position: InsertToPosition): void;
 
@@ -163,6 +225,10 @@ export abstract class DataSourceBase implements DataSource {
   readonly rowsLocked$: ReadonlySignal<boolean> = signal(false);
 
   readonly rowsDeleteLocked$: ReadonlySignal<boolean> = signal(false);
+
+  protected isWorkspaceProperty(id: string): boolean {
+    return isWorkspaceId(this, id);
+  }
 
   propertyTypeCanSet(propertyId: string): boolean {
     return !this.isFixedProperty(propertyId);
@@ -299,7 +365,10 @@ export abstract class DataSourceBase implements DataSource {
 
   abstract propertyTypeSet(propertyId: string, type: string): void;
 
-  abstract rowAdd(InsertToPosition: InsertToPosition | number): string;
+  abstract rowAdd(
+    position: InsertToPosition | number,
+    group?: RowAddGroup
+  ): string;
 
   abstract rowDelete(ids: string[]): void;
 
@@ -353,6 +422,7 @@ export abstract class DataSourceBase implements DataSource {
     | undefined;
 
   isFixedProperty(propertyId: string) {
+    if (this.isWorkspaceProperty(propertyId)) return true;
     if (this.fixedPropertySet.value.has(propertyId)) {
       return true;
     }

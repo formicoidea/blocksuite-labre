@@ -15,9 +15,9 @@ import type { Wording } from '../utils/wording.js';
 import type { DataViewDataType } from '../view/data-view.js';
 
 const OPTIONS = [
-  [BOARD_PROPERTY_TO_DO, cssVarV2('chip/label/grey')],
-  [BOARD_PROPERTY_IN_PROGRESS, cssVarV2('chip/label/blue')],
-  [BOARD_PROPERTY_DONE, cssVarV2('chip/label/green')],
+  ['todo', BOARD_PROPERTY_TO_DO, cssVarV2('chip/label/grey')],
+  ['doing', BOARD_PROPERTY_IN_PROGRESS, cssVarV2('chip/label/blue')],
+  ['done', BOARD_PROPERTY_DONE, cssVarV2('chip/label/green')],
 ] as const;
 
 /**
@@ -70,7 +70,8 @@ export function createBoardProperty(
   });
   const meta = dataSource.propertyMetaGet('select');
   if (!id || !meta) return;
-  const options = OPTIONS.map(([value, color]) => ({
+  const options = OPTIONS.map(([group, value, color]) => ({
+    group,
     id: nanoid(),
     value: wording(value),
     color,

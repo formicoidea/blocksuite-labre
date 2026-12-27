@@ -2,7 +2,11 @@ import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
 import { PlusIcon } from '@blocksuite/icons/lit';
 import { type BlockStdScope, ShadowlessElement, stdContext } from '@labre/std';
-import { popupTargetFromElement } from '@labre/affine-components/context-menu';
+import {
+  activateOnEnterOrSpace,
+  keyboardOpener,
+  popupTargetReturningFocus,
+} from '../../../widget-presets/tools/keyboard.js';
 import { consume } from '@lit/context';
 import { css, nothing, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
@@ -10,6 +14,7 @@ import { repeat } from 'lit/directives/repeat.js';
 import { html } from 'lit/static-html.js';
 
 import {
+  canOpenNewPropertyMenu,
   popNewPropertyMenu,
   whenPropertyShown,
 } from '../../../core/common/property-menu.js';
@@ -56,12 +61,16 @@ export class MobileTableHeader extends SignalWatcher(
    * applies the add asynchronously (whenPropertyShown).
    */
   private readonly _onAddColumn = (e: MouseEvent) => {
-    if (this.readonly || this.tableViewManager.propertiesLocked$.value) return;
+    if (!canOpenNewPropertyMenu(this.tableViewManager)) return;
     const wording = wordingOf(this.std);
     popNewPropertyMenu(
-      popupTargetFromElement(e.currentTarget as HTMLElement),
+      popupTargetReturningFocus(
+        e.currentTarget as HTMLElement,
+        keyboardOpener(e)
+      ),
       this.tableViewManager,
       {
+        includeWorkspace: true,
         title: wording(DATA_VIEW_PROPERTY_TYPE),
         wording,
         onAdd: id => {
@@ -78,10 +87,6 @@ export class MobileTableHeader extends SignalWatcher(
       }
     );
   };
-
-  private get readonly() {
-    return this.tableViewManager.readonly$.value;
-  }
 
   override render() {
     return html`
@@ -120,10 +125,13 @@ export class MobileTableHeader extends SignalWatcher(
           }
         )}
         ${
-          this.readonly || this.tableViewManager.propertiesLocked$.value
+          !canOpenNewPropertyMenu(this.tableViewManager)
             ? nothing
             : html`<div
               @click="${this._onAddColumn}"
+              @keydown="${activateOnEnterOrSpace}"
+              tabindex="0"
+              aria-haspopup="menu"
               class="mobile-table-add-column"
               data-testid="dv-table-add-property"
               role="button"

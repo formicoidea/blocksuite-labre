@@ -45,7 +45,10 @@ export class KanbanHeader extends SignalWatcher(
     popMenu(popupTargetFromElement(e.target as HTMLElement), {
       options: {
         items: this.view.properties$.value
-          .filter(column => column.id !== groupTrait.property$.value?.id)
+          .filter(
+            column =>
+              !column.workspace && column.id !== groupTrait.property$.value?.id
+          )
           .map(column => {
             return menu.action({
               name: column.name$.value,

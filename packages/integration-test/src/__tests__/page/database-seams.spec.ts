@@ -376,6 +376,31 @@ describe('the menu beside "New"', () => {
       '[data-testid="database-new-record-more"]'
     );
 
+  function expectMenuOpen(
+    calls: [DatabaseNewRowMenuRequest][],
+    model: DatabaseBlockModel,
+    chevron: HTMLElement
+  ) {
+    expect(calls.length).toBe(1);
+    const call = calls[0]!;
+    expect(call.length).toBe(1);
+    const [request] = call;
+    expect(Reflect.ownKeys(request).sort()).toStrictEqual([
+      'anchor',
+      'blockId',
+      'dataSource',
+      'viewId',
+    ]);
+    expect(request.blockId).toBe(model.id);
+    expect(request.viewId).toBe('gallery-1');
+    // Keep the DOM and the source's schema graph out of Vitest's diff.
+    expect(request.anchor === chevron, 'clicked chevron').toBe(true);
+    expect(
+      request.dataSource === blockOf(model).dataSource,
+      'mounted source'
+    ).toBe(true);
+  }
+
   test('without the seam, "New" is one button that adds a row', async () => {
     cleanup = await setupEditor('page');
     const { model } = writeDatabase({ hosted: false });
@@ -400,11 +425,7 @@ describe('the menu beside "New"', () => {
     const rows = model.children.length;
     chevron.click();
     await settle();
-    expect(open).toHaveBeenCalledWith({
-      anchor: chevron,
-      blockId: model.id,
-      viewId: 'gallery-1',
-    });
+    expectMenuOpen(open.mock.calls, model, chevron);
     expect(model.children.length).toBe(rows);
 
     toolOf(model).querySelector<HTMLElement>('.new-record')!.click();
@@ -438,13 +459,13 @@ describe('the menu beside "New"', () => {
     await settle();
     expect(inline.children.length).toBe(rows + 1);
 
-    chevronOf(base)!.click();
+    expect(open).not.toHaveBeenCalled();
+    const chevron = chevronOf(base)!;
+    const baseRows = base.children.length;
+    chevron.click();
     await settle();
-    expect(open).toHaveBeenCalledWith({
-      anchor: chevronOf(base),
-      blockId: base.id,
-      viewId: 'gallery-1',
-    });
+    expectMenuOpen(open.mock.calls, base, chevron);
+    expect(base.children.length).toBe(baseRows);
   });
 });
 

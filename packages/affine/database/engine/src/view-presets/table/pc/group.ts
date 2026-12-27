@@ -139,7 +139,7 @@ export class TableGroup extends SignalWatcher(
   };
 
   private readonly clickAddRow = () => {
-    this.view.rowAdd('end', this.group?.key);
+    if (!this.view.rowAdd('end', this.group?.key)) return;
     const selectionController = this.tableViewLogic.selectionController;
     selectionController.selection = undefined;
     requestAnimationFrame(() => {
@@ -159,7 +159,7 @@ export class TableGroup extends SignalWatcher(
   };
 
   private readonly clickAddRowInStart = () => {
-    this.view.rowAdd('start', this.group?.key);
+    if (!this.view.rowAdd('start', this.group?.key)) return;
     const selectionController = this.tableViewLogic.selectionController;
     selectionController.selection = undefined;
     requestAnimationFrame(() => {

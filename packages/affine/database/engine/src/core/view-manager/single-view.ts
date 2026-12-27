@@ -2,8 +2,14 @@ import type { InsertToPosition } from '@labre/affine-shared/utils';
 import type { GeneralServiceIdentifier } from '@labre/global/di';
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
 
-import type { DataSource } from '../data-source/base.js';
+import { CriteriaController } from './view-criteria.js';
+import type { DataSource, ViewCriteria } from '../data-source/base.js';
 import type { Variable } from '../expression/types.js';
+import { filterTraitKey } from '../filter/trait.js';
+import { generateDefaultValues } from '../filter/generate-default-values.js';
+import { groupTraitKey } from '../group-by/trait.js';
+import type { DVJSON } from '../property/types.js';
+import { fromJson } from '../property/utils.js';
 import type { PropertyMetaConfig } from '../property/property-config.js';
 import type { TraitKey } from '../traits/key.js';
 import type { DatabaseFlags } from '../types.js';
@@ -82,6 +88,7 @@ export interface SingleView {
   readonly rows$: ReadonlySignal<Row[]>;
   readonly rowIds$: ReadonlySignal<string[]>;
 
+  readonly criteria?: CriteriaController;
   readonly vars$: ReadonlySignal<Variable[]>;
 
   readonly featureFlags$: ReadonlySignal<DatabaseFlags>;
@@ -90,7 +97,7 @@ export interface SingleView {
   rowGetOrCreate(rowId: string): Row;
   cellGetOrCreate(rowId: string, propertyId: string): Cell;
 
-  rowAdd(insertPosition: InsertToPosition): string;
+  rowAdd(insertPosition: InsertToPosition, groupKey?: string): string;
   rowsDelete(rows: string[]): void;
 
   readonly propertyMetas$: ReadonlySignal<PropertyMetaConfig[]>;
@@ -126,6 +133,15 @@ export abstract class SingleViewBase<
   readonly searchPropertyIds$ = computed(() =>
     this.searchString.value ? this.propertyIds$.value : []
   );
+
+  private readonly controller = new CriteriaController(this);
+  get criteria() {
+    return (this.dataSource.viewPreferences ||
+      this.dataSource.workspaceProperties) &&
+      !this.shownAsFallback$.value
+      ? this.controller
+      : undefined;
+  }
 
   private readonly traitMap = new Map<symbol, unknown>();
 
@@ -189,6 +205,26 @@ export abstract class SingleViewBase<
 
   abstract propertiesRaw$: ReadonlySignal<Property[]>;
 
+  /** The source schema stays local. A view overlays the authorized catalogue. */
+  protected orderedPropertyIds(columns: readonly { id: string }[] | undefined) {
+    const ids = new Set(this.dataSource.properties$.value);
+    const fields =
+      this.dataSource.workspaceProperties &&
+      this.dataSource.workspacePropertyMap$?.value;
+    if (
+      fields &&
+      !this.shownAsFallback$.value &&
+      ['table', 'kanban', 'gallery', 'list', 'feed'].includes(this.type)
+    ) {
+      for (const id of fields.keys()) ids.add(id);
+    }
+    const ordered: string[] = [];
+    for (const { id } of columns ?? []) {
+      if (ids.delete(id)) ordered.push(id);
+    }
+    return [...ordered, ...ids];
+  }
+
   abstract readonly$: ReadonlySignal<boolean>;
 
   readonly propertiesLocked$: ReadonlySignal<boolean> = computed(
@@ -227,6 +263,7 @@ export abstract class SingleViewBase<
 
   vars$ = computed(() => {
     return this.propertiesRaw$.value.flatMap(property => {
+      if (property.workspace && !this.criteria) return [];
       const propertyMeta = this.dataSource.propertyMetaGet(
         property.type$.value
       );
@@ -236,6 +273,7 @@ export abstract class SingleViewBase<
       return {
         id: property.id,
         name: property.name$.value,
+        workspace: property.workspace,
         type: propertyMeta.config.jsonValue.type({
           data: property.data$.value,
           dataSource: this.dataSource,
@@ -309,7 +347,60 @@ export abstract class SingleViewBase<
     // would mix that preset's keys into another mode's data. Cells are the
     // source's, not the view's, and stay writable.
     if (this.shownAsFallback$.peek()) return;
-    this.dataSource.viewDataUpdate(this.id, updater);
+    const criteria = this.criteria;
+    if (!criteria) {
+      this.dataSource.viewDataUpdate<ViewData>(this.id, data =>
+        this.keepWorkspaceColumns(data, updater(data))
+      );
+      return;
+    }
+    const stored = this.storedData$.peek() as
+      | (ViewData & ViewCriteria)
+      | undefined;
+    if (!stored) return;
+    const patch = { ...updater(stored) } as Partial<ViewData> & ViewCriteria;
+    // Also cover direct view commands. Never mix private criteria into a
+    // column resize, a visibility gesture or another shared view setting.
+    if ('filter' in patch || 'sort' in patch) {
+      criteria.update(patch);
+      delete patch.filter;
+      delete patch.sort;
+    }
+    if (!Object.keys(patch).length || this.readonly$.peek()) return;
+    this.dataSource.viewDataUpdate<ViewData>(this.id, data =>
+      this.keepWorkspaceColumns(data, patch)
+    );
+  }
+
+  private keepWorkspaceColumns(
+    stored: ViewData,
+    patch: Partial<ViewData>
+  ): Partial<ViewData> {
+    if (
+      'columns' in patch &&
+      Array.isArray(patch.columns) &&
+      'columns' in stored &&
+      Array.isArray(stored.columns)
+    ) {
+      // Older mounts may have neither port. Preserve unknown workspace
+      // presentation, but never restore a local column the updater removed.
+      const columns = patch.columns.slice();
+      const seen = new Set(columns.map(column => column?.id));
+      for (const [i, column] of stored.columns.entries()) {
+        const id = column?.id;
+        if (
+          typeof id === 'string' &&
+          id.startsWith('workspace:') &&
+          !seen.has(id) &&
+          !this.dataSource.properties$.peek().includes(id)
+        ) {
+          columns.splice(i, 0, column);
+          seen.add(id);
+        }
+      }
+      if (columns.length !== patch.columns.length) return { ...patch, columns };
+    }
+    return patch;
   }
 
   delete(): void {
@@ -356,12 +447,60 @@ export abstract class SingleViewBase<
 
   abstract propertyGetOrCreate(propertyId: string): Property;
 
-  rowAdd(insertPosition: InsertToPosition | number): string {
+  rowAdd(insertPosition: InsertToPosition | number, groupKey?: string): string {
     // `''` rather than `undefined`: the signature is one hosts call, and a
     // return type never gains a case in a minor. Callers test the id.
     if (this.rowsLocked$.peek()) return '';
     this.lockRows(false);
-    return this.dataSource.rowAdd(insertPosition);
+    const filter = this.traitGet(filterTraitKey)?.filter$.peek();
+    const groups = groupKey != null ? this.traitGet(groupTraitKey) : undefined;
+    const target =
+      groupKey != null ? groups?.creationTarget(groupKey, filter) : undefined;
+    if (groupKey != null && !target) return '';
+    const defaults = target?.defaults ?? this.filterDefaults(filter);
+    const id = target
+      ? this.dataSource.rowAdd(insertPosition, target.request)
+      : this.dataSource.rowAdd(insertPosition);
+    if (!id) return id;
+    this.initializeFilterValues(id, defaults);
+    if (target) groups?.addToGroup(id, target.request.key);
+    return id;
+  }
+
+  private filterDefaults(
+    filter = this.traitGet(filterTraitKey)?.filter$.peek()
+  ): Record<string, DVJSON> {
+    return filter?.conditions.length
+      ? generateDefaultValues(filter, this.vars$.peek())
+      : Object.create(null);
+  }
+
+  /** Convert once, before a local group supplies its own value. Only the
+   * creating host can accept defaults for otherwise read-only virtual cells. */
+  protected initializeFilterValues(
+    rowId: string,
+    defaults = this.filterDefaults()
+  ): void {
+    if (this.readonly$.peek()) return;
+    const workspace: Record<string, unknown> = {};
+    for (const [id, value] of Object.entries(defaults)) {
+      const property = this.propertyGetOrCreate(id);
+      const meta = property.meta$.value;
+      if (!meta) continue;
+      const raw = fromJson(meta.config, {
+        value,
+        data: property.data$.value,
+        dataSource: this.dataSource,
+      });
+      if (property.workspace) {
+        if (raw != null) workspace[id] = raw;
+      } else {
+        this.cellGetOrCreate(rowId, id).valueSet(raw);
+      }
+    }
+    if (Object.keys(workspace).length) {
+      this.dataSource.initializeWorkspaceValues?.(rowId, workspace);
+    }
   }
 
   rowGetOrCreate(rowId: string): Row {

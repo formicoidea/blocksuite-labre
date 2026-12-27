@@ -139,6 +139,7 @@ export class KanbanGroup extends SignalWatcher(
 
   private readonly clickAddCard = () => {
     const id = this.view.addCard('end', this.group.key);
+    if (!id) return;
     requestAnimationFrame(() => {
       const columnId =
         this.view.mainProperties$.value.titleColumn ||
@@ -157,6 +158,7 @@ export class KanbanGroup extends SignalWatcher(
 
   private readonly clickAddCardInStart = () => {
     const id = this.view.addCard('start', this.group.key);
+    if (!id) return;
     requestAnimationFrame(() => {
       const columnId =
         this.view.mainProperties$.value.titleColumn ||

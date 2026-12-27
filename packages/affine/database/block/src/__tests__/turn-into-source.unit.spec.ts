@@ -162,7 +162,7 @@ describe('the content handed to the host', () => {
       model,
       'end',
       propertyModelPresets.selectPropertyModelConfig.create('Status', {
-        options: [{ id: 'o-1', value: 'Open', color: 'red' }],
+        options: [{ id: 'o-1', value: 'Open', color: 'red', group: 'doing' }],
       })
     );
     const note = addProperty(
@@ -183,7 +183,7 @@ describe('the content handed to the host', () => {
       id: status,
       name: 'Status',
       type: 'select',
-      options: [{ id: 'o-1', value: 'Open' }],
+      options: [{ id: 'o-1', value: 'Open', color: 'red', group: 'doing' }],
     });
     expect(content.rows).toHaveLength(1);
     expect(content.rows[0]!.values[status]).toBe('o-1');

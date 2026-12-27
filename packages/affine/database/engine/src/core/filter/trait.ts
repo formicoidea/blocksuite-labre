@@ -6,6 +6,10 @@ import type { FilterGroup } from './types.js';
 
 export class FilterTrait {
   filterSet = (filter: FilterGroup) => {
+    if (this.view.criteria) {
+      this.view.criteria.update({ filter });
+      return;
+    }
     this.config.filterSet(filter);
   };
 

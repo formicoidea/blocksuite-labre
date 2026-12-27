@@ -391,6 +391,28 @@ describe("the parts a host's end-to-end spec reaches", () => {
     expect(name?.value).toBe('note');
   });
 
+  it('changes the category from the phone sheet without picking the option', async () => {
+    const onChange = vi.fn();
+    const onOptionsChange = vi.fn();
+    const option = { id: 'a', value: 'Review', color: 'blue' };
+    popTagSelect(popupTargetFromElement(inEditor()), {
+      name: 'Stage',
+      mode: 'single',
+      value: signal([]),
+      options: signal([option]),
+      onChange,
+      onOptionsChange,
+    });
+    await settle();
+    byTestId('option-more')!.click();
+    await settle();
+    byTestId('option-group-doing')!.click();
+    expect(onOptionsChange).toHaveBeenCalledWith([
+      { ...option, group: 'doing' },
+    ]);
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
   it('the field of the tags sheet and its "Create"', async () => {
     const anchor = inEditor();
     popTagSelect(popupTargetFromElement(anchor), {

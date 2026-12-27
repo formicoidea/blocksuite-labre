@@ -320,6 +320,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
               anchor,
               blockId: this.model.id,
               viewId,
+              dataSource,
               ...(newReading ? { newReading } : {}),
             });
           },

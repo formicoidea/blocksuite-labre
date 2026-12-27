@@ -4,30 +4,23 @@ import {
 } from '@labre/affine-shared/utils';
 import { computed } from '@preact/signals-core';
 
-import { evalFilter } from '../../core/filter/eval.js';
-import { generateDefaultValues } from '../../core/filter/generate-default-values.js';
+import { matchesFilter } from '../../core/filter/eval.js';
 import { FilterTrait, filterTraitKey } from '../../core/filter/trait.js';
 import type { FilterGroup } from '../../core/filter/types.js';
 import { emptyFilterGroup } from '../../core/filter/utils.js';
 import { groupPropertiesOps } from '../../core/group-by/group-properties.js';
 import { GroupTrait, groupTraitKey } from '../../core/group-by/trait.js';
-import { fromJson } from '../../core/property/utils';
+import { SortManager, sortTraitKey } from '../../core/sort/manager.js';
+import type { Row } from '../../core/view-manager/row.js';
 import { PropertyBase } from '../../core/view-manager/property.js';
 import { SingleViewBase } from '../../core/view-manager/single-view.js';
 import type { KanbanViewData } from './define.js';
 
 export class KanbanSingleView extends SingleViewBase<KanbanViewData> {
   propertiesRaw$ = computed(() => {
-    const needShow = new Set(this.dataSource.properties$.value);
-    const result: string[] = [];
-    this.data$.value?.columns.forEach(v => {
-      if (needShow.has(v.id)) {
-        result.push(v.id);
-        needShow.delete(v.id);
-      }
-    });
-    result.push(...needShow);
-    return result.map(id => this.propertyGetOrCreate(id));
+    return this.orderedPropertyIds(this.data$.value?.columns).map(id =>
+      this.propertyGetOrCreate(id)
+    );
   });
 
   properties$ = computed(() => {
@@ -36,12 +29,16 @@ export class KanbanSingleView extends SingleViewBase<KanbanViewData> {
 
   detailProperties$ = computed(() => {
     return this.propertiesRaw$.value.filter(
-      property => property.type$.value !== 'title'
+      property => !property.workspace && property.type$.value !== 'title'
     );
   });
 
   filter$ = computed(() => {
-    return this.data$.value?.filter ?? emptyFilterGroup;
+    return (
+      this.criteria?.effective$.value.filter ??
+      this.data$.value?.filter ??
+      emptyFilterGroup
+    );
   });
 
   filterTrait = this.traitSet(
@@ -96,12 +93,21 @@ export class KanbanSingleView extends SingleViewBase<KanbanViewData> {
     return this.manager.readonly$.value;
   });
 
+  // A new virtual field has no stored column yet. Include it on the first gesture.
+  readonly columnsData$ = computed(() =>
+    this.propertiesRaw$.value.map(property => ({
+      ...property.viewData$.value,
+      id: property.id,
+      hide: property.hide$.value,
+    }))
+  );
+
   get columns(): KanbanColumn[] {
     return this.propertiesRaw$.value.filter(property => !property.hide$.value);
   }
 
   get filter(): FilterGroup {
-    return this.view?.filter ?? emptyFilterGroup;
+    return this.filterTrait.filter$.value;
   }
 
   get header() {
@@ -116,30 +122,27 @@ export class KanbanSingleView extends SingleViewBase<KanbanViewData> {
     return this.data$.value;
   }
 
+  private readonly sortManager =
+    this.dataSource.viewPreferences || this.dataSource.workspaceProperties
+      ? this.traitSet(
+          sortTraitKey,
+          new SortManager(
+            computed(() => this.view?.sort),
+            this,
+            {
+              setSortList: sort => this.dataUpdate(() => ({ sort })),
+            }
+          )
+        )
+      : undefined;
+
+  protected override rowsMapping(rows: Row[]) {
+    const visible = super.rowsMapping(rows);
+    return this.sortManager?.sort(visible) ?? visible;
+  }
+
   addCard(position: InsertToPosition, group: string) {
-    const id = this.rowAdd(position);
-    if (!id) return id;
-    this.groupTrait.addToGroup(id, group);
-
-    const filter = this.filter$.value;
-    if (filter.conditions.length > 0) {
-      const defaultValues = generateDefaultValues(filter, this.vars$.value);
-      Object.entries(defaultValues).forEach(([propertyId, jsonValue]) => {
-        const property = this.propertyGetOrCreate(propertyId);
-        const propertyMeta = property.meta$.value;
-        if (!propertyMeta) {
-          return;
-        }
-        const value = fromJson(propertyMeta.config, {
-          value: jsonValue,
-          data: property.data$.value,
-          dataSource: this.dataSource,
-        });
-        this.cellGetOrCreate(id, propertyId).valueSet(value);
-      });
-    }
-
-    return id;
+    return this.rowAdd(position, group);
   }
 
   getHeaderCover(_rowId: string): KanbanColumn | undefined {
@@ -187,18 +190,7 @@ export class KanbanSingleView extends SingleViewBase<KanbanViewData> {
   }
 
   isShow(rowId: string): boolean {
-    if (this.filter$.value?.conditions.length) {
-      // Filters are evaluated against every property of the view, hidden ones
-      // included: hiding a column must not silently drop the condition on it.
-      const rowMap = Object.fromEntries(
-        this.propertiesRaw$.value.map(column => [
-          column.id,
-          column.cellGetOrCreate(rowId).jsonValue$.value,
-        ])
-      );
-      return evalFilter(this.filter$.value, rowMap);
-    }
-    return true;
+    return matchesFilter(this.filter$.value, this.propertiesRaw$.value, rowId);
   }
 
   propertyGetOrCreate(columnId: string): KanbanColumn {
@@ -209,12 +201,12 @@ export class KanbanSingleView extends SingleViewBase<KanbanViewData> {
 type KanbanColumnData = KanbanViewData['columns'][number];
 export class KanbanColumn extends PropertyBase {
   override move(position: InsertToPosition): void {
-    this.kanbanView.dataUpdate(view => {
-      const columnIndex = view.columns.findIndex(v => v.id === this.id);
+    this.kanbanView.dataUpdate(() => {
+      const columns = [...this.kanbanView.columnsData$.value];
+      const columnIndex = columns.findIndex(v => v.id === this.id);
       if (columnIndex < 0) {
         return {};
       }
-      const columns = [...view.columns];
       const [column] = columns.splice(columnIndex, 1);
       if (!column) {
         return {};
@@ -240,6 +232,7 @@ export class KanbanColumn extends PropertyBase {
     if (hideFromViewData != null) {
       return hideFromViewData;
     }
+    if (this.workspace) return true;
     const defaultShow = this.meta$.value?.config.fixed?.defaultShow;
     if (defaultShow != null) {
       return !defaultShow;
@@ -254,10 +247,9 @@ export class KanbanColumn extends PropertyBase {
   viewDataUpdate(
     updater: (viewData: KanbanColumnData) => Partial<KanbanColumnData>
   ): void {
-    this.kanbanView.dataUpdate(data => {
+    this.kanbanView.dataUpdate(() => {
       return {
-        ...data,
-        columns: data.columns.map(v =>
+        columns: this.kanbanView.columnsData$.value.map(v =>
           v.id === this.id ? { ...v, ...updater(v) } : v
         ),
       };

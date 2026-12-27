@@ -193,6 +193,21 @@ export class TitleBand extends SignalWatcher(
       padding: 0 6px !important;
     }
 
+    /* Hang the toggle's padding in the page gutter so its SVG starts at
+       the text edge. Keep its flex slot intact when the chips wrap. */
+    .labre-title-band[data-surface='page']
+      .labre-title-band-row
+      > button[aria-expanded] {
+      position: relative;
+      inset-inline-start: -8px;
+    }
+
+    .labre-title-band[data-surface='page']
+      .labre-title-band-row
+      > button[aria-expanded='true'] {
+      inset-inline-start: -6px;
+    }
+
     .labre-title-band-chip {
       display: inline-flex;
       align-items: center;
@@ -273,6 +288,13 @@ export class TitleBand extends SignalWatcher(
 
     /* A 44px target under a coarse pointer, without changing the drawing. */
     @media (pointer: coarse) {
+      /* Each 28px control reaches 8px above and below. Keep their centres
+         44px apart across wrapped lines and the optional child-page row. */
+      .labre-title-band[data-surface='page'],
+      .labre-title-band[data-surface='page'] > .labre-title-band-row {
+        row-gap: 16px;
+      }
+
       .labre-title-band button,
       .labre-title-band-chip {
         position: relative;

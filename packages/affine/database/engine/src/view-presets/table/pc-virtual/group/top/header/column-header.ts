@@ -1,4 +1,8 @@
-import { popupTargetFromElement } from '@labre/affine-components/context-menu';
+import {
+  activateOnEnterOrSpace,
+  keyboardOpener,
+  popupTargetReturningFocus,
+} from '../../../../../../widget-presets/tools/keyboard.js';
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
 import { PlusIcon } from '@blocksuite/icons/lit';
 import { ShadowlessElement } from '@labre/std';
@@ -13,11 +17,15 @@ import { cellDivider } from '../../../../styles';
 import type { VirtualTableViewUILogic } from '../../../table-view-ui-logic';
 import * as styles from './column-header-css';
 import {
+  canOpenNewPropertyMenu,
   popNewPropertyMenu,
   whenPropertyShown,
 } from '../../../../../../core/common/property-menu.js';
 import { wordingFrom } from '../../../../../../core/utils/wording.js';
-import { DATA_VIEW_PROPERTY_TYPE } from '../../../../../../translations.js';
+import {
+  DATA_VIEW_NEW_PROPERTY,
+  DATA_VIEW_PROPERTY_TYPE,
+} from '../../../../../../translations.js';
 const leftBarStyle = css({
   width: LEFT_TOOL_BAR_WIDTH,
 });
@@ -26,19 +34,24 @@ export class VirtualTableHeader extends SignalWatcher(
 ) {
   /** "+" as the classic table draws it (`DatabaseColumnHeader`). */
   private readonly _onAddColumn = (e: MouseEvent) => {
-    if (this.readonly || this.tableViewManager.propertiesLocked$.value) return;
+    if (!canOpenNewPropertyMenu(this.tableViewManager)) return;
     const ele = e.currentTarget as HTMLElement;
     const wording = wordingFrom(ele);
-    popNewPropertyMenu(popupTargetFromElement(ele), this.tableViewManager, {
-      title: wording(DATA_VIEW_PROPERTY_TYPE),
-      wording,
-      onAdd: id => {
-        whenPropertyShown(this.tableViewManager, id, () => {
-          ele.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-          this.openPropertyMenuById(id);
-        });
-      },
-    });
+    popNewPropertyMenu(
+      popupTargetReturningFocus(ele, keyboardOpener(e)),
+      this.tableViewManager,
+      {
+        includeWorkspace: true,
+        title: wording(DATA_VIEW_PROPERTY_TYPE),
+        wording,
+        onAdd: id => {
+          whenPropertyShown(this.tableViewManager, id, () => {
+            ele.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            this.openPropertyMenuById(id);
+          });
+        },
+      }
+    );
   };
 
   openPropertyMenuById = (id: string) => {
@@ -87,13 +100,18 @@ export class VirtualTableHeader extends SignalWatcher(
           }
         )}
         ${
-          this.readonly || this.tableViewManager.propertiesLocked$.value
+          !canOpenNewPropertyMenu(this.tableViewManager)
             ? // The column keeps its place, so the header stays aligned.
               html`<div class="${styles.headerAddColumnButton}"></div>`
             : html`<div
               @click="${this._onAddColumn}"
+              @keydown="${activateOnEnterOrSpace}"
+              tabindex="0"
+              aria-haspopup="menu"
               class="${styles.headerAddColumnButton}"
               data-testid="dv-table-add-column"
+              role="button"
+              aria-label="${wordingFrom(this)(DATA_VIEW_NEW_PROPERTY)}"
             >
               ${PlusIcon()}
             </div>`

@@ -10,6 +10,8 @@ import {
 import type { InsertToPosition } from '@labre/affine-shared/utils';
 import {
   type DatabaseFlags,
+  type DataSource,
+  type WorkspaceProperty,
   DataSourceBase,
   type DataViewDataType,
   type PropertyMetaConfig,
@@ -365,6 +367,7 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
    * A subclass that overrides this calls `super`.
    */
   override propertyReadonlyGet(propertyId: string): boolean {
+    if (this.isWorkspaceProperty(propertyId)) return true;
     const type = this.propertyTypeGet(propertyId);
     return type === 'rollup' || type === FORMULA_TYPE;
   }
@@ -438,6 +441,26 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
     return this.getProperties();
   });
 
+  readonly workspacePropertyMap$ = computed<
+    ReadonlyMap<string, WorkspaceProperty>
+  >(() => {
+    const fields = new Map<string, WorkspaceProperty>();
+    const source: DataSource = this;
+    if (!source.workspaceProperties || this.sourceMissing$.value) return fields;
+    void this.revision.value;
+    for (const field of source.workspaceProperties()) {
+      if (
+        !this.isWorkspaceProperty(field.id) ||
+        field.id === 'workspace:' ||
+        fields.has(field.id)
+      )
+        continue;
+      if (field.type === 'title' || !this.propertyMetaGet(field.type)) continue;
+      fields.set(field.id, field);
+    }
+    return fields;
+  });
+
   allPropertyMetas$: ReadonlySignal<PropertyMetaConfig[]> = computed(() => {
     void this.revision.value;
     return this.getPropertyMetas();
@@ -451,6 +474,20 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
 
   cellValueGet(rowId: string, propertyId: string): unknown {
     void this.revision.value;
+    if (this.isWorkspaceProperty(propertyId)) {
+      const field = this.workspacePropertyMap$.value.get(propertyId);
+      if (!field) return;
+      const raw = field.read(rowId);
+      if (field.type !== 'select' && field.type !== 'multi-select') return raw;
+      const options = field.data.options;
+      const known = (id: unknown) =>
+        Array.isArray(options) && options.some(option => option.id === id);
+      return Array.isArray(raw)
+        ? raw.filter(known)
+        : known(raw)
+          ? raw
+          : undefined;
+    }
     if (this.getPropertyType(propertyId) === FORMULA_TYPE) {
       return this.formulaResultGet(rowId, propertyId);
     }
@@ -463,21 +500,43 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
 
   propertyTypeGet(propertyId: string): string | undefined {
     void this.revision.value;
+    if (this.isWorkspaceProperty(propertyId)) {
+      const field = this.workspacePropertyMap$.value.get(propertyId);
+      return field?.type;
+    }
     return this.getPropertyType(propertyId);
   }
 
   propertyNameGet(propertyId: string): string {
     void this.revision.value;
+    if (this.isWorkspaceProperty(propertyId)) {
+      const field = this.workspacePropertyMap$.value.get(propertyId);
+      return field?.name ?? '';
+    }
     return this.getPropertyName(propertyId);
   }
 
   propertyDataGet(propertyId: string): Record<string, unknown> {
     void this.revision.value;
+    if (this.isWorkspaceProperty(propertyId)) {
+      const field = this.workspacePropertyMap$.value.get(propertyId);
+      return field?.data ?? {};
+    }
     return this.getPropertyData(propertyId);
   }
 
   propertyDataTypeGet(propertyId: string): TypeInstance | undefined {
     void this.revision.value;
+    if (this.isWorkspaceProperty(propertyId)) {
+      const field = this.workspacePropertyMap$.value.get(propertyId);
+      return (
+        field &&
+        this.propertyMetaGet(field.type)?.config.jsonValue.type({
+          data: field.data,
+          dataSource: this,
+        })
+      );
+    }
     return this.getPropertyDataType(propertyId);
   }
 

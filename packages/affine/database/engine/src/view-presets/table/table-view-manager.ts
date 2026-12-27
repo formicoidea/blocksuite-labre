@@ -4,14 +4,12 @@ import {
 } from '@labre/affine-shared/utils';
 import { computed, type ReadonlySignal } from '@preact/signals-core';
 
-import { evalFilter } from '../../core/filter/eval.js';
-import { generateDefaultValues } from '../../core/filter/generate-default-values.js';
+import { matchesFilter } from '../../core/filter/eval.js';
 import { FilterTrait, filterTraitKey } from '../../core/filter/trait.js';
 import type { FilterGroup } from '../../core/filter/types.js';
 import { emptyFilterGroup } from '../../core/filter/utils.js';
 import { groupPropertiesOps } from '../../core/group-by/group-properties.js';
 import { GroupTrait, groupTraitKey } from '../../core/group-by/trait.js';
-import { fromJson } from '../../core/property/utils';
 import { SortManager, sortTraitKey } from '../../core/sort/manager.js';
 import { PropertyBase } from '../../core/view-manager/property.js';
 import { type Row, RowBase } from '../../core/view-manager/row.js';
@@ -25,16 +23,9 @@ import type { TableViewData } from './define.js';
 
 export class TableSingleView extends SingleViewBase<TableViewData> {
   propertiesRaw$ = computed(() => {
-    const needShow = new Set(this.dataSource.properties$.value);
-    const result: string[] = [];
-    this.data$.value?.columns.forEach(v => {
-      if (needShow.has(v.id)) {
-        result.push(v.id);
-        needShow.delete(v.id);
-      }
-    });
-    result.push(...needShow);
-    return result.map(id => this.propertyGetOrCreate(id));
+    return this.orderedPropertyIds(this.data$.value?.columns).map(id =>
+      this.propertyGetOrCreate(id)
+    );
   });
 
   properties$ = computed(() => {
@@ -42,7 +33,11 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
   });
 
   private readonly filter$ = computed(() => {
-    return this.data$.value?.filter ?? emptyFilterGroup;
+    return (
+      this.criteria?.effective$.value.filter ??
+      this.data$.value?.filter ??
+      emptyFilterGroup
+    );
   });
 
   private readonly groupBy$ = computed(() => {
@@ -71,7 +66,7 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
 
   detailProperties$ = computed(() => {
     return this.propertiesRaw$.value.filter(
-      property => property.type$.value !== 'title'
+      property => !property.workspace && property.type$.value !== 'title'
     );
   });
 
@@ -149,18 +144,7 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
   }
 
   isShow(rowId: string): boolean {
-    if (this.filter$.value?.conditions.length) {
-      // Filters are evaluated against every property of the view, hidden ones
-      // included: hiding a column must not silently drop the condition on it.
-      const rowMap = Object.fromEntries(
-        this.propertiesRaw$.value.map(column => [
-          column.id,
-          column.cellGetOrCreate(rowId).jsonValue$.value,
-        ])
-      );
-      return evalFilter(this.filter$.value, rowMap);
-    }
-    return true;
+    return matchesFilter(this.filter$.value, this.propertiesRaw$.value, rowId);
   }
 
   propertyGetOrCreate(columnId: string): TableProperty {
@@ -169,36 +153,6 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
 
   override rowGetOrCreate(rowId: string): TableRow {
     return new TableRow(this, rowId);
-  }
-
-  override rowAdd(
-    insertPosition: InsertToPosition | number,
-    groupKey?: string
-  ): string {
-    const id = super.rowAdd(insertPosition);
-    if (!id) return id;
-
-    const filter = this.filter$.value;
-    if (filter.conditions.length > 0) {
-      const defaultValues = generateDefaultValues(filter, this.vars$.value);
-      Object.entries(defaultValues).forEach(([propertyId, jsonValue]) => {
-        const property = this.propertyGetOrCreate(propertyId);
-        const propertyMeta = property.meta$.value;
-        if (propertyMeta) {
-          const value = fromJson(propertyMeta.config, {
-            value: jsonValue,
-            data: property.data$.value,
-            dataSource: this.dataSource,
-          });
-          this.cellGetOrCreate(id, propertyId).valueSet(value);
-        }
-      });
-    }
-
-    if (groupKey && id) {
-      this.groupTrait.addToGroup(id, groupKey);
-    }
-    return id;
   }
 
   override rowsMapping(rows: Row[]) {
@@ -258,6 +212,7 @@ export class TableProperty extends PropertyBase {
     if (hideFromViewData != null) {
       return hideFromViewData;
     }
+    if (this.workspace) return true;
     const defaultShow = this.meta$.value?.config.fixed?.defaultShow;
     if (defaultShow != null) {
       return !defaultShow;
@@ -310,9 +265,8 @@ export class TableProperty extends PropertyBase {
   viewDataUpdate(
     updater: (viewData: TableColumnData) => Partial<TableColumnData>
   ): void {
-    this.tableView.dataUpdate(data => {
+    this.tableView.dataUpdate(() => {
       return {
-        ...data,
         columns: this.tableView.computedProperties$.value.map(v =>
           v.id === this.id ? { ...v, ...updater(v) } : v
         ),

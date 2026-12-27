@@ -3,6 +3,7 @@ import {
   menu,
   popMenu,
   type PopupTarget,
+  popupTargetFromElement,
   capToRoom,
   scrollDeltaToShow,
   scrollViewOf,
@@ -53,7 +54,13 @@ import {
   sortable,
 } from '../../utils/wc-dnd/sort/sort-context.js';
 import { verticalListSortingStrategy } from '../../utils/wc-dnd/sort/strategies/index.js';
-import { arrayMove } from '../../utils/wc-dnd/utils/array-move.js';
+import {
+  changedOption,
+  groupChoices,
+  moveOption,
+  optionHeading,
+  sectionedOptions,
+} from './option-group.js';
 import {
   activateOnEnterOrSpace,
   keepKeysInBar,
@@ -64,6 +71,7 @@ import { selectOptionColorGrid } from './color-menu.js';
 import { getColorByColor, getTagColor } from './colors.js';
 import { optionRename } from './option-rename.js';
 import {
+  mobileEditStyle,
   selectedStyle,
   selectOptionContentStyle,
   selectOptionDragHandlerStyle,
@@ -84,10 +92,8 @@ import { tagLabel } from './tag-label.js';
 /** Append-only (a host passes these through `TitleBandProperty`). */
 export type TagOptionEdits = 'all' | 'create-rename' | 'create';
 
-type RenderOption = {
-  value: string;
-  id: string;
-  color: string;
+type RenderOption = SelectTag & {
+  heading?: string;
   isCreate: boolean;
   select: () => void;
 };
@@ -140,10 +146,7 @@ class TagManager {
     this.ops.onOptionsChange?.(
       this.ops.options.value.map(item => {
         if (item.id === option.id) {
-          return {
-            ...item,
-            ...option,
-          };
+          return changedOption(item, option);
         }
         return item;
       })
@@ -180,7 +183,7 @@ class TagManager {
 
   filteredOptions$ = computed(() => {
     let matched = false;
-    const options: RenderOption[] = [];
+    const matches: RenderOption[] = [];
     const filterText = this.text$.value.toLocaleLowerCase();
     const say = this.ops.wording ?? englishWording;
     for (const option of this.options$.value) {
@@ -190,7 +193,7 @@ class TagManager {
         option.value.toLocaleLowerCase().includes(filterText) ||
         tagLabel(option.value, say).toLocaleLowerCase().includes(filterText)
       ) {
-        options.push({
+        matches.push({
           ...option,
           isCreate: false,
           select: () => this.selectTag(option.id),
@@ -200,6 +203,9 @@ class TagManager {
         matched = true;
       }
     }
+    const options = this.isSingleMode
+      ? sectionedOptions(matches, say)
+      : matches;
     if (this.text$.value && !matched && this.ops.onOptionsChange) {
       options.push({
         id: 'create',
@@ -296,6 +302,22 @@ export class MultiTagSelect extends SignalWatcher(
         onClose,
         items: [
           rename,
+          ...(this.mode === 'single'
+            ? [
+                groupChoices(
+                  option.group,
+                  wording => this.say(wording),
+                  group => {
+                    this.tagManager.changeTag({ id, group });
+                    const index =
+                      this.tagManager.filteredOptions$.value.findIndex(
+                        o => o.id === id
+                      );
+                    if (index >= 0) this.setSelectedOption(index);
+                  }
+                ),
+              ]
+            : []),
           menu.action({
             name: this.say(TOOLBAR_DELETE),
             prefix: DeleteIcon(),
@@ -367,17 +389,14 @@ export class MultiTagSelect extends SignalWatcher(
         this.onOptionsChange &&
         this.optionEdits === 'all'
       ) {
-        this.onOptionsChange(
-          arrayMove(
-            this.options.value,
-            this.options.value.findIndex(v => v.id === activeId),
-            this.options.value.findIndex(v => v.id === over.id)
-          )
+        const options = this.options.value;
+        const next = moveOption(
+          options,
+          options.findIndex(v => v.id === activeId),
+          options.findIndex(v => v.id === over.id),
+          this.mode === 'single'
         );
-        this.requestUpdate();
-        // const properties = this.filteredOptions$.value.map(v=>v.id);
-        // const activeIndex = properties.findIndex(id => id === activeId);
-        // const overIndex = properties.findIndex(id => id === over.id);
+        if (next) this.onOptionsChange(next);
       }
     },
     modifiers: [
@@ -482,6 +501,7 @@ export class MultiTagSelect extends SignalWatcher(
               this._clickItemOption(e, select.id);
             };
             return html`
+              ${select.heading ? optionHeading(select.heading) : nothing}
               <div
                 ${
                   reorderable && !select.isCreate
@@ -706,8 +726,45 @@ const popMobileTagSelect = (target: PopupTarget, ops: TagSelectOptions) => {
           items: [
             menu.dynamic(() => {
               const options = tagManager.filteredOptions$.value;
-              return options.map(option =>
+              return options.flatMap(option => [
+                ...(option.heading
+                  ? [() => optionHeading(option.heading ?? '')]
+                  : []),
                 menu.action({
+                  postfix:
+                    ops.mode === 'single' &&
+                    ops.onOptionsChange &&
+                    (ops.optionEdits ?? 'all') === 'all' &&
+                    !option.isCreate
+                      ? html`<button
+                        type="button"
+                        class="${mobileEditStyle}"
+                        aria-label=${fillPlaceholders(say(TAG_OPTION_EDIT, { name: tagLabel(option.value, say) }), { name: tagLabel(option.value, say) })}
+                        aria-haspopup="menu"
+                        data-testid="option-more"
+                        @click=${(event: MouseEvent) => {
+                          event.stopPropagation();
+                          popMenu(
+                            popupTargetFromElement(
+                              event.currentTarget as HTMLElement
+                            ),
+                            {
+                              options: {
+                                title: { text: tagLabel(option.value, say) },
+                                items: [
+                                  groupChoices(option.group, say, group =>
+                                    tagManager.changeTag({
+                                      id: option.id,
+                                      group,
+                                    })
+                                  ),
+                                ],
+                              },
+                            }
+                          );
+                        }}
+                      >${MoreHorizontalIcon()}</button>`
+                      : undefined,
                   name: option.value,
                   label: () => {
                     const style = styleMap({
@@ -736,8 +793,8 @@ const popMobileTagSelect = (target: PopupTarget, ops: TagSelectOptions) => {
                     option.select();
                     return false;
                   },
-                })
-              );
+                }),
+              ]);
             }),
           ],
         }),

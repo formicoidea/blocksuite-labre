@@ -1,7 +1,8 @@
 import type { Value, VariableRef } from '../expression/types.js';
 import type { FilterConfig } from './filter-fn/create.js';
 import { filterMatcher } from './filter-fn/matcher.js';
-import type { Filter, SingleFilter } from './types.js';
+import type { Property } from '../view-manager/property.js';
+import type { Filter, FilterGroup, SingleFilter } from './types.js';
 
 const evalRef = (ref: VariableRef, row: Record<string, unknown>): unknown => {
   return row[ref.name];
@@ -77,3 +78,23 @@ export const evalFilter = (
   };
   return evalF(filterGroup);
 };
+
+/** Read only the fields used by the filter, including hidden ones. */
+export function matchesFilter(
+  filter: FilterGroup,
+  properties: Property[],
+  rowId: string
+): boolean {
+  if (!filter.conditions.length) return true;
+  const values: Record<string, unknown> = Object.create(null);
+  const collect = (rule: Filter): void => {
+    if (rule.type === 'group') return rule.conditions.forEach(collect);
+    const id = rule.left.name;
+    if (!(id in values))
+      values[id] = properties
+        .find(p => p.id === id)
+        ?.cellGetOrCreate(rowId).jsonValue$.value;
+  };
+  collect(filter);
+  return evalFilter(filter, values);
+}

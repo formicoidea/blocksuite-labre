@@ -11,7 +11,11 @@ vi.mock('@labre/affine-components/context-menu', async importOriginal => ({
   popMenu,
   popupTargetFromElement: () => ({}),
   // Configs, not render functions, so the test can call an entry's select.
-  menu: { group: (c: unknown) => c, action: (c: unknown) => c },
+  menu: {
+    group: (c: unknown) => c,
+    action: (c: unknown) => c,
+    dynamic: (items: () => unknown[]) => items,
+  },
 }));
 
 import {
@@ -199,7 +203,12 @@ describe.each([
     const readonly$ = signal(false);
     const propertiesLocked$ = signal(false);
     header.tableViewLogic = {
-      view: { readonly$, propertiesLocked$, properties$: signal([]) },
+      view: {
+        readonly$,
+        propertiesLocked$,
+        properties$: signal([]),
+        propertiesRaw$: signal([]),
+      },
     } as never;
     const container = document.createElement('div');
     const button = () => {
@@ -236,6 +245,7 @@ describe('the classic table header "+"', () => {
         propertiesLocked$: signal(false),
         propertyMetas$: signal([]),
         properties$: signal([]),
+        propertiesRaw$: signal([]),
         propertyAdd,
       },
     } as never;
@@ -247,6 +257,7 @@ describe('the classic table header "+"', () => {
     )._onAddColumn({ currentTarget: document.createElement('div') });
 
     expect(popMenu).toHaveBeenCalledOnce();
+    expect(popMenu.mock.calls[0]![1].options.items[1]()).toEqual([]);
     expect(propertyAdd).not.toHaveBeenCalled();
   });
 });

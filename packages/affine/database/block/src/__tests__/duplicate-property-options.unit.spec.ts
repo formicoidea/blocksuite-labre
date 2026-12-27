@@ -32,10 +32,10 @@ import { describe, expect, test } from 'vitest';
 
 import { DatabaseBlockDataSource } from '../data-source.js';
 
-type Tag = { id: string; value: string; color: string };
+type Tag = { id: string; value: string; color: string; group?: string };
 
 const OPTIONS: Tag[] = [
-  { id: 'opt-a', value: 'Alpha', color: 'red' },
+  { id: 'opt-a', value: 'Alpha', color: 'red', group: 'done' },
   { id: 'opt-b', value: 'Beta', color: 'blue' },
 ];
 
@@ -151,8 +151,14 @@ describe('duplicating a column with options', () => {
 
       expect(labelsOf(source, copy, rows)).toEqual(labelsOf(source, id, rows));
       expect(
-        optionsOf(source, copy).map(({ value, color }) => [value, color])
-      ).toEqual(OPTIONS.map(({ value, color }) => [value, color]));
+        optionsOf(source, copy).map(({ value, color, group }) => [
+          value,
+          color,
+          group,
+        ])
+      ).toEqual(
+        OPTIONS.map(({ value, color, group }) => [value, color, group])
+      );
     }
   );
 

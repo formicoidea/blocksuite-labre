@@ -47,6 +47,7 @@ export class TableGroupFooter extends WithDisposable(ShadowlessElement) {
   private readonly clickAddRow = () => {
     const group = this.group$.value;
     const rowId = this.tableViewManager.rowAdd('end', group?.key);
+    if (!rowId) return;
     this.requestUpdate();
 
     requestAnimationFrame(() => {

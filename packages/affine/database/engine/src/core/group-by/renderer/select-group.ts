@@ -1,11 +1,17 @@
-import {
-  popMenu,
-  popupTargetFromElement,
-} from '@labre/affine-components/context-menu';
-import { css, html } from 'lit';
+import { popMenu } from '@labre/affine-components/context-menu';
+import { css, html, nothing } from 'lit';
 import { classMap } from 'lit/directives/class-map.js';
 import { styleMap } from '@labre/global/lit';
 
+import {
+  activateOnEnterOrSpace,
+  keyboardOpener,
+  popupTargetReturningFocus,
+} from '../../../widget-presets/tools/keyboard.js';
+import {
+  changedOption,
+  groupChoices,
+} from '../../component/tags/option-group.js';
 import { TAG_UNTITLED } from '../../../translations.js';
 import { selectOptionColorGrid } from '../../component/tags/color-menu.js';
 import { getColorByColor } from '../../component/tags/colors.js';
@@ -30,6 +36,11 @@ export class SelectGroupView extends BaseGroup<
     .data-view-group-title-select-view {
       width: 100%;
       cursor: pointer;
+    }
+
+    .data-view-group-title-select-view:focus-visible {
+      outline: 2px solid var(--affine-focus-ring-color, var(--affine-primary-color));
+      outline-offset: -2px;
     }
 
     .data-view-group-title-select-view.readonly {
@@ -62,21 +73,36 @@ export class SelectGroupView extends BaseGroup<
         this.updateTag({ value });
       },
     });
-    popMenu(popupTargetFromElement(this), {
-      options: {
-        items: [
-          rename,
-          ...selectOptionColorGrid({
-            current: this.tag?.color,
-            say: wordingOf(this.std),
-            std: this.std,
-            select: color => {
-              this.updateTag({ color });
-            },
-          }),
-        ],
-      },
-    });
+    popMenu(
+      popupTargetReturningFocus(
+        e.currentTarget as HTMLElement,
+        keyboardOpener(e)
+      ),
+      {
+        options: {
+          items: [
+            rename,
+            ...(this.group.property.type$?.value === 'select'
+              ? [
+                  groupChoices(
+                    this.storedTag.group,
+                    wordingOf(this.std),
+                    group => this.updateTag({ group })
+                  ),
+                ]
+              : []),
+            ...selectOptionColorGrid({
+              current: this.tag?.color,
+              say: wordingOf(this.std),
+              std: this.std,
+              select: color => {
+                this.updateTag({ color });
+              },
+            }),
+          ],
+        },
+      }
+    );
   };
 
   /**
@@ -114,7 +140,12 @@ export class SelectGroupView extends BaseGroup<
       'data-view-group-title-select-view': true,
       readonly: this.readonly || !this.storedTag,
     });
-    return html` <div @click="${this._click}" class="${classList}">
+    const editable = !this.readonly && !!this.storedTag;
+    return html` <div @click="${this._click}" class="${classList}"
+      role=${editable ? 'button' : nothing}
+      tabindex=${editable ? '0' : nothing}
+      aria-haspopup=${editable ? 'menu' : nothing}
+      @keydown=${editable ? activateOnEnterOrSpace : nothing}>
       <div class="tag" style="${style}">
         ${tagLabel(tag.value, wordingOf(this.std))}
       </div>
@@ -130,10 +161,7 @@ export class SelectGroupView extends BaseGroup<
       ...this.data,
       options: this.data.options.map(v => {
         if (v.id === this.value) {
-          return {
-            ...v,
-            ...tag,
-          };
+          return changedOption(v, tag);
         }
         return v;
       }),
