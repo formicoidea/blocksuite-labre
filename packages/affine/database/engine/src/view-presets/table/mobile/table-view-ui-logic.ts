@@ -138,6 +138,26 @@ export class MobileTableViewUI extends DataViewUIBase<MobileTableViewUILogic> {
     super.connectedCallback();
     this.logic.ui$.value = this;
     this.classList.add(mobileTableViewHost);
+    // A blurred title stays in editing so a tap can resume it (#1321).
+    // Activating a filter or sort instead must finish the edit before the
+    // menu changes the criteria, or computedLock keeps the old rows.
+    this.disposables.addFromEvent(
+      this,
+      'click',
+      (event: MouseEvent) => {
+        const selection = this.logic.selection$.peek();
+        if (selection?.selectionType !== 'area' || !selection.isEditing) return;
+        if (
+          event.target instanceof Element &&
+          event.target.closest(
+            '.affine-database-filter-button, .affine-database-sort-button, filter-bar [role="button"], .data-view-sort-button, .dv-criteria-reset'
+          )
+        ) {
+          this.logic.setSelection();
+        }
+      },
+      { capture: true }
+    );
   }
 
   private renderTable() {

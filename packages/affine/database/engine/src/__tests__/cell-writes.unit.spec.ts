@@ -18,6 +18,7 @@ import { signal } from '@preact/signals-core';
 import { describe, expect, it, vi } from 'vitest';
 import zod from 'zod';
 
+import { valueGroupByRules } from '../core/group-by/rules.js';
 import { GroupTrait } from '../core/group-by/trait.js';
 import { CellBase } from '../core/view-manager/cell.js';
 import { PropertyBase } from '../core/view-manager/property.js';
@@ -128,19 +129,18 @@ describe('the group-by writes a card’s value as json', () => {
     const jsonValueSet = vi.fn();
     const valueSet = vi.fn();
     const cell = { jsonValue$: { value: old }, jsonValueSet, valueSet };
-    const config = {
-      addToGroup: (value: string | null, current: unknown) =>
-        value == null
-          ? current
-          : [...(Array.isArray(current) ? current : []), value],
-      removeFromGroup: (value: string, current: unknown) =>
-        Array.isArray(current) ? current.filter(id => id !== value) : current,
-    };
+    const config = valueGroupByRules.find(
+      rule => rule.name === 'multi-select'
+    )!;
     const group = Object.create(GroupTrait.prototype) as GroupTrait;
     Object.assign(group, {
       view: { lockRows: vi.fn(), cellGetOrCreate: () => cell },
       groupDataMap$: signal({ b: { value: 'b', rows: [] } }),
-      groupInfo$: signal({ config, property: { id: 'p' } }),
+      groupInfo$: signal({
+        config,
+        property: { id: 'p' },
+        tType: config.matchType,
+      }),
       property$: signal({ id: 'p' }),
     });
     return { group, jsonValueSet, valueSet };
@@ -150,6 +150,13 @@ describe('the group-by writes a card’s value as json', () => {
     const { group, jsonValueSet, valueSet } = trait(['a']);
     group.addToGroup('r', 'b');
     expect(jsonValueSet).toHaveBeenCalledWith(['a', 'b']);
+    expect(valueSet).not.toHaveBeenCalled();
+  });
+
+  it('leaves a card already in the group unchanged', () => {
+    const { group, jsonValueSet, valueSet } = trait(['a', 'b']);
+    group.addToGroup('r', 'b');
+    expect(jsonValueSet).not.toHaveBeenCalled();
     expect(valueSet).not.toHaveBeenCalled();
   });
 

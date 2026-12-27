@@ -8,9 +8,10 @@ export default defineConfig({
   oxc: {
     target: 'es2018',
   },
-  // Match the lazy chart imports so Vite does not reload the running browser suite.
+  // Prebundle styles and lazy charts so Vite does not reload a running suite.
   optimizeDeps: {
     include: [
+      '@vanilla-extract/css',
       'echarts/core',
       'echarts/charts',
       'echarts/components',

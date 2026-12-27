@@ -364,9 +364,19 @@ const RAW_KEYDOWN_LISTENERS: readonly {
     why: 'Escape dismisses the information tooltip of the focused button',
   },
   {
+    file: 'packages/affine/database/engine/src/core/common/properties.ts',
+    letters: [],
+    why: 'Enter / Space on the focused visibility toggle or New property button (activateOnEnterOrSpace)',
+  },
+  {
     file: 'packages/affine/database/engine/src/core/component/tags/multi-tag-select.ts',
     letters: [],
     why: 'inside a database view, cell or menu that has the focus; no bare letter',
+  },
+  {
+    file: 'packages/affine/database/engine/src/core/group-by/renderer/select-group.ts',
+    letters: [],
+    why: 'Enter / Space opens the focused group label menu only for an editable stored tag (activateOnEnterOrSpace)',
   },
   {
     file: 'packages/affine/database/engine/src/core/property/standalone-cell.ts',
@@ -434,9 +444,24 @@ const RAW_KEYDOWN_LISTENERS: readonly {
     why: 'inside a database view, cell or menu that has the focus; no bare letter',
   },
   {
+    file: 'packages/affine/database/engine/src/view-presets/table/mobile/header.ts',
+    letters: [],
+    why: 'Enter / Space on the focused mobile table add-column button (activateOnEnterOrSpace)',
+  },
+  {
+    file: 'packages/affine/database/engine/src/view-presets/table/pc-virtual/group/top/header/column-header.ts',
+    letters: [],
+    why: 'Enter / Space on the focused virtual table add-column button (activateOnEnterOrSpace)',
+  },
+  {
     file: 'packages/affine/database/engine/src/view-presets/table/pc/group.ts',
     letters: [],
     why: 'inside a database view, cell or menu that has the focus; no bare letter',
+  },
+  {
+    file: 'packages/affine/database/engine/src/view-presets/table/pc/header/column-header.ts',
+    letters: [],
+    why: 'Enter / Space on the focused table add-column button (activateOnEnterOrSpace)',
   },
   {
     file: 'packages/affine/database/engine/src/widget-presets/tools/presets/filter/filter.ts',

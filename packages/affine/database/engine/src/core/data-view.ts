@@ -242,7 +242,8 @@ export class DataViewRootUI extends SignalWatcher(
     affine-data-view-renderer .dv-criteria-actions button:focus-visible,
     affine-data-view-renderer [data-testid="dv-table-add-column"]:focus-visible,
     data-view-properties-setting [role="button"]:focus-visible {
-      outline: 2px solid var(--affine-primary-color);
+      outline: 2px solid
+        var(--affine-focus-ring-color, var(--affine-primary-color));
       outline-offset: -2px;
     }
 

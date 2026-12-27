@@ -117,7 +117,7 @@ export const TAG_REMOVE: ChromeWording = [
 ];
 export const TAG_GROUP_TITLE: ChromeWording = [
   'com.labre.data-view.tag.group.title',
-  'Category',
+  'Option category',
 ];
 export const TAG_GROUP_NONE: ChromeWording = [
   'com.labre.data-view.tag.group.none',
