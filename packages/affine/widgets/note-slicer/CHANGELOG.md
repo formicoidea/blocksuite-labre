@@ -1,5 +1,20 @@
 # @labre/affine-widget-note-slicer
 
+## 5.7.0
+
+### Patch Changes
+
+- Updated dependencies [3e64245]
+  - @labre/affine-shared@5.7.0
+  - @labre/affine-block-note@5.7.0
+  - @labre/affine-block-surface@5.7.0
+  - @labre/affine-components@5.7.0
+  - @labre/affine-widget-edgeless-selected-rect@5.7.0
+  - @labre/affine-ext-loader@5.7.0
+  - @labre/affine-model@5.7.0
+  - @labre/global@5.7.0
+  - @labre/std@5.7.0
+
 ## 5.6.0
 
 ### Patch Changes

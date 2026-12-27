@@ -1,5 +1,22 @@
 # @labre/data-view
 
+## 5.7.0
+
+### Minor Changes
+
+- 3e64245: Single-select options can carry an optional `group` (`todo`, `doing`, `done`). Pickers and board titles let users edit categories, and conversion to a hosted source forwards option colours and categories.
+- 3e64245: Hosted views can show, hide, reorder, sort and filter workspace properties. Hosts can initialize writable values on new rows from those filters.
+
+### Patch Changes
+
+- Updated dependencies [3e64245]
+  - @labre/affine-shared@5.7.0
+  - @labre/affine-components@5.7.0
+  - @labre/affine-model@5.7.0
+  - @labre/global@5.7.0
+  - @labre/std@5.7.0
+  - @labre/store@5.7.0
+
 ## 5.6.0
 
 ### Minor Changes
