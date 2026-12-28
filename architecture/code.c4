@@ -1565,7 +1565,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/engine
         metadata {
           path 'packages/affine/database/engine'
-          files '444'
+          files '445'
         }
         core = folder 'core/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/engine/src/core
@@ -1578,7 +1578,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/engine/src/property-presets
           metadata {
             path 'packages/affine/database/engine/src/property-presets'
-            files '31'
+            files '32'
           }
         }
         src = folder 'src/' {
@@ -3783,12 +3783,12 @@ model {
   features.database.editor -[uses]-> framework.std '10 imports, 7 type-only'
   features.database.editor -[uses]-> framework.store '1 import'
   features.database.editor -[uses]-> model_.model_ '1 import'
-  features.database.engine -[uses]-> features.components '91 imports, 8 type-only'
+  features.database.engine -[uses]-> features.components '92 imports, 8 type-only'
   features.database.engine -[uses]-> features.shared '155 imports, 56 type-only'
   features.database.engine -[uses]-> framework.global_ '119 imports, 5 type-only'
-  features.database.engine -[uses]-> framework.std '84 imports, 10 type-only'
+  features.database.engine -[uses]-> framework.std '85 imports, 11 type-only'
   features.database.engine -[uses]-> framework.store '14 imports, 3 type-only'
-  features.database.engine -[uses]-> model_.model_ '12 imports, 7 type-only'
+  features.database.engine -[uses]-> model_.model_ '13 imports, 8 type-only'
   features.database.view-block -[uses]-> features.components '3 imports'
   features.database.view-block -[uses]-> features.database.block '5 imports'
   features.database.view-block -[uses]-> features.database.engine '11 imports, 4 type-only'
@@ -5991,12 +5991,12 @@ model {
   features.database.engine.core -[imports]-> framework.std.src '28 imports, 7 type-only'
   features.database.engine.core -[imports]-> framework.store.src '7 imports, 2 type-only'
   features.database.engine.core -[imports]-> model_.model_.src '8 imports, 5 type-only'
-  features.database.engine.property-presets -[imports]-> features.components.context-menu '3 imports'
+  features.database.engine.property-presets -[imports]-> features.components.context-menu '4 imports'
   features.database.engine.property-presets -[imports]-> features.components.date-picker '1 import'
   features.database.engine.property-presets -[imports]-> features.components.icon-picker '1 import'
   features.database.engine.property-presets -[imports]-> features.components.portal '1 import'
-  features.database.engine.property-presets -[imports]-> features.database.engine.core '56 imports, 2 type-only'
-  features.database.engine.property-presets -[imports]-> features.database.engine.src '9 imports'
+  features.database.engine.property-presets -[imports]-> features.database.engine.core '65 imports, 5 type-only'
+  features.database.engine.property-presets -[imports]-> features.database.engine.src '10 imports'
   features.database.engine.property-presets -[imports]-> features.shared.services '2 imports, 1 type-only'
   features.database.engine.property-presets -[imports]-> features.shared.styles '6 imports'
   features.database.engine.property-presets -[imports]-> features.shared.theme '1 import'
@@ -6004,7 +6004,9 @@ model {
   features.database.engine.property-presets -[imports]-> framework.global_.env '2 imports'
   features.database.engine.property-presets -[imports]-> framework.global_.gfx '1 import'
   features.database.engine.property-presets -[imports]-> framework.global_.lit '3 imports'
+  features.database.engine.property-presets -[imports]-> framework.std.src '1 import, 1 type-only'
   features.database.engine.property-presets -[imports]-> framework.store.src '2 imports'
+  features.database.engine.property-presets -[imports]-> model_.model_.src '1 import, 1 type-only'
   features.database.engine.src -[imports]-> features.database.engine.core '1 import'
   features.database.engine.src -[imports]-> features.database.engine.property-presets '1 import'
   features.database.engine.src -[imports]-> features.database.engine.view-presets '7 imports'
