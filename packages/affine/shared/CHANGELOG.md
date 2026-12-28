@@ -1,5 +1,18 @@
 # @labre/affine-shared
 
+## 5.7.0
+
+### Minor Changes
+
+- 3e64245: Single-select options can carry an optional `group` (`todo`, `doing`, `done`). Pickers and board titles let users edit categories, and conversion to a hosted source forwards option colours and categories.
+
+### Patch Changes
+
+- @labre/affine-model@5.7.0
+- @labre/global@5.7.0
+- @labre/std@5.7.0
+- @labre/store@5.7.0
+
 ## 5.6.0
 
 ### Minor Changes

@@ -1,5 +1,13 @@
 # @labre/affine-model
 
+## 5.7.0
+
+### Patch Changes
+
+- @labre/global@5.7.0
+- @labre/std@5.7.0
+- @labre/store@5.7.0
+
 ## 5.6.0
 
 ### Minor Changes
