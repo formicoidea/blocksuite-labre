@@ -17,6 +17,7 @@
  * - a sub-menu entry that does not say it opens a menu, or that it is open.
  */
 import { signal } from '@preact/signals-core';
+import { html } from 'lit';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('@floating-ui/dom', async importOriginal => {
@@ -41,6 +42,7 @@ import {
   type MenuOptions,
   popMenu,
   popupTargetFromElement,
+  renderSubMenu,
 } from '../context-menu/index.js';
 
 beforeAll(() => {
@@ -181,5 +183,76 @@ describe('a menu for a screen reader', () => {
     expect(child.getAttribute('aria-labelledby')).toBe(entry.id);
     (child as unknown as { menu: { close(): void } }).menu.close();
     expect(entry.getAttribute('aria-expanded')).toBe('false');
+  });
+});
+
+describe('the desktop sub-menu hover guard', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 0, toFake: ['Date'] });
+    return () => {
+      vi.useRealTimers();
+    };
+  });
+
+  const submenu = () =>
+    menu.subMenu({ name: 'Show tag list', options: { items: [] } });
+  const press = (panel: HTMLElement, key: string) =>
+    panel
+      .querySelector('input')!
+      .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+
+  test.each([54, 74, 100, 101])(
+    'Enter opens the highlighted sub-menu at %i ms',
+    async elapsed => {
+      const { opened, panel } = await open({ items: [submenu()] });
+      vi.setSystemTime(elapsed);
+      press(panel, 'ArrowDown');
+      press(panel, 'Enter');
+      expect(entries(panel)[0]?.getAttribute('aria-expanded')).toBe('true');
+      expect(document.querySelectorAll('affine-menu')).toHaveLength(2);
+      opened.close();
+    }
+  );
+
+  test('hover waits through 100 ms while a click opens immediately', async () => {
+    const { opened, panel } = await open({ items: [submenu()] });
+    const row = entries(panel)[0] as HTMLElement;
+    row.click();
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    opened.closeSubMenu();
+    for (const elapsed of [54, 100, 101]) {
+      vi.setSystemTime(elapsed);
+      row.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(row.getAttribute('aria-expanded')).toBe(
+        elapsed === 101 ? 'true' : 'false'
+      );
+    }
+    opened.close();
+  });
+
+  test('Enter opens the choices without running the separate click action', async () => {
+    const select = vi.fn();
+    const { opened, panel } = await open({
+      items: [
+        parent =>
+          renderSubMenu(
+            {
+              content: () => html`Options`,
+              options: { items: [] },
+              select,
+            },
+            parent
+          ),
+      ],
+    });
+    press(panel, 'ArrowDown');
+    press(panel, 'Enter');
+    expect(select).not.toHaveBeenCalled();
+    const row = entries(panel)[0] as HTMLElement;
+    expect(row.getAttribute('aria-expanded')).toBe('true');
+    opened.closeSubMenu();
+    row.click();
+    expect(select).toHaveBeenCalledTimes(1);
+    expect(opened.closed).toBe(true);
   });
 });

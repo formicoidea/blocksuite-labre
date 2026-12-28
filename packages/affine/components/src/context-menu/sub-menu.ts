@@ -114,7 +114,8 @@ export class MenuSubMenu extends MenuFocusable {
   }
 
   override onPressEnter() {
-    this.onMouseEnter();
+    // Only hover can be accidental when a menu appears under the pointer.
+    this.openSubMenu();
   }
 
   openSubMenu() {
