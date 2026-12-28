@@ -115,6 +115,14 @@ export const TAG_REMOVE: ChromeWording = [
   'com.labre.data-view.tag.remove',
   'Remove {{name}}',
 ];
+export const TAG_SHOW_LIST: ChromeWording = [
+  'com.labre.data-view.tag.show-list',
+  'Show tag list',
+];
+export const TAG_EMPTY_LIST: ChromeWording = [
+  'com.labre.data-view.tag.empty-list',
+  'No tags yet',
+];
 export const TAG_GROUP_TITLE: ChromeWording = [
   'com.labre.data-view.tag.group.title',
   'Option category',
@@ -1147,6 +1155,8 @@ export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   TAG_SELECT_TIP,
   TAG_SELECT_CREATE,
   TAG_REMOVE,
+  TAG_SHOW_LIST,
+  TAG_EMPTY_LIST,
   TAG_GROUP_TITLE,
   TAG_GROUP_NONE,
   TAG_OPTION_EDIT,

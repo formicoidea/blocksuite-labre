@@ -193,8 +193,11 @@ projecting options. Conversion to a hosted source forwards optional `color`
 and `group` in `DataSourcePickerProperty.options`. The picker shows
 non-empty sections in `todo`, `doing`, `done` order,
 then "Uncategorized", preserving option order within each. With no
-categories it stays flat. With full option editing, use "Category"
+categories it stays flat. With full option editing, use "Option category"
 in the option menu or an editable lane title to change membership.
+For an editable local single-select property, "Show tag list" below "Type"
+also opens every option, including unused ones on an empty database.
+Renaming, recolouring and changing categories here edit the schema only.
 "Uncategorized" removes the key. Reordering stays within a section.
 
 Only a Status column created for a new board starts with categories.

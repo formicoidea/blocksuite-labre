@@ -111,6 +111,8 @@ export interface DataSource extends DataSourceHydration {
   propertiesLocked$?: ReadonlySignal<boolean>;
   /** The current view's source cannot be read, or not yet; absent, it can. */
   sourceMissing$?: ReadonlySignal<boolean>;
+  /** The effective database, including a hosted view's implicit home. */
+  readonly currentDatabaseId$?: ReadonlySignal<string | undefined>;
   /** The current view's source refuses new rows; absent, it takes them. */
   rowsLocked$?: ReadonlySignal<boolean>;
   /**
