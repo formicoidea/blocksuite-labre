@@ -240,6 +240,8 @@ it.each([
 async function fromHeader(color: string, std?: BlockStdScope) {
   const { property, data, target, stored } = setup([{ ...sent, color }]);
   stored.value = { sourceId: 'projects' };
+  const currentDatabaseId$ = signal('host:plan');
+  Object.assign(property.view.manager.dataSource, { currentDatabaseId$ });
   const host = document.createElement('div');
   if (std)
     new ContextProvider(host, { context: stdContext, initialValue: std });
@@ -265,7 +267,7 @@ async function fromHeader(color: string, std?: BlockStdScope) {
       'affine-menu input.affine-menu-input:not([data-testid])'
     )
   );
-  return { property, data, input, stored };
+  return { property, data, input, stored, currentDatabaseId$ };
 }
 
 it('opens the registered palette on the current swatch from the column header', async () => {
@@ -331,6 +333,27 @@ it('dismisses the list and draft when a hosted source is lost with its schema st
   expect(data.value.options).toStrictEqual([plain, sent]);
   expect(property.dataUpdate).not.toHaveBeenCalled();
 });
+
+// reconnectDatabaseView moves a single-view block by changing only its
+// externalSourceId. The view still has no stored databaseId.
+it.each([false, true])(
+  'drops the draft on a change of home database (immediate blur: %s)',
+  async blur => {
+    const { currentDatabaseId$, stored, property, input, data } =
+      await draftFromHeader();
+    currentDatabaseId$.value = 'host:people';
+    if (blur) input.blur();
+    expect(property.dataUpdate).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(document.querySelectorAll('affine-menu')).toHaveLength(1)
+    );
+    expect(input.isConnected).toBe(false);
+    expect(document.querySelector('[data-testid="tag-selected"]')).toBeNull();
+    expect(stored.value).toStrictEqual({ sourceId: 'projects' });
+    expect(data.value.options).toStrictEqual([sent]);
+    expect(property.dataUpdate).not.toHaveBeenCalled();
+  }
+);
 
 // changeViewSource retains the view id and can preserve every property and
 // option id. Even a matching name must not let a draft cross that boundary.

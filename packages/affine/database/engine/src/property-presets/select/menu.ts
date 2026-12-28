@@ -177,7 +177,13 @@ export function selectMenu({
     sourceId: stored.sourceId,
     databaseId: stored.databaseId,
   };
-  const canEdit = () => isCurrentView(view, scope) && editable(property);
+  // Reconnecting a single-view block can move its home database without
+  // changing any of the ids stored on the view.
+  const databaseId = view.manager.dataSource.currentDatabaseId$?.value;
+  const canEdit = () =>
+    isCurrentView(view, scope) &&
+    view.manager.dataSource.currentDatabaseId$?.value === databaseId &&
+    editable(property);
   if (!canEdit()) return [];
   const name = wording(TAG_SHOW_LIST);
   return [
