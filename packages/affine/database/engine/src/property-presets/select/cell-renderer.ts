@@ -15,6 +15,7 @@ import {
   type SelectPropertyData,
   selectPropertyModelConfig,
 } from './define.js';
+import { selectMenu } from './menu.js';
 
 export class SelectCell extends BaseCellRenderer<
   string,
@@ -96,10 +97,14 @@ export class SelectCell extends BaseCellRenderer<
   }
 }
 
-export const selectPropertyConfig =
-  selectPropertyModelConfig.createPropertyMeta({
-    icon: createIcon('SingleSelectIcon'),
-    cellRenderer: {
-      view: createFromBaseCellRenderer(SelectCell),
-    },
-  });
+const selectMeta = selectPropertyModelConfig.createPropertyMeta({
+  icon: createIcon('SingleSelectIcon'),
+  cellRenderer: {
+    view: createFromBaseCellRenderer(SelectCell),
+  },
+});
+
+export const selectPropertyConfig: typeof selectMeta = {
+  ...selectMeta,
+  config: { ...selectMeta.config, menu: selectMenu },
+};
