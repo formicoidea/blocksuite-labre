@@ -146,16 +146,26 @@ describe('placeArtefact', () => {
   });
 
   test('refuses a point covered by a page in a second editor', async () => {
+    const noteId = doc.addBlock('affine:note', {}, doc.root!.id);
+    doc.addBlock('affine:paragraph', {}, noteId);
+    doc.resetHistory();
     const second = await mountSecondEditor(doc, 'page');
     try {
       await wait(MOUNT_MS);
-      const box = second.editor.std.host.getBoundingClientRect();
-      const point = { clientX: box.left + 40, clientY: box.top + 80 };
+      const box = second.editor.std.host
+        .querySelector('affine-paragraph')!
+        .getBoundingClientRect();
+      const point = {
+        clientX: box.left + box.width * HALF,
+        clientY: box.top + box.height * HALF,
+      };
       expect(
         document
           .elementFromPoint(point.clientX, point.clientY)
           ?.closest('editor-host')
       ).toBe(second.editor.std.host);
+      // Mounting the note reports block usage before the drop.
+      tracked = [];
       expect(
         placeArtefact(edgeless.std, componentCommand(edgeless), point)
       ).toEqual([]);
