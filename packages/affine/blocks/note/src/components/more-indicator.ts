@@ -9,7 +9,7 @@ export const MoreIndicator = html`<svg
 >
   <path
     d="M3 14.4292L16.8345 18.9019C17.0345 18.9665 17.2498 18.9665 17.4498 18.9019L31.2843 14.4292"
-    stroke="black"
+    stroke="var(--affine-black)"
     stroke-opacity="0.3"
     stroke-width="5"
     stroke-linecap="round"

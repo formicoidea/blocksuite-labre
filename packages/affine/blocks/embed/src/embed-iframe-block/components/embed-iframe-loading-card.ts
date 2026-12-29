@@ -74,10 +74,10 @@ export class EmbedIframeLoadingCard extends LitElement {
           flex-shrink: 0;
           border-radius: 4px 4px 0px 0px;
           background: ${unsafeCSSVarV2('slashMenu/background')};
-          box-shadow: 0px 0px 5px 0px rgba(66, 65, 73, 0.17);
+          box-shadow: var(--affine-shadow-1);
 
           svg {
-            fill: black;
+            color: var(--affine-black);
             fill-opacity: 0.07;
           }
         }

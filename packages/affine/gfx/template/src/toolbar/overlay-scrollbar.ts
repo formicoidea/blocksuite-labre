@@ -39,7 +39,7 @@ export class OverlayScrollbar extends LitElement {
       position: absolute;
       top: 0;
       left: 2px;
-      background-color: rgba(0, 0, 0, 0.44);
+      background-color: color-mix(in srgb, var(--affine-black) 44%, transparent);
       border-radius: 3px;
       width: 6px;
     }

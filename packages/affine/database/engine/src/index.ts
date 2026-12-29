@@ -27,12 +27,16 @@ export type { Variable, VariableRef } from './core/expression/types.js';
 export type { Sort, SortBy } from './core/sort/types.js';
 export type { SortUtils } from './core/sort/utils.js';
 export { propertyPresets } from './property-presets/index.js';
+export { EditorHostKey } from './core/data-source/host.js';
 export {
   formatNumber,
+  formatTotal,
   type NumberFormat,
   NumberFormatSchema,
   parseNumber,
+  readNumberFormat,
 } from './property-presets/number/utils/formatter.js';
+export { numberLocale } from './property-presets/number/utils/locale.js';
 export {
   type NumberCellFormat,
   numberFormats,

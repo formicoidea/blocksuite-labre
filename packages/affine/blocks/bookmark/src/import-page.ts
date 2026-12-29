@@ -2,11 +2,7 @@ import {
   type AttachmentBlockSource,
   withHtmlDefaultView,
 } from '@labre/affine-block-attachment';
-import {
-  applyCreationLayer,
-  reassociateConnectorsCommand,
-  sourceLayerOf,
-} from '@labre/affine-block-surface';
+import { replaceCanvasBlock } from '@labre/affine-block-surface';
 import { toast } from '@labre/affine-components/toast';
 import type { BookmarkBlockModel } from '@labre/affine-model';
 import {
@@ -83,14 +79,14 @@ function overwrite(std: BlockStdScope, replaces: string, asset: AssetRef) {
 }
 
 /** Around the card's centre: anchored by its corner, a wide view leaves its
- *  buttons off the screen. The layer is the card's (ADR 0031 §6). */
+ *  buttons off the screen. */
 function placeOnCanvas(
   std: BlockStdScope,
   model: BookmarkBlockModel,
   props: ReturnType<typeof withHtmlDefaultView<AttachmentBlockSource>>
 ) {
   const style = 'style' in props ? props.style : 'cubeThick';
-  const blockProps = {
+  return replaceCanvasBlock(std, model, 'affine:attachment', {
     ...props,
     style,
     caption: model.props.caption ?? undefined,
@@ -99,15 +95,7 @@ function placeOnCanvas(
       EMBED_CARD_WIDTH[style],
       EMBED_CARD_HEIGHT[style]
     ).serialize(),
-    layer: sourceLayerOf(model),
-  };
-  applyCreationLayer(std, blockProps);
-  const id = std.store.addBlock('affine:attachment', blockProps, model.parent);
-  std.command.exec(reassociateConnectorsCommand, {
-    oldId: model.id,
-    newId: id,
   });
-  return id;
 }
 
 function selectBlock(std: BlockStdScope, id: string, onCanvas: boolean) {
@@ -137,17 +125,24 @@ function writeImported(
   const onCanvas = parent.flavour === 'affine:surface';
   const props = withHtmlDefaultView(std, sourceOf(asset));
   let id = '';
-  store.captureSync();
+  if (onCanvas) {
+    const placed = placeOnCanvas(std, model, props);
+    if (!placed) return null;
+    id = placed;
+  } else {
+    store.captureSync();
+  }
+  // On a canvas the card is already replaced, which cannot be done inside a
+  // transaction: the overwrite joins the undo step that opened.
   store.transact(() => {
     if (replaces) overwrite(std, replaces, asset);
-    id = onCanvas
-      ? placeOnCanvas(std, model, props)
-      : store.addBlock(
-          'affine:attachment',
-          { ...props, caption: model.props.caption ?? undefined },
-          parent,
-          parent.children.indexOf(model)
-        );
+    if (onCanvas) return;
+    id = store.addBlock(
+      'affine:attachment',
+      { ...props, caption: model.props.caption ?? undefined },
+      parent,
+      parent.children.indexOf(model)
+    );
     store.deleteBlock(model);
   });
   selectBlock(std, id, onCanvas);

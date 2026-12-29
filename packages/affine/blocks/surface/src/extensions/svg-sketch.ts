@@ -1389,6 +1389,15 @@ export function svgIsDrawn(element: XmlElement): boolean {
 
 /* ── The capability's function ────────────────────────────────────────── */
 
+declare const sanitized: unique symbol;
+
+/**
+ * A root {@link sanitizeSvg} returned, and nothing else: the brand exists only
+ * for the compiler, so a tree read straight from a file does not type-check
+ * where a sanitised one is asked for (ADR 0032 §7).
+ */
+export type SanitizedSvgRoot = XmlElement & { readonly [sanitized]: true };
+
 /**
  * The document, sanitized, or an exception naming what is wrong with it.
  *
@@ -1415,7 +1424,7 @@ export function svgIsDrawn(element: XmlElement): boolean {
 export function sanitizeSvg(
   source: string,
   notes: SvgSketchNotebook
-): XmlElement {
+): SanitizedSvgRoot {
   const document = readXml(source, { conformant: true });
   const [complaint] = document.notes;
   if (complaint !== undefined) {
@@ -1483,7 +1492,7 @@ export function sanitizeSvg(
       messageKey: SVG_SKETCH_ERROR_SANITIZED_AWAY[0],
     });
   }
-  return root;
+  return root as SanitizedSvgRoot;
 }
 
 /**
@@ -1508,7 +1517,23 @@ export function parseSvgSketch(
   void context;
 
   const notes = new SvgSketchNotebook();
-  const elements = sketchSvgTree(sanitizeSvg(source, notes), notes);
+  return sketchSanitizedSvg(sanitizeSvg(source, notes), notes);
+}
+
+/**
+ * {@link parseSvgSketch} for a caller that already read the file: a recogniser
+ * that finds nothing of its own hands over the root it was looking at, instead
+ * of the source to be parsed and sanitised a second time (#933).
+ *
+ * @param root What {@link sanitizeSvg} returned, never a tree from elsewhere.
+ * @param notes The notebook that same call wrote in: its remarks open the
+ *   report.
+ */
+export function sketchSanitizedSvg(
+  root: SanitizedSvgRoot,
+  notes: SvgSketchNotebook
+): InterchangeImportResult {
+  const elements = sketchSvgTree(root, notes);
 
   if (elements.length === 0) {
     notes.once(

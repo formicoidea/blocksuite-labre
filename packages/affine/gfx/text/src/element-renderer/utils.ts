@@ -114,7 +114,7 @@ export function getFontString({
   const lineHeight = getLineHeight(fontFamily, fontSize, fontWeight);
   return `${fontStyle} ${fontWeight} ${fontSize}px/${lineHeight}px ${wrapFontFamily(
     fontFamily
-  )}, sans-serif`.trim();
+  )}`.trim();
 }
 
 export function getLineHeight(

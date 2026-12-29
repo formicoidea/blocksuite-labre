@@ -40,8 +40,7 @@ const currency = (code: string): Intl.NumberFormatOptions => ({
 
 /**
  * The number preset's formats (`data-view/…/number/utils/formatter.ts`),
- * restated rather than imported: the preset formats with
- * `navigator.language`, which ignores the host's locale and throws on a tag
+ * restated rather than imported: the preset took no locale and threw on a tag
  * `Intl` refuses (`en-US@posix` in a headless Chromium), and a chip must
  * neither. `title-band-number-parity.unit.spec.ts` (`affine/all`) holds the
  * two tables together.

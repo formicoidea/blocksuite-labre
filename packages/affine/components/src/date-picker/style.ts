@@ -36,11 +36,6 @@ export const datePickerStyle = css`
     text-transform: uppercase;
   }
 
-  .date-picker-small-action:hover {
-    color: var(--affine-icon-hover-color);
-    background: var(--affine-icon-hover-background);
-  }
-
   .date-picker-small-action.left > svg {
     transform: rotate(0deg);
   }

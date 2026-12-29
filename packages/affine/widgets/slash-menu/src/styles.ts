@@ -42,10 +42,7 @@ export const styles = css`
     font-weight: 500;
     line-height: var(--affine-line-height);
     text-align: left;
-    color: var(
-      --light-textColor-textSecondaryColor,
-      var(--textColor-textSecondaryColor, #8e8d91)
-    );
+    color: var(--affine-text-secondary-color);
   }
 
   .slash-menu-item {

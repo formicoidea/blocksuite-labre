@@ -5,6 +5,7 @@ import { property } from 'lit/decorators.js';
 
 import type { Property } from '../../../../core/view-manager/property.js';
 import { formatNumber } from '../../../../property-presets/number/utils/formatter.js';
+import { numberLocale } from '../../../../property-presets/number/utils/locale.js';
 import {
   DATA_VIEW_DECIMALS_DECREASE,
   DATA_VIEW_DECIMALS_INCREASE,
@@ -137,7 +138,8 @@ export class DatabaseNumberFormatBar extends WithDisposable(LitElement) {
             &lpar;&nbsp;${formatNumber(
               1,
               'number',
-              (this.column.data$.value.decimal as number) ?? 0
+              (this.column.data$.value.decimal as number) ?? 0,
+              numberLocale(this.column.view)
             )}&nbsp;&rpar;
           </span>
         </div>

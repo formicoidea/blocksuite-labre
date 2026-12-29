@@ -1,6 +1,7 @@
 import {
   applyCreationLayer,
-  reassociateConnectors,
+  handOver,
+  replaceCanvasBlock,
   sourceLayerOf,
   type SurfaceBlockModel,
 } from '@labre/affine-block-surface';
@@ -16,7 +17,11 @@ import {
 import { withHtmlDefaultView } from '@labre/affine-shared/services';
 import { Bound } from '@labre/global/gfx';
 import { BlockSelection, type BlockStdScope } from '@labre/std';
-import { GfxControllerIdentifier, type GfxModel } from '@labre/std/gfx';
+import {
+  GfxControllerIdentifier,
+  type GfxModel,
+  isStoredHiddenForEveryone,
+} from '@labre/std/gfx';
 
 import {
   pickReplacement,
@@ -45,11 +50,9 @@ export type ReplaceableBlock = ImageBlockModel | AttachmentBlockModel;
  * {@link replaceWithAnswer} for what a person chose, {@link replaceBlockWithShape}
  * for a shape.
  *
- * What crosses over, in ONE undo step (one `captureSync`): `xywh`,
- * `rotate`, `index`, the user layer (`sourceLayerOf`, ADR 0031 §6), every
- * connector end bound to the old id, and the old model's place in its group
- * or frame. Nothing is written when the gesture is refused, so a refusal
- * never leaves an empty undo step.
+ * On a canvas, `xywh` stays and `replaceCanvasBlock` hands the rest of the
+ * place over, in ONE undo step. Nothing is written when the gesture is refused,
+ * so a refusal never leaves an empty undo step.
  */
 
 function surfaceOf(std: BlockStdScope): SurfaceBlockModel | null {
@@ -71,6 +74,7 @@ export function canReplaceShapeWithImage(
   if (!(shape instanceof ShapeElementModel)) return false;
   if (shape.isLocked()) return false;
   if (shape.role !== undefined) return false;
+  if (shape.externalLink || shape.linkedDocId || shape.pivotDocId) return false;
   if ((shape.text?.length ?? 0) > 0) return false;
   if (shape.group instanceof MindmapElementModel) return false;
   return true;
@@ -88,6 +92,7 @@ export function canReplaceBlockWithShape(
   if (std.store.readonly || !block) return false;
   if (block.parent?.flavour !== 'affine:surface') return false;
   if (block.isLocked()) return false;
+  if (block.children.length) return false;
   if (block.props.caption) return false;
   if (Object.keys(block.props.comments ?? {}).length > 0) return false;
   return true;
@@ -101,32 +106,6 @@ export function canReplaceImageWithShape(
     image?.flavour === ImageBlockSchema.model.flavour &&
     canReplaceBlockWithShape(std, image)
   );
-}
-
-/**
- * Move `oldModel`'s connectors and container membership onto `newModel`,
- * then delete `oldModel`. Runs inside the caller's transaction. The new
- * model joins the container BEFORE the old one leaves it, so a group is never
- * seen empty.
- */
-function handOver(
-  std: BlockStdScope,
-  surface: SurfaceBlockModel,
-  oldModel: GfxModel,
-  newModel: GfxModel
-) {
-  reassociateConnectors(surface, oldModel.id, newModel.id);
-  const container = oldModel.group;
-  if (container) {
-    container.addChild(newModel);
-    // oxlint-disable-next-line unicorn/prefer-dom-node-remove
-    container.removeChild(oldModel);
-  }
-  if (surface.hasElementById(oldModel.id)) {
-    surface.deleteElement(oldModel.id);
-  } else {
-    std.store.deleteBlock(oldModel as ReplaceableBlock);
-  }
 }
 
 /** What a block of another kind inherits: a shape holds neither. */
@@ -203,32 +182,22 @@ function pageProps(
   };
 }
 
-/** At the old model's place on the canvas: `xywh`, `rotate`, `index`, layer. */
+/** At the old model's place on the canvas, in its box. */
 function placeOnCanvas(
   std: BlockStdScope,
-  surface: SurfaceBlockModel,
-  old: GfxModel,
-  { flavour, props }: { flavour: string; props: Record<string, unknown> }
+  old: ShapeElementModel | ReplaceableBlock,
+  answer: ReplacementAnswer
 ): string | null {
-  const placed: Record<string, unknown> = {
+  const { flavour, props } = canvasProps(
+    std,
+    answer,
+    Bound.deserialize(old.xywh)
+  );
+  return replaceCanvasBlock(std, old, flavour, {
     ...props,
     ...carriedOver(old),
     xywh: old.xywh,
-    rotate: old.rotate ?? 0,
-    index: old.index,
-    layer: sourceLayerOf(old),
-  };
-  applyCreationLayer(std, placed);
-
-  const { store } = std;
-  store.captureSync();
-  // The block is created OUTSIDE the hand-over's transaction: a block added
-  // inside one has no model until it ends, and the container needs the
-  // model. Both writes land in the undo step `captureSync` just opened.
-  const id = store.addBlock(flavour, placed, surface);
-  const created = store.getModelById(id) as GfxModel | null;
-  if (created) store.transact(() => handOver(std, surface, old, created));
-  return id;
+  });
 }
 
 /** At the old block's place in its note, and selected in its stead. */
@@ -275,12 +244,7 @@ export function replaceWithAnswer(
     const surface = surfaceOf(std);
     if (!surface || !canReplaceShapeWithImage(std, old)) return null;
     if (!surface.hasElementById(old.id)) return null;
-    return placeOnCanvas(
-      std,
-      surface,
-      old,
-      canvasProps(std, answer, Bound.deserialize(old.xywh))
-    );
+    return placeOnCanvas(std, old, answer);
   }
   if (!std.store.getBlock(old.id)) return null;
   const onCanvas = old.parent?.flavour === 'affine:surface';
@@ -300,15 +264,7 @@ export function replaceWithAnswer(
       pageProps(std, answer, displayedBox(std, old))
     );
   }
-  const surface = surfaceOf(std);
-  return surface
-    ? placeOnCanvas(
-        std,
-        surface,
-        old,
-        canvasProps(std, answer, Bound.deserialize(old.xywh))
-      )
-    : null;
+  return placeOnCanvas(std, old, answer);
 }
 
 /**
@@ -369,6 +325,7 @@ export function replaceBlockWithShape(
     rotate: image.props.rotate ?? 0,
     index: image.index,
     layer: sourceLayerOf(image),
+    ...(isStoredHiddenForEveryone(image) ? { hiddenForEveryone: true } : {}),
   };
   // The surface's `beforeAdd` middleware stamps the layer too; resolving it
   // here keeps the rule when no middleware is mounted.

@@ -843,7 +843,7 @@ export const createColumnDragPreview = (cells: TableCell[]) => {
   container.style.display = 'flex';
   container.style.flexDirection = 'column';
   container.style.zIndex = '1000';
-  container.style.boxShadow = '0 0 10px 0 rgba(0, 0, 0, 0.1)';
+  container.style.boxShadow = 'var(--affine-shadow-2)';
   container.style.backgroundColor = cssVarV2.layer.background.primary;
   cells.forEach((cell, index) => {
     const div = document.createElement('div');
@@ -876,7 +876,7 @@ export const createRowDragPreview = (cells: TableCell[]) => {
   container.style.display = 'flex';
   container.style.flexDirection = 'row';
   container.style.zIndex = '1000';
-  container.style.boxShadow = '0 0 10px 0 rgba(0, 0, 0, 0.1)';
+  container.style.boxShadow = 'var(--affine-shadow-2)';
   container.style.backgroundColor = cssVarV2.layer.background.primary;
   cells.forEach((cell, index) => {
     const div = document.createElement('div');

@@ -1,3 +1,4 @@
+import { replaceCanvasBlock } from '@labre/affine-block-surface';
 import {
   type AttachmentBlockModel,
   type ImageBlockProps,
@@ -213,7 +214,7 @@ const embedConfig: AttachmentEmbedConfig[] = [
       // Read now: the block is about to go. A selection left on it keeps a
       // stray toolbar on the canvas.
       const select = selectionFollowing(std, model.id);
-      const imageId = await turnIntoImageBlock(model);
+      const imageId = await turnIntoImageBlock(model, std);
       if (imageId) select(imageId);
     },
   },
@@ -429,7 +430,10 @@ function selectionFollowing(std: BlockStdScope, blockId: string) {
 /**
  * Turn the attachment block into an image block. Answers the image's id.
  */
-async function turnIntoImageBlock(model: AttachmentBlockModel) {
+async function turnIntoImageBlock(
+  model: AttachmentBlockModel,
+  std: BlockStdScope
+) {
   if (!model.store.schema.flavourSchemaMap.has('affine:image')) {
     console.error('The image flavour is not supported!');
     return null;
@@ -468,7 +472,7 @@ async function turnIntoImageBlock(model: AttachmentBlockModel) {
 
   // The measure awaited: a document closed meanwhile abandons the turn
   // (ADR 0057), it never writes through the released store.
-  if (model.store.disposed) return null;
+  if (model.store.disposed || model.store.readonly) return null;
 
   const others = bounds ? { xywh: bounds.serialize() } : undefined;
 
@@ -476,10 +480,12 @@ async function turnIntoImageBlock(model: AttachmentBlockModel) {
     sourceId,
     caption: model.props.caption,
     size: model.props.size,
-    // Its place on a canvas is its depth too.
     index: model.props.index,
     ...imageSize,
     ...others,
   };
+  if (model.parent?.flavour === 'affine:surface') {
+    return replaceCanvasBlock(std, model, 'affine:image', imageProp);
+  }
   return transformModel(model, 'affine:image', imageProp);
 }

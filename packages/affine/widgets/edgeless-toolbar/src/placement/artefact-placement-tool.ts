@@ -7,10 +7,11 @@ import {
 } from '@labre/affine-block-surface';
 import { translateKey } from '@labre/affine-shared/services';
 import { hasClassNameInList } from '@labre/affine-shared/utils';
-import { Bound } from '@labre/global/gfx';
+import { Bound, type IVec } from '@labre/global/gfx';
 import {
   type AnyCommandDescriptor,
   type BlockStdScope,
+  type CommandInvocation,
   type CommandOwner,
   type PointerEventState,
   runCommand,
@@ -115,45 +116,18 @@ export class ArtefactPlacementTool extends BaseTool<ArtefactPlacementOption> {
     this._surfaceComponent?.renderer.addOverlay(this._ghost);
   }
 
-  /**
-   * Place the artefact under the cursor.
-   *
-   * The command is not asked WHERE to create — every one of them creates around
-   * the viewport centre, and teaching eight frameworks' worth of actions to take
-   * a point would be the per-framework code this tool exists to avoid. So the
-   * command runs as it always has, and what it created is moved by the offset
-   * between the centre it aimed at and the point the user clicked. That offset
-   * is read BEFORE the run, because a command may move the viewport.
-   */
+  /** Place the artefact under the cursor: {@link placeArtefactAt}. */
   override click(e: PointerEventState): void {
     const { command } = this.activatedOption;
     this.clearOverlay();
     if (!command) return;
 
-    const { viewport } = this.gfx;
-    const [x, y] = viewport.toModelCoord(e.point.x, e.point.y);
-    const dx = x - viewport.centerX;
-    const dy = y - viewport.centerY;
-
-    this.doc.captureSync();
-
-    // THE bottleneck, not a shortcut past it: the placement is an invocation
-    // like any other, so `FrameworkElementAdded` and the usage measure are
-    // emitted exactly where they were before the tool existed.
-    const created = collectCreated(this.gfx, () => {
-      runCommand(this.std, command, {
-        surface: 'senior-menu',
-        source: 'toolbar:general',
-      });
-    });
-
-    const placed = translateCreated(this.gfx, created, dx, dy);
-
-    // `setTool` clears the selection, so the selection goes after it.
-    this.gfx.tool.setTool(DefaultTool);
-    if (placed.length) {
-      this.gfx.selection.set({ elements: placed, editing: false });
-    }
+    placeArtefactAt(
+      this.gfx,
+      command,
+      this.gfx.viewport.toModelCoord(e.point.x, e.point.y),
+      { surface: 'senior-menu', source: 'toolbar:general' }
+    );
   }
 
   override pointerMove(e: PointerEventState) {
@@ -185,6 +159,51 @@ export class ArtefactPlacementTool extends BaseTool<ArtefactPlacementOption> {
   override dragMove(_e: PointerEventState) {}
 
   override dragEnd(_e: PointerEventState) {}
+}
+
+/**
+ * Run `command` and set what it creates down on the model point `(x, y)`, in
+ * one undo step, selected, back on the default tool. Returns the ids selected:
+ * the top-level items, a group standing for what it holds.
+ *
+ * The command is not asked WHERE to create — every one of them creates around
+ * the viewport centre, and teaching eight frameworks' worth of actions to take
+ * a point would be the per-framework code the placement tool exists to avoid.
+ * So the command runs as it always has, and what it created is moved by the
+ * offset between the centre it aimed at and the point. That offset is read
+ * BEFORE the run, because a command may move the viewport.
+ */
+export function placeArtefactAt(
+  gfx: GfxController,
+  command: AnyCommandDescriptor,
+  [x, y]: IVec,
+  invocation: CommandInvocation
+): string[] {
+  if (gfx.doc.readonly) return [];
+  const { viewport } = gfx;
+  const dx = x - viewport.centerX;
+  const dy = y - viewport.centerY;
+
+  gfx.doc.captureSync();
+
+  // THE bottleneck, not a shortcut past it: the placement is an invocation
+  // like any other, so `FrameworkElementAdded` and the usage measure are
+  // emitted exactly where they were before the tool existed.
+  const created = collectCreated(gfx, () => {
+    runCommand(gfx.std, command, invocation);
+  });
+
+  // The frameworks' actions close their undo step once they have created. The
+  // move is part of that same gesture: reopen the step, or the first undo only
+  // takes the artefact back to the centre of the view.
+  if (created.length) gfx.doc.history.undoManager.lastChange = Date.now();
+  const placed = translateCreated(gfx, created, dx, dy);
+  if (created.length) gfx.doc.captureSync();
+
+  // `setTool` clears the selection, so the selection goes after it.
+  gfx.tool.setTool(DefaultTool);
+  if (placed.length) gfx.selection.set({ elements: placed, editing: false });
+  return placed;
 }
 
 /**

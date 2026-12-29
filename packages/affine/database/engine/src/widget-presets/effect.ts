@@ -8,7 +8,6 @@ import { DataViewHeaderToolsFilter } from './tools/presets/filter/filter.js';
 import { DataViewHeaderToolsSearch } from './tools/presets/search/search.js';
 import { DataViewHeaderToolsSort } from './tools/presets/sort/sort.js';
 import { DataViewHeaderToolsAddRow } from './tools/presets/table-add-row/add-row.js';
-import { NewRecordPreview } from './tools/presets/table-add-row/new-record-preview.js';
 import { DataViewHeaderToolsViewOptions } from './tools/presets/view-options/view-options.js';
 import { DataViewHeaderTools } from './tools/tools-view.js';
 import { DataViewHeaderViews } from './views-bar/views-view.js';
@@ -26,7 +25,6 @@ export function widgetPresetsEffects() {
     'data-view-header-tools-add-row',
     DataViewHeaderToolsAddRow
   );
-  customElements.define('affine-database-new-record-preview', NewRecordPreview);
   customElements.define(
     'data-view-header-tools-filter',
     DataViewHeaderToolsFilter

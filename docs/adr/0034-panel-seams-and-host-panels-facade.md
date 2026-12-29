@@ -251,3 +251,33 @@ again after each step and on each `scroll` of the box, so the line follows the
 rows under a still pointer. Absent, nothing changes; the selection pane, the
 frame panel and the playground's host slide list pass it. Guards:
 `panel-reorder-drag.unit.spec.ts`, `selection-pane-drag.spec.ts`.
+
+### 2026-12-29 — A catalogue drop, and two editors at once
+
+The Labre app shows a canvas, a base or the open page itself in a side panel
+beside a page. Its catalogue is dragged natively, and the façade only armed an
+artefact for a click.
+
+1. **`placeArtefact(std, command, point)`** places at a client point what a
+   click places: `placeArtefactAt`, extracted from the placement tool, which
+   calls it too. One undo step, selected, ids returned; `[]` and nothing
+   written without a canvas, on a read-only document or outside the canvas.
+   The invocation is `catalogue` / `toolbar:dnd`, and `runCommand` still
+   reports it once.
+2. **One undo step was not true of the click either**: the frameworks' actions
+   end with `captureSync`, so the move to the pointer was a step of its own
+   and the first undo took the artefact back to the centre of the view. The
+   move now joins the creation's step.
+3. **The other editor refuses through a seam that exists**, the `'refuse'`
+   verdict of `PageDropExtension`. No new seam.
+4. **A drag from the canvas toolbar ends in its own editor.** Released outside
+   the editor, or over another one laid on it, it is cancelled as Escape does.
+   A release over the toolbar still cancels as before.
+5. **The same document in both editors: a store each**
+   (`doc.getStore({ id })`), because the selection lives on the store. One
+   shared store works too, with a shared selection. The table is in
+   `docs/integrate/08-host-panels.md`.
+
+Guards: `place-artefact.spec.ts`, `toolbar-drag-outside.spec.ts`,
+`same-document-twice.spec.ts` (integration),
+`host-panels-signature.unit.spec.ts`.

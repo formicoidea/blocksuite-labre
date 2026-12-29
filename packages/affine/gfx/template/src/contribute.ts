@@ -4,7 +4,7 @@ import {
   type SavedFrameTemplate,
 } from '@labre/affine-shared/services';
 import { createIdentifier } from '@labre/global/di';
-import type { BlockStdScope } from '@labre/std';
+import { type BlockStdScope, BlockViewIdentifier } from '@labre/std';
 import type { ExtensionType } from '@labre/store';
 
 import {
@@ -117,6 +117,11 @@ export function templateManagerFor(std: BlockStdScope): TemplateManager {
     ...(saved ? [saved] : []),
   ];
   const byName = (name: string) => contributed.find(c => c.name === name);
+  // A template holding a block this editor has no view for (`{ table: false }`)
+  // is tooling its flag took away: not listed, not found.
+  const drawable = ({ requiresBlock }: Template) =>
+    !requiresBlock ||
+    !!std.provider.getOptional(BlockViewIdentifier(requiresBlock));
 
   return {
     categories: async () => [
@@ -132,7 +137,7 @@ export function templateManagerFor(std: BlockStdScope): TemplateManager {
       return [
         ...(category ? await loadTemplates(category) : []),
         ...(await builtInTemplates.list(name)),
-      ];
+      ].filter(drawable);
     },
     search: async (keyword, name) => {
       // Built-in first, then contributed: the tab order. One pool and one
@@ -147,7 +152,11 @@ export function templateManagerFor(std: BlockStdScope): TemplateManager {
       );
       return (await Promise.all(pool.map(loadTemplates)))
         .flat()
-        .filter(t => templateMatches(t, keyword, resolveTemplateName(std, t)));
+        .filter(
+          t =>
+            drawable(t) &&
+            templateMatches(t, keyword, resolveTemplateName(std, t))
+        );
     },
   };
 }

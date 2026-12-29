@@ -142,3 +142,36 @@ false`), replacing the table's hard-coded select / multi-select list. A
 - **Words.** The counts and percents reuse the statistics' keys
   (`com.labre.data-view.stats.*`, one word one key); the `days` fallback
   is plural-neutral (`Days: {{count}}`).
+
+## Amendment of 2026-12-29 — a total keeps the number format
+
+A sum of euros read "14545.5" under its column and in a rollup. Nothing
+stored changes: a rollup's value is computed, never written.
+
+- **`RollupValue` of kind `number` gains an optional `numberFormat`**
+  (`{ format, decimal? }`, the `data` of the number property computed), set
+  by the host on a value in that property's unit (sum, average, median, min,
+  max, range), never on a count. It is not a new value of `format`: an older
+  version refuses an unknown one there, and the whole value with it. A format
+  this build does not know, or an unusable `decimal`, is dropped and the bare
+  number shown. Beside `format` (a share, a duration) it is not read. Copy,
+  export and search keep the bare number, as for a Number cell.
+- **One hook, `PropertyConfig.numberFormat?({ data, rawValues })`**, answers
+  the format of a whole column. The number type answers its own data, the
+  rollup the format its non-empty cells share (percent when all are
+  shares), and nothing when two differ: a currency is never picked. A type
+  without the hook (a formula) totals as before.
+- **Digits.** A total is written from its unrounded value, with the column's
+  decimals, and up to two when it needs more: "1 200 €", "2,33 €", "12,5 %".
+  A price never shows half its cents ("1 000,50 €"). Counts and shares of
+  rows never take the format.
+- **A group's footer totals the json values**, as the view's footer does. It
+  read the raw ones, objects for a rollup, and threw.
+- **Numbers follow the host's language**, shown, typed and pasted together,
+  each through the data source (`numberLocale`): a comma shown by one and
+  misread by the other would store "1,5" as 15. With no host language, the
+  browser's, as before. A reader may still type the other mark: under a
+  language that writes a point, a lone comma that groups no thousand is the
+  decimal one ("1,5", never "1,500").
+- Formats and language stay behind `enable_database_number_formatting`: off, cells,
+  rollups and totals are the bare numbers they were.

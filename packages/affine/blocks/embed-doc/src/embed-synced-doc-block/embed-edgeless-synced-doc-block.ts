@@ -1,9 +1,5 @@
 import { toEdgelessEmbedBlock } from '@labre/affine-block-embed';
-import {
-  EdgelessCRUDIdentifier,
-  reassociateConnectorsCommand,
-  sourceLayerOf,
-} from '@labre/affine-block-surface';
+import { replaceCanvasBlock } from '@labre/affine-block-surface';
 import { type AliasInfo } from '@labre/affine-model';
 import {
   EMBED_CARD_HEIGHT,
@@ -145,7 +141,7 @@ export class EmbedEdgelessSyncedDocBlockComponent extends toEdgelessEmbedBlock(
   };
 
   override convertToCard = (aliasInfo?: AliasInfo) => {
-    const { id, store, xywh } = this.model;
+    const { xywh } = this.model;
     const { caption } = this.model.props;
 
     const style = 'vertical';
@@ -153,9 +149,9 @@ export class EmbedEdgelessSyncedDocBlockComponent extends toEdgelessEmbedBlock(
     bound.w = EMBED_CARD_WIDTH[style];
     bound.h = EMBED_CARD_HEIGHT[style];
 
-    const { addBlock } = this.std.get(EdgelessCRUDIdentifier);
-    const surface = this.gfx.surface ?? undefined;
-    const newId = addBlock(
+    const newId = replaceCanvasBlock(
+      this.std,
+      this.model,
       'affine:embed-linked-doc',
       {
         xywh: bound.serialize(),
@@ -163,22 +159,14 @@ export class EmbedEdgelessSyncedDocBlockComponent extends toEdgelessEmbedBlock(
         caption,
         ...this.referenceInfo,
         ...aliasInfo,
-        // In the synced doc's layer, not the active one (ADR 0031 §6).
-        layer: sourceLayerOf(this.model),
-      },
-      surface
+      }
     );
-
-    this.std.command.exec(reassociateConnectorsCommand, {
-      oldId: id,
-      newId,
-    });
+    if (!newId) return;
 
     this.gfx.selection.set({
       editing: false,
       elements: [newId],
     });
-    store.deleteBlock(this.model);
   };
 
   override renderGfxBlock() {

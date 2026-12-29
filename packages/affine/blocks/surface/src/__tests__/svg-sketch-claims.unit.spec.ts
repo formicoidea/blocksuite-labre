@@ -84,8 +84,8 @@ describe('`parseSvgSketch` is byte-for-byte what it was before the split', () =>
    * `sanitizeSvg` / `sketchSvgTree` existed. Would have caught: the split
    * changing what the shared sketch draws, the order it draws it in, or a
    * single note it says — every framework's reader falls back to it, and
-   * BPMN's hands a picture with no node to `parseSvgSketch` itself (ADR 0032
-   * §8, amendment of 2026-12-04).
+   * BPMN's hands a picture with no node to `sketchSanitizedSvg`, its second half
+   * (ADR 0032 §8, amendment of 2026-12-04).
    */
   it('reads the everything-fixture exactly as recorded', () => {
     expect(parseSvgSketch(EVERYTHING, {})).toMatchSnapshot();

@@ -1,10 +1,24 @@
-import { parseSvgSketch } from '@labre/affine-block-surface/interchange';
-import { describe, expect, it } from 'vitest';
+import {
+  parseSvgSketch,
+  sanitizeSvg,
+} from '@labre/affine-block-surface/interchange';
+import { describe, expect, it, vi } from 'vitest';
 
 import { NODE_SIZE } from '../consts.js';
 import { BPMN_SVG_IMPORT } from '../interchange-headless.js';
 import { BPMN_ROLE } from '../roles.js';
 import { importBpmnSvg } from '../svg-import.js';
+
+// The real functions, counted: each one reads the file once when called.
+vi.mock('@labre/affine-block-surface/interchange', async original => {
+  const real =
+    await original<typeof import('@labre/affine-block-surface/interchange')>();
+  return {
+    ...real,
+    parseSvgSketch: vi.fn(real.parseSvgSketch),
+    sanitizeSvg: vi.fn(real.sanitizeSvg),
+  };
+});
 
 /**
  * A BPMN sketch SVG is read as the process it is a picture of (ADR 0032,
@@ -195,6 +209,21 @@ describe('a BPMN sketch is read as a process', () => {
     const plain = `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100">
       <rect x="10" y="10" width="80" height="40"/><text x="20" y="80">Hi</text></svg>`;
     expect(importBpmnSvg(plain)).toEqual(parseSvgSketch(plain));
+  });
+
+  // #933: past the cap the file was parsed and sanitised for the recogniser,
+  // then again for the sketch. The script holds the notes to one copy too.
+  it('reads a file past its cap once, with the sketch’s own notes', () => {
+    const past = `<svg xmlns="http://www.w3.org/2000/svg"><script>x</script>${'<circle cx="9" cy="9" r="9"/>'.repeat(501)}</svg>`;
+    vi.mocked(sanitizeSvg).mockClear();
+    vi.mocked(parseSvgSketch).mockClear();
+    const result = importBpmnSvg(past);
+    const reads =
+      vi.mocked(sanitizeSvg).mock.calls.length +
+      vi.mocked(parseSvgSketch).mock.calls.length;
+    expect(reads).toBe(1);
+    expect(result).toEqual(parseSvgSketch(past));
+    expect(result.report.notes).toHaveLength(1);
   });
 
   it('reads a hostile file as data: nothing runs, no id is the file’s', () => {

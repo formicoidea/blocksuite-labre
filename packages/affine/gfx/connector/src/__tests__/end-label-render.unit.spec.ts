@@ -266,6 +266,20 @@ describe('the DOM renderer', () => {
     expect(target.style.top).toBe('-20px');
   });
 
+  // Unquoted, the stored name is no CSS identifier (its colons): a browser
+  // refused the value and the label took the font of the page. happy-dom takes
+  // it and drops quotes, so the fallback stands here for the shared helper;
+  // `font.unit.spec.ts` (blocks/surface) holds the quotes.
+  test('names the stored family with the sans-serif fallback', () => {
+    const [label] = Array.from(
+      paintDom(withCenterLabel(buildConnector())).querySelectorAll('div')
+    );
+
+    expect(label.style.fontFamily).toMatch(
+      /^"?blocksuite:surface:Inter"?, sans-serif$/
+    );
+  });
+
   test('drops the node of a caption that goes away', () => {
     const model = withEndLabels(withCenterLabel(buildConnector()));
     const host = document.createElement('div');

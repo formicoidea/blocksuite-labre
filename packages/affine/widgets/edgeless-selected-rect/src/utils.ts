@@ -18,7 +18,10 @@ import {
   type ShapeName,
   type ShapeStyle,
 } from '@labre/affine-model';
-import { getChromeAccentColor } from '@labre/affine-shared/services';
+import {
+  getChromeAccentColor,
+  ThemeProvider,
+} from '@labre/affine-shared/services';
 import { BlockSuiteError, ErrorCode } from '@labre/global/exceptions';
 import { Bound, normalizeDegAngle, type XYWH } from '@labre/global/gfx';
 import { assertType } from '@labre/global/utils';
@@ -101,10 +104,11 @@ export class AutoCompleteNoteOverlay extends AutoCompleteTargetOverlay {
 
   override render(ctx: CanvasRenderingContext2D, _rc: RoughCanvas) {
     const [x, y, w, h] = this.xywh;
+    const theme = this.gfx.std.get(ThemeProvider);
 
     ctx.globalAlpha = 0.4;
     ctx.fillStyle = this._background;
-    ctx.strokeStyle = 'rgba(0, 0, 0, 0.10)';
+    ctx.strokeStyle = theme.getCssVariableColor('--affine-black-10');
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.roundRect(x, y, w, h, 8);
@@ -114,7 +118,7 @@ export class AutoCompleteNoteOverlay extends AutoCompleteTargetOverlay {
 
     // fill text placeholder
     ctx.font = '15px sans-serif';
-    ctx.fillStyle = 'black';
+    ctx.fillStyle = theme.getCssVariableColor('--affine-black');
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText("Type '/' for command", x + 24, y + h / 2);
@@ -131,22 +135,24 @@ export class AutoCompleteFrameOverlay extends AutoCompleteTargetOverlay {
 
   override render(ctx: CanvasRenderingContext2D, _rc: RoughCanvas) {
     const [x, y, w, h] = this.xywh;
+    const theme = this.gfx.std.get(ThemeProvider);
     // frame title background
     const titleWidth = 72;
     const titleHeight = 30;
     const titleY = y - titleHeight - 10;
 
     ctx.globalAlpha = 0.4;
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+    ctx.fillStyle = theme.getCssVariableColor('--affine-black-80');
     ctx.beginPath();
     ctx.roundRect(x, titleY, titleWidth, titleHeight, 4);
     ctx.closePath();
     ctx.fill();
 
-    // fill title text
+    // fill title text: white on the grey the translucent fill makes in both
+    // themes (6.4:1 in dark, where `--affine-white`, black there, gives 3.3:1)
     ctx.globalAlpha = 1;
     ctx.font = '14px sans-serif';
-    ctx.fillStyle = 'white';
+    ctx.fillStyle = theme.getCssVariableColor('--affine-pure-white');
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('Frame', x + titleWidth / 2, titleY + titleHeight / 2);

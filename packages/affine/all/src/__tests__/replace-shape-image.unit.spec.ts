@@ -256,6 +256,12 @@ describe('replace a shape with an image', () => {
       ['a locked shape', shape => (shape.lockedBySelf = true)],
       ['a notation shape', shape => (shape.role = 'wardley:component')],
       [
+        'a link to a site',
+        shape => (shape.externalLink = 'https://example.com'),
+      ],
+      ['a link to a page', shape => (shape.linkedDocId = 'page')],
+      ['a bound record', shape => (shape.pivotDocId = 'record')],
+      [
         'a shape with text',
         shape => shape.surface.updateElement(shape.id, { text: 'Hello' }),
       ],

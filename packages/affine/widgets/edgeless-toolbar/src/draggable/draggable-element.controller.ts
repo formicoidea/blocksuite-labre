@@ -1,3 +1,4 @@
+import { DefaultTool } from '@labre/affine-block-surface';
 import type { ShapeName } from '@labre/affine-model';
 import {
   EditPropsStore,
@@ -5,6 +6,7 @@ import {
   ViewportElementProvider,
 } from '@labre/affine-shared/services';
 import { Bound, type IVec } from '@labre/global/gfx';
+import type { BlockStdScope } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 import {
   type ReactiveController,
@@ -42,10 +44,39 @@ interface EventCache {
   onTouchEnd?: (e: TouchEvent) => void;
 }
 
+function editorRect(std: BlockStdScope) {
+  const rect = std.host.getBoundingClientRect();
+  // Safari can report a zero-width host even with a visible viewport.
+  if (!rect.width)
+    rect.width = std.get(ViewportElementProvider).viewport.clientWidth;
+  return rect;
+}
+
+/** A second editor can cover part of the canvas, underneath our drag masks. */
+export function isCanvasDropPoint(
+  std: BlockStdScope,
+  x: number,
+  y: number,
+  mask?: HTMLElement,
+  refusal?: HTMLElement | null
+) {
+  const { host } = std;
+  const { left, right, top, bottom } = editorRect(std);
+  if (!(x >= left && x < right && y >= top && y < bottom)) return false;
+  const over = host.ownerDocument
+    .elementsFromPoint(x, y)
+    .find(el => el !== refusal && !mask?.contains(el))
+    ?.closest('editor-host');
+  return !over || host.contains(over);
+}
+
 export class EdgelessDraggableElementController<
   T,
 > implements ReactiveController {
   clearTimeout: ReturnType<typeof setTimeout> | null = null;
+
+  /** Covers the page while the pointer is outside the editor: the cursor. */
+  private _refusal: HTMLElement | null = null;
 
   events: EventCache = {};
 
@@ -76,6 +107,7 @@ export class EdgelessDraggableElementController<
   private _animateCancelDrop(onFinished?: () => void, duration = 230) {
     const { overlay, info } = this;
     if (!overlay) return;
+    this._showRefusal(false);
     this.options?.onCanceled?.(overlay, info.elementInfo);
     // unlock pointer events
     overlay.mask.style.pointerEvents = 'none';
@@ -148,7 +180,41 @@ export class EdgelessDraggableElementController<
     this.options.onOverlayCreated?.(overlay, elementInfo);
   }
 
-  private _onDragEnd() {
+  /**
+   * Whether a release at the client point `(x, y)` is one over something else
+   * than this editor: out of its host's box, or over another editor laid on
+   * top of it (a page in a side panel over a canvas). By geometry and not by
+   * the event's target: a touch always targets where it began, and the
+   * editor's own chrome may be portalled out of its host.
+   */
+  private _isOutside(x: number, y: number) {
+    return !isCanvasDropPoint(
+      this.options.edgeless.std,
+      x,
+      y,
+      this.overlay?.mask,
+      this._refusal
+    );
+  }
+
+  private _showRefusal(outside: boolean) {
+    if (outside === !!this._refusal) return;
+    this._refusal?.remove();
+    this._refusal = null;
+    if (!outside) return;
+    const mask = this.options.edgeless.host.ownerDocument.createElement('div');
+    Object.assign(mask.style, {
+      position: 'fixed',
+      inset: '0',
+      zIndex: '2147483647',
+      cursor: 'not-allowed',
+    });
+    mask.dataset.testid = 'edgeless-drag-refused';
+    mask.ownerDocument.body.append(mask);
+    this._refusal = mask;
+  }
+
+  private _onDragEnd(point: MouseEvent | Touch) {
     const { overlay, info, options } = this;
     const { startTime, elementInfo, edgelessRect, validMoved } = info;
     const { clickThreshold = 1500 } = options;
@@ -168,6 +234,16 @@ export class EdgelessDraggableElementController<
         }
       }
       this.reset();
+      return true;
+    }
+
+    if (
+      this.gfx.doc.readonly ||
+      (this.states.dragOut && this._isOutside(point.clientX, point.clientY))
+    ) {
+      this.cancel();
+      // As Escape leaves it: picking a shape up armed the shape tool.
+      this.gfx.tool.setTool(DefaultTool);
       return true;
     }
 
@@ -227,6 +303,9 @@ export class EdgelessDraggableElementController<
     if (newDragOut !== this.states.dragOut)
       options.onEnterOrLeaveScope?.(overlay, newDragOut);
     this._updateState('dragOut', newDragOut);
+    // Over the toolbar is never outside, wherever it is drawn: a release there
+    // already cancels.
+    this._showRefusal(newDragOut && this._isOutside(x, y));
 
     // apply transform
     // - move shape with translate
@@ -242,13 +321,7 @@ export class EdgelessDraggableElementController<
     e.originalEvent.stopPropagation();
     e.originalEvent.preventDefault();
 
-    // Safari compatibility
-    // Cannot get edgeless.host.getBoundingClientRect().width in Safari (Always 0)
-    const edgelessRect = edgeless.host.getBoundingClientRect();
-    if (edgelessRect.width === 0) {
-      const { viewport } = edgeless.std.get(ViewportElementProvider);
-      edgelessRect.width = viewport.clientWidth;
-    }
+    const edgelessRect = editorRect(edgeless.std);
 
     this.info = {
       startTime: Date.now(),
@@ -269,22 +342,24 @@ export class EdgelessDraggableElementController<
       const onMouseMove = (e: MouseEvent) => {
         this._onDragMove(mouseResolver(e));
       };
-      const onMouseUp = (_: MouseEvent) => {
-        const finished = this._onDragEnd();
+      const onMouseUp = (e: MouseEvent) => {
+        const finished = this._onDragEnd(e);
         if (finished) {
-          edgeless.host.removeEventListener('mousemove', onMouseMove);
+          window.removeEventListener('mousemove', onMouseMove, true);
           window.removeEventListener('mouseup', onMouseUp);
         }
       };
-      edgeless.host.addEventListener('mousemove', onMouseMove);
+      // On the window, not the host: the moves outside the editor tell that a
+      // release there is not a drop. Capture, for a page that stops them.
+      window.addEventListener('mousemove', onMouseMove, true);
       window.addEventListener('mouseup', onMouseUp);
       this.events = { onMouseMove, onMouseUp };
     } else {
       const onTouchMove = (e: TouchEvent) => {
         this._onDragMove(touchResolver(e));
       };
-      const onTouchEnd = (_: TouchEvent) => {
-        const finished = this._onDragEnd();
+      const onTouchEnd = (e: TouchEvent) => {
+        const finished = this._onDragEnd(e.changedTouches[0]);
         if (finished) {
           edgeless.host.removeEventListener('touchmove', onTouchMove);
           window.removeEventListener('touchend', onTouchEnd);
@@ -409,6 +484,7 @@ export class EdgelessDraggableElementController<
     window.dispatchEvent(mouseUpEvent);
 
     const mouseMoveEvent = new MouseEvent('mousemove', {
+      composed: true,
       clientX: startPos.x,
       clientY: startPos.y,
     });
@@ -428,10 +504,12 @@ export class EdgelessDraggableElementController<
       clientY: targetCenter.y,
     });
     const mouseMoveStartEvent = new MouseEvent('mousemove', {
+      composed: true,
       clientX: targetCenter.x,
       clientY: targetCenter.y,
     });
     const mouseMoveToEvent = new MouseEvent('mousemove', {
+      composed: true,
       clientX: to.x,
       clientY: to.y,
     });
@@ -441,6 +519,19 @@ export class EdgelessDraggableElementController<
   }
 
   hostConnected() {
+    const abandonDrag = () => {
+      // The press installs listeners before the first move creates the ghost.
+      if (!this.states.draggingElement || this.states.cancelled) {
+        this.removeAllEvents();
+        return;
+      }
+      if (this.overlay)
+        this.options.onCanceled?.(this.overlay, this.info.elementInfo);
+      this.cancelWithoutAnimation();
+      this.gfx.tool.setTool(DefaultTool);
+    };
+    this.host.disposables.addFromEvent(window, 'blur', abandonDrag);
+    this.host.disposables.addFromEvent(window, 'touchcancel', abandonDrag);
     this.host.disposables.add(
       this.gfx.viewport.viewportUpdated.subscribe(({ zoom }) => {
         this._updateOverlayScale(zoom);
@@ -474,7 +565,7 @@ export class EdgelessDraggableElementController<
     const host = options.edgeless.host;
     const { onMouseUp, onMouseMove, onTouchMove, onTouchEnd } = events;
     onMouseUp && window.removeEventListener('mouseup', onMouseUp);
-    onMouseMove && host && host.removeEventListener('mousemove', onMouseMove);
+    onMouseMove && window.removeEventListener('mousemove', onMouseMove, true);
     onTouchMove && host && host.removeEventListener('touchmove', onTouchMove);
     onTouchEnd && window.removeEventListener('touchend', onTouchEnd);
     this.events = {};
@@ -482,6 +573,7 @@ export class EdgelessDraggableElementController<
 
   reset() {
     if (this.clearTimeout) clearTimeout(this.clearTimeout);
+    this._showRefusal(false);
     this.overlay?.mask.remove();
     this.overlay = null;
     this._updateStates({

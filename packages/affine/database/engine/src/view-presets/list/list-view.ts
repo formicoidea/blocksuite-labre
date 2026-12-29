@@ -29,7 +29,7 @@ const LIST_ROW_END = 40;
  * and the visible properties on the right, each drawn by the cell a table
  * draws, so a select is the table's tag and opens the table's tag menu. An
  * empty value draws no chip, as in Notion's list: it is set from the opened
- * row. Narrow screens wrap the chips under the title.
+ * row. A narrow list wraps the chips under the title.
  */
 export class ListViewUILogic extends FlatViewUILogic<ListSingleView> {
   renderer = createUniComponentFromWebComponent(ListViewUI);
@@ -45,7 +45,12 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
         display: block;
       }
 
+      /* The query container of the narrow layout: the list, not the window, so
+         a list in a side panel of a wide window wraps too. Not the host, which
+         holds the header and the group menus: a container may be the
+         containing block of its fixed descendants (table-view-style.ts). */
       .dv-list {
+        container-type: inline-size;
         display: flex;
         flex-direction: column;
         padding: 4px 0 8px;
@@ -145,7 +150,7 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
         }
       }
 
-      @media (max-width: 640px) {
+      @container (width <= 640px) {
         .dv-list-row {
           flex-wrap: wrap;
           padding-top: 6px;

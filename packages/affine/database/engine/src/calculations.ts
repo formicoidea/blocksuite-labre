@@ -18,6 +18,11 @@ export {
   type ColumnTotalInput,
 } from './core/statistics/column-total.js';
 export type { Wording } from './core/utils/say.js';
+export {
+  formatTotal,
+  type NumberFormat,
+  readNumberFormat,
+} from './property-presets/number/utils/formatter.js';
 export type { ViewMeasure } from './core/statistics/view-calculation.js';
 export type { ChartSettings } from './view-presets/chart/define.js';
 export {

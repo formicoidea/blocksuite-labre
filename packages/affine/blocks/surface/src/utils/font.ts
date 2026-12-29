@@ -1,8 +1,15 @@
 import type { FontFamily } from '@labre/affine-model';
 import { IS_FIREFOX } from '@labre/global/env';
 
+/**
+ * The CSS `font-family` value of a stored family: quoted (its colons are no
+ * CSS identifier), then the generic one. The host may ship no file for a stored
+ * family (#396), and without the generic the browser takes its own default, a
+ * serif font. Every surface that lays out, paints or measures a stored family
+ * goes through here, so they all fall back alike.
+ */
 export function wrapFontFamily(fontFamily: FontFamily | string): string {
-  return `"${fontFamily}"`;
+  return `"${fontFamily}", sans-serif`;
 }
 
 export const getFontFaces = IS_FIREFOX
@@ -22,7 +29,7 @@ export const getFontFaces = IS_FIREFOX
   : () => [...document.fonts.keys()];
 
 /**
- * Surface fonts are registered with quoted family names (see `wrapFontFamily`),
+ * Surface fonts may be registered with quoted family names (`FontLoaderService`),
  * while models store them unquoted (`blocksuite:surface:Inter`). Browsers do not
  * agree on whether `FontFace.family` echoes those quotes back, so compare
  * unquoted on both sides instead of branching on the engine — a mismatch makes

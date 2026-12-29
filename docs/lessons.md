@@ -413,3 +413,14 @@ its `docs/adr/0002` and `docs/feature-flags.md`).
     _Rule:_ compare a computed border or outline width with
     `drawnLineWidth(declared)` (`__tests__/utils/focus-ring.ts`), never
     with the declared literal.
+
+41. **A conversion that quietly closed its discussions.** Every view change on
+    the canvas is a delete and a create, and eleven sites each carried their
+    own half of what a block's place is made of: some the layer, some the
+    connectors, none the comments. The missing comment did not only vanish: the
+    next opening found the thread on no block and resolved it. A frame, for its
+    part, adopts any block added over it, so a block converted in a group ended
+    up in two containers. _Rule:_ what replaces a canvas model goes through
+    `replaceCanvasBlock` (`@labre/affine-block-surface`), and the table of
+    `canvas-layers-derived.spec.ts` asks every conversion in every container,
+    in a real editor, because unit stubs adopt nothing.

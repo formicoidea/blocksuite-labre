@@ -8,15 +8,19 @@ import {
   SLIDE_NAME_BENTO,
   SLIDE_NAME_CHART_TEXT,
   SLIDE_NAME_COLLAGE,
+  SLIDE_NAME_COMPARISON,
   SLIDE_NAME_CONTACT,
   SLIDE_NAME_COVER,
   SLIDE_NAME_COVER_IMAGE,
+  SLIDE_NAME_DATA_TABLE,
   SLIDE_NAME_FEATURE_BENTO,
   SLIDE_NAME_FULL_IMAGE,
+  SLIDE_NAME_FUNNEL,
   SLIDE_NAME_GANTT,
   SLIDE_NAME_IMAGE_CARDS,
   SLIDE_NAME_IMAGE_GRID,
   SLIDE_NAME_KEY_FIGURES,
+  SLIDE_NAME_LAPTOP,
   SLIDE_NAME_LOGO_WALL,
   SLIDE_NAME_MARKET_SIZE,
   SLIDE_NAME_MATRIX,
@@ -29,6 +33,7 @@ import {
   SLIDE_NAME_SECTION,
   SLIDE_NAME_SIX_POINTS,
   SLIDE_NAME_STATEMENT,
+  SLIDE_NAME_TABLE_TEXT,
   SLIDE_NAME_TABLET,
   SLIDE_NAME_TEAM,
   SLIDE_NAME_TESTIMONIALS,
@@ -38,6 +43,7 @@ import {
   SLIDE_NAME_TIMELINE,
   SLIDE_NAME_TWO_COLUMNS,
   SLIDE_NAME_VENN,
+  SLIDE_NAME_WATCH,
   SLIDE_SEED_AGENDA_ITEM,
   SLIDE_SEED_AGENDA_TITLE,
   SLIDE_SEED_AXIS_EFFORT,
@@ -78,6 +84,11 @@ import {
   SLIDE_SEED_STATEMENT,
   SLIDE_SEED_STEP,
   SLIDE_SEED_SUBTITLE,
+  SLIDE_SEED_TABLE_COLUMN,
+  SLIDE_SEED_TABLE_FEATURE,
+  SLIDE_SEED_TABLE_OPTION,
+  SLIDE_SEED_TABLE_ROW,
+  SLIDE_SEED_TABLE_SOURCE,
   SLIDE_SEED_TASK,
   SLIDE_SEED_TEAM_TITLE,
   SLIDE_SEED_TESTIMONIALS_TITLE,
@@ -144,6 +155,11 @@ export type SlideCardZone = {
   w: number;
   h: number;
   shape?: 'rect' | 'ellipse';
+  /**
+   * The outline of a card that is neither (a funnel's band), in 0-1 fractions
+   * of its box, so bands resized together keep their sides aligned.
+   */
+  vertices?: [number, number][];
   /** A word set inside the card itself (a step, a milestone). */
   label?: ChromeWording;
   params?: TranslationParams;
@@ -169,12 +185,32 @@ export type SlideDotZone = {
   size: number;
 };
 
+/** A cell: a word through the translation seam, or a figure or sign. */
+export type SlideTableCell =
+  | string
+  | { seed: ChromeWording; params?: TranslationParams };
+
+/**
+ * A real table (`affine:table`, in a note of its own): the author edits cells,
+ * rows and columns, not a drawing of them. `x`, `y` and `w` place the table
+ * itself; its height is its rows'. The first row and the first column are
+ * headers, and the columns share the width.
+ */
+export type SlideTableZone = {
+  kind: 'table';
+  x: number;
+  y: number;
+  w: number;
+  rows: SlideTableCell[][];
+};
+
 export type SlideZone =
   | SlideTextZone
   | SlideImageZone
   | SlideCardZone
   | SlideLineZone
-  | SlideDotZone;
+  | SlideDotZone
+  | SlideTableZone;
 
 export type SlideMask = {
   id: string;
@@ -557,6 +593,46 @@ const venn: SlideMask = {
   ],
 };
 
+/** A funnel: the widths of its mouth and foot, and its bands. */
+const FUNNEL = { x: M, y: 200, w: 760, foot: 200, bands: 4, h: 136, gap: 12 };
+
+const funnel: SlideMask = {
+  id: 'funnel',
+  name: SLIDE_NAME_FUNNEL,
+  keywords: ['funnel', 'conversion', 'sales', 'stages', 'pipeline', 'leads'],
+  zones: [
+    title(),
+    ...Array.from({ length: FUNNEL.bands }, (_, i) => {
+      const { bands, h, gap, foot } = FUNNEL;
+      const y = FUNNEL.y + i * (h + gap);
+      // Every band is cut from ONE triangle: its two widths are that
+      // triangle's, at the band's top and bottom, the gap included.
+      const height = bands * h + (bands - 1) * gap;
+      const widthAt = (at: number) =>
+        FUNNEL.w - ((FUNNEL.w - foot) * at) / height;
+      const top = Math.round(widthAt(i * (h + gap)));
+      const bottom = widthAt(i * (h + gap) + h);
+      const inset = Number(((top - bottom) / 2 / top).toFixed(4));
+      const x = FUNNEL.x + Math.round((FUNNEL.w - top) / 2);
+      return [
+        card(x, y, top, h, {
+          vertices: [
+            [0, 0],
+            [1, 0],
+            [1 - inset, 1],
+            [inset, 1],
+          ],
+          label: SLIDE_SEED_STEP,
+          params: { n: i + 1 },
+          filled: true,
+        }),
+        text('heading', SLIDE_SEED_HEADING, 920, y + 28, M + CONTENT - 920),
+        text('body', SLIDE_SEED_DETAIL, 920, y + 74, M + CONTENT - 920, muted),
+      ];
+    }).flat(),
+  ],
+};
+
 const marketSize: SlideMask = {
   id: 'market-size',
   name: SLIDE_NAME_MARKET_SIZE,
@@ -898,6 +974,138 @@ const tablet: SlideMask = {
   ],
 };
 
+const laptop: SlideMask = {
+  id: 'laptop',
+  name: SLIDE_NAME_LAPTOP,
+  keywords: ['laptop', 'computer', 'mockup', 'app', 'website', 'screen'],
+  zones: [
+    title(SLIDE_SEED_TITLE, { w: 620 }),
+    text('body', SLIDE_SEED_BODY, M, 680, 620, { lines: 3, ...muted }),
+    ...device(824, 220, 620, 420, 24),
+    card(764, 640, 740, 32, { stroke: 'muted', filled: true }),
+  ],
+};
+
+const watch: SlideMask = {
+  id: 'watch',
+  name: SLIDE_NAME_WATCH,
+  keywords: ['watch', 'wearable', 'mockup', 'app', 'device', 'screen'],
+  zones: [
+    title(SLIDE_SEED_TITLE, { w: 760 }),
+    text('body', SLIDE_SEED_BODY, M, 700, 760, { lines: 2, ...muted }),
+    card(1130, 80, 220, 200, { stroke: 'muted', filled: true }),
+    card(1130, 620, 220, 200, { stroke: 'muted', filled: true }),
+    ...device(1090, 280, 300, 340, 24),
+  ],
+};
+
+/* ── Tables ───────────────────────────────────────────────────────────── */
+
+/**
+ * A table of `n` headed columns under a corner cell, one row per headed line:
+ * the headings are numbered seeds, `cell` fills the rest.
+ */
+function table(
+  x: number,
+  y: number,
+  w: number,
+  column: ChromeWording,
+  columnCount: number,
+  row: ChromeWording,
+  rowCount: number,
+  cell: (r: number, c: number) => string
+): SlideTableZone {
+  const range = (n: number) => Array.from({ length: n }, (_, i) => i);
+  return {
+    kind: 'table',
+    x,
+    y,
+    w,
+    rows: [
+      [
+        '',
+        ...range(columnCount).map(c => ({
+          seed: column,
+          params: { n: c + 1 },
+        })),
+      ],
+      ...range(rowCount).map(r => [
+        { seed: row, params: { n: r + 1 } },
+        ...range(columnCount).map(c => cell(r, c)),
+      ]),
+    ],
+  };
+}
+
+const dataTable: SlideMask = {
+  id: 'data-table',
+  name: SLIDE_NAME_DATA_TABLE,
+  keywords: ['table', 'data', 'rows', 'columns', 'figures', 'cohorts'],
+  zones: [
+    title(),
+    table(
+      M,
+      190,
+      CONTENT,
+      SLIDE_SEED_TABLE_COLUMN,
+      5,
+      SLIDE_SEED_TABLE_ROW,
+      7,
+      () => '0'
+    ),
+    text('caption', SLIDE_SEED_TABLE_SOURCE, M, 768, CONTENT, muted),
+  ],
+};
+
+const tableText: SlideMask = {
+  id: 'table-text',
+  name: SLIDE_NAME_TABLE_TEXT,
+  keywords: ['table', 'data', 'text', 'explain', 'figures', 'split'],
+  zones: [
+    title(),
+    text('heading', SLIDE_SEED_HEADING, M, 200, 480, { lines: 2 }),
+    text('body', SLIDE_SEED_BODY, M, 290, 480, { lines: 5, ...muted }),
+    table(
+      640,
+      190,
+      M + CONTENT - 640,
+      SLIDE_SEED_TABLE_COLUMN,
+      3,
+      SLIDE_SEED_TABLE_ROW,
+      7,
+      () => '0'
+    ),
+    text(
+      'caption',
+      SLIDE_SEED_TABLE_SOURCE,
+      640,
+      768,
+      M + CONTENT - 640,
+      muted
+    ),
+  ],
+};
+
+const comparison: SlideMask = {
+  id: 'compare',
+  name: SLIDE_NAME_COMPARISON,
+  keywords: ['comparison', 'compare', 'features', 'versus', 'table', 'check'],
+  zones: [
+    title(),
+    table(
+      M,
+      190,
+      CONTENT,
+      SLIDE_SEED_TABLE_OPTION,
+      3,
+      SLIDE_SEED_TABLE_FEATURE,
+      7,
+      // Each option keeps a few features more than the one before it.
+      (r, c) => (r < 3 + c * 2 ? '✓' : '–')
+    ),
+  ],
+};
+
 /** Every mask, in the panel's order: a deck reads top to bottom. */
 export const SLIDE_MASKS: readonly SlideMask[] = [
   cover,
@@ -917,15 +1125,21 @@ export const SLIDE_MASKS: readonly SlideMask[] = [
   featureBento,
   phone,
   tablet,
+  laptop,
+  watch,
   keyFigures,
   chartText,
   threeCharts,
+  dataTable,
+  tableText,
+  comparison,
   timeline,
   roadmap,
   gantt,
   process,
   matrix,
   venn,
+  funnel,
   marketSize,
   orgChart,
   pricing,

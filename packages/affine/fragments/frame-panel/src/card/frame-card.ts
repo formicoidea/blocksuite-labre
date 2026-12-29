@@ -55,7 +55,7 @@ const styles = css`
     border-radius: 8px;
     border: 1px solid var(--affine-border-color);
     background: var(--affine-background-primary-color);
-    box-shadow: 0px 0px 12px 0px rgba(66, 65, 73, 0.18);
+    box-shadow: var(--affine-shadow-2);
     cursor: pointer;
     position: relative;
   }

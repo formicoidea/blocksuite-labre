@@ -1,4 +1,4 @@
-import { applyCreationLayer, sourceLayerOf } from '@labre/affine-block-surface';
+import { replaceCanvasBlock } from '@labre/affine-block-surface';
 import {
   BookmarkStyles,
   type EmbedIframeBlockModel,
@@ -57,6 +57,7 @@ export class EmbedIframeLinkInputBase extends WithDisposable(LitElement) {
   }
 
   protected tryToAddBookmark(url: string) {
+    if (this.store.readonly) return;
     if (!isValidUrl(url)) {
       this.notificationService?.notify({
         title: translateKey(this.std, ...EMBED_IFRAME_INVALID_URL_TITLE),
@@ -68,32 +69,31 @@ export class EmbedIframeLinkInputBase extends WithDisposable(LitElement) {
     }
 
     const { model } = this;
-    const { parent } = model;
-    const index = parent?.children.indexOf(model);
     const flavour = 'affine:bookmark';
 
-    const props: Record<string, unknown> = { url };
     if (this.inSurface) {
-      // The card takes the iframe's place on the canvas (#883): its position
-      // at the card's size, its depth, its layer and its shared hide, as the
-      // toolbar's "card view" does (ADR 0031 §6).
+      // The card takes the iframe's place on the canvas (#883), as the
+      // toolbar's "card view" does.
       const style = BookmarkStyles[1];
       const bound = Bound.deserialize(model.xywh);
       bound.w = EMBED_CARD_WIDTH[style];
       bound.h = EMBED_CARD_HEIGHT[style];
-      props.style = style;
-      props.xywh = bound.serialize();
-      props.index = model.index;
-      props.layer = sourceLayerOf(model);
-      applyCreationLayer(this.std, props);
-      if (model.props.hiddenForEveryone) props.hiddenForEveryone = true;
+      const blockId = replaceCanvasBlock(this.std, model, flavour, {
+        url,
+        caption: model.props.caption,
+        style,
+        xywh: bound.serialize(),
+      });
+      if (blockId) selectBlock(this.std, blockId, true);
+    } else {
+      const { parent } = model;
+      const index = parent?.children.indexOf(model);
+      this.store.transact(() => {
+        const blockId = this.store.addBlock(flavour, { url }, parent, index);
+        this.store.deleteBlock(model);
+        selectBlock(this.std, blockId, false);
+      });
     }
-
-    this.store.transact(() => {
-      const blockId = this.store.addBlock(flavour, props, parent, index);
-      this.store.deleteBlock(model);
-      selectBlock(this.std, blockId, this.inSurface);
-    });
 
     this.abortController?.abort();
   }

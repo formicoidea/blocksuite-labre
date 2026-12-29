@@ -2,6 +2,7 @@ import type { MenuConfig } from '@labre/affine-components/context-menu';
 import type { Disposable } from '@labre/global/disposable';
 import type { ZodType } from 'zod';
 
+import type { NumberPropertyDataType } from '../../property-presets/number/types.js';
 import type { DataSource } from '../data-source/base.js';
 import type { TypeInstance } from '../logical/type.js';
 import type { Wording } from '../utils/wording.js';
@@ -129,6 +130,15 @@ export type PropertyConfig<Data, RawValue = unknown, JsonValue = unknown> = {
    * One hook for every type: shared menu code holds no per-type branch.
    */
   menu?: (config: { property: Property; wording: Wording }) => MenuConfig[];
+  /**
+   * The number format every value of this column is written in, so what is
+   * computed over them (a footer's total) keeps it. `undefined`, or no hook:
+   * no single format, and the total is a bare number.
+   */
+  numberFormat?: (config: {
+    data: Data;
+    rawValues: readonly (RawValue | undefined)[];
+  }) => NumberPropertyDataType | undefined;
   addGroup?: (
     config: WithCommonPropertyConfig<{
       text: string;

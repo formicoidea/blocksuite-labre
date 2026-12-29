@@ -100,10 +100,7 @@ export class IconButton extends LitElement {
 
     :host .sub-text {
       font-size: var(--affine-font-xs);
-      color: var(
-        --light-textColor-textSecondaryColor,
-        var(--textColor-textSecondaryColor, #8e8d91)
-      );
+      color: var(--affine-text-secondary-color);
       line-height: var(--affine-line-height);
       white-space: nowrap;
       text-overflow: ellipsis;

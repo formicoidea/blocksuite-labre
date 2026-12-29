@@ -48,7 +48,7 @@ export class EdgelessTemplatePanel extends WithDisposable(LitElement) {
       height: 568px;
       border-radius: 12px;
       background-color: var(--affine-background-overlay-panel-color);
-      box-shadow: 0px 10px 80px 0px rgba(0, 0, 0, 0.2);
+      box-shadow: var(--affine-cmd-shadow);
 
       display: flex;
       flex-direction: column;
@@ -59,7 +59,6 @@ export class EdgelessTemplatePanel extends WithDisposable(LitElement) {
     .search-bar {
       padding: 21px 24px;
       font-size: 18px;
-      color: var(--affine-secondary);
       border-bottom: 1px solid var(--affine-divider-color);
 
       flex-shrink: 0;

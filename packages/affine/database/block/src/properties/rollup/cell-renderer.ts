@@ -2,6 +2,8 @@ import {
   BaseCellRenderer,
   createFromBaseCellRenderer,
   createIcon,
+  formatTotal,
+  numberLocale,
   type PropertyMetaConfig,
 } from '@labre/affine-database-engine';
 import { formatLocale } from '@labre/affine-shared/services';
@@ -50,14 +52,28 @@ export class RollupCell extends BaseCellRenderer<
     return this.chromeStd ? formatLocale(this.chromeStd) : 'en-US';
   }
 
-  private formatNumber(
-    value: number,
-    format: 'percent' | 'days' | undefined
-  ): string {
-    const number = new Intl.NumberFormat(this.locale, {
-      maximumFractionDigits: MAX_FRACTION_DIGITS,
-      ...(format === 'percent' ? { style: 'percent' } : {}),
-    });
+  private formatNumber({
+    value,
+    format,
+    numberFormat,
+  }: Extract<RollupValue, { kind: 'number' }>): string {
+    if (value === null) return '';
+    // Written as the Number cells it computes: bare while they are.
+    if (
+      numberFormat &&
+      this.view.featureFlags$.value.enable_number_formatting
+    ) {
+      return formatTotal(value, numberFormat, numberLocale(this.view));
+    }
+    const number = new Intl.NumberFormat(
+      this.view.featureFlags$.value.enable_number_formatting
+        ? numberLocale(this.view)
+        : this.locale,
+      {
+        maximumFractionDigits: MAX_FRACTION_DIGITS,
+        ...(format === 'percent' ? { style: 'percent' } : {}),
+      }
+    );
     if (format === 'days') {
       return this.wording(DATABASE_ROLLUP_DAYS, {
         count: Number(value.toFixed(MAX_FRACTION_DIGITS)),
@@ -104,10 +120,7 @@ export class RollupCell extends BaseCellRenderer<
     (value: RollupValue) => unknown
   > = {
     list: value => (value.kind === 'list' ? this.renderList(value.items) : ''),
-    number: value =>
-      value.kind === 'number' && value.value !== null
-        ? this.formatNumber(value.value, value.format)
-        : '',
+    number: value => (value.kind === 'number' ? this.formatNumber(value) : ''),
     date: value =>
       value.kind === 'date' && value.value !== null
         ? new Intl.DateTimeFormat(this.locale, { dateStyle: 'medium' }).format(

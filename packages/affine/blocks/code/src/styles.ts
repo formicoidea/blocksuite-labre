@@ -58,7 +58,7 @@ export const codeBlockStyles = css`
     background: var(--affine-background-code-block);
     font-size: var(--affine-font-xs);
     line-height: var(--affine-line-height);
-    color: var(--affine-text-secondary);
+    color: var(--affine-text-secondary-color);
     box-sizing: border-box;
     user-select: none;
   }

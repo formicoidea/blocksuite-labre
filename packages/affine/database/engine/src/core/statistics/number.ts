@@ -17,6 +17,9 @@ import { LINE_STYLE_NONE } from '@labre/affine-components/translations';
 const none = (wording: Wording | undefined) =>
   wording ? wording(LINE_STYLE_NONE) : LINE_STYLE_NONE[1];
 
+/** A total whose column has no number format: at most two decimals. */
+const bare = (value: number) => parseFloat(value.toFixed(2)).toString();
+
 export const numberStatsFunctions: StatisticsConfig[] = [
   createStatisticConfig({
     group: DATA_VIEW_STATS_GROUP_MORE[1],
@@ -27,14 +30,12 @@ export const numberStatsFunctions: StatisticsConfig[] = [
     displayName: DATA_VIEW_STATS_SUM[1],
     displayWording: DATA_VIEW_STATS_SUM,
     dataType: t.number.instance(),
-    impl: (data, { wording }) => {
+    impl: (data, { wording, format = bare }) => {
       const numbers = withoutNull(data);
       if (numbers.length === 0) {
         return none(wording);
       }
-      return parseFloat(
-        numbers.reduce((a, b) => a + b, 0).toFixed(2)
-      ).toString();
+      return format(numbers.reduce((a, b) => a + b, 0));
     },
   }),
   createStatisticConfig({
@@ -46,14 +47,12 @@ export const numberStatsFunctions: StatisticsConfig[] = [
     displayWording: DATA_VIEW_STATS_AVERAGE,
     type: 'average',
     dataType: t.number.instance(),
-    impl: (data, { wording }) => {
+    impl: (data, { wording, format = bare }) => {
       const numbers = withoutNull(data);
       if (numbers.length === 0) {
         return none(wording);
       }
-      return parseFloat(
-        (numbers.reduce((a, b) => a + b, 0) / numbers.length).toFixed(2)
-      ).toString();
+      return format(numbers.reduce((a, b) => a + b, 0) / numbers.length);
     },
   }),
   createStatisticConfig({
@@ -65,19 +64,17 @@ export const numberStatsFunctions: StatisticsConfig[] = [
     displayWording: DATA_VIEW_STATS_MEDIAN,
     type: 'median',
     dataType: t.number.instance(),
-    impl: (data, { wording }) => {
+    impl: (data, { wording, format }) => {
       const arr = withoutNull(data).sort((a, b) => a - b);
-      let result: number | undefined = undefined;
       if (arr.length % 2 === 1) {
-        result = arr[(arr.length - 1) / 2];
+        return (format ?? String)(arr[(arr.length - 1) / 2]!);
       } else {
         const index = arr.length / 2;
         const a = arr[index];
         const b = arr[index - 1];
         if (a == null || b == null) return none(wording);
-        result = parseFloat(((a + b) / 2).toFixed(2));
+        return (format ?? bare)((a + b) / 2);
       }
-      return result?.toString() ?? none(wording);
     },
   }),
   createStatisticConfig({
@@ -89,7 +86,7 @@ export const numberStatsFunctions: StatisticsConfig[] = [
     displayWording: DATA_VIEW_STATS_MIN,
     type: 'min',
     dataType: t.number.instance(),
-    impl: (data, { wording }) => {
+    impl: (data, { wording, format = String }) => {
       let min: number | null = null;
       for (const num of data) {
         if (num != null) {
@@ -100,7 +97,7 @@ export const numberStatsFunctions: StatisticsConfig[] = [
           }
         }
       }
-      return min?.toString() ?? none(wording);
+      return min == null ? none(wording) : format(min);
     },
   }),
   createStatisticConfig({
@@ -112,7 +109,7 @@ export const numberStatsFunctions: StatisticsConfig[] = [
     displayWording: DATA_VIEW_STATS_MAX,
     type: 'max',
     dataType: t.number.instance(),
-    impl: (data, { wording }) => {
+    impl: (data, { wording, format = String }) => {
       let max: number | null = null;
       for (const num of data) {
         if (num != null) {
@@ -123,7 +120,7 @@ export const numberStatsFunctions: StatisticsConfig[] = [
           }
         }
       }
-      return max?.toString() ?? none(wording);
+      return max == null ? none(wording) : format(max);
     },
   }),
   createStatisticConfig({
@@ -135,7 +132,7 @@ export const numberStatsFunctions: StatisticsConfig[] = [
     displayWording: DATA_VIEW_STATS_RANGE,
     type: 'range',
     dataType: t.number.instance(),
-    impl: (data, { wording }) => {
+    impl: (data, { wording, format = bare }) => {
       let min: number | null = null;
       let max: number | null = null;
       for (const num of data) {
@@ -155,7 +152,7 @@ export const numberStatsFunctions: StatisticsConfig[] = [
       if (min == null || max == null) {
         return none(wording);
       }
-      return parseFloat((max - min).toFixed(2)).toString();
+      return format(max - min);
     },
   }),
 ];

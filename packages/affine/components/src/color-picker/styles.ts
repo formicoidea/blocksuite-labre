@@ -1,4 +1,5 @@
 import { fontSMStyle, fontXSStyle } from '@labre/affine-shared/styles';
+import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import { css } from 'lit';
 
 export const COLOR_PICKER_STYLE = css`
@@ -138,7 +139,7 @@ export const COLOR_PICKER_STYLE = css`
     right: 0;
     left: 0;
     bottom: 0;
-    border: 1px solid rgba(0, 0, 0, 0.1);
+    border: 1px solid ${unsafeCSSVarV2('layer/insideBorder/blackBorder')};
     box-sizing: border-box;
     border-radius: 8px;
     overflow: hidden;

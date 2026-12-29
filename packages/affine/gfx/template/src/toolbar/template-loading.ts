@@ -24,7 +24,7 @@ export class AffineTemplateLoading extends LitElement {
       position: relative;
       background: conic-gradient(
         var(--affine-primary-color) 90deg,
-        rgba(0, 0, 0, 0.1) 90deg 360deg
+        var(--affine-black-10) 90deg 360deg
       );
       border-radius: 50%;
       animation: affine-template-block-rotate 1s infinite ease-in;
@@ -35,7 +35,7 @@ export class AffineTemplateLoading extends LitElement {
       width: 14px;
       height: 14px;
       border-radius: 50%;
-      background-color: white;
+      background-color: var(--affine-background-primary-color);
       position: absolute;
       top: 3px;
       left: 3px;

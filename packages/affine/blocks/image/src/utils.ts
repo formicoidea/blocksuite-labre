@@ -1,6 +1,7 @@
 import {
   applyCreationLayer,
   autoResizeElementsCommand,
+  replaceCanvasBlock,
 } from '@labre/affine-block-surface';
 import { toast } from '@labre/affine-components/toast';
 import {
@@ -9,6 +10,10 @@ import {
   type ImageBlockProps,
   ImageBlockSchema,
 } from '@labre/affine-model';
+import {
+  EMBED_CARD_HEIGHT,
+  EMBED_CARD_WIDTH,
+} from '@labre/affine-shared/consts';
 import {
   FILE_READONLY_MEANWHILE,
   FileSizeLimitProvider,
@@ -197,6 +202,7 @@ export async function turnImageIntoCardView(
   const model = block.model;
   const sourceId = model.props.sourceId$.peek();
   const blob = await getImageBlob(model);
+  if (model.store.disposed || model.store.readonly) return;
   if (!sourceId || !blob) {
     console.error('Image data not available');
     return;
@@ -216,6 +222,19 @@ export async function turnImageIntoCardView(
     caption: model.props.caption,
     ...attachmentConvertData,
   };
+  if (model.parent?.flavour === 'affine:surface') {
+    // At the picture's corner, at the size of a card, as the file's own « Card
+    // view » does on the canvas.
+    const bound = Bound.deserialize(model.xywh);
+    bound.w = EMBED_CARD_WIDTH.horizontalThin;
+    bound.h = EMBED_CARD_HEIGHT.horizontalThin;
+    replaceCanvasBlock(block.std, model, 'affine:attachment', {
+      ...attachmentProp,
+      style: 'horizontalThin',
+      xywh: bound.serialize(),
+    });
+    return;
+  }
   transformModel(model, 'affine:attachment', attachmentProp);
 }
 
