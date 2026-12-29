@@ -58,6 +58,15 @@ export type Template = {
   keywords?: string[];
 
   /**
+   * The flavour of a block the snapshot holds beside its elements whose view a
+   * flag can take away (`affine:table`). An editor with no view for it would
+   * insert a block it cannot draw, so `templateManagerFor` leaves the template
+   * out of its panel; an editor-free placer reads here that the snapshot holds
+   * more than elements and frames.
+   */
+  requiresBlock?: string;
+
+  /**
    * Rebuild {@link content} in the inserting editor's language — the seeds a
    * template writes into the document (a component's name, a lane's title) go
    * through the translation seam at placement, like a creation action's

@@ -3,7 +3,10 @@ import type { Color } from '@labre/affine-model/headless';
 import {
   ColorScheme,
   ConnectorMode,
+  DefaultTheme,
   FontFamily,
+  NoteDisplayMode,
+  NoteShadow,
   PointStyle,
   resolveColor,
   ShapeStyle,
@@ -14,10 +17,11 @@ import type { BlockStdScope } from '@labre/std';
 
 import {
   makeTemplateSnapshot,
-  type SurfaceChildBlockJSON,
   type SurfaceElementsJSON,
   surfaceText,
+  type TemplateBlockJSON,
 } from '../../make-snapshot.js';
+import { templateIndexKey } from '../../snapshot-keys.js';
 import { SLIDE_SEED_FOOTER, SLIDE_SEED_IMAGE } from '../../translations.js';
 import { tr } from '../other.js';
 import {
@@ -28,18 +32,31 @@ import {
   SLIDE_MARGIN,
   SLIDE_PALETTE,
   SLIDE_RADIUS,
+  SLIDE_TABLE_GAP,
+  SLIDE_TABLE_INSET_BOTTOM,
+  SLIDE_TABLE_INSET_LEFT,
+  SLIDE_TABLE_INSET_RIGHT,
+  SLIDE_TABLE_INSET_TOP,
+  SLIDE_TABLE_ROW_HEIGHT,
+  SLIDE_TABLE_SCALE,
   SLIDE_TYPE,
   SLIDE_WIDTH,
   SLIDE_ZONE_STROKE_WIDTH,
   type SlidePalette,
   type SlideTextRole,
 } from './consts.js';
-import type { SlideMask, SlideTextZone, SlideZone } from './masks.js';
+import type {
+  SlideMask,
+  SlideTableCell,
+  SlideTableZone,
+  SlideTextZone,
+  SlideZone,
+} from './masks.js';
 
 /**
  * The one builder of the slide masks: a mask declaration (`masks.ts`) in, a
- * template snapshot (one 1600 x 900 frame and the elements it holds) and a
- * tile preview out. Nothing here knows a particular mask.
+ * template snapshot (one 1600 x 900 frame and what it holds: elements, and a
+ * note per table) and a tile preview out. Nothing here knows a particular mask.
  */
 
 /** The map key of the slide number, the LAST element of every mask. */
@@ -81,7 +98,8 @@ function textElement(
 }
 
 type ShapeOpts = {
-  shapeType: 'rect' | 'ellipse';
+  shapeType: 'rect' | 'ellipse' | 'polygon';
+  vertices?: [number, number][];
   fill: Color | null;
   stroke: Color;
   dash: boolean;
@@ -111,6 +129,7 @@ function shapeElement(
     radius: opts.shapeType === 'rect' ? opts.radius : 0,
     xywh: xywh(x, y, w, h),
   };
+  if (opts.vertices) element.vertices = opts.vertices;
   if (opts.label !== undefined) {
     const type = SLIDE_TYPE[opts.labelRole ?? 'caption'];
     element.text = surfaceText(opts.label);
@@ -134,7 +153,7 @@ function bleeds(zone: { x: number; y: number; w: number; h: number }) {
 }
 
 function zoneElement(
-  zone: SlideZone,
+  zone: Exclude<SlideZone, SlideTableZone>,
   palette: SlidePalette,
   std?: BlockStdScope
 ): Record<string, unknown> {
@@ -158,7 +177,8 @@ function zoneElement(
       });
     case 'card':
       return shapeElement(zone.x, zone.y, zone.w, zone.h, {
-        shapeType: zone.shape ?? 'rect',
+        shapeType: zone.vertices ? 'polygon' : (zone.shape ?? 'rect'),
+        vertices: zone.vertices,
         fill: zone.filled ? palette.hairline : null,
         stroke: zone.stroke === 'muted' ? palette.rule : palette.hairline,
         dash: false,
@@ -198,6 +218,7 @@ export function slideElements(
   const palette = SLIDE_PALETTE;
   const elements: SurfaceElementsJSON = {};
   mask.zones.forEach((zone, i) => {
+    if (zone.kind === 'table') return;
     elements[`z${i}`] = zoneElement(zone, palette, std);
   });
   const footerWidth = 800;
@@ -232,6 +253,117 @@ export function slideElements(
   return elements;
 }
 
+const blockText = (words: string) => ({
+  '$blocksuite:internal:text$': true,
+  delta: words ? [{ insert: words }] : [],
+});
+
+const cellWords = (cell: SlideTableCell, std?: BlockStdScope) =>
+  typeof cell === 'string' ? cell : tr(std, cell.seed, cell.params);
+
+function tableHeight(zone: SlideTableZone) {
+  return (
+    (zone.rows.length * SLIDE_TABLE_ROW_HEIGHT + SLIDE_TABLE_GAP) *
+    SLIDE_TABLE_SCALE
+  );
+}
+
+/**
+ * A table: the canvas note that holds it, bare (no paper, border or shadow of
+ * its own) so it reads as part of the slide. Canvas-only, or inserting a slide
+ * would add a table to the document's page.
+ *
+ * The row and column ids are fixed: they are keys inside this one block, and
+ * the template job gives each insertion a block of its own.
+ */
+function tableNote(
+  zone: SlideTableZone,
+  id: string,
+  index: string,
+  std?: BlockStdScope
+): TemplateBlockJSON {
+  const scale = SLIDE_TABLE_SCALE;
+  const columnIds = zone.rows[0]!.map((_, c) => `c${c}`);
+  const width =
+    Math.floor((zone.w / scale - SLIDE_TABLE_GAP) / columnIds.length) -
+    SLIDE_TABLE_GAP;
+  const cells = zone.rows.flatMap((row, r) =>
+    row.map((cell, c) => [
+      `r${r}:${columnIds[c]}`,
+      { text: blockText(cellWords(cell, std)) },
+    ])
+  );
+  return {
+    type: 'block',
+    id,
+    flavour: 'affine:note',
+    props: {
+      xywh: xywh(
+        zone.x - SLIDE_TABLE_INSET_LEFT * scale,
+        zone.y - SLIDE_TABLE_INSET_TOP * scale,
+        zone.w + (SLIDE_TABLE_INSET_LEFT + SLIDE_TABLE_INSET_RIGHT) * scale,
+        tableHeight(zone) +
+          (SLIDE_TABLE_INSET_TOP + SLIDE_TABLE_INSET_BOTTOM) * scale
+      ),
+      background: DefaultTheme.transparent,
+      index,
+      displayMode: NoteDisplayMode.EdgelessOnly,
+      edgeless: {
+        style: {
+          borderRadius: 0,
+          borderSize: 0,
+          borderStyle: StrokeStyle.None,
+          shadowType: NoteShadow.None,
+        },
+        scale,
+      },
+    },
+    children: [
+      {
+        type: 'block',
+        id: `${id}-table`,
+        flavour: 'affine:table',
+        props: {
+          rows: Object.fromEntries(
+            zone.rows.map((_, r) => [
+              `r${r}`,
+              { rowId: `r${r}`, order: templateIndexKey(r) },
+            ])
+          ),
+          columns: Object.fromEntries(
+            columnIds.map((columnId, c) => [
+              columnId,
+              { columnId, order: templateIndexKey(c), width },
+            ])
+          ),
+          cells: Object.fromEntries(cells),
+          headerRow: true,
+          headerColumn: true,
+        },
+        children: [],
+      },
+    ],
+  };
+}
+
+/** The notes of one mask, one per table zone, painted over its elements. */
+function slideNotes(
+  mask: SlideMask,
+  elementCount: number,
+  std?: BlockStdScope
+): TemplateBlockJSON[] {
+  return mask.zones
+    .filter(zone => zone.kind === 'table')
+    .map((zone, i) =>
+      tableNote(
+        zone,
+        `block:slide-${mask.id}-note${i}`,
+        templateIndexKey(elementCount + i),
+        std
+      )
+    );
+}
+
 /**
  * The mask's frame: the slide itself. Its title is the tile's name, resolved
  * once at placement (a frame title is document content, ADR 0023). No
@@ -239,36 +371,36 @@ export function slideElements(
  */
 function slideFrame(
   mask: SlideMask,
-  elements: SurfaceElementsJSON,
+  memberIds: string[],
   std?: BlockStdScope
-): SurfaceChildBlockJSON {
-  const name = tr(std, mask.name);
+): TemplateBlockJSON {
   return {
     type: 'block',
     id: `block:slide-${mask.id}`,
     flavour: 'affine:frame',
     props: {
-      title: {
-        '$blocksuite:internal:text$': true,
-        delta: [{ insert: name }],
-      },
+      title: blockText(tr(std, mask.name)),
       background: SLIDE_PALETTE.paper,
       xywh: xywh(0, 0, SLIDE_WIDTH, SLIDE_HEIGHT),
       index: 'a0',
-      childElementIds: Object.fromEntries(
-        Object.keys(elements).map(id => [id, true])
-      ),
+      childElementIds: Object.fromEntries(memberIds.map(id => [id, true])),
     },
     children: [],
   };
 }
 
-/** The template content of one mask: a page, its surface, the frame. */
+/** The template content of one mask: a page, its surface, the frame, its notes. */
 export function slideSnapshot(mask: SlideMask, std?: BlockStdScope) {
   const elements = slideElements(mask, std);
-  return makeTemplateSnapshot(elements, mask.name[1], [
-    slideFrame(mask, elements, std),
-  ]);
+  const elementIds = Object.keys(elements);
+  const notes = slideNotes(mask, elementIds.length, std);
+  const memberIds = [...elementIds, ...notes.map(note => note.id)];
+  return makeTemplateSnapshot(
+    elements,
+    mask.name[1],
+    [slideFrame(mask, memberIds, std)],
+    notes
+  );
 }
 
 /* ── Slide number ─────────────────────────────────────────────────────── */
@@ -365,6 +497,29 @@ function textBars(zone: SlideTextZone, words: string, palette: SlidePalette) {
   return out;
 }
 
+/** A table's grid, and a bar per cell that says something. */
+function previewTable(zone: SlideTableZone, palette: SlidePalette): string {
+  const { x, y, w, rows } = zone;
+  const rowHeight = tableHeight(zone) / rows.length;
+  const columnWidth = w / rows[0]!.length;
+  const bars = rows.flatMap((row, r) =>
+    row.map((cell, c) => {
+      const words = cellWords(cell);
+      if (!words) return '';
+      const width = Math.max(24, words.length * SLIDE_TYPE.body.fontSize * 0.5);
+      return `<rect x="${x + c * columnWidth + 20}" y="${y + (r + 0.5) * rowHeight - 7}" width="${width}" height="14" rx="7" fill="${light(palette.ink)}"/>`;
+    })
+  );
+  const rules = [
+    ...rows.slice(1).map((_, r) => `M${x} ${y + (r + 1) * rowHeight}h${w}`),
+    ...rows[0]!
+      .slice(1)
+      .map((_, c) => `M${x + (c + 1) * columnWidth} ${y}v${tableHeight(zone)}`),
+  ].join('');
+  const stroke = `fill="none" stroke="${light(palette.hairline)}" stroke-width="6"`;
+  return `<rect x="${x}" y="${y}" width="${w}" height="${tableHeight(zone)}" ${stroke}/><path d="${rules}" ${stroke}/>${bars.join('')}`;
+}
+
 function previewZone(zone: SlideZone, palette: SlidePalette): string {
   switch (zone.kind) {
     case 'text':
@@ -382,11 +537,19 @@ function previewZone(zone: SlideZone, palette: SlidePalette): string {
             : palette.hairline
       );
       const dash = zone.kind === 'image' ? ' stroke-dasharray="16 12"' : '';
+      if (zone.kind === 'card' && zone.vertices) {
+        const points = zone.vertices
+          .map(([vx, vy]) => `${zone.x + vx * zone.w},${zone.y + vy * zone.h}`)
+          .join(' ');
+        return `<polygon points="${points}" fill="${fill}" stroke="${stroke}" stroke-width="6"/>`;
+      }
       if (zone.shape === 'ellipse') {
         return `<ellipse cx="${zone.x + zone.w / 2}" cy="${zone.y + zone.h / 2}" rx="${zone.w / 2}" ry="${zone.h / 2}" fill="${fill}" stroke="${stroke}" stroke-width="6"${dash}/>`;
       }
       return `<rect x="${zone.x}" y="${zone.y}" width="${zone.w}" height="${zone.h}" rx="${SLIDE_RADIUS}" fill="${fill}" stroke="${stroke}" stroke-width="6"${dash}/>`;
     }
+    case 'table':
+      return previewTable(zone, palette);
     case 'dot':
       return `<circle cx="${zone.x + zone.size / 2}" cy="${zone.y + zone.size / 2}" r="${zone.size / 2}" fill="${light(palette.ink)}"/>`;
     case 'line':

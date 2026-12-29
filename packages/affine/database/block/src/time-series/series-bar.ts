@@ -183,8 +183,10 @@ export class DatabaseSeriesBar extends SignalWatcher(LitElement) {
       font-size: 12px;
       color: var(--affine-error-color);
     }
-    /* Narrow, the arrows go first: the reading's menu lists every reading. */
-    @media (max-width: 640px) {
+    /* Narrow, the arrows go first: the reading's menu lists every reading.
+       The container is the toolbar row (databaseToolbarRowStyles): this
+       host is display: contents and cannot be one. */
+    @container (width <= 640px) {
       .step {
         display: none;
       }

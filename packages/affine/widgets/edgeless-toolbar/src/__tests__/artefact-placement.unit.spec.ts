@@ -92,7 +92,10 @@ const stubGfx = (options: {
 
   const gfx = {
     std,
-    doc: { captureSync: () => {} },
+    doc: {
+      captureSync: () => {},
+      history: { undoManager: { lastChange: 0 } },
+    },
     surface: { elementAdded },
     surfaceComponent: null,
     viewport: {

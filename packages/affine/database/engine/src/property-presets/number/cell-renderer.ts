@@ -17,6 +17,7 @@ import {
   type NumberFormat,
   parseNumber,
 } from './utils/formatter.js';
+import { numberLocale } from './utils/locale.js';
 
 export class NumberCell extends BaseCellRenderer<
   number,
@@ -35,7 +36,7 @@ export class NumberCell extends BaseCellRenderer<
 
     return value != undefined
       ? enableNewFormatting
-        ? formatNumber(value, formatMode, decimals)
+        ? formatNumber(value, formatMode, decimals, numberLocale(this.view))
         : value.toString()
       : '';
   }
@@ -65,7 +66,9 @@ export class NumberCell extends BaseCellRenderer<
     if (!str) return undefined;
     const enableNewFormatting =
       this.view.featureFlags$.value.enable_number_formatting;
-    const value = enableNewFormatting ? parseNumber(str) : parseFloat(str);
+    const value = enableNewFormatting
+      ? parseNumber(str, getLocaleDecimalSeparator(numberLocale(this.view)))
+      : parseFloat(str);
     return isNaN(value) ? null : value;
   }
 
@@ -78,7 +81,7 @@ export class NumberCell extends BaseCellRenderer<
     if (value == null) return '';
     const text = value.toString();
     return this.view.featureFlags$.value.enable_number_formatting
-      ? text.replace('.', getLocaleDecimalSeparator())
+      ? text.replace('.', getLocaleDecimalSeparator(numberLocale(this.view)))
       : text;
   }
 

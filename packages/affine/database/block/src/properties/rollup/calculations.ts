@@ -1,3 +1,8 @@
+import {
+  type NumberFormat,
+  readNumberFormat,
+} from '@labre/affine-database-engine/calculations';
+
 /**
  * The rollup's calculations (ADR 0062), pure: no Lit, no editor, so a host
  * holds its own computation against this list cheaply (the Labre app keeps
@@ -40,13 +45,21 @@ export type RollupCalculation = (typeof ROLLUP_CALCULATIONS)[number];
  *
  * - `number`: counts, sums, statistics. `format: 'percent'` is a RATIO in
  *   [0, 1] (`0.5` reads 50 %); `format: 'days'` a whole or fractional
- *   number of days (`date-range`).
+ *   number of days (`date-range`). `numberFormat` is the format of the number
+ *   property computed (its `data`), for a value in its unit: a sum, an
+ *   average, never a count. Beside `format` it is not read.
  * - `date`: epoch milliseconds (`earliest-date`, `latest-date`).
  * - `list`: the target values as text (`show-original`, `show-unique`);
  *   an item with a `docId` is a page the cell opens on a click.
  */
 export type RollupValue =
-  | { kind: 'number'; value: number | null; format?: 'percent' | 'days' }
+  | {
+      kind: 'number';
+      value: number | null;
+      format?: 'percent' | 'days';
+      /** Apart from `format`, whose unknown ids an older version refuses. */
+      numberFormat?: { format: NumberFormat; decimal?: number };
+    }
   | { kind: 'date'; value: number | null }
   | { kind: 'list'; items: { text: string; docId?: string }[] };
 
@@ -133,11 +146,10 @@ export function readRollupValue(value: unknown): RollupValue | undefined {
     number === null || (typeof number === 'number' && Number.isFinite(number));
   if (candidate.kind === 'number' && numberOk) {
     const format = candidate.format;
-    return {
-      kind: 'number',
-      value: number as number | null,
-      ...(format === 'percent' || format === 'days' ? { format } : {}),
-    };
+    const read = { kind: 'number' as const, value: number as number | null };
+    if (format === 'percent' || format === 'days') return { ...read, format };
+    const numberFormat = readNumberFormat(candidate.numberFormat);
+    return numberFormat ? { ...read, numberFormat } : read;
   }
   // A time a `Date` cannot hold (beyond ±8.64e15 ms) would throw a
   // RangeError in every formatter: read as no value.

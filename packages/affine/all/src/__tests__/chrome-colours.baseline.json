@@ -1,79 +1,380 @@
 {
-  "packages/affine/blocks/attachment/src/configs/tooltips.ts": 8,
-  "packages/affine/blocks/bookmark/src/configs/tooltips.ts": 11,
-  "packages/affine/blocks/callout/src/configs/tooltips.ts": 5,
-  "packages/affine/blocks/code/src/turbo/code-painter.worker.ts": 1,
-  "packages/affine/blocks/embed-doc/src/embed-linked-doc-block/configs/tooltips.ts": 15,
-  "packages/affine/blocks/embed-doc/src/embed-linked-doc-block/styles.ts": 37,
-  "packages/affine/blocks/embed-doc/src/embed-synced-doc-block/styles.ts": 10,
-  "packages/affine/blocks/embed/src/embed-figma-block/configs/tooltips.ts": 4,
-  "packages/affine/blocks/embed/src/embed-figma-block/styles.ts": 5,
-  "packages/affine/blocks/embed/src/embed-github-block/configs/tooltips.ts": 5,
-  "packages/affine/blocks/embed/src/embed-github-block/styles.ts": 7,
-  "packages/affine/blocks/embed/src/embed-iframe-block/components/embed-iframe-error-card.ts": 1,
-  "packages/affine/blocks/embed/src/embed-iframe-block/components/embed-iframe-loading-card.ts": 1,
-  "packages/affine/blocks/embed/src/embed-iframe-block/configs/slash-menu/tooltip.ts": 4,
-  "packages/affine/blocks/embed/src/embed-loom-block/configs/tooltips.ts": 5,
-  "packages/affine/blocks/embed/src/embed-loom-block/styles.ts": 1,
-  "packages/affine/blocks/embed/src/embed-youtube-block/configs/tooltips.ts": 2,
-  "packages/affine/blocks/embed/src/embed-youtube-block/styles.ts": 1,
-  "packages/affine/blocks/image/src/configs/tooltips.ts": 1,
-  "packages/affine/blocks/image/src/turbo/image-painter.worker.ts": 1,
-  "packages/affine/blocks/latex/src/configs/tooltips.ts": 1,
-  "packages/affine/blocks/note/src/components/edgeless-note-shadow-menu.ts": 20,
-  "packages/affine/blocks/note/src/configs/tooltips.ts": 87,
-  "packages/affine/blocks/note/src/turbo/note-painter.worker.ts": 1,
-  "packages/affine/blocks/root/src/adapters/html.ts": 1,
-  "packages/affine/blocks/surface-ref/src/configs/tooltips.ts": 12,
-  "packages/affine/blocks/surface-ref/src/icons.ts": 4,
-  "packages/affine/blocks/surface-ref/src/utils.ts": 19,
-  "packages/affine/blocks/surface/src/extensions/export-svg/svg-context.ts": 1,
-  "packages/affine/blocks/surface/src/extensions/legend-elements.ts": 1,
-  "packages/affine/blocks/surface/src/extensions/svg-sketch.ts": 2,
-  "packages/affine/blocks/surface/src/extensions/validation.ts": 1,
-  "packages/affine/blocks/surface/src/framework-background/def.ts": 1,
-  "packages/affine/blocks/surface/src/framework-background/renderer.ts": 3,
-  "packages/affine/blocks/surface/src/renderer/canvas-renderer.ts": 1,
-  "packages/affine/blocks/surface/src/renderer/dom-renderer.ts": 1,
-  "packages/affine/blocks/surface/src/utils/rough/generator.ts": 1,
-  "packages/affine/blocks/table/src/configs/tooltips.ts": 13,
-  "packages/affine/blocks/table/src/table-cell.ts": 2,
-  "packages/affine/components/src/color-picker/custom-button.ts": 12,
-  "packages/affine/components/src/color-picker/styles.ts": 18,
-  "packages/affine/components/src/color-picker/utils.ts": 3,
-  "packages/affine/components/src/icons/misc.ts": 1,
-  "packages/affine/components/src/icons/text.ts": 57,
-  "packages/affine/database/block/src/components/layout.ts": 1,
-  "packages/affine/database/block/src/configs/tooltips.ts": 53,
-  "packages/affine/database/engine/src/view-presets/kanban/mobile/card.ts": 2,
-  "packages/affine/database/engine/src/view-presets/kanban/pc/card.ts": 2,
-  "packages/affine/database/engine/src/widget-presets/tools/presets/table-add-row/new-record-preview.ts": 1,
-  "packages/affine/database/view-block/src/configs/tooltips.ts": 3,
-  "packages/affine/fragments/frame-panel/src/card/frame-card.ts": 1,
-  "packages/affine/fragments/outline/src/outline-viewer.ts": 1,
-  "packages/affine/inlines/latex/src/latex-node/latex-editor-menu.ts": 1,
-  "packages/affine/inlines/link/src/link-node/link-popup/styles.ts": 1,
-  "packages/affine/shared/src/adapters/utils/color.ts": 21,
-  "packages/affine/shared/src/consts/notation.ts": 14,
-  "packages/affine/shared/src/utils/canvas-export-colors.ts": 2,
-  "packages/affine/shared/src/utils/print-to-pdf.ts": 15,
-  "packages/affine/widgets/drag-handle/src/components/edgeless-preview/preview.ts": 1,
-  "packages/affine/widgets/edgeless-selected-rect/src/edgeless-auto-complete.ts": 2,
-  "packages/affine/widgets/edgeless-selected-rect/src/edgeless-selected-rect.ts": 2,
-  "packages/affine/widgets/edgeless-selected-rect/src/utils.ts": 3,
-  "packages/affine/widgets/frame-title/src/styles.ts": 1,
-  "packages/affine/widgets/keyboard-toolbar/src/config.ts": 1,
-  "packages/affine/widgets/keyboard-toolbar/src/icons.ts": 5,
-  "packages/affine/widgets/keyboard-toolbar/src/styles.ts": 1,
-  "packages/affine/widgets/linked-doc/src/styles.ts": 1,
-  "packages/affine/widgets/remote-selection/src/doc/doc-remote-selection.ts": 1,
-  "packages/affine/widgets/remote-selection/src/edgeless/index.ts": 1,
-  "packages/affine/widgets/slash-menu/src/tooltips/copy.ts": 11,
-  "packages/affine/widgets/slash-menu/src/tooltips/delete.ts": 11,
-  "packages/affine/widgets/slash-menu/src/tooltips/move-down.ts": 11,
-  "packages/affine/widgets/slash-menu/src/tooltips/move-up.ts": 11,
-  "packages/affine/widgets/slash-menu/src/tooltips/now.ts": 5,
-  "packages/affine/widgets/slash-menu/src/tooltips/today.ts": 3,
-  "packages/affine/widgets/slash-menu/src/tooltips/tomorrow.ts": 5,
-  "packages/affine/widgets/slash-menu/src/tooltips/yesterday.ts": 5
+  "packages/affine/blocks/attachment/src/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 16
+    }
+  },
+  "packages/affine/blocks/attachment/src/html-view.ts": {
+    "kept": {
+      "document content": 1
+    }
+  },
+  "packages/affine/blocks/bookmark/src/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 12
+    }
+  },
+  "packages/affine/blocks/callout/src/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 7
+    }
+  },
+  "packages/affine/blocks/code/src/turbo/code-painter.worker.ts": {
+    "debt": 2
+  },
+  "packages/affine/blocks/embed-doc/src/embed-linked-doc-block/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 17
+    }
+  },
+  "packages/affine/blocks/embed-doc/src/embed-linked-doc-block/styles.ts": {
+    "kept": {
+      "readable in both themes": 1,
+      "light/dark pair": 130
+    }
+  },
+  "packages/affine/blocks/embed-doc/src/embed-synced-doc-block/styles.ts": {
+    "kept": {
+      "readable in both themes": 1,
+      "light/dark pair": 32
+    }
+  },
+  "packages/affine/blocks/embed/src/embed-figma-block/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 6
+    }
+  },
+  "packages/affine/blocks/embed/src/embed-figma-block/styles.ts": {
+    "kept": {
+      "brand": 5
+    }
+  },
+  "packages/affine/blocks/embed/src/embed-github-block/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 7
+    }
+  },
+  "packages/affine/blocks/embed/src/embed-github-block/styles.ts": {
+    "kept": {
+      "brand": 7
+    }
+  },
+  "packages/affine/blocks/embed/src/embed-iframe-block/configs/slash-menu/tooltip.ts": {
+    "kept": {
+      "menu picture": 6
+    }
+  },
+  "packages/affine/blocks/embed/src/embed-loom-block/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 9
+    }
+  },
+  "packages/affine/blocks/embed/src/embed-loom-block/styles.ts": {
+    "kept": {
+      "brand": 1
+    }
+  },
+  "packages/affine/blocks/embed/src/embed-youtube-block/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 6
+    }
+  },
+  "packages/affine/blocks/embed/src/embed-youtube-block/styles.ts": {
+    "kept": {
+      "brand": 2
+    }
+  },
+  "packages/affine/blocks/frame/src/present/navigator-bg-widget.ts": {
+    "kept": {
+      "readable in both themes": 2
+    }
+  },
+  "packages/affine/blocks/image/src/components/image-selected-rect.ts": {
+    "kept": {
+      "readable in both themes": 1
+    }
+  },
+  "packages/affine/blocks/image/src/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 3
+    }
+  },
+  "packages/affine/blocks/image/src/turbo/image-painter.worker.ts": {
+    "debt": 2
+  },
+  "packages/affine/blocks/latex/src/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 1
+    }
+  },
+  "packages/affine/blocks/list/src/turbo/list-painter.worker.ts": {
+    "debt": 1
+  },
+  "packages/affine/blocks/note/src/components/edgeless-note-shadow-menu.ts": {
+    "kept": {
+      "light/dark pair": 20
+    }
+  },
+  "packages/affine/blocks/note/src/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 112
+    }
+  },
+  "packages/affine/blocks/note/src/turbo/note-painter.worker.ts": {
+    "debt": 1
+  },
+  "packages/affine/blocks/paragraph/src/turbo/paragraph-painter.worker.ts": {
+    "debt": 1
+  },
+  "packages/affine/blocks/root/src/adapters/html.ts": {
+    "kept": {
+      "export": 1
+    }
+  },
+  "packages/affine/blocks/root/src/edgeless/utils/cursors.ts": {
+    "kept": {
+      "readable in both themes": 2
+    }
+  },
+  "packages/affine/blocks/surface-ref/src/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 27
+    }
+  },
+  "packages/affine/blocks/surface-ref/src/icons.ts": {
+    "kept": {
+      "light/dark pair": 16
+    }
+  },
+  "packages/affine/blocks/surface/src/extensions/legend-elements.ts": {
+    "kept": {
+      "document content": 1
+    }
+  },
+  "packages/affine/blocks/surface/src/extensions/svg-sketch.ts": {
+    "kept": {
+      "document content": 3
+    }
+  },
+  "packages/affine/blocks/surface/src/extensions/validation.ts": {
+    "kept": {
+      "readable in both themes": 1
+    }
+  },
+  "packages/affine/blocks/surface/src/framework-background/def.ts": {
+    "kept": {
+      "document content": 1
+    }
+  },
+  "packages/affine/blocks/surface/src/renderer/canvas-renderer.ts": {
+    "kept": {
+      "readable in both themes": 1
+    }
+  },
+  "packages/affine/blocks/surface/src/renderer/dom-renderer.ts": {
+    "kept": {
+      "readable in both themes": 1
+    }
+  },
+  "packages/affine/blocks/surface/src/utils/rough/generator.ts": {
+    "kept": {
+      "document content": 1
+    }
+  },
+  "packages/affine/blocks/table/src/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 26
+    }
+  },
+  "packages/affine/components/src/color-picker/custom-button.ts": {
+    "kept": {
+      "colour picker": 12
+    }
+  },
+  "packages/affine/components/src/color-picker/icons.ts": {
+    "kept": {
+      "colour picker": 1
+    }
+  },
+  "packages/affine/components/src/color-picker/styles.ts": {
+    "kept": {
+      "colour picker": 19
+    }
+  },
+  "packages/affine/components/src/color-picker/utils.ts": {
+    "kept": {
+      "colour picker": 3
+    }
+  },
+  "packages/affine/components/src/icons/text.ts": {
+    "kept": {
+      "light/dark pair": 60
+    }
+  },
+  "packages/affine/database/block/src/components/layout.ts": {
+    "kept": {
+      "no token fits": 1
+    }
+  },
+  "packages/affine/database/block/src/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 71
+    }
+  },
+  "packages/affine/database/view-block/src/configs/tooltips.ts": {
+    "kept": {
+      "menu picture": 4
+    }
+  },
+  "packages/affine/gfx/connector/src/direction/direction-widget.ts": {
+    "kept": {
+      "readable in both themes": 1
+    }
+  },
+  "packages/affine/gfx/connector/src/text/edgeless-connector-label-editor.ts": {
+    "kept": {
+      "document content": 1
+    }
+  },
+  "packages/affine/gfx/note/src/components/note-shadow-panel.ts": {
+    "kept": {
+      "light/dark pair": 20
+    }
+  },
+  "packages/affine/gfx/note/src/toolbar/note-senior-button.ts": {
+    "kept": {
+      "light/dark pair": 10
+    }
+  },
+  "packages/affine/gfx/shape/src/draggable/shape-draggable.ts": {
+    "kept": {
+      "light/dark pair": 2
+    }
+  },
+  "packages/affine/gfx/shape/src/draggable/shape-tool-element.ts": {
+    "kept": {
+      "no token fits": 1
+    }
+  },
+  "packages/affine/gfx/template/src/toolbar/template-panel.ts": {
+    "kept": {
+      "no token fits": 1
+    }
+  },
+  "packages/affine/inlines/link/src/link-node/link-popup/styles.ts": {
+    "kept": {
+      "readable in both themes": 1
+    }
+  },
+  "packages/affine/shared/src/adapters/utils/color.ts": {
+    "kept": {
+      "import data": 21
+    }
+  },
+  "packages/affine/shared/src/consts/notation.ts": {
+    "kept": {
+      "light/dark pair": 14
+    }
+  },
+  "packages/affine/shared/src/utils/print-to-pdf.ts": {
+    "kept": {
+      "export": 15
+    }
+  },
+  "packages/affine/widgets/edgeless-selected-rect/src/edgeless-auto-complete.ts": {
+    "kept": {
+      "readable in both themes": 2
+    }
+  },
+  "packages/affine/widgets/edgeless-selected-rect/src/edgeless-selected-rect.ts": {
+    "kept": {
+      "readable in both themes": 4
+    },
+    "debt": 1
+  },
+  "packages/affine/widgets/edgeless-selected-rect/src/utils.ts": {
+    "kept": {
+      "readable in both themes": 2
+    }
+  },
+  "packages/affine/widgets/frame-title/src/styles.ts": {
+    "kept": {
+      "document content": 1
+    }
+  },
+  "packages/affine/widgets/keyboard-toolbar/src/config.ts": {
+    "kept": {
+      "brand": 2
+    }
+  },
+  "packages/affine/widgets/keyboard-toolbar/src/icons.ts": {
+    "kept": {
+      "brand": 5
+    }
+  },
+  "packages/affine/widgets/keyboard-toolbar/src/styles.ts": {
+    "kept": {
+      "no token fits": 1
+    }
+  },
+  "packages/affine/widgets/linked-doc/src/styles.ts": {
+    "kept": {
+      "no token fits": 1
+    }
+  },
+  "packages/affine/widgets/remote-selection/src/doc/doc-remote-selection.ts": {
+    "kept": {
+      "readable in both themes": 2
+    }
+  },
+  "packages/affine/widgets/remote-selection/src/edgeless/index.ts": {
+    "kept": {
+      "readable in both themes": 2
+    }
+  },
+  "packages/affine/widgets/slash-menu/src/tooltips/copy.ts": {
+    "kept": {
+      "menu picture": 12
+    }
+  },
+  "packages/affine/widgets/slash-menu/src/tooltips/delete.ts": {
+    "kept": {
+      "menu picture": 12
+    }
+  },
+  "packages/affine/widgets/slash-menu/src/tooltips/empty.ts": {
+    "kept": {
+      "menu picture": 1
+    }
+  },
+  "packages/affine/widgets/slash-menu/src/tooltips/move-down.ts": {
+    "kept": {
+      "menu picture": 12
+    }
+  },
+  "packages/affine/widgets/slash-menu/src/tooltips/move-up.ts": {
+    "kept": {
+      "menu picture": 12
+    }
+  },
+  "packages/affine/widgets/slash-menu/src/tooltips/now.ts": {
+    "kept": {
+      "menu picture": 6
+    }
+  },
+  "packages/affine/widgets/slash-menu/src/tooltips/today.ts": {
+    "kept": {
+      "menu picture": 4
+    }
+  },
+  "packages/affine/widgets/slash-menu/src/tooltips/tomorrow.ts": {
+    "kept": {
+      "menu picture": 6
+    }
+  },
+  "packages/affine/widgets/slash-menu/src/tooltips/yesterday.ts": {
+    "kept": {
+      "menu picture": 6
+    }
+  }
 }

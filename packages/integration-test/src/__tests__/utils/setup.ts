@@ -183,7 +183,8 @@ function forgetLeftoverSelection() {
  * every test that read the page back (`document-style-values`,
  * `collapsed-heading-siblings`, `replace-any-element`, `attachment-blob-type`:
  * 40 tests, the nightly runs of 2026-10-30 to 2026-11-07), each of them green
- * alone. No spec mounts two editors at once, so whatever is still here belongs
+ * alone. A spec that mounts a second editor (`second-editor.ts`) takes it down
+ * itself, so whatever is still here belongs
  * to a spec that is over.
  */
 function forgetLeftoverEditor() {

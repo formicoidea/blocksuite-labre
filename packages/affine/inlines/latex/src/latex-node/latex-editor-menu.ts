@@ -42,8 +42,7 @@ export class LatexEditorMenu extends SignalWatcher(
       border: 0.5px solid ${unsafeCSSVar('borderColor')};
       background: ${unsafeCSSVar('backgroundOverlayPanelColor')};
 
-      /* light/toolbarShadow */
-      box-shadow: 0px 6px 16px 0px rgba(0, 0, 0, 0.14);
+      box-shadow: var(--affine-toolbar-shadow);
     }
 
     .latex-editor {
@@ -73,6 +72,7 @@ export class LatexEditorMenu extends SignalWatcher(
       display: flex;
       align-items: flex-end;
       padding-left: 10px;
+      color: var(--affine-text-primary-color);
     }
 
     .latex-editor-hint {

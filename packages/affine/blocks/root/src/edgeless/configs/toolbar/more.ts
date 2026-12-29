@@ -10,6 +10,7 @@ import { ImageBlockComponent } from '@labre/affine-block-image';
 import {
   EdgelessCRUDIdentifier,
   getSurfaceComponent,
+  replaceCanvasBlock,
 } from '@labre/affine-block-surface';
 import { createGroupFromSelectedCommand } from '@labre/affine-gfx-group';
 import {
@@ -67,7 +68,6 @@ import {
 import { EdgelessClipboardController } from '../../clipboard/clipboard';
 import { duplicate } from '../../utils/clipboard-utils';
 import { getSortedCloneElements } from '../../utils/clone-utils';
-import { moveConnectors } from '../../utils/connector';
 import { deleteElements } from '../../utils/crud';
 import {
   ROOT_TOOLBAR_BRING_FORWARD,
@@ -278,16 +278,18 @@ export const moreActions = [
             if (!linkedDoc) return;
 
             // Inserts linked doc card
-            const cardId = ctx.std.get(EdgelessCRUDIdentifier).addBlock(
+            const cardId = replaceCanvasBlock(
+              ctx.std,
+              model,
               EmbedSyncedDocBlockSchema.model.flavour,
               {
                 xywh: model.xywh,
                 style: 'syncedDoc',
                 pageId: linkedDoc.id,
-                index: model.index,
               },
-              surfaceId
+              { childrenCopiedToLinkedDoc: true }
             );
+            if (!cardId) return;
 
             ctx.track('CanvasElementAdded', {
               control: 'context-menu',
@@ -303,12 +305,6 @@ export const moreActions = [
               other: 'new doc',
             });
 
-            moveConnectors(model.id, cardId, ctx.std);
-
-            // Deletes selected note
-            ctx.store.transact(() => {
-              ctx.store.deleteBlock(model);
-            });
             ctx.gfx.selection.set({
               elements: [cardId],
               editing: false,

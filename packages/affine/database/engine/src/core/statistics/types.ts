@@ -27,6 +27,11 @@ export type StatisticsConfig<T extends TypeInstance = TypeInstance> = {
       dataSource?: DataSource;
       /** The footer's words; absent, English. */
       wording?: Wording;
+      /**
+       * Writes a statistic in the column's own number format, from its
+       * unrounded value; absent, a bare number. A count never calls it.
+       */
+      format?: (value: number) => string;
     }
   ) => string;
 };

@@ -286,6 +286,12 @@ The panel's order of the categories is stated in ADR 0045 (amendment of
 2026-12-11). A slide mask's last element is
 its number: the editor writes the new frame's rank there after insertion, which
 a server computes with `slideNumberOf(frame, frames)` (by `presentationIndex`)
-and writes itself. No shipped template has `assets` or is a sticker.
+and writes itself. Three slide masks hold a table: their snapshot has, beside
+the surface, an `affine:note` with an `affine:table` in it, listed among the
+frame's `childElementIds`, and they say so with
+`requiresBlock: 'affine:table'`. A placer that writes surface elements and
+frames only drops the table without an error: it places the page's notes too, or
+leaves out the templates that carry `requiresBlock`. No shipped template has
+`assets` or is a sticker.
 
 Next: [07-upgrade.md](07-upgrade.md).

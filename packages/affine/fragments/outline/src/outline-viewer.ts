@@ -46,6 +46,7 @@ export class OutlineViewer extends SignalWatcher(
       max-height: 100%;
       box-sizing: border-box;
       display: flex;
+      color: var(--affine-text-primary-color);
     }
 
     .outline-viewer-indicators-container {
@@ -93,7 +94,7 @@ export class OutlineViewer extends SignalWatcher(
       border-style: solid;
       border-color: var(--affine-border-color);
       background: var(--affine-background-overlay-panel-color);
-      box-shadow: 0px 6px 16px 0px rgba(0, 0, 0, 0.14);
+      box-shadow: var(--affine-toolbar-shadow);
 
       overflow-y: auto;
 

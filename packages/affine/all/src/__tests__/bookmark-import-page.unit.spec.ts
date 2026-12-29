@@ -22,6 +22,7 @@ import {
   type HtmlPageImport,
 } from '@labre/affine-shared/services';
 import type { BlockStdScope } from '@labre/std';
+import { GfxControllerIdentifier } from '@labre/std/gfx';
 import { type BlockModel, type Store, Text } from '@labre/store';
 import { TestWorkspace } from '@labre/store/test';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -238,6 +239,44 @@ describe('importing', () => {
       sourceId: 'sha-old',
     });
     expect(store.getBlocksByFlavour('affine:attachment')).toHaveLength(1);
+  });
+
+  test('on a canvas too, the old version included', async () => {
+    const { store } = board();
+    const surface = store.getModelById(
+      store.addBlock('affine:surface', {}, store.root)
+    );
+    const add = (flavour: string, props: Record<string, unknown>) =>
+      store.addBlock(flavour, { xywh: '[0,0,100,100]', ...props }, surface);
+    const cardId = add('affine:bookmark', { url: 'https://example.com/a' });
+    const held = add('affine:attachment', { sourceId: 'sha-old' });
+    const std = {
+      ...stdWith(store, {
+        importPage: async () => ({
+          status: 'imported',
+          asset: ASSET,
+          replaces: 'sha-old',
+        }),
+      }),
+      get: (identifier: unknown) =>
+        identifier === GfxControllerIdentifier
+          ? { surface, selection: { set: vi.fn() } }
+          : null,
+    } as unknown as BlockStdScope;
+    store.resetHistory();
+
+    await importPage(std, store.getModelById(cardId) as BookmarkBlockModel);
+    expect(store.hasBlock(cardId)).toBe(false);
+    expect(store.getModelById(held)?.props).toMatchObject({
+      sourceId: 'sha-new',
+    });
+
+    store.undo();
+    expect(store.canUndo).toBe(false);
+    expect(store.hasBlock(cardId)).toBe(true);
+    expect(store.getModelById(held)?.props).toMatchObject({
+      sourceId: 'sha-old',
+    });
   });
 
   test('a press while the host reads asks nothing more', async () => {

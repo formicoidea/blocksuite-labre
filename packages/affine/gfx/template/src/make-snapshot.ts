@@ -7,13 +7,16 @@ import {
 /** A surface-elements map as it appears inside a template's DocSnapshot. */
 export type SurfaceElementsJSON = Record<string, Record<string, unknown>>;
 
-/** A block the surface holds (a frame), as it appears inside a DocSnapshot. */
-export type SurfaceChildBlockJSON = {
+/**
+ * A block a template carries besides its elements, as it appears inside a
+ * DocSnapshot: a frame, which the surface holds, or a note, which the page does.
+ */
+export type TemplateBlockJSON = {
   type: 'block';
   id: string;
   flavour: string;
   props: Record<string, unknown>;
-  children: [];
+  children: TemplateBlockJSON[];
 };
 
 /**
@@ -55,11 +58,15 @@ export function surfaceYMap(json: Record<string, unknown>) {
  * `blocks` are the surface's own child blocks — a slide mask's frame. They
  * keep the props they are given: the template job remaps their ids, their
  * `childElementIds` and their `index` on insert like any frame's.
+ *
+ * `notes` are the page's own blocks, beside the surface: the one place the
+ * schema gives a note, and so what a note holds (a slide mask's table).
  */
 export function makeTemplateSnapshot(
   elements: SurfaceElementsJSON,
   title = 'Template',
-  blocks: SurfaceChildBlockJSON[] = []
+  blocks: TemplateBlockJSON[] = [],
+  notes: TemplateBlockJSON[] = []
 ) {
   const indexed: SurfaceElementsJSON = {};
   let minted = 0;
@@ -110,6 +117,7 @@ export function makeTemplateSnapshot(
           props: { elements: indexed },
           children: blocks,
         },
+        ...notes,
       ],
     },
   };

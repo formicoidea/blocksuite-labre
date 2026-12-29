@@ -101,7 +101,11 @@ function openCanvas() {
               store.addBlock(flavour, props, parent),
             updateElement: vi.fn(),
           }
-        : { setPrimaryMode: vi.fn() },
+        : {
+            setPrimaryMode: vi.fn(),
+            // The canvas controller's, read by `replaceCanvasBlock`.
+            surface: store.getBlocksByFlavour('affine:surface')[0]!.model,
+          },
     getOptional: (id: unknown) =>
       id === NotificationProvider
         ? { prompt: asked, notifyWithUndoAction: notified, toast: said }

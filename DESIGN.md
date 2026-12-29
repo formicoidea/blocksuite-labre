@@ -373,7 +373,7 @@ The white card that frames a framework's canvas: Card fill and Card Border from 
 
 - **Don't** hardcode `#1E96EB` (or any chrome hex). The accent is inherited and due to be replaced, and a literal would block the re-skin.
 - **Don't** make a framework's hues follow the app theme or dark mode. Standard fidelity comes first; only the paper and its inks invert (ADR 0039).
-- **Don't** write a dark colour into a document, and don't hard-code a raw colour in the chrome: reach it through a token (`chrome-colours.unit.spec.ts`).
+- **Don't** write a dark colour into a document, and don't hard-code a raw colour in the chrome: reach it through a token. The few that must stay name their reason in the baseline of `chrome-colours.unit.spec.ts`.
 - **Don't** use a notation hue (EDGY green, C4 blue, BPMN red) in the chrome, and don't use the chrome accent inside a notation.
 - **Don't** let the editor toolbar wrap onto a second row or squeeze entries. Overflow goes into the "⋮" menu.
 - **Don't** add a display typeface or a second sans. Inter plus the two mono families is the full set.

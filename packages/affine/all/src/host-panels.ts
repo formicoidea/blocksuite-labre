@@ -11,6 +11,14 @@ import {
   translateKey,
 } from '@labre/affine-shared/services';
 import {
+  isInsideEdgelessEditor,
+  type PanelDragPoint,
+} from '@labre/affine-shared/utils';
+import {
+  isCanvasDropPoint,
+  placeArtefactAt,
+} from '@labre/affine-widget-edgeless-toolbar';
+import {
   type AnyCommandDescriptor,
   type BlockStdScope,
   type CommandFile,
@@ -68,6 +76,10 @@ import { frameworkDescriptor } from './frameworks.js';
  * into rows of data (label, icon key, check, disabled), and `runViewAction`
  * runs one and hands back the file an export produced. The host draws the
  * rows (Labre's header ⋯, section "This view"); nothing here renders.
+ *
+ * **Two editors at once** (amendment of 2026-12-29): every function takes the
+ * `std` it acts on, so a host that shows a canvas in a side panel beside a
+ * page hands each call the editor it means; nothing here looks one up.
  *
  * ponytail: `frameList` is a plain read, not a signal of the frame list; a
  * host follows reorders through `std.store.slots.blockUpdated` (08 says how).
@@ -200,6 +212,47 @@ export function fitToModel(
   if (!model?.elementBound) return false;
   gfx.viewport.setViewportByBound(model.elementBound, padding, true);
   return true;
+}
+
+/**
+ * Place an artefact where the pointer is: what a host's catalogue calls on the
+ * `drop` of a row dragged onto the canvas (amendment of 2026-12-29). The row a
+ * click arms goes through `armArtefact`; both end in the same placement.
+ *
+ * `point` is in client coordinates, so the `DragEvent` itself will do. The
+ * artefact is centred on it as on a click, at any zoom, in ONE undo step,
+ * selected, and the editor is back on its default tool. Returns the ids it
+ * selected: the top-level items, a group standing for what it holds. The
+ * telemetry and the usage are recorded by `runCommand`, once.
+ *
+ * Empty, with nothing written, when `std` shows no canvas, when the document
+ * is read-only (or being presented), when `point` is outside the canvas, and
+ * for a command that is not an artefact (`kind: 'tool'` arms a gesture of its
+ * own: run it). A command that creates after an `await` is placed at the
+ * centre of the view and is not in the answer, as from the library's menus.
+ */
+export function placeArtefact(
+  std: BlockStdScope,
+  command: AnyCommandDescriptor,
+  point: PanelDragPoint
+): string[] {
+  if (command.kind !== 'artefact' || std.store.readonly) return [];
+  if (!isCommandAvailable(std, command)) return [];
+  if (command.when && !command.when(std)) return [];
+  if (!isInsideEdgelessEditor(std.host)) return [];
+
+  // The host's box, live, as the pointer events a click is placed from.
+  const { clientX, clientY } = point;
+  if (!isCanvasDropPoint(std, clientX, clientY)) return [];
+  const { left, top } = std.host.getBoundingClientRect();
+
+  const gfx = std.get(GfxControllerIdentifier);
+  return placeArtefactAt(
+    gfx,
+    command,
+    gfx.viewport.toModelCoord(clientX - left, clientY - top),
+    { surface: 'catalogue', source: 'toolbar:dnd' }
+  );
 }
 
 /**

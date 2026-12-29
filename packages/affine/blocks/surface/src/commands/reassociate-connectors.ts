@@ -1,14 +1,9 @@
-import type { Command } from '@labre/std';
-import { GfxControllerIdentifier } from '@labre/std/gfx';
-
 import type { SurfaceBlockModel } from '../surface-model';
 
 /**
  * Re-point every connector end bound to `oldId` at `newId`, keeping the rest
- * of the endpoint (its `position`). The caller owns the transaction and the
- * undo step: a model converted into another (a bookmark into an embed, a
- * shape into an image, ADR 0044) re-points its connectors before the old one
- * is deleted.
+ * of the endpoint (its `position`). Not exported by the package: connectors are
+ * one part of a place, and `replaceCanvasBlock` hands over the whole of it.
  */
 export function reassociateConnectors(
   surface: Pick<SurfaceBlockModel, 'getConnectors' | 'updateElement'>,
@@ -35,25 +30,3 @@ export function reassociateConnectors(
     }
   }
 }
-
-/**
- * Re-associate bindings for block that have been converted.
- *
- * @param oldId - the old block id
- * @param newId - the new block id
- */
-export const reassociateConnectorsCommand: Command<{
-  oldId: string;
-  newId: string;
-}> = (ctx, next) => {
-  const { oldId, newId } = ctx;
-  const gfx = ctx.std.get(GfxControllerIdentifier);
-  if (!oldId || !newId || !gfx.surface) {
-    next();
-    return;
-  }
-
-  reassociateConnectors(gfx.surface as SurfaceBlockModel, oldId, newId);
-
-  next();
-};

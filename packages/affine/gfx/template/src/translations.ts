@@ -228,6 +228,30 @@ export const SLIDE_NAME_TABLET: ChromeWording = [
   'com.labre.template.slides.name.tablet',
   'Tablet mockup',
 ];
+export const SLIDE_NAME_FUNNEL: ChromeWording = [
+  'com.labre.template.slides.name.funnel',
+  'Funnel',
+];
+export const SLIDE_NAME_LAPTOP: ChromeWording = [
+  'com.labre.template.slides.name.laptop',
+  'Laptop mockup',
+];
+export const SLIDE_NAME_WATCH: ChromeWording = [
+  'com.labre.template.slides.name.watch',
+  'Watch mockup',
+];
+export const SLIDE_NAME_DATA_TABLE: ChromeWording = [
+  'com.labre.template.slides.name.data-table',
+  'Data table',
+];
+export const SLIDE_NAME_TABLE_TEXT: ChromeWording = [
+  'com.labre.template.slides.name.table-text',
+  'Table and text',
+];
+export const SLIDE_NAME_COMPARISON: ChromeWording = [
+  'com.labre.template.slides.name.comparison',
+  'Feature comparison',
+];
 
 /**
  * The slide-mask tile names this package declares (the quote slide's is the
@@ -267,6 +291,12 @@ export const SLIDE_NAME_WORDINGS: readonly ChromeWording[] = [
   SLIDE_NAME_FEATURE_BENTO,
   SLIDE_NAME_PHONE,
   SLIDE_NAME_TABLET,
+  SLIDE_NAME_FUNNEL,
+  SLIDE_NAME_LAPTOP,
+  SLIDE_NAME_WATCH,
+  SLIDE_NAME_DATA_TABLE,
+  SLIDE_NAME_TABLE_TEXT,
+  SLIDE_NAME_COMPARISON,
 ];
 
 /** The seeds a slide mask writes into the document, shared by every mask. */
@@ -469,6 +499,27 @@ export const SLIDE_SEED_MONTH: ChromeWording = [
   'com.labre.template.slides.seed.month',
   'Month {{n}}',
 ];
+/** The words of a table mask's cells, and the line under it. */
+export const SLIDE_SEED_TABLE_COLUMN: ChromeWording = [
+  'com.labre.template.slides.seed.table-column',
+  'Column {{n}}',
+];
+export const SLIDE_SEED_TABLE_ROW: ChromeWording = [
+  'com.labre.template.slides.seed.table-row',
+  'Row {{n}}',
+];
+export const SLIDE_SEED_TABLE_FEATURE: ChromeWording = [
+  'com.labre.template.slides.seed.table-feature',
+  'Feature {{n}}',
+];
+export const SLIDE_SEED_TABLE_OPTION: ChromeWording = [
+  'com.labre.template.slides.seed.table-option',
+  'Option {{n}}',
+];
+export const SLIDE_SEED_TABLE_SOURCE: ChromeWording = [
+  'com.labre.template.slides.seed.table-source',
+  'Source: say where the data comes from',
+];
 
 export const SLIDE_SEED_WORDINGS: readonly ChromeWording[] = [
   SLIDE_SEED_EYEBROW,
@@ -520,6 +571,11 @@ export const SLIDE_SEED_WORDINGS: readonly ChromeWording[] = [
   SLIDE_SEED_SCREEN,
   SLIDE_SEED_TASK,
   SLIDE_SEED_MONTH,
+  SLIDE_SEED_TABLE_COLUMN,
+  SLIDE_SEED_TABLE_ROW,
+  SLIDE_SEED_TABLE_FEATURE,
+  SLIDE_SEED_TABLE_OPTION,
+  SLIDE_SEED_TABLE_SOURCE,
 ];
 
 export const TEMPLATE_PACKAGE_WORDINGS: readonly ChromeWording[] = [

@@ -449,7 +449,7 @@ const embedToolGroup: KeyboardToolPanelGroup = {
   items: [
     {
       name: 'Embed',
-      icon: EmbedIcon({ style: `color: black` }),
+      icon: EmbedIcon({ style: `color: var(--affine-black)` }),
       showWhen: ({ std }) => {
         return std.store.schema.flavourSchemaMap.has('affine:embed-iframe');
       },
@@ -507,7 +507,7 @@ const embedToolGroup: KeyboardToolPanelGroup = {
     },
     {
       name: 'Github',
-      icon: GithubIcon({ style: `color: black` }),
+      icon: GithubIcon({ style: `color: var(--affine-black)` }),
       showWhen: ({ std }) =>
         std.store.schema.flavourSchemaMap.has('affine:embed-github'),
       action: async ({ std }) => {

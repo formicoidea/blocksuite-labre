@@ -1,4 +1,4 @@
-import type { DomRenderer } from '@labre/affine-block-surface';
+import { type DomRenderer, TextUtils } from '@labre/affine-block-surface';
 import { textDecorationLine } from '@labre/affine-gfx-text';
 import {
   type ConnectorElementModel,
@@ -339,7 +339,7 @@ function renderConnectorLabel(
   labelElement.style.fontSize = `${fontSize * zoom}px`;
   labelElement.style.fontWeight = fontWeight;
   labelElement.style.fontStyle = fontStyle;
-  labelElement.style.fontFamily = fontFamily;
+  labelElement.style.fontFamily = TextUtils.wrapFontFamily(fontFamily);
   labelElement.style.textAlign = textAlign;
   labelElement.style.textDecorationLine = textDecorationLine(textDecoration);
   labelElement.style.lineHeight = '1.2';

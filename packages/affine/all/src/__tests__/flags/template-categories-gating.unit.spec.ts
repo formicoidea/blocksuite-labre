@@ -149,4 +149,29 @@ describe('the Templates-panel categories are flag-gated tooling', () => {
       'Mind Map',
     ]);
   });
+
+  test('a slide mask holding a table goes with the table flag, the others stay', async () => {
+    // Without the block's view, the editor would insert a table it cannot draw.
+    const slides = async (flags: BlockFlags) => {
+      const catalogue = templateManagerFor({
+        provider: mountProvider('edgeless', flags),
+        getOptional: () => null,
+      } as unknown as BlockStdScope);
+      const listed = (await catalogue.list('Slides')).map(t => t.name);
+      const found = (await catalogue.search('table', 'Slides')).map(
+        t => t.name
+      );
+      return { listed, found };
+    };
+    const on = await slides(ALL_ON);
+    const off = await slides({ table: false });
+
+    expect(on.found).toEqual(expect.arrayContaining(['Data table']));
+    expect(on.listed.filter(name => !off.listed.includes(name))).toEqual([
+      'Data table',
+      'Table and text',
+      'Feature comparison',
+    ]);
+    expect(off.found).not.toContain('Data table');
+  });
 });

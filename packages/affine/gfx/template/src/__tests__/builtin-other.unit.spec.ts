@@ -36,6 +36,19 @@ function coloursOf(value: unknown, out = new Set<string>()): Set<string> {
  * escaped the scale.
  */
 describe('the generic ("Other") templates', () => {
+  it('lets the dark panel set the ink of the three line drawings', () => {
+    const { templates } = otherTemplateCategory;
+    if (!Array.isArray(templates)) throw new Error('expected eager templates');
+    const lineArt = templates.filter(t =>
+      t.preview?.includes('--affine-text-primary-color')
+    );
+    expect(lineArt.map(t => t.name)).toEqual([
+      'SWOT',
+      'Business model canvas',
+      'Fishbone (Ishikawa)',
+    ]);
+  });
+
   it('draw every neutral from the shared notation scale', () => {
     const scale = new Set<string>(Object.values(NOTATION_NEUTRALS));
     const hues = new Set([

@@ -28,6 +28,7 @@ import {
   type PanelDragPoint,
   type PanelReorderDrag,
   panelReorderGap,
+  placeArtefact,
   type PropertiesPanelRequest,
   type PropertiesPanelService,
   type ReorderFramesParams,
@@ -285,12 +286,31 @@ const threadMarksCalls = (
   return { registered, none, mark, excerpt, ranged, quote };
 };
 
+/**
+ * The drop of a catalogue row on the canvas (amendment of 2026-12-29). A
+ * `DragEvent` is a point; same rule: compiles or the build fails.
+ */
+const placeArtefactCalls = (
+  std: BlockStdScope,
+  artefact: AnyCommandDescriptor,
+  event: DragEvent
+) => {
+  const dropped: string[] = placeArtefact(std, artefact, event);
+  const centred: string[] = placeArtefact(std, artefact, {
+    clientX: 1,
+    clientY: 1,
+  });
+  return [...dropped, ...centred];
+};
+
 describe('@labre/affine/host-panels keeps its 0.46 shape', () => {
   test('the 0.46 calls typecheck, and no return gains null', () => {
     expectTypeOf(hostCalls).toBeFunction();
     expectTypeOf(viewMenuCalls).toBeFunction();
     expectTypeOf(viewExportCalls).toBeFunction();
     expectTypeOf(slideListCalls).toBeFunction();
+    expectTypeOf(placeArtefactCalls).toBeFunction();
+    expectTypeOf(placeArtefact).returns.toEqualTypeOf<string[]>();
     expectTypeOf(getViewExports).returns.toEqualTypeOf<ViewAction[]>();
     expectTypeOf(getViewActions).returns.toEqualTypeOf<ViewAction[]>();
     expectTypeOf(runViewAction).returns.toEqualTypeOf<

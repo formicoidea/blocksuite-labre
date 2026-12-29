@@ -38,7 +38,7 @@ import type { PropertyMetaConfig } from './property-config.js';
  * - of the property: `name$`, `data$`, `type$`, `readonly$`, `dataUpdate`,
  *   `renderer$`, `meta$`, `dataCanSet` and `optionEdits`;
  * - of the view: `featureFlags$` (the number format), `serviceGet` (the link
- *   cell's editor host) and `readonly$`;
+ *   cell's editor host, the language of a number) and `readonly$`;
  * - of the cell: `value$` and `valueSet`, with the JSON value the raw one,
  *   which holds for every preset a standalone cell is drawn for.
  * The rest of `SingleView` and `Row` is absent: a renderer that starts

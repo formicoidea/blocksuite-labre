@@ -5,8 +5,8 @@ import type {
   SerializedElementProps,
 } from '@labre/affine-block-surface';
 import {
-  parseSvgSketch,
   sanitizeSvg,
+  sketchSanitizedSvg,
   sketchSvgTree,
   SvgSketchNotebook,
 } from '@labre/affine-block-surface/interchange';
@@ -149,7 +149,7 @@ export function importBpmnSvg(
   const root = sanitizeSvg(source, notebook);
   const drawn = recogniseBpmnShapes(root);
   // Not one node: the shared sketch, byte for byte.
-  if (!drawn) return parseSvgSketch(source, context);
+  if (!drawn) return sketchSanitizedSvg(root, notebook);
 
   const kinds = new Map(
     drawn.nodes.map(node => [
@@ -301,15 +301,17 @@ function processXml(
       0
     );
   };
+  const refs = lanes.map(() => '');
+  for (const node of drawn.nodes) {
+    const index = laneOf(node.id);
+    if (index >= 0) refs[index] += `<flowNodeRef>${node.id}</flowNodeRef>`;
+  }
   const laneSet =
     lanes.length > 0
       ? `<laneSet id="lanes">${lanes
           .map(
             (lane, index) =>
-              `<lane id="lane${index + 1}"${named(lane.name)}>${drawn.nodes
-                .filter(node => laneOf(node.id) === index)
-                .map(node => `<flowNodeRef>${node.id}</flowNodeRef>`)
-                .join('')}</lane>`
+              `<lane id="lane${index + 1}"${named(lane.name)}>${refs[index]}</lane>`
           )
           .join('')}</laneSet>`
       : '';

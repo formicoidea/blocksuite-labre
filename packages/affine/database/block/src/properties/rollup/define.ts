@@ -1,4 +1,8 @@
-import { propertyType, t } from '@labre/affine-database-engine';
+import {
+  NumberFormatSchema,
+  propertyType,
+  t,
+} from '@labre/affine-database-engine';
 import zod from 'zod';
 
 import { DATABASE_TYPE_ROLLUP } from '../../translations.js';
@@ -37,6 +41,11 @@ export const rollupValueSchema = zod.union([
     kind: zod.literal('number'),
     value: zod.number().nullable(),
     format: zod.enum(['percent', 'days']).optional(),
+    // A format this build does not know costs the format, not the value.
+    numberFormat: zod
+      .object({ format: NumberFormatSchema, decimal: zod.number().optional() })
+      .optional()
+      .catch(undefined),
   }),
   zod.object({ kind: zod.literal('date'), value: zod.number().nullable() }),
   zod.object({
@@ -125,5 +134,25 @@ export const rollupPropertyModelConfig = rollupColumnType.modelConfig<
       return read.value;
     },
     fromJson: () => undefined,
+  },
+  // The one format of the non-empty cells; never a currency picked among two.
+  // A share is a ratio, as a percent property stores it.
+  numberFormat: ({ rawValues }) => {
+    const [first, ...others] = rawValues.flatMap(raw => {
+      const value = readRollupValue(raw);
+      return value?.kind === 'number' && value.value !== null
+        ? [
+            value.format === 'percent'
+              ? { format: value.format }
+              : value.numberFormat,
+          ]
+        : [];
+    });
+    const same = others.every(
+      other =>
+        other?.format === first?.format &&
+        (other?.decimal ?? 0) === (first?.decimal ?? 0)
+    );
+    return same ? first : undefined;
   },
 });

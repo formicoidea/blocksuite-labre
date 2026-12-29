@@ -5,7 +5,7 @@
  * Why it exists, and what it would catch:
  * - a mask whose frame does not own every element it inserts (a text left on
  *   the canvas when the slide is moved or presented);
- * - an element painted outside its slide;
+ * - an element or a table painted outside its slide;
  * - a word written into the document without a key (ADR 0023), or a seed
  *   the host's catalogue cannot reach;
  * - a raw hex: a mask's elements carry no role and sit on no framework
@@ -17,7 +17,11 @@
  *   secondary words were medium grey, 3.1:1 on white;
  * - a tile a search cannot find by its keywords, or a category that drops
  *   out of the built-in half of the panel;
- * - a slide number written into a read-only store, or counted wrongly.
+ * - a slide number written into a read-only store, or counted wrongly;
+ * - funnel bands whose sides no longer meet on one triangle;
+ * - a table drawn instead of held (the author must get a real table), one
+ *   whose note shows a paper of its own or lands in the document's page, or a
+ *   table mask that does not say it needs the table block's view.
  */
 import {
   type Color,
@@ -57,7 +61,7 @@ type Block = {
   props: Record<string, unknown>;
   children: Block[];
 };
-type Snapshot = { blocks: { children: [Block] } };
+type Snapshot = { blocks: { children: [Block, ...Block[]] } };
 
 const templates = (() => {
   const { templates } = slidesTemplateCategory;
@@ -74,6 +78,23 @@ function elementsOf(content: unknown) {
 function framesOf(content: unknown) {
   return surfaceOf(content).children.filter(b => b.flavour === 'affine:frame');
 }
+/** The notes holding a mask's tables: the page's blocks beside its surface. */
+function notesOf(content: unknown) {
+  return (content as Snapshot).blocks.children.slice(1) as (Block & {
+    id: string;
+  })[];
+}
+type TableProps = {
+  rows: Record<string, { rowId: string; order: string }>;
+  columns: Record<string, { columnId: string; order: string; width: number }>;
+  cells: Record<string, { text: unknown }>;
+};
+const tableOf = (note: Block) =>
+  note.children[0]!.props as unknown as TableProps;
+const cellsOf = (content: unknown) =>
+  notesOf(content).flatMap(note =>
+    Object.values(tableOf(note).cells).map(cell => insertOf(cell.text))
+  );
 const bound = (xywh: unknown) => JSON.parse(xywh as string) as number[];
 const insertOf = (value: unknown) =>
   (value as { delta?: { insert?: string }[] } | undefined)?.delta?.[0]?.insert;
@@ -163,7 +184,10 @@ describe.each(templates.map(t => [t.name!, t] as [string, Template]))(
       expect(insertOf(frame.props['title'])).toBe(template.name);
       expect(
         Object.keys(frame.props['childElementIds'] as Record<string, boolean>)
-      ).toEqual(Object.keys(elements));
+      ).toEqual([
+        ...Object.keys(elements),
+        ...notesOf(template.content).map(note => note.id),
+      ]);
       // The slide number is the last element: `numberSlide` finds it there.
       expect(Object.keys(elements).at(-1)).toBe(SLIDE_NUMBER_KEY);
     });
@@ -186,6 +210,13 @@ describe.each(templates.map(t => [t.name!, t] as [string, Template]))(
           expect(y, id).toBeLessThanOrEqual(SLIDE_HEIGHT);
         }
       }
+      for (const note of notesOf(template.content)) {
+        const [x, y, w, h] = bound(note.props['xywh']);
+        expect(x, note.id).toBeGreaterThanOrEqual(0);
+        expect(y, note.id).toBeGreaterThanOrEqual(0);
+        expect(x! + w!, note.id).toBeLessThanOrEqual(SLIDE_WIDTH);
+        expect(y! + h!, note.id).toBeLessThanOrEqual(SLIDE_HEIGHT);
+      }
     });
 
     it('writes every word through a key, and localizes to the content without a host', () => {
@@ -196,12 +227,14 @@ describe.each(templates.map(t => [t.name!, t] as [string, Template]))(
       const texts = [
         ...Object.values(elementsOf(marked)).map(e => insertOf(e['text'])),
         insertOf(framesOf(marked)[0]!.props['title']),
+        ...cellsOf(marked),
       ].filter((t): t is string => t !== undefined);
       expect(texts.length).toBeGreaterThan(2);
       for (const text of texts) {
-        // Digits are no wording: an agenda's "01", the slide number.
+        // Digits and signs are no wording: an agenda's "01", the slide
+        // number, a table's figures and check marks.
         expect(text).toMatch(
-          /^(<com\.labre\.(template\.slides\.[^>]+|block-type\.quote)>|\d+)$/
+          /^(<com\.labre\.(template\.slides\.[^>]+|block-type\.quote)>|\d+|✓|–)$/
         );
       }
     });
@@ -270,6 +303,81 @@ describe.each(templates.map(t => [t.name!, t] as [string, Template]))(
     });
   }
 );
+
+describe('the funnel', () => {
+  it('cuts its bands from one triangle, whatever box they are resized to', () => {
+    const { content } = templates.find(t => t.name === 'Funnel')!;
+    const bands = Object.values(elementsOf(content)).filter(
+      e => e['shapeType'] === 'polygon'
+    );
+    expect(bands.length).toBeGreaterThan(2);
+    // The left side of the funnel, as [x, y]: every band's two left corners.
+    const side = bands.flatMap(band => {
+      const [x, y, w, h] = bound(band['xywh']);
+      const vertices = band['vertices'] as [number, number][];
+      for (const [vx, vy] of vertices) {
+        expect(vx).toBeGreaterThanOrEqual(0);
+        expect(vx).toBeLessThanOrEqual(1);
+        expect([0, 1]).toContain(vy);
+      }
+      return [vertices[0]!, vertices[3]!].map(([vx, vy]) => [
+        x! + vx * w!,
+        y! + vy * h!,
+      ]);
+    });
+    const [x0, y0] = side[0]!;
+    const [x1, y1] = side.at(-1)!;
+    for (const [x, y] of side) {
+      const onLine = x0! + ((x1! - x0!) * (y! - y0!)) / (y1! - y0!);
+      expect(Math.abs(x! - onLine)).toBeLessThan(1);
+    }
+  });
+});
+
+describe('the table masks', () => {
+  const tables = templates.filter(t => notesOf(t.content).length > 0);
+
+  it('are three, and are the ones that need the table block', () => {
+    expect(tables.map(t => t.name)).toEqual([
+      'Data table',
+      'Table and text',
+      'Feature comparison',
+    ]);
+    for (const template of templates) {
+      expect(template.requiresBlock, template.name).toBe(
+        tables.includes(template) ? 'affine:table' : undefined
+      );
+    }
+  });
+
+  it.each(tables.map(t => [t.name!, t] as [string, Template]))(
+    '"%s" holds one real table in a bare, canvas-only note',
+    (_, template) => {
+      const [note, ...rest] = notesOf(template.content);
+      expect(rest).toEqual([]);
+      expect(note!.flavour).toBe('affine:note');
+      expect(note!.props['displayMode']).toBe('edgeless');
+      expect(note!.props['background']).toBe('transparent');
+      expect(note!.props['edgeless']).toMatchObject({
+        style: { borderSize: 0, borderStyle: 'none', shadowType: '' },
+      });
+      expect(note!.children.map(b => b.flavour)).toEqual(['affine:table']);
+
+      const { rows, columns, cells } = tableOf(note!);
+      const ordered = (list: { order: string }[]) =>
+        list.map(item => item.order);
+      for (const list of [Object.values(rows), Object.values(columns)]) {
+        expect(ordered(list)).toEqual([...new Set(ordered(list))].sort());
+      }
+      // One cell per crossing, no more, no less.
+      expect(Object.keys(cells).sort()).toEqual(
+        Object.keys(rows)
+          .flatMap(r => Object.keys(columns).map(c => `${r}:${c}`))
+          .sort()
+      );
+    }
+  );
+});
 
 describe('numberSlide', () => {
   type FakeFrame = {

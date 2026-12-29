@@ -319,7 +319,19 @@ describe('the interchange readers stay linear on hostile files', () => {
   // B1. The BPMN sketch recogniser matched every stroke and every text
   // against every node: 20 000 named circles were 4·10⁸ distance checks.
   // Past its cap the picture is the shared sketch; at the cap it stays fast.
-  it('recognises a BPMN sketch within its cap, and sketches past it', async () => {
+  it('recognises a BPMN sketch within its cap, and sketches past it', async ({
+    annotate,
+  }) => {
+    // Keep the first attempt visible even when the CI reporter folds a retry
+    // into a pass (#933). The duration of the entire test is wall time.
+    const checkBudget = async (scenario: string, ms: number) => {
+      if (ms >= BUDGET_MS || process.env['BPMN_TIMINGS']) {
+        await annotate(
+          `BPMN ${scenario}: ${ms} ms CPU (budget ${BUDGET_MS} ms)`
+        );
+      }
+      expect(ms, scenario).toBeLessThan(BUDGET_MS);
+    };
     const named = (count: number) =>
       Array.from(
         { length: count },
@@ -328,7 +340,7 @@ describe('the interchange readers stay linear on hostile files', () => {
       ).join('');
     const past = `<svg xmlns="${SVG_NS}">${named(20_000)}</svg>`;
     const [pastRead, pastMs] = timed(() => BPMN_SVG_IMPORT.run(past, {}));
-    expect(pastMs).toBeLessThan(BUDGET_MS);
+    await checkBudget('past the cap', pastMs);
     expect(await pastRead).toEqual(parseSvgSketch(past, {}));
 
     const line = '<line x1="0" y1="20" x2="40" y2="20"/>';
@@ -344,7 +356,7 @@ describe('the interchange readers stay linear on hostile files', () => {
     const lines = line.repeat(1_500);
     const at = `<svg xmlns="${SVG_NS}">${named(500)}${lines}</svg>`;
     const [atRead, atMs] = timed(() => BPMN_SVG_IMPORT.run(at, {}));
-    expect(atMs).toBeLessThan(BUDGET_MS);
+    await checkBudget('at the cap', atMs);
     expect((await atRead).elements.length).toBeGreaterThan(500);
 
     // Under the caps, the worst header case: 250 nearly stacked frames, half
@@ -362,7 +374,7 @@ describe('the interchange readers stay linear on hostile files', () => {
     const headers = '<text x="35" y="300">h</text>'.repeat(2_000);
     const lanes = `<svg xmlns="${SVG_NS}">${frames}${headers}</svg>`;
     const [, lanesMs] = timed(() => BPMN_SVG_IMPORT.run(lanes, {}));
-    expect(lanesMs).toBeLessThan(BUDGET_MS);
+    await checkBudget('stacked lanes', lanesMs);
   });
 
   // B2. Each arrowhead is attached to the flow whose stroke ends closest to

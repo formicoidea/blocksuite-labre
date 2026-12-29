@@ -142,6 +142,28 @@ export const SLIDE_PALETTE = {
   zoneStroke: MEDIUM_GREY,
 } as const satisfies SlidePalette;
 
+/**
+ * A table is a real `affine:table` in a note, drawn by the editor's own table
+ * CSS at the document's sizes. The note is scaled by the slide's type factor, so
+ * a cell reads at the slide's body size without a style of its own.
+ *
+ * The rest restates what that CSS takes around and inside the table, in the
+ * note's units, so a mask places the TABLE and not its note: the integration
+ * spec (`slide-templates.spec.ts`) measures the painted table against it.
+ */
+export const SLIDE_TABLE_SCALE = SLIDE_TYPE_FACTOR;
+/** From the note's edge to the table's: the note's padding. */
+export const SLIDE_TABLE_INSET_LEFT = 24;
+/** The padding, and the "add column" button, or the table scrolls sideways. */
+export const SLIDE_TABLE_INSET_RIGHT = 42;
+/** The padding, and the room of the column handles. */
+export const SLIDE_TABLE_INSET_TOP = 34;
+export const SLIDE_TABLE_INSET_BOTTOM = 42;
+/** Between two cells, and around them. */
+export const SLIDE_TABLE_GAP = 2;
+/** One line of body text with its cell's padding and border, and one gap. */
+export const SLIDE_TABLE_ROW_HEIGHT = 46;
+
 /** Stroke widths, model units. */
 export const SLIDE_HAIRLINE_WIDTH = 2;
 export const SLIDE_ZONE_STROKE_WIDTH = 2;

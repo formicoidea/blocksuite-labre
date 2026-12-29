@@ -33,7 +33,7 @@ export class EmbedIframeLinkEditPopup extends SignalWatcher(
         border: 1px solid var(--affine-border-color);
         border-radius: 4px;
         padding: 0 8px;
-        background-color: var(--affine-background-color);
+        background-color: var(--affine-background-primary-color);
         gap: 8px;
 
         .input-label {

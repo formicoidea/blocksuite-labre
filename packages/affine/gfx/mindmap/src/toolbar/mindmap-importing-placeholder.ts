@@ -31,7 +31,7 @@ export class MindMapPlaceholder extends ShadowlessElement {
       border: 1px solid ${unsafeCSSVarV2('layer/insideBorder/border')};
       color: ${unsafeCSSVarV2('text/placeholder')};
 
-      box-shadow: 0px 0px 4px 0px rgba(66, 65, 73, 0.14);
+      box-shadow: var(--affine-shadow-1);
     }
 
     mindmap-import-placeholder .preview-icon {

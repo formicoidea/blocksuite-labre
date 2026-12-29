@@ -80,8 +80,11 @@ export const databaseTitleRowStyles = css({
 
 // Too narrow for the tabs and the tools side by side (a phone, P7), the tools
 // drop to a line of their own, on the right, instead of squeezing the
-// current view's tab to its icon.
+// current view's tab to its icon. The row is the query container of what it
+// holds (the series capsule drops its arrows by the row's width, not the
+// window's): its popups must portal out, as menus do.
 export const databaseToolbarRowStyles = css({
+  containerType: 'inline-size',
   display: 'flex',
   flexWrap: 'wrap',
   alignItems: 'center',

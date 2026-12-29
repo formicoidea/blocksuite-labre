@@ -19,6 +19,7 @@ import {
   columnTotal,
   statsFunctionsOf,
 } from '../../../../../../core/statistics/column-total';
+import { totalFormat, totalledCells } from '../../../../stats/totalled-cells';
 import type { TableProperty } from '../../../../table-view-manager';
 import { sayLabel, wordingFrom } from '../../../../../../core/utils/wording.js';
 import { DATA_VIEW_STATS_CALCULATE } from '../../../../../../translations.js';
@@ -80,12 +81,9 @@ export class VirtualDatabaseColumnStatsCell extends SignalWatcher(
   accessor column!: TableProperty;
 
   cellValues$ = computed(() => {
-    if (this.group) {
-      return this.group.rows.map(row => {
-        return this.column.valueGet(row.rowId);
-      });
-    }
-    return this.column.cells$.value.map(cell => cell.jsonValue$.value);
+    return totalledCells(this.column, this.group).map(
+      cell => cell.jsonValue$.value
+    );
   });
 
   groups$ = computed(() => {
@@ -158,6 +156,7 @@ export class VirtualDatabaseColumnStatsCell extends SignalWatcher(
       values: ready ? this.values$.value : [],
       isEmpty: value => meta.config.jsonValue.isEmpty({ value, dataSource }),
       wording: wordingFrom(this),
+      ...totalFormat(this.column, this.group),
     });
     return total && !ready ? { ...total, value: VALUES_PENDING_MARK } : total;
   });

@@ -1,8 +1,4 @@
-import {
-  applyCreationLayer,
-  reassociateConnectorsCommand,
-  sourceLayerOf,
-} from '@labre/affine-block-surface';
+import { replaceCanvasBlock } from '@labre/affine-block-surface';
 import { toast } from '@labre/affine-components/toast';
 import { BookmarkStyles, EmbedIframeBlockModel } from '@labre/affine-model';
 import {
@@ -369,7 +365,7 @@ export const builtinSurfaceToolbarConfig = {
             const model = ctx.getCurrentModelByType(EmbedIframeBlockModel);
             if (!model) return;
 
-            const { id: oldId, xywh, parent } = model;
+            const { xywh } = model;
             const { url, caption } = model.props;
 
             if (!url) return;
@@ -377,26 +373,18 @@ export const builtinSurfaceToolbarConfig = {
             const style =
               BookmarkStyles.find(s => s !== 'vertical' && s !== 'cube') ??
               BookmarkStyles[1];
-            let flavour = 'affine:bookmark';
 
             const bounds = Bound.deserialize(xywh);
             bounds.w = EMBED_CARD_WIDTH[style];
             bounds.h = EMBED_CARD_HEIGHT[style];
 
-            // The card takes the iframe's place, layer included (ADR 0031 §6).
-            const props: Record<string, unknown> = {
-              url,
-              caption,
-              style,
-              xywh: bounds.serialize(),
-              layer: sourceLayerOf(model),
-            };
-            applyCreationLayer(ctx.std, props);
-            const newId = ctx.store.addBlock(flavour, props, parent);
-
-            ctx.command.exec(reassociateConnectorsCommand, { oldId, newId });
-
-            ctx.store.deleteBlock(model);
+            const newId = replaceCanvasBlock(
+              ctx.std,
+              model,
+              'affine:bookmark',
+              { url, caption, style, xywh: bounds.serialize() }
+            );
+            if (!newId) return;
 
             // Selects new block
             ctx.gfx.selection.set({ editing: false, elements: [newId] });

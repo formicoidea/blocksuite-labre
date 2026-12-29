@@ -1,6 +1,7 @@
 import {
   DefaultTool,
   EdgelessCRUDIdentifier,
+  TextUtils,
 } from '@labre/affine-block-surface';
 import { getLineHeight, textDecorationLine } from '@labre/affine-gfx-text';
 import {
@@ -564,7 +565,7 @@ export class EdgelessConnectorLabelEditor extends WithDisposable(
       <div
         class="edgeless-connector-label-editor"
         style=${styleMap({
-          fontFamily: `"${fontFamily}"`,
+          fontFamily: TextUtils.wrapFontFamily(fontFamily),
           fontSize: `${fontSize}px`,
           fontStyle,
           fontWeight,

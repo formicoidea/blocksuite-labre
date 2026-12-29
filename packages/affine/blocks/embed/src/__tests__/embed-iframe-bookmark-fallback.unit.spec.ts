@@ -72,6 +72,7 @@ function openDoc(iframeProps: Record<string, unknown>, inSurface: boolean) {
   };
 
   const std = {
+    store,
     get: (id: unknown) => {
       if (id !== GfxControllerIdentifier) throw new Error('unexpected get');
       return { surface };

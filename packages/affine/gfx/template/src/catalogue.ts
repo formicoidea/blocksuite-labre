@@ -29,6 +29,11 @@ import type { Template, TemplateCategory } from './toolbar/template-type.js';
  * {@link slideNumberOf} is what it computes), and the `Saved frames` category,
  * which is the host's own `FrameTemplateProvider`.
  *
+ * **Tables.** A template with `requiresBlock` (the slide masks that hold a
+ * table) carries blocks beside its surface: the page's `affine:note` children,
+ * owned by the frame through `childElementIds`. A placer that writes elements and
+ * frames only must place them too, or leave the template out.
+ *
  * **`assets` and stickers.** No shipped template carries `assets` or is a
  * `type: 'sticker'` today: every one is a `'template'` whose `content` is the
  * whole snapshot. `assets` are URLs the panel fetches into blobs on

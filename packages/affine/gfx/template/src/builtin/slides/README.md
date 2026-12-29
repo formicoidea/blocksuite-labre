@@ -8,7 +8,7 @@ slide number. Masks are data (`masks.ts`), projected by one builder
 
 The set was drawn from the PO's reference deck, 146 pitch.com-style slides,
 clustered into layout families. One mask per family that frames, shapes,
-texts and connectors can build; the rest is deferred below.
+texts, connectors and tables can build; the rest is deferred below.
 
 A **placeholder** mask stands for artwork the canvas does not draw (a chart,
 a photo, a device frame): it keeps the place with the same dashed grey zone a
@@ -47,6 +47,10 @@ wants it as a slide, in the deck's own type and paper.
 | Team                  | 87–91, 94, 95      | `team` (Team)                    | built       |
 | Contact               | 85, 86             | `contact` (Contact)              | built       |
 | Gantt plan            | 73, 74             | `gantt` (Gantt plan)             | built       |
+| Funnel                | 60                 | `funnel` (Funnel)                | built       |
+| Data table            | 52–55              | `data-table` (Data table)        | built       |
+| Table and text        | 52–55              | `table-text` (Table and text)    | built       |
+| Feature comparison    | 119                | `compare` (Feature comparison)   | built       |
 | Chart and text        | 43–51              | `chart-text` (Chart and text)    | placeholder |
 | Three charts          | 51                 | `three-charts` (Three charts)    | placeholder |
 | Photo collage         | 21, 22, 129        | `collage` (Text and collage)     | placeholder |
@@ -55,20 +59,15 @@ wants it as a slide, in the deck's own type and paper.
 | Feature bento         | 134–136            | `feature-bento` (Feature bento)  | placeholder |
 | Phone mockup          | 137–143            | `phone` (Phone mockup)           | placeholder |
 | Tablet mockup         | 144, 145           | `tablet` (Tablet mockup)         | placeholder |
+| Laptop mockup         | none               | `laptop` (Laptop mockup)         | placeholder |
+| Watch mockup          | none               | `watch` (Watch mockup)           | placeholder |
 
 ## Deferred
 
-Families that need a capability the canvas does not have; each one is a
-debt item, not a missing mask. The chart, photo and device families once
-listed here are built as placeholder masks above (PO decision, 2026-10-27):
-a dashed zone beats no mask. A chart drawn from a data series, a laptop or a
-watch frame stay out: nothing on the canvas draws them.
-
-| Family                                             | Reference slides | Why                                                                                      |
-| -------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------- |
-| Data tables (cohorts, headings × rows, two tables) | 52–55            | a table with cells; no table element on the canvas (the database block is page-side)     |
-| Feature comparison table                           | 119              | same, a table of check marks                                                             |
-| Funnel                                             | 60               | a triangle sliced in bands needs polygon slicing that keeps its proportions when resized |
+- **A chart drawn from a data series** (reference slides 43–51): the canvas has
+  no chart element, so `chart-text` and `three-charts` keep a dashed `Chart`
+  zone the author replaces with a picture of the chart. Lifting it means a chart
+  element with its data, not a mask.
 
 ## Choices
 
@@ -84,5 +83,13 @@ watch frame stay out: nothing on the canvas draws them.
   grey stays for rules and outlines (3:1).
 - **Type** is `HEADING_SCALE` × 1.5: slide title = H1, headings = H3, body
   = 15 px body, display = the doc title, a key figure = twice the title.
+- **A table is a table**: an `affine:table` in a note with no paper, border or
+  shadow, which the frame owns like its elements. The note is canvas-only (a
+  slide adds nothing to the document's page) and scaled by the type factor, so a
+  cell reads at the slide's body size. The words follow the theme's text colour,
+  as in every table. An editor whose `table` flag is off does not list these
+  masks (`Template.requiresBlock`).
+- **The funnel's bands** are polygons cut from one triangle, their corners in 0-1
+  fractions of each band's box: resized together, their sides stay aligned.
 - **Slide number**: written once at insertion (`numberSlide`), the frame's
   rank in presentation order. The frame title is the tile's name.
