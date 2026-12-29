@@ -1,7 +1,7 @@
 # Workflow
 
-**Branch from `blocksuite-labre-main`, one issue per pull request, a
-conventional commit, a changeset, a squash merge.**
+**Branch from `blocksuite-labre-main`. Keep each pull request focused on
+one outcome you can test and revert as a unit. Squash when merging.**
 
 ## Branches
 
@@ -29,6 +29,11 @@ git rebase --onto origin/blocksuite-labre-main <old-base-tip> <branch>
 
 A branch still checked out in another worktree refuses the rebase without any
 conflict: free it there first.
+
+For parallel work, give each contributor a worktree based on the same
+current `origin/blocksuite-labre-main`. Combine the related commits on a
+local integration branch. Run `yarn ci:local` on that combined head and
+push only the integration branch for review.
 
 ## Commits
 
@@ -83,7 +88,12 @@ breaks a host. If in doubt between `minor` and `major`, it is `major`.
 
 ## Pull requests
 
-- One issue, one PR. Title obeys the commit rules.
+- Group related issues when they deliver one editor behaviour. Give
+  independent fixes their own PRs. Follow the commit rules for the title.
+- For host-visible changes, run the affected integration specs against
+  source, then repeat those flows in a host using the bundles built by
+  `yarn build:bundles`. For stored format changes, also reopen a document
+  saved before the change.
 - Body: what changed, why, how it was verified (commands and results). Link
   the ADR if one applies.
 - CI runs format, typecheck, unit and integration. All green before review.
