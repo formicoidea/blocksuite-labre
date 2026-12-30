@@ -1,5 +1,22 @@
 # @labre/affine-block-latex
 
+## 6.0.0
+
+### Patch Changes
+
+- Updated dependencies [f23b469]
+  - @labre/affine-components@6.0.0
+  - @labre/affine-block-note@6.0.0
+  - @labre/affine-inline-latex@6.0.0
+  - @labre/affine-rich-text@6.0.0
+  - @labre/affine-widget-slash-menu@6.0.0
+  - @labre/affine-ext-loader@6.0.0
+  - @labre/affine-model@6.0.0
+  - @labre/affine-shared@6.0.0
+  - @labre/global@6.0.0
+  - @labre/std@6.0.0
+  - @labre/store@6.0.0
+
 ## 5.7.0
 
 ### Patch Changes

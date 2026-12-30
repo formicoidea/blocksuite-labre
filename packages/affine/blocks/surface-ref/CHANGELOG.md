@@ -1,5 +1,25 @@
 # @labre/affine-block-surface-ref
 
+## 6.0.0
+
+### Patch Changes
+
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+  - @labre/affine-block-surface@6.0.0
+  - @labre/affine-components@6.0.0
+  - @labre/affine-block-frame@6.0.0
+  - @labre/affine-inline-reference@6.0.0
+  - @labre/affine-widget-slash-menu@6.0.0
+  - @labre/affine-ext-loader@6.0.0
+  - @labre/affine-model@6.0.0
+  - @labre/affine-shared@6.0.0
+  - @labre/global@6.0.0
+  - @labre/std@6.0.0
+  - @labre/store@6.0.0
+
 ## 5.7.0
 
 ### Patch Changes

@@ -1,5 +1,12 @@
 # @labre/affine-ext-loader
 
+## 6.0.0
+
+### Patch Changes
+
+- @labre/global@6.0.0
+- @labre/store@6.0.0
+
 ## 5.7.0
 
 ### Patch Changes

@@ -1,5 +1,28 @@
 # @labre/affine-block-surface
 
+## 6.0.0
+
+### Major Changes
+
+- f23b469: A canvas block turned into another one (card, embed, iframe, linked or synced page, image, file, imported page, "Replace") keeps its depth, layer, "Hide for everyone", comments, connectors, and its group or frame, and one undo brings everything back. Its discussions are no longer resolved at the next opening, and a block converted in a group inside a frame no longer ends up in both. An image turned into a file card on the canvas keeps its position instead of falling to the origin with no size.
+
+  Added to `@labre/affine-block-surface`: `replaceCanvasBlock`, which does all of it, and `handOver`, its connectors and container part.
+
+  **Breaking change.** `@formicoidea/labre-core/blocks/surface` no longer exports `reassociateConnectorsCommand` or `reassociateConnectors`. For canvas conversions, call `replaceCanvasBlock(std, oldModel, flavour, props)` outside a transaction. It creates the replacement, transfers connector bindings and removes the old model. It returns the new block id or `null` if it declines the conversion. There is no direct replacement for rebinding connectors alone.
+
+### Patch Changes
+
+- f23b469: A BPMN sketch SVG too large to recognise (more than 500 outlines, or 2 000 strokes and texts) imports in about 60 % of the time: the file is read once instead of twice, with the same elements and notes. `sketchSanitizedSvg` is exported next to `sanitizeSvg` for a reader that already holds the sanitised root.
+- f23b469: A canvas text stored in a font family the host does not load (the withdrawn Satoshi, for one) now falls back to `sans-serif` everywhere. The edgeless text block, the text, shape and connector label editors and the font picker named the stored family alone, so the browser painted them in its default serif font, and a text changed font while it was edited. With the DOM canvas renderer, a connector label now takes its stored family at all, instead of the font of the page. Line heights and vertical centring of such a text are measured in the fallback too. `TextUtils.wrapFontFamily` now returns the CSS list, `"<family>", sans-serif`; nothing is written to the document.
+- Updated dependencies [f23b469]
+  - @labre/affine-components@6.0.0
+  - @labre/affine-ext-loader@6.0.0
+  - @labre/affine-model@6.0.0
+  - @labre/affine-shared@6.0.0
+  - @labre/global@6.0.0
+  - @labre/std@6.0.0
+  - @labre/store@6.0.0
+
 ## 5.7.0
 
 ### Patch Changes
