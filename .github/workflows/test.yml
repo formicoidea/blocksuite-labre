@@ -93,8 +93,27 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod*
           yarn exec playwright install chromium --with-deps
 
+      # The third reporter records how each test did before its retries
+      # (docs/contribute/04-testing.md, "First try"). The first two are
+      # Vitest's defaults on GitHub, which any `--reporter` replaces.
       - name: Run unit tests
-        run: yarn test:unit --retry=2
+        id: tests
+        run: yarn test:unit --retry=2 --reporter=default --reporter=github-actions --reporter=./scripts/first-try-reporter.mjs
+
+      - name: Report the first try
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          TEST_STEP_OUTCOME: ${{ steps.tests.outcome }}
+        run: node scripts/first-try-report.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the first try records
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-try-${{ github.job }}-${{ github.run_attempt }}
+          path: test-results/first-try/
 
   integration-test:
     name: Integration Tests (browser)
@@ -115,8 +134,26 @@ jobs:
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod*
           yarn exec playwright install chromium --with-deps
 
+      # Same reporters as the unit tests; the path starts from
+      # packages/integration-test, where the script runs Vitest.
       - name: Run integration tests
-        run: yarn test:integration
+        id: tests
+        run: yarn test:integration --reporter=default --reporter=github-actions --reporter=../../scripts/first-try-reporter.mjs
+
+      - name: Report the first try
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        env:
+          TEST_STEP_OUTCOME: ${{ steps.tests.outcome }}
+        run: node scripts/first-try-report.mjs >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the first try records
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: first-try-${{ github.job }}-${{ github.run_attempt }}
+          path: test-results/first-try/
 
   build-and-test:
     if: ${{ always() }}

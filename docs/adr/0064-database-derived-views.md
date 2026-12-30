@@ -1,8 +1,11 @@
 # ADR 0064 — Calculated properties, chart and feed views
 
-- Status: **proposed** (2026-12-16)
-- Scope: database engine, block and editor. Additive stored format, under human review.
-- Related: ADR 0035 (bundle boundary), ADR 0062 (derived values), P0 (complete readable views).
+- Status: **accepted** (2026-12-26). Proposed 2026-12-16.
+- Decider: the product owner (comment on finding 15 of the cloud review,
+  2026-12-26).
+- Scope: database engine, block and editor. **Red zone** (additive stored format).
+- Related: [ADR 0035](0035-core-database-bundle-and-panel-seams.md) (bundle boundary),
+  [ADR 0062](0062-relation-and-rollup-columns.md) (derived values), P0 (complete readable views).
 
 ## Context
 
@@ -13,6 +16,11 @@ reader's data into another reader's session. Resolving names at every read
 would also silently rebind a calculation to an unrelated column.
 
 ## Decision
+
+The product owner approved the storage contract for calculated properties,
+charts and feeds. Store definitions and presentation settings. Derive results
+for each reader and keep time series with the host. The release checks below
+still apply.
 
 Use the existing string discriminators of columns and views. Add the column
 kind `formula` and the view kinds `chart` and `feed`. Existing documents
@@ -81,7 +89,7 @@ silently discarding data. Threshold changes require explicit confirmation.
 
 ## Featured passages and surface links
 
-Following ADR 0038, the optional `FeaturedExtension` registers a selection
+Following [ADR 0038](0038-thread-marks-seam.md), the optional `FeaturedExtension` registers a selection
 gesture and markers. The host resolves current access, contributors and the
 event distributed to existing conversations. A feature references stable
 block or frame ids, never an excerpt snapshot. Re-read the live document

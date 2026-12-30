@@ -127,6 +127,52 @@ their job.
 CI runs `tsc -b` on the whole workspace, test files included. After adding a
 test file, run `tsc -b --force <package>` so the cache does not skip it.
 
+## First try
+
+CI retries a failing test (unit: 2, integration: 3), so a green check does not
+say how many tests passed at once. `scripts/first-try-reporter.mjs` records it
+and changes neither the retries nor the exit code. Each test job of `test.yml`
+shows the result in its summary and keeps the JSON records as an artifact,
+`first-try-<job>-<workflow attempt>`.
+
+The public diagnostic keeps a known error type and, when available, a
+project-relative filename and line. Messages, diffs, source excerpts and
+stacks stay out of this report. A fatal unhandled error makes the run fail
+even when every individual test passed.
+
+| Word             | Meaning                                                                            |
+| ---------------- | ---------------------------------------------------------------------------------- |
+| executed         | the test started; skipped tests are out                                            |
+| first try        | every attempt passed; the rate is first try / executed                             |
+| recovered        | an attempt failed, a retry passed; the diagnostic kept is the first one            |
+| still failing    | failed after the last retry                                                        |
+| no verdict       | started, then neither passed nor failed (crashed page, interrupted run)            |
+| workflow attempt | above 1, somebody re-ran the job; counted apart from the retries inside a test run |
+| `interrupted`    | the run died before its end, or an integration session is missing                  |
+| `not-started`    | the test step was skipped after an earlier step failed                             |
+| `unmeasured`     | the test step ran but left no record. Check its logs.                              |
+
+A session that fails with zero tests executed (for example a browser connection
+timeout) is marked `failed-before-tests`. It keeps its diagnostic and is excluded
+from the median duration and first-try rate.
+
+The commit is the head of the pull request; `testedCommit` in the record is the
+merge commit GitHub ran. For the median duration, the first-try rate and the
+tests that failed a first attempt more than once, over several runs:
+
+```sh
+gh run list --workflow test.yml --created '>=2026-12-01' --limit 500 \
+  --json databaseId --jq '.[].databaseId' |
+  while read -r id; do
+    gh run download "$id" --pattern 'first-try-*' --dir "test-results/runs/$id"
+  done
+node scripts/first-try-report.mjs test-results/runs
+```
+
+A test in the _Recurring_ table gets an issue with an owner and a due date.
+Compare the durations of its attempts, and the load in `machine`, before
+calling a performance budget a regression.
+
 ## Flaky
 
 - The Wardley validation benchmark holds the best of several samples against
