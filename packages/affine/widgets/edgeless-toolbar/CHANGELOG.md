@@ -1,5 +1,31 @@
 # @labre/affine-widget-edgeless-toolbar
 
+## 6.0.0
+
+### Minor Changes
+
+- f23b469: Support an editor in a narrow side panel beside another one.
+
+  - `placeArtefact(std, command, point)` in `@labre/affine/host-panels` drops an artefact of a host's catalogue where the pointer is.
+  - A shape, a mind map or a template dragged from the canvas toolbar and released outside its editor, or over another editor laid on it, is no longer created: the drag is cancelled and the cursor says so.
+  - Placing an artefact on the canvas is one undo step: the first undo moved it to the centre of the view, a second one removed it.
+  - The list view and the time series follow the width of their container, not of the window.
+
+### Patch Changes
+
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+  - @labre/affine-block-surface@6.0.0
+  - @labre/affine-components@6.0.0
+  - @labre/affine-ext-loader@6.0.0
+  - @labre/affine-model@6.0.0
+  - @labre/affine-shared@6.0.0
+  - @labre/global@6.0.0
+  - @labre/std@6.0.0
+  - @labre/store@6.0.0
+
 ## 5.7.0
 
 ### Patch Changes

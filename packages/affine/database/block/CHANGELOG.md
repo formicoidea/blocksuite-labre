@@ -1,5 +1,36 @@
 # @labre/affine-block-database
 
+## 6.0.0
+
+### Minor Changes
+
+- f23b469: Totals under a number or rollup column keep its currency, percent and decimals, in the host's language, and a grouped table no longer breaks on the total of a rollup column. Number cells are shown, typed and pasted in the host's language instead of the browser's. This applies where `enable_database_number_formatting` is on. Whatever the flag, "1,5" pasted in a number column under a language that writes a point is read as 1.5, no longer as 15. Hosts can set the new optional `numberFormat` on a rollup's number, pass `numberFormat` and `locale` to `columnTotal`, and write a number of their own with `formatTotal` and `readNumberFormat` (`@labre/affine/data-view/calculations`).
+- f23b469: Support an editor in a narrow side panel beside another one.
+
+  - `placeArtefact(std, command, point)` in `@labre/affine/host-panels` drops an artefact of a host's catalogue where the pointer is.
+  - A shape, a mind map or a template dragged from the canvas toolbar and released outside its editor, or over another editor laid on it, is no longer created: the drag is cancelled and the cursor says so.
+  - Placing an artefact on the canvas is one undo step: the first undo moved it to the centre of the view, a second one removed it.
+  - The list view and the time series follow the width of their container, not of the window.
+
+### Patch Changes
+
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+  - @labre/affine-components@6.0.0
+  - @labre/affine-database-engine@6.0.0
+  - @labre/affine-widget-drag-handle@6.0.0
+  - @labre/affine-inline-preset@6.0.0
+  - @labre/affine-inline-reference@6.0.0
+  - @labre/affine-rich-text@6.0.0
+  - @labre/affine-widget-slash-menu@6.0.0
+  - @labre/affine-ext-loader@6.0.0
+  - @labre/affine-model@6.0.0
+  - @labre/affine-shared@6.0.0
+  - @labre/global@6.0.0
+  - @labre/std@6.0.0
+  - @labre/store@6.0.0
+
 ## 5.7.0
 
 ### Minor Changes

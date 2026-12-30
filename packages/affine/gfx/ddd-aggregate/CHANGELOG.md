@@ -1,5 +1,24 @@
 # @labre/affine-gfx-ddd-aggregate
 
+## 6.0.0
+
+### Patch Changes
+
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+  - @labre/affine-block-surface@6.0.0
+  - @labre/affine-gfx-template@6.0.0
+  - @labre/affine-widget-edgeless-toolbar@6.0.0
+  - @labre/affine-ext-loader@6.0.0
+  - @labre/affine-model@6.0.0
+  - @labre/affine-shared@6.0.0
+  - @labre/global@6.0.0
+  - @labre/std@6.0.0
+  - @labre/store@6.0.0
+
 ## 5.7.0
 
 ### Patch Changes

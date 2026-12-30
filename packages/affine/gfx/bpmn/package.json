@@ -47,5 +47,5 @@
     "!src/__tests__",
     "!dist/__tests__"
   ],
-  "version": "5.7.0"
+  "version": "6.0.0"
 }

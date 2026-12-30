@@ -1,5 +1,28 @@
 # @labre/affine-block-edgeless-text
 
+## 6.0.0
+
+### Patch Changes
+
+- f23b469: A canvas text stored in a font family the host does not load (the withdrawn Satoshi, for one) now falls back to `sans-serif` everywhere. The edgeless text block, the text, shape and connector label editors and the font picker named the stored family alone, so the browser painted them in its default serif font, and a text changed font while it was edited. With the DOM canvas renderer, a connector label now takes its stored family at all, instead of the font of the page. Line heights and vertical centring of such a text are measured in the fallback too. `TextUtils.wrapFontFamily` now returns the CSS list, `"<family>", sans-serif`; nothing is written to the document.
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+  - @labre/affine-block-surface@6.0.0
+  - @labre/affine-gfx-text@6.0.0
+  - @labre/affine-components@6.0.0
+  - @labre/affine-widget-edgeless-toolbar@6.0.0
+  - @labre/affine-inline-preset@6.0.0
+  - @labre/affine-rich-text@6.0.0
+  - @labre/affine-ext-loader@6.0.0
+  - @labre/affine-model@6.0.0
+  - @labre/affine-shared@6.0.0
+  - @labre/global@6.0.0
+  - @labre/std@6.0.0
+  - @labre/store@6.0.0
+
 ## 5.7.0
 
 ### Patch Changes

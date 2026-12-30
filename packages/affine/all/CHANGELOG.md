@@ -1,5 +1,121 @@
 # @labre/affine
 
+## 6.0.0
+
+### Major Changes
+
+- f23b469: A canvas block turned into another one (card, embed, iframe, linked or synced page, image, file, imported page, "Replace") keeps its depth, layer, "Hide for everyone", comments, connectors, and its group or frame, and one undo brings everything back. Its discussions are no longer resolved at the next opening, and a block converted in a group inside a frame no longer ends up in both. An image turned into a file card on the canvas keeps its position instead of falling to the origin with no size.
+
+  Added to `@labre/affine-block-surface`: `replaceCanvasBlock`, which does all of it, and `handOver`, its connectors and container part.
+
+  **Breaking change.** `@formicoidea/labre-core/blocks/surface` no longer exports `reassociateConnectorsCommand` or `reassociateConnectors`. For canvas conversions, call `replaceCanvasBlock(std, oldModel, flavour, props)` outside a transaction. It creates the replacement, transfers connector bindings and removes the old model. It returns the new block id or `null` if it declines the conversion. There is no direct replacement for rebinding connectors alone.
+
+- f23b469: The rest of the editor's chrome follows the dark theme: the phone panel's Embed and GitHub icons, the collapsed note's chevron, the embed cards' loading and error pictures, the canvas previews of a new note and a new frame, the Templates panel's spinner and scrollbar, the outline viewer's headings, the equation editor's confirm mark and the shadows of the database cards and floating panels now read theme tokens. In light, the code block's line numbers turn to the secondary grey they were meant to have; the rest looks as before.
+
+  **Breaking change.** `@formicoidea/labre-core/components/icons` no longer exports `HighLightDuotoneIcon`. Import `HighLightDuotoneIcon` from `@blocksuite/icons/lit` instead. The unused custom element `affine-database-new-record-preview` is no longer registered.
+
+### Minor Changes
+
+- f23b469: Support an editor in a narrow side panel beside another one.
+
+  - `placeArtefact(std, command, point)` in `@labre/affine/host-panels` drops an artefact of a host's catalogue where the pointer is.
+  - A shape, a mind map or a template dragged from the canvas toolbar and released outside its editor, or over another editor laid on it, is no longer created: the drag is cancelled and the cursor says so.
+  - Placing an artefact on the canvas is one undo step: the first undo moved it to the centre of the view, a second one removed it.
+  - The list view and the time series follow the width of their container, not of the window.
+
+- f23b469: feat(edgeless): six more slide masks in the Templates panel: Funnel, Laptop mockup, Watch mockup, Data table, Table and text, Feature comparison. The table masks hold a real, editable table on the slide; a host whose `table` flag is off does not list them. `Template` gains an optional `requiresBlock`, the flavour of a block the snapshot holds beside its elements: a placer with no editor that writes only elements and frames reads it to place the note, or to leave the template out. Eleven new `com.labre.template.slides.*` keys.
+
+### Patch Changes
+
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+  - @labre/affine-block-surface@6.0.0
+  - @labre/affine-gfx-bpmn@6.0.0
+  - @labre/affine-block-attachment@6.0.0
+  - @labre/affine-block-bookmark@6.0.0
+  - @labre/affine-block-embed@6.0.0
+  - @labre/affine-block-embed-doc@6.0.0
+  - @labre/affine-block-image@6.0.0
+  - @labre/affine-block-root@6.0.0
+  - @labre/affine-block-edgeless-text@6.0.0
+  - @labre/affine-gfx-text@6.0.0
+  - @labre/affine-gfx-shape@6.0.0
+  - @labre/affine-gfx-connector@6.0.0
+  - @labre/affine-components@6.0.0
+  - @labre/affine-database-engine@6.0.0
+  - @labre/affine-block-code@6.0.0
+  - @labre/affine-block-note@6.0.0
+  - @labre/affine-block-table@6.0.0
+  - @labre/affine-fragment-frame-panel@6.0.0
+  - @labre/affine-fragment-outline@6.0.0
+  - @labre/affine-gfx-mindmap@6.0.0
+  - @labre/affine-gfx-template@6.0.0
+  - @labre/affine-inline-latex@6.0.0
+  - @labre/affine-widget-drag-handle@6.0.0
+  - @labre/affine-widget-edgeless-selected-rect@6.0.0
+  - @labre/affine-widget-keyboard-toolbar@6.0.0
+  - @labre/affine-database-block@6.0.0
+  - @labre/affine-widget-edgeless-toolbar@6.0.0
+  - @labre/affine-block-frame@6.0.0
+  - @labre/affine-block-surface-ref@6.0.0
+  - @labre/affine-fragment-doc-title@6.0.0
+  - @labre/affine-gfx-brush@6.0.0
+  - @labre/affine-gfx-c4@6.0.0
+  - @labre/affine-gfx-cynefin-estuarine@6.0.0
+  - @labre/affine-gfx-ddd-aggregate@6.0.0
+  - @labre/affine-gfx-ddd-context-map@6.0.0
+  - @labre/affine-gfx-ddd-core-domain@6.0.0
+  - @labre/affine-gfx-ddd-event-storming@6.0.0
+  - @labre/affine-gfx-ddd-shared@6.0.0
+  - @labre/affine-gfx-edgy@6.0.0
+  - @labre/affine-gfx-group@6.0.0
+  - @labre/affine-gfx-link@6.0.0
+  - @labre/affine-gfx-note@6.0.0
+  - @labre/affine-gfx-pointer@6.0.0
+  - @labre/affine-gfx-uml@6.0.0
+  - @labre/affine-gfx-wardley@6.0.0
+  - @labre/affine-widget-edgeless-auto-connect@6.0.0
+  - @labre/affine-widget-edgeless-dragging-area@6.0.0
+  - @labre/affine-widget-edgeless-zoom-toolbar@6.0.0
+  - @labre/affine-widget-frame-title@6.0.0
+  - @labre/affine-widget-note-slicer@6.0.0
+  - @labre/affine-widget-remote-selection@6.0.0
+  - @labre/affine-widget-thread-marks@6.0.0
+  - @labre/affine-widget-toolbar@6.0.0
+  - @labre/affine-block-callout@6.0.0
+  - @labre/affine-block-divider@6.0.0
+  - @labre/affine-block-latex@6.0.0
+  - @labre/affine-block-list@6.0.0
+  - @labre/affine-block-paragraph@6.0.0
+  - @labre/affine-database-editor@6.0.0
+  - @labre/affine-database-view-block@6.0.0
+  - @labre/affine-foundation@6.0.0
+  - @labre/affine-fragment-adapter-panel@6.0.0
+  - @labre/affine-inline-footnote@6.0.0
+  - @labre/affine-inline-link@6.0.0
+  - @labre/affine-inline-mention@6.0.0
+  - @labre/affine-inline-preset@6.0.0
+  - @labre/affine-inline-reference@6.0.0
+  - @labre/affine-rich-text@6.0.0
+  - @labre/affine-widget-linked-doc@6.0.0
+  - @labre/affine-widget-slash-menu@6.0.0
+  - @labre/affine-inline-comment@6.0.0
+  - @labre/affine-ext-loader@6.0.0
+  - @labre/affine-gfx-turbo-renderer@6.0.0
+  - @labre/affine-model@6.0.0
+  - @labre/affine-shared@6.0.0
+  - @labre/affine-widget-page-dragging-area@6.0.0
+  - @labre/affine-widget-scroll-anchoring@6.0.0
+  - @labre/affine-widget-viewport-overlay@6.0.0
+  - @labre/global@6.0.0
+  - @labre/std@6.0.0
+  - @labre/store@6.0.0
+  - @labre/sync@6.0.0
+
 ## 5.7.0
 
 ### Patch Changes

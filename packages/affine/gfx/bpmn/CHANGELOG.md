@@ -1,5 +1,30 @@
 # @labre/affine-gfx-bpmn
 
+## 6.0.0
+
+### Patch Changes
+
+- f23b469: A BPMN sketch SVG too large to recognise (more than 500 outlines, or 2 000 strokes and texts) imports in about 60 % of the time: the file is read once instead of twice, with the same elements and notes. `sketchSanitizedSvg` is exported next to `sanitizeSvg` for a reader that already holds the sanitised root.
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+- Updated dependencies [f23b469]
+  - @labre/affine-block-surface@6.0.0
+  - @labre/affine-gfx-shape@6.0.0
+  - @labre/affine-gfx-connector@6.0.0
+  - @labre/affine-components@6.0.0
+  - @labre/affine-gfx-template@6.0.0
+  - @labre/affine-widget-edgeless-toolbar@6.0.0
+  - @labre/affine-gfx-group@6.0.0
+  - @labre/affine-gfx-pointer@6.0.0
+  - @labre/affine-ext-loader@6.0.0
+  - @labre/affine-model@6.0.0
+  - @labre/affine-shared@6.0.0
+  - @labre/global@6.0.0
+  - @labre/std@6.0.0
+  - @labre/store@6.0.0
+
 ## 5.7.0
 
 ### Patch Changes

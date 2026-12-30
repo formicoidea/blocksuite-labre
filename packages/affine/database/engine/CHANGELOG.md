@@ -1,5 +1,31 @@
 # @labre/data-view
 
+## 6.0.0
+
+### Minor Changes
+
+- f23b469: Totals under a number or rollup column keep its currency, percent and decimals, in the host's language, and a grouped table no longer breaks on the total of a rollup column. Number cells are shown, typed and pasted in the host's language instead of the browser's. This applies where `enable_database_number_formatting` is on. Whatever the flag, "1,5" pasted in a number column under a language that writes a point is read as 1.5, no longer as 15. Hosts can set the new optional `numberFormat` on a rollup's number, pass `numberFormat` and `locale` to `columnTotal`, and write a number of their own with `formatTotal` and `readNumberFormat` (`@labre/affine/data-view/calculations`).
+- f23b469: Support an editor in a narrow side panel beside another one.
+
+  - `placeArtefact(std, command, point)` in `@labre/affine/host-panels` drops an artefact of a host's catalogue where the pointer is.
+  - A shape, a mind map or a template dragged from the canvas toolbar and released outside its editor, or over another editor laid on it, is no longer created: the drag is cancelled and the cursor says so.
+  - Placing an artefact on the canvas is one undo step: the first undo moved it to the centre of the view, a second one removed it.
+  - The list view and the time series follow the width of their container, not of the window.
+
+### Patch Changes
+
+- f23b469: The rest of the editor's chrome follows the dark theme: the phone panel's Embed and GitHub icons, the collapsed note's chevron, the embed cards' loading and error pictures, the canvas previews of a new note and a new frame, the Templates panel's spinner and scrollbar, the outline viewer's headings, the equation editor's confirm mark and the shadows of the database cards and floating panels now read theme tokens. In light, the code block's line numbers turn to the secondary grey they were meant to have; the rest looks as before.
+
+  **Breaking change.** `@formicoidea/labre-core/components/icons` no longer exports `HighLightDuotoneIcon`. Import `HighLightDuotoneIcon` from `@blocksuite/icons/lit` instead. The unused custom element `affine-database-new-record-preview` is no longer registered.
+
+- Updated dependencies [f23b469]
+  - @labre/affine-components@6.0.0
+  - @labre/affine-model@6.0.0
+  - @labre/affine-shared@6.0.0
+  - @labre/global@6.0.0
+  - @labre/std@6.0.0
+  - @labre/store@6.0.0
+
 ## 5.7.0
 
 ### Minor Changes
