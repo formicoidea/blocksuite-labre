@@ -208,6 +208,19 @@ describe.each([
     expect(opened).toEqual([[CHILD, undefined]]);
   });
 
+  // A plain click in the app leaves the reference selected, one character
+  // long: that is no text to copy.
+  test('a reference selected by itself still lists the modes', async () => {
+    const reference = surfaces[0]![1]();
+    document.getSelection()!.selectAllChildren(reference.closest('v-element')!);
+    await settle();
+    expect(
+      await browserMenu(() => userEvent.click(reference, { button: 'right' }))
+    ).toBe(false);
+    await settle();
+    expect(entries()).toEqual(MODES);
+  });
+
   test('ordinary text and a web link keep the browser menu', async () => {
     const text = block(ids.text);
     const web = text.querySelector('a[href^="https://example.org"]')!;
@@ -287,6 +300,7 @@ describe.each([
       ...at,
       clientX: 60,
       ctrlKey: true,
+      detail: 1,
     });
     link.dispatchEvent(click);
     expect(click.defaultPrevented).toBe(true);

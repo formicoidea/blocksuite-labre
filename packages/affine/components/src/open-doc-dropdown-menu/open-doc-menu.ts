@@ -173,7 +173,9 @@ export const isDragEnd = (press: Press | null, event: MouseEvent) =>
 
 /**
  * Whether a right click lands on text the reader selected: the browser's menu
- * copies it. A selection inside one link does not count.
+ * copies it. A selection inside one link does not count, nor a reference
+ * selected by itself, as a plain click on it does: the range then holds its
+ * whole inline element.
  * @internal
  */
 export const isOnSelectedText = (press: Press | null, event: MouseEvent) => {
@@ -194,7 +196,9 @@ export const isOnSelectedText = (press: Press | null, event: MouseEvent) => {
     node =>
       node instanceof Element &&
       node.matches('a, [data-open-doc]') &&
-      node.contains(selected.commonAncestorContainer)
+      (node.closest('v-element') ?? node).contains(
+        selected.commonAncestorContainer
+      )
   );
 };
 
