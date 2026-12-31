@@ -8,6 +8,8 @@
  *   footer totals their numbers;
  * - a rollup over euros, or the total under it, written as a bare number;
  * - one of two currencies picked for a total that mixes them;
+ * - a condition on a rollup over euros or shares reading and showing bare
+ *   numbers, or losing its unit once it matches no row;
  * - a format this build does not know taking the value down with it;
  * - `RollupValue` narrowed under a host that computes it.
  */
@@ -71,6 +73,7 @@ function table(values: unknown[], formatting = true, language = 'fr') {
     readonly$: signal(false),
     featureFlags$: signal({ enable_number_formatting: formatting }),
     propertyTypeGet: () => 'rollup',
+    propertyNameGet: () => 'Rollup',
     propertyDataGet: () => ({ calculation: 'sum' }),
     propertyReadonlyGet: () => true,
     propertyMetaGet: () => hostedRollupColumnConfig as PropertyMetaConfig,
@@ -144,6 +147,27 @@ describe.each([
   it('is a bare number over two formats', async () => {
     expect(await footer([euros(1000), dollars(200.5)])).toBe('1200.5');
     expect(await footer([euros(1000), bare(200.5)])).toBe('1200.5');
+  });
+});
+
+describe('a condition on a rollup', () => {
+  const text = (values: unknown[]) => {
+    const { view } = table(values);
+    // No row left on screen: the unit is the column's, not theirs.
+    view.setSearch('nowhere');
+    expect(view.rows$.value).toEqual([]);
+    return view.vars$.value[0]!.numberText!();
+  };
+
+  it('is typed and shown as its cells are', () => {
+    const share: RollupValue = { kind: 'number', value: 1, format: 'percent' };
+    expect(text([share]).read('12,5 %')).toBe(0.125);
+    expect(plain(text([share]).show(0.125))).toBe('12,5 %');
+    expect(text([euros(1)]).read('1 234,56 €')).toBe(1234.56);
+    expect(plain(text([euros(1)]).show(1000.5))).toBe('1 000,50 €');
+    // Two formats, or none: the bare number, with the reader's mark.
+    expect(text([euros(1), dollars(1)]).show(7.5)).toBe('7,5');
+    expect(text([bare(1)]).read('7,5')).toBe(7.5);
   });
 });
 

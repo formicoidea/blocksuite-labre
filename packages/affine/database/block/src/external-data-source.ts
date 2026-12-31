@@ -29,6 +29,7 @@ import {
   deleteView,
   duplicateView,
   moveViewTo,
+  uniqueViews,
   updateView,
 } from './utils/block-utils.js';
 import {
@@ -606,7 +607,7 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
   override viewManager: ViewManager = new ViewManagerBase(this);
 
   viewDataList$: ReadonlySignal<DataViewDataType[]> = computed(() => {
-    return this._model.props.views$.value as DataViewDataType[];
+    return uniqueViews(this._model.props.views$.value as DataViewDataType[]);
   });
 
   viewDataGet(viewId: string): DataViewDataType | undefined {
@@ -622,9 +623,7 @@ export abstract class HostedDataSourceBase extends DataSourceBase {
       if (viewData.mode === 'mini-app' && !props.miniAppContents) {
         props.miniAppContents = {};
       }
-      if (props.miniAppContents)
-        props.views.splice(props.views.length, 0, viewData);
-      else props.views = [...props.views, viewData];
+      props.views.splice(props.views.length, 0, viewData);
     });
     return viewData.id;
   }

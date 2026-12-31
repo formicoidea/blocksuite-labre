@@ -2,8 +2,9 @@ import type {
   AffineInlineEditor,
   AffineTextAttributes,
 } from '@labre/affine-shared/types';
+import { IS_LINUX, IS_WINDOWS } from '@labre/global/env';
 import { WithDisposable } from '@labre/global/lit';
-import { ShadowlessElement } from '@labre/std';
+import { type BlockStdScope, ShadowlessElement, stdContext } from '@labre/std';
 import {
   type AttributeRenderer,
   InlineEditor,
@@ -14,6 +15,7 @@ import {
 } from '@labre/std/inline';
 import type { DeltaInsert } from '@labre/store';
 import { Text } from '@labre/store';
+import { consume } from '@lit/context';
 import { effect, signal } from '@preact/signals-core';
 import { css, html, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
@@ -140,6 +142,20 @@ export class RichText extends WithDisposable(ShadowlessElement) {
       this.inlineEditor?.setInlineRange(inlineRange);
     }
   };
+
+  /**
+   * What the consumer asked for, or the lock of the document this text belongs
+   * to: most editors open over the canvas or in a cell stay mounted when the
+   * document is locked under them.
+   */
+  private get _isReadonly() {
+    const store = (this._std as BlockStdScope | undefined)?.store;
+    // The lock first: an effect follows it only if it is read every time.
+    return (
+      (!!store?.readonly && this._yText?.doc === store.spaceDoc) ||
+      this.readonly
+    );
+  }
 
   private get _yText() {
     return this.yText instanceof Text ? this.yText.yText : this.yText;
@@ -313,7 +329,11 @@ export class RichText extends WithDisposable(ShadowlessElement) {
     inlineEditor.mount(
       this.inlineEditorContainer,
       this.inlineEventSource,
-      this.readonly
+      this._isReadonly
+    );
+    // At once and not on the next render: a key typed in between would write.
+    inlineEditor.disposables.add(
+      effect(() => inlineEditor.setReadonly(this._isReadonly))
     );
   }
 
@@ -344,16 +364,27 @@ export class RichText extends WithDisposable(ShadowlessElement) {
 
     if (this.enableUndoRedo) {
       this.disposables.addFromEvent(this, 'keydown', (e: KeyboardEvent) => {
-        // eslint-disable-next-line sonarjs/no-collapsible-if
-        if (e.ctrlKey || e.metaKey) {
-          if (e.key === 'z' || e.key === 'Z') {
-            if (e.shiftKey) {
-              this.undoManager.redo();
-            } else {
-              this.undoManager.undo();
-            }
-            e.stopPropagation();
+        if ((!e.ctrlKey && !e.metaKey) || this._isReadonly) return;
+        const key = e.key.toLowerCase();
+        if (key === 'z') {
+          if (e.shiftKey) {
+            this.undoManager.redo();
+          } else {
+            this.undoManager.undo();
           }
+          e.stopPropagation();
+        } else if (
+          key === 'y' &&
+          (IS_WINDOWS || IS_LINUX) &&
+          e.ctrlKey &&
+          !e.shiftKey &&
+          !e.altKey
+        ) {
+          // The platform's other redo. Kept from the document's own redo, and
+          // on the canvas from « Apply last style », which share the keys.
+          this.undoManager.redo();
+          e.preventDefault();
+          e.stopPropagation();
         }
       });
 
@@ -415,12 +446,19 @@ export class RichText extends WithDisposable(ShadowlessElement) {
       return;
     }
     if (this.inlineEditor && changedProperties.has('readonly')) {
-      this.inlineEditor.setReadonly(this.readonly);
+      this.inlineEditor.setReadonly(this._isReadonly);
     }
   }
 
   @query('.inline-editor')
   private accessor _inlineEditorContainer!: HTMLDivElement;
+
+  /**
+   * Absent outside an editor host: `!` because the decorator's accessor type is
+   * the provided value and cannot say « undefined when nothing provides it ».
+   */
+  @consume({ context: stdContext })
+  private accessor _std!: BlockStdScope;
 
   @property({ attribute: false })
   accessor attributeRenderer: AttributeRenderer | undefined = undefined;

@@ -51,7 +51,11 @@ import {
   DuplicateIcon,
   ResetIcon,
 } from '@blocksuite/icons/lit';
-import { BlockFlavourIdentifier, BlockSelection } from '@labre/std';
+import {
+  BlockFlavourIdentifier,
+  BlockSelection,
+  runUserDeletion,
+} from '@labre/std';
 import { type ExtensionType, Slice, Text } from '@labre/store';
 import { computed, signal } from '@preact/signals-core';
 import { html } from 'lit';
@@ -394,7 +398,7 @@ const builtinToolbarConfig = {
         const model = ctx.getCurrentModelByType(BookmarkBlockModel);
         if (!model) return;
 
-        ctx.store.deleteBlock(model);
+        runUserDeletion(ctx.std, () => ctx.store.deleteBlock(model));
 
         // Clears
         ctx.select('note');

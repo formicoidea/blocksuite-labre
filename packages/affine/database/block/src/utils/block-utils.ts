@@ -78,15 +78,38 @@ export function deleteRows(model: DatabaseBlockModel, rowIds: string[]) {
   });
 }
 
+/**
+ * The views, each id once. Yjs has no move: two people who move the same view
+ * at once each store it anew, and both copies stay. The first one stored is
+ * the view, the same for everyone. Nothing is written by reading: the others
+ * go with the next write to that view.
+ */
+export function uniqueViews<T extends { id: string }>(views: T[]): T[] {
+  const seen = new Set<string>();
+  return views.filter(({ id }) => !seen.has(id) && seen.add(id));
+}
+
+/** Removes what is stored under `id`, but the first when `keepFirst`. */
+function removeStoredViews(
+  model: DatabaseBlockModel,
+  id: string,
+  keepFirst: boolean
+) {
+  const { views } = model.props;
+  const first = views.findIndex(view => view.id === id);
+  if (first < 0) return;
+  for (let i = views.length - 1; i >= first + (keepFirst ? 1 : 0); i--) {
+    if (views[i]?.id !== id) continue;
+    const ref = views[i]?.miniAppRef;
+    views.splice(i, 1);
+    if (ref) model.releaseMiniApp(ref);
+  }
+}
+
 export function deleteView(model: DatabaseBlockModel, id: string) {
   model.store.captureSync();
   model.store.transact(() => {
-    const index = model.props.views.findIndex(v => v.id === id);
-    if (index < 0) return;
-    const ref = model.props.views[index]?.miniAppRef;
-    if (model.props.miniAppContents) model.props.views.splice(index, 1);
-    else model.props.views = model.props.views.filter(v => v.id !== id);
-    if (ref) model.releaseMiniApp(ref);
+    removeStoredViews(model, id, false);
   });
 }
 
@@ -145,15 +168,12 @@ export function moveViewTo(
   if (model.store.readonly) return;
   model.store.captureSync();
   model.store.transact(() => {
+    removeStoredViews(model, id, true);
     const reordered = arrayMove(
       model.props.views,
       v => v.id === id,
       arr => insertPositionToIndex(position, arr)
     );
-    if (!model.props.miniAppContents) {
-      model.props.views = reordered;
-      return;
-    }
     const from = model.props.views.findIndex(view => view.id === id);
     const to = reordered.findIndex(view => view.id === id);
     if (from < 0 || to < 0 || from === to) return;
@@ -252,24 +272,21 @@ export const updateView = <ViewData extends ViewBasicDataType>(
   update: (data: ViewData) => Partial<ViewData>
 ) => {
   model.store.transact(() => {
-    // Keep each view's Y.Map alive. Replacing the complete array could
-    // resurrect a peer's stale ref while merging its content deletion.
-    if (model.props.miniAppContents) {
-      const view = model.props.views.find(v => v.id === id);
-      if (view) Object.assign(view, update(view as ViewData));
-      return;
-    }
     const view = model.props.views.find(v => v.id === id);
     if (!view) return;
     const changes = update(view as ViewData);
-    if (changes.mode === 'mini-app') {
+    if (changes.mode === 'mini-app' && !model.props.miniAppContents) {
       model.props.miniAppContents = {};
-      Object.assign(view, changes);
-      return;
     }
-    model.props.views = model.props.views.map(v =>
-      v.id === id ? { ...v, ...changes } : v
-    );
+    // Keep each view's Y.Map alive, and write only what changed. Replacing the
+    // complete array drops what a peer writes to a view meanwhile, and could
+    // resurrect its stale ref while merging the deletion of its content.
+    let written = false;
+    for (const [key, value] of Object.entries(changes)) {
+      if (!(key in view) || Reflect.get(view, key) !== value)
+        written = Reflect.set(view, key, value);
+    }
+    if (written) removeStoredViews(model, id, true);
   });
 };
 export const DATABASE_CONVERT_WHITE_LIST = ['affine:list', 'affine:paragraph'];

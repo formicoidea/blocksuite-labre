@@ -28,6 +28,8 @@ export type FilterConfig<
         | {
             value: ValueTypeOf<ReplaceVar<Args[K], Vars>>;
             type: ReplaceVar<Args[K], Vars>;
+            /** The value as its column writes it; the bare value if absent. */
+            text?: string;
           }
         | undefined;
     }

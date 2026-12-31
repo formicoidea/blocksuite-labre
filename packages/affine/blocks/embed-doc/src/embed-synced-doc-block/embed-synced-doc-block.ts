@@ -20,9 +20,12 @@ import {
   EditorSettingExtension,
   EditorSettingProvider,
   GeneralSettingSchema,
+  LinkedDocContentResolverExtension,
+  LinkedDocContentResolverIdentifier,
   ThemeExtensionIdentifier,
   ThemeProvider,
   translateKey,
+  whenLinkedDocContentReady,
 } from '@labre/affine-shared/services';
 import { cloneReferenceInfo } from '@labre/affine-shared/utils';
 import { Bound, getCommonBound } from '@labre/global/gfx';
@@ -41,6 +44,7 @@ import { choose } from 'lit/directives/choose.js';
 import { classMap } from 'lit/directives/class-map.js';
 import { guard } from 'lit/directives/guard.js';
 import { type StyleInfo, styleMap } from '@labre/global/lit';
+import type { Subscription } from 'rxjs';
 import * as Y from 'yjs';
 
 import { cardIcon } from '../common/child-card.js';
@@ -129,6 +133,9 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
     const editorSetting = this.std.getOptional(EditorSettingProvider) ?? {
       setting$: signal(GeneralSettingSchema.parse({})),
     };
+    // The host adds it to its own editor only: the pages an embedded page
+    // shows would ask nobody.
+    const resolver = this.std.getOptional(LinkedDocContentResolverIdentifier);
 
     class EmbedSyncedDocWatcher extends LifeCycleWatcher {
       static override key = 'embed-synced-doc-watcher';
@@ -170,6 +177,7 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
       EmbedSyncedDocWatcher,
       GfxViewportInitializer,
       EditorSettingExtension(editorSetting),
+      ...(resolver ? [LinkedDocContentResolverExtension(resolver)] : []),
     ]);
   };
 
@@ -288,7 +296,7 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
 
   convertToCard = (aliasInfo?: AliasInfo) => {
     const { store } = this.model;
-    const { caption } = this.model.props;
+    const { caption, origin } = this.model.props;
 
     const parent = store.getParent(this.model);
     if (!parent) {
@@ -301,7 +309,7 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
 
     const blockId = store.addBlock(
       'affine:embed-linked-doc',
-      { caption, ...this.referenceInfo, ...aliasInfo },
+      { caption, origin, ...this.referenceInfo, ...aliasInfo },
       parent,
       index
     );
@@ -452,7 +460,14 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
     );
   }
 
+  private _loadId = 0;
+
+  private _lateRoot: Subscription | null = null;
+
   private async _load() {
+    const loadId = ++this._loadId;
+    this._lateRoot?.unsubscribe();
+    this._lateRoot = null;
     this._loading = true;
     this._error = false;
     this._deleted = false;
@@ -477,12 +492,22 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
     }
 
     if (!this._error && !syncedDoc.root) {
-      await new Promise<void>(resolve => {
-        const subscription = syncedDoc.slots.rootAdded.subscribe(() => {
-          subscription.unsubscribe();
-          resolve();
-        });
-      });
+      // Asked of the host and bounded, as for a card: nobody else loads a page
+      // embedded while the document is open, and the wait never ended.
+      const ready = await whenLinkedDocContentReady(
+        this.std,
+        syncedDoc,
+        this.model.props.pageId
+      );
+      // Trashed, moved or refreshed while it waited: the newer load speaks.
+      if (loadId !== this._loadId) return;
+      if (!ready && !syncedDoc.root) {
+        this._error = true;
+        this._lateRoot = syncedDoc.slots.rootAdded.subscribe(() =>
+          this.refreshData()
+        );
+        this.disposables.add(this._lateRoot);
+      }
     }
 
     this._loading = false;

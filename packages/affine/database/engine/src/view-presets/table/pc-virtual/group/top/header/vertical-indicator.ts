@@ -103,7 +103,8 @@ export const startDragWidthAdjustmentBar = (
   width: number,
   column: TableProperty
 ) => {
-  const scale = width / column.width$.value;
+  // Its own drawn width: a frozen column may be drawn under its stored one.
+  const scale = width / ele.offsetWidth;
   const left = ele.getBoundingClientRect().left;
   const rect = getTableGroupRect(ele);
   if (!rect) {

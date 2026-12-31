@@ -58,7 +58,7 @@ import {
   ResetIcon,
   UnlinkIcon,
 } from '@blocksuite/icons/lit';
-import type { BlockComponent } from '@labre/std';
+import { type BlockComponent, runUserDeletion } from '@labre/std';
 import {
   GfxBlockElementModel,
   GfxPrimitiveElementModel,
@@ -286,6 +286,7 @@ export const moreActions = [
                 xywh: model.xywh,
                 style: 'syncedDoc',
                 pageId: linkedDoc.id,
+                origin: true,
               },
               { childrenCopiedToLinkedDoc: true }
             );
@@ -365,6 +366,7 @@ export const moreActions = [
                 xywh: `[${bound.center[0] - width / 2}, ${bound.center[1] - height / 2}, ${width}, ${height}]`,
                 style: 'vertical',
                 pageId: linkedDoc.id,
+                origin: true,
               },
               surfaceId
             );
@@ -459,7 +461,7 @@ export const moreActions = [
 
       ctx.store.captureSync();
 
-      deleteElements(edgeless, models);
+      runUserDeletion(ctx.std, () => deleteElements(edgeless, models));
 
       // Clears
       ctx.select('surface');

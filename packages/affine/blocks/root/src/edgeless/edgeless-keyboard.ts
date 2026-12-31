@@ -59,6 +59,7 @@ import {
   SurfaceSelection,
   TextSelection,
   type UIEventStateContext,
+  runUserDeletion,
 } from '@labre/std';
 import {
   type BaseTool,
@@ -683,9 +684,13 @@ export class EdgelessPageKeyboardManager extends PageKeyboardManager {
         });
       }
 
-      deleteElements(edgeless, selectedElements);
+      runUserDeletion(edgeless.std, () =>
+        deleteElements(edgeless, selectedElements)
+      );
     } else {
-      deleteElements(edgeless, selectedElements);
+      runUserDeletion(edgeless.std, () =>
+        deleteElements(edgeless, selectedElements)
+      );
       edgeless.service.selection.clear();
     }
   }

@@ -22,6 +22,7 @@ import { property, queryAsync } from 'lit/decorators.js';
 import { classMap } from 'lit/directives/class-map.js';
 import throttle from 'lodash-es/throttle';
 
+import { docStateLabel } from '../../common/doc-trashed.js';
 import {
   releaseLinkedDocPreview,
   renderLinkedDocInCard,
@@ -183,15 +184,21 @@ export class EmbedSyncedDocCard extends WithDisposable(ShadowlessElement) {
       ? translateKey(this.std, ...CHROME_LOADING)
       : this.block.title$;
 
+    const state = isDeleted
+      ? docStateLabel(this.std, this.model.props.pageId)
+      : null;
+    const isMissing =
+      isDeleted && !this.std.workspace.getDoc(this.model.props.pageId);
+
     const showDefaultNoteContent = isLoading || error || isDeleted || isEmpty;
     const std = this.block.std;
     const defaultNoteContent = error
       ? translateKey(std, ...LINKED_DOC_FAILED)
       : isLoading
         ? ''
-        : isDeleted
+        : isMissing
           ? translateKey(std, ...LINKED_DOC_DELETED)
-          : isEmpty
+          : isEmpty && !isDeleted
             ? translateKey(std, ...SYNCED_DOC_EMPTY_PREVIEW)
             : '';
 
@@ -221,6 +228,13 @@ export class EmbedSyncedDocCard extends WithDisposable(ShadowlessElement) {
             <div class="affine-embed-synced-doc-card-content-title-text">
               ${title}
             </div>
+            ${
+              state
+                ? html`<span class="affine-embed-synced-doc-card-content-title-state"
+                  >${state}</span
+                >`
+                : nothing
+            }
           </div>
 
           ${

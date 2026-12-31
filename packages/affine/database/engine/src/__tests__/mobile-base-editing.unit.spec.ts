@@ -406,11 +406,13 @@ describe('a phone table row', () => {
 
   it('lets visible actions size themselves in a read-only title and restores the editing layout', async () => {
     const { ui, cell, readonly$ } = await mountTable({ readonly: true });
-    ui.style.width = '342px'; // A 390px phone with two 24px gutters.
+    // A 390px phone with two 24px gutters; the title and its separator: half.
+    ui.logic.visibleWidth$.value = 342;
+    await settle();
     const title = cell('r1', 'title');
     const wrapper = title.closest<HTMLElement>('.mobile-row-title')!;
     expect(wrapper.hasAttribute('data-readonly')).toBe(true);
-    expect(wrapper.style.width).toContain('50cqw');
+    expect(wrapper.style.width).toBe('calc(170px + 1px)');
     expect(title.style.paddingRight).toBe('');
     expect(title.style.width).toBe('');
     readonly$.value = false;

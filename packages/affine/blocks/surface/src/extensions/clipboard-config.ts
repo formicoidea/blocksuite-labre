@@ -21,6 +21,12 @@ export type ClipboardConfigCreationContext = {
    * frame old id to new presentation index
    */
   newPresentationIndexes: Map<string, string>;
+
+  /**
+   * the document the elements were copied from, undefined when the clipboard
+   * does not say
+   */
+  sourceDocId?: string;
 };
 
 /**
@@ -78,13 +84,15 @@ export abstract class EdgelessClipboardConfig extends Extension {
     snapshot: BlockSnapshot,
     doc: Store,
     parent?: string,
-    index?: number
+    index?: number,
+    sourceDocId?: string
   ): Promise<PreparedClipboardBlock | null> => {
     applyCreationLayer(this.std, snapshot.props);
     const prepared = await this.std.clipboard.prepareBlockSnapshot(
       snapshot,
       parent,
-      index
+      index,
+      sourceDocId
     );
     if (!prepared) return null;
 

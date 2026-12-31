@@ -21,7 +21,7 @@ import {
   getPrevContentBlock,
   matchModels,
 } from '@labre/affine-shared/utils';
-import { BlockSelection, type EditorHost } from '@labre/std';
+import { BlockSelection, type EditorHost, runUserDeletion } from '@labre/std';
 import type { BlockModel, Text } from '@labre/store';
 
 /**
@@ -103,7 +103,7 @@ export function mergeWithPrev(editorHost: EditorHost, model: BlockModel) {
   }
 
   if (matchModels(parent, [DatabaseBlockModel])) {
-    doc.deleteBlock(model);
+    runUserDeletion(editorHost.std, () => doc.deleteBlock(model));
     focusTextModel(editorHost.std, prevBlock.id, prevBlock.text?.yText.length);
     return true;
   }

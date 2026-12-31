@@ -1,5 +1,5 @@
 import { DatabaseBlockModel } from '@labre/affine-model';
-import { matchModels } from '@labre/affine-shared/utils';
+import { matchModels, settleCopiedOrigin } from '@labre/affine-shared/utils';
 import type { BlockStdScope } from '@labre/std';
 import type { TransformerMiddleware } from '@labre/store';
 
@@ -42,6 +42,9 @@ export const newIdCrossDoc =
           });
 
           payload.model.props.cells$.value = newCells;
+        }
+        if (!samePage && payload.type === 'block') {
+          settleCopiedOrigin(payload.model, undefined);
         }
       }
     );

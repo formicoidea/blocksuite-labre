@@ -61,13 +61,15 @@ export class PageClipboard extends ReadOnlyClipboard {
     snapshot: BlockSnapshot,
     doc: Store,
     parent?: string,
-    index?: number
+    index?: number,
+    sourceDocId?: string
   ) => {
     const block = await this.std.clipboard.pasteBlockSnapshot(
       snapshot,
       doc,
       parent,
-      index
+      index,
+      sourceDocId
     );
     return block?.id ?? null;
   };

@@ -139,6 +139,17 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
     this._connector = connector as ConnectorElementModel;
   }
 
+  /** A move of the gesture that created `connector`, however slow it is. */
+  private _draw(
+    connector: ConnectorElementModel,
+    props: Partial<Pick<ConnectorElementModel, 'source' | 'target'>>
+  ) {
+    // Its step stays open while the button is held.
+    const { undoManager } = this.doc.history;
+    if (undoManager.lastChange > 0) undoManager.lastChange = Date.now();
+    this.gfx.updateElement(connector, props);
+  }
+
   override click() {
     if (this._mode === ConnectorToolMode.Dragging) return;
     if (!this._connector) return;
@@ -158,7 +169,7 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
   override deactivate() {
     const id = this._connector?.id;
 
-    if (this._allowCancel && id) {
+    if (this._allowCancel && id && !this.doc.readonly) {
       this.gfx.surface?.deleteElement(id);
     }
 
@@ -224,7 +235,7 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
     });
     if (snap.snapped) {
       this._overlay?.clear();
-      this.gfx.updateElement(_connector, { target: { position: snap.point } });
+      this._draw(_connector, { target: { position: snap.point } });
       return;
     }
 
@@ -234,7 +245,7 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
     }
 
     const target = this._overlay?.renderConnector(point, excludedIds);
-    this.gfx.updateElement(_connector, { target });
+    this._draw(_connector, { target });
   }
 
   override pointerDown(e: PointerEventState) {
@@ -258,7 +269,7 @@ export class ConnectorTool extends BaseTool<ConnectorToolOptions> {
       this._sourceBounds,
       this._sourceLocations
     );
-    this.gfx.updateElement(this._connector, {
+    this._draw(this._connector, {
       target,
       source: this._connector.source,
     });

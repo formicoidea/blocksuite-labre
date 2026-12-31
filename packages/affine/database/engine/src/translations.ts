@@ -361,6 +361,15 @@ export const DATA_VIEW_PROPERTY_WRAP: ChromeWording = [
   'com.labre.data-view.property.wrap',
   'Wrap text',
 ];
+/** A table's leading columns stay in place while the others scroll. */
+export const DATA_VIEW_PROPERTY_FREEZE_UP_TO: ChromeWording = [
+  'com.labre.data-view.property.freeze-up-to',
+  'Freeze up to this column',
+];
+export const DATA_VIEW_PROPERTY_UNFREEZE: ChromeWording = [
+  'com.labre.data-view.property.unfreeze',
+  'Unfreeze columns',
+];
 
 /**
  * The title of that type picker, and of the "Type" sub-menu of a
@@ -447,6 +456,12 @@ export const DATA_VIEW_SORT: ChromeWording = [
 export const DATA_VIEW_PROPERTIES_SHOWN: ChromeWording = [
   'com.labre.data-view.properties.shown',
   '{{count}} shown',
+];
+
+/** The chip of a nested filter group: how many rules it holds (`count`). */
+export const DATA_VIEW_FILTER_RULES: ChromeWording = [
+  'com.labre.data-view.filter.rules',
+  '{{count}} rule(s)',
 ];
 
 /** Beside "Filter" and "Sort": how many the view has (`count`, 1 or more). */
@@ -1196,12 +1211,15 @@ export const DATA_VIEW_WORDINGS: readonly ChromeWording[] = [
   DATA_VIEW_PROPERTY_TYPE,
   DATA_VIEW_PROPERTY_HIDE_IN_VIEW,
   DATA_VIEW_PROPERTY_WRAP,
+  DATA_VIEW_PROPERTY_FREEZE_UP_TO,
+  DATA_VIEW_PROPERTY_UNFREEZE,
   DATA_VIEW_VIEW_SETTINGS,
   DATA_VIEW_LAYOUT,
   DATA_VIEW_GROUP,
   DATA_VIEW_SORT,
   DATA_VIEW_PROPERTIES_SHOWN,
   DATA_VIEW_FILTER_COUNT,
+  DATA_VIEW_FILTER_RULES,
   DATA_VIEW_SORT_COUNT,
   DATA_VIEW_PROPERTY_SETTINGS,
   DATA_VIEW_PROPERTY_NAME,

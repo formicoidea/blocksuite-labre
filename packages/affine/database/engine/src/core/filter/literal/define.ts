@@ -65,17 +65,29 @@ export const allLiteralConfig: LiteralItemsConfig[] = [
   }),
   createLiteral({
     type: t.number.instance(),
-    getItems: (_type, value, onChange, wording = englishWording) => {
+    getItems: (
+      _type,
+      value,
+      onChange,
+      wording = englishWording,
+      numberText
+    ) => {
+      const number = value.value;
       return [
         menu.input({
-          initialValue: value.value?.toString(10) ?? '',
+          initialValue:
+            number == null
+              ? ''
+              : (numberText?.show(number) ?? number.toString(10)),
           placeholder: wording(DATA_VIEW_FILTER_VALUE_PLACEHOLDER),
           onChange: text => {
-            const number = Number.parseFloat(text);
-            if (Number.isNaN(number)) {
+            const typed = numberText
+              ? numberText.read(text)
+              : Number.parseFloat(text);
+            if (typed == null || Number.isNaN(typed)) {
               return;
             }
-            onChange(number);
+            onChange(typed);
           },
         }),
       ];

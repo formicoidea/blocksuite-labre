@@ -8,6 +8,7 @@ import type { Ref } from 'lit/directives/ref.js';
 import { createRef, ref } from 'lit/directives/ref.js';
 
 import { autoScrollOnBoundary } from '../../../../core/utils/auto-scroll.js';
+import { deleteRowsAsked } from '../../../../core/utils/delete-rows.js';
 import { startDrag } from '../../../../core/utils/drag.js';
 import {
   type CellFocus,
@@ -18,6 +19,7 @@ import {
   type TableViewSelection,
   type TableViewSelectionWithType,
 } from '../../selection';
+import { DIVIDER_WIDTH, drawnWidth } from '../../freeze.js';
 import type { TableViewCellContainer } from '../cell.js';
 import type { TableGroup } from '../group.js';
 import type { TableRowView } from '../row/row.js';
@@ -105,6 +107,11 @@ export class TableSelectionController implements ReactiveController {
 
   get view() {
     return this.logic.view;
+  }
+
+  /** The frozen columns lead the row: a lower column index is frozen. */
+  get frozenCount() {
+    return this.logic.frozen$.peek().lefts.size;
   }
 
   get viewData() {
@@ -329,8 +336,14 @@ export class TableSelectionController implements ReactiveController {
       const rowOffsets: number[] = Array.from(rows ?? []).map(
         v => v.getBoundingClientRect().top
       );
-      const columnOffsets: number[] = Array.from(cells ?? []).map(
-        v => v.getBoundingClientRect().left
+      const cellRects = Array.from(cells ?? []).map(v =>
+        v.getBoundingClientRect()
+      );
+      // What passed under the frozen columns is not under the pointer.
+      const frozen = this.frozenCount;
+      const frozenEnd = cellRects[frozen - 1]?.right ?? -Infinity;
+      const columnOffsets = cellRects.map(({ left }, i) =>
+        i < frozen ? left : Math.max(left, frozenEnd)
       );
       const [startX, endX] = x1 < x2 ? [x1, x2] : [x2, x1];
       const [startY, endY] = y1 < y2 ? [y1, y2] : [y2, y1];
@@ -374,7 +387,7 @@ export class TableSelectionController implements ReactiveController {
   }
 
   deleteRow(rowId: string) {
-    this.view.rowsDelete([rowId]);
+    deleteRowsAsked(this.view, [rowId]);
     this.focusToCell('up');
     this.logic.ui$.value?.requestUpdate();
   }
@@ -500,6 +513,8 @@ export class TableSelectionController implements ReactiveController {
         left: number;
         width: number;
         height: number;
+        /** How much of its start stands under the frozen columns. */
+        covered: number;
         scale: number;
       } {
     const rows = this.rows(groupKey);
@@ -515,12 +530,26 @@ export class TableSelectionController implements ReactiveController {
       return;
     }
     const leftRect = leftCell.getBoundingClientRect();
-    const scale = leftRect.width / leftCell.column.width$.value;
+    const scale =
+      leftRect.width / drawnWidth(this.logic.frozen$.peek(), leftCell.column);
+    const frozen = this.frozenCount;
+    const lastFrozen = topCells.item(Math.min(right, frozen - 1));
+    const frozenEnd = lastFrozen?.getBoundingClientRect().right ?? -Infinity;
+    const startsFrozen = left < frozen;
+    // From a frozen column, never narrower than the frozen ones it covers.
+    const rightEdge = Math.max(
+      rightCell.getBoundingClientRect().right,
+      startsFrozen ? frozenEnd : -Infinity
+    );
+    const covered = startsFrozen
+      ? 0
+      : Math.max(0, (frozenEnd - leftRect.left) / scale + DIVIDER_WIDTH);
     return {
       top: leftRect.top / scale,
       left: leftRect.left / scale,
-      width: (rightCell.getBoundingClientRect().right - leftRect.left) / scale,
+      width: (rightEdge - leftRect.left) / scale,
       height: (bottomRow.getBoundingClientRect().bottom - leftRect.top) / scale,
+      covered,
       scale,
     };
   }
@@ -850,7 +879,6 @@ export class TableSelectionController implements ReactiveController {
       return;
     }
     const tableRect = table.getBoundingClientRect();
-    const startOffsetX = evt.x - tableRect.left;
     const startOffsetY = evt.y - tableRect.top;
     const offsetToSelection = this.cellPosition(groupKey);
     const select = (selection: {
@@ -890,9 +918,14 @@ export class TableSelectionController implements ReactiveController {
       onMove: ({ x, y }) => {
         if (!table) return;
         const tableRect = table.getBoundingClientRect();
-        const startX = tableRect.left + startOffsetX;
         const startY = tableRect.top + startOffsetY;
-        const selection = offsetToSelection(startX, x, startY, y);
+        const selection = offsetToSelection(x, x, startY, y);
+        // From the pressed cell itself: a scroll moves it, or not if frozen.
+        const { start, end } = selection.column;
+        selection.column = {
+          start: Math.min(cell.columnIndex, start),
+          end: Math.max(cell.columnIndex, end),
+        };
 
         if (fillValues)
           selection.column = {
@@ -986,6 +1019,7 @@ export class SelectionElement extends WithDisposable(ShadowlessElement) {
     .area-border {
       position: absolute;
       pointer-events: none;
+      scroll-margin-inline-start: inherit;
     }
 
     .area-left {
@@ -1137,12 +1171,28 @@ export class SelectionElement extends WithDisposable(ShadowlessElement) {
       this.clearAreaStyle();
       return;
     }
-    const { left, top, width, height, scale } = rect;
+    const { left, top, width, height, covered, scale } = rect;
     div.style.left = `${left - tableRect.left / scale}px`;
     div.style.top = `${top - tableRect.top / scale}px`;
     div.style.width = `${width}px`;
     div.style.height = `${height}px`;
     div.style.display = 'block';
+    this.passUnderFrozen(div, columnSelection?.start ?? 0, covered);
+  }
+
+  /**
+   * A selection of scrolling columns is cut where it passes under the frozen
+   * ones, as its cells are, and scrolls into view beside them.
+   */
+  private passUnderFrozen(
+    { style }: HTMLElement,
+    firstColumn: number,
+    covered: number
+  ) {
+    const { lefts, end } = this.controller.logic.frozen$.peek();
+    // The other sides leave room for the halo of an edited cell.
+    style.clipPath = covered ? `inset(-4px -4px -4px ${covered}px)` : '';
+    style.scrollMarginInlineStart = firstColumn >= lefts.size ? `${end}px` : '';
   }
 
   updateFocusSelectionStyle(
@@ -1169,7 +1219,7 @@ export class SelectionElement extends WithDisposable(ShadowlessElement) {
       this.clearFocusStyle();
       return;
     }
-    const { left, top, width, height, scale } = rect;
+    const { left, top, width, height, covered, scale } = rect;
     const tableContainer = this.controller.tableContainer;
     if (!tableContainer) return;
     const tableRect = tableContainer?.getBoundingClientRect();
@@ -1197,7 +1247,9 @@ export class SelectionElement extends WithDisposable(ShadowlessElement) {
 
     dragToFill.style.left = `${x + w}px`;
     dragToFill.style.top = `${y + h}px`;
-    dragToFill.style.display = showDragToFillHandle ? 'block' : 'none';
+    dragToFill.style.display =
+      showDragToFillHandle && covered < width ? 'block' : 'none';
+    this.passUnderFrozen(div, focus.columnIndex, covered);
   }
 
   @property({ attribute: false })

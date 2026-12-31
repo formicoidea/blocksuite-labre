@@ -445,7 +445,7 @@ export class SelectionController implements ReactiveController {
     if (!selection || selection.type !== 'area') {
       return false;
     }
-    this.doCopyOrCut(selection, true);
+    this.doCopyOrCut(selection, !this.dataManager.readonly$.value);
     return true;
   };
   doPaste = (plainText: string, selection: TableAreaSelection) => {
@@ -497,7 +497,7 @@ export class SelectionController implements ReactiveController {
     const event = _context.get('clipboardState').raw;
     event.stopPropagation();
     const clipboardData = event.clipboardData;
-    if (!clipboardData) return false;
+    if (!clipboardData || this.dataManager.readonly$.value) return false;
 
     const selection = this.getSelected();
     if (!selection || selection.type !== 'area') {

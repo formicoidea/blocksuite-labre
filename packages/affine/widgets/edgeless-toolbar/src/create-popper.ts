@@ -12,10 +12,23 @@ export interface MenuPopper<T extends HTMLElement> {
 // store active poppers
 const popMap = new WeakMap<HTMLElement, Map<string, MenuPopper<HTMLElement>>>();
 
+// the frame an element waits for to slide in
+const enterFrames = new WeakMap<HTMLElement, number>();
+
+/** What a leave transition may take beyond its duration before it is given up. */
+const LEAVE_GRACE_MS = 50;
+
 function animateEnter(el: HTMLElement) {
-  el.style.transform = 'translateY(0)';
+  enterFrames.set(
+    el,
+    requestAnimationFrame(() => {
+      el.style.transform = 'translateY(0)';
+    })
+  );
 }
 function animateLeave(el: HTMLElement) {
+  // Closed before it slid in, it would otherwise come back for good.
+  cancelAnimationFrame(enterFrames.get(el) ?? 0);
   el.style.transform = `translateY(${leaveToPercent})`;
 }
 
@@ -59,7 +72,7 @@ export function createPopper<T extends keyof HTMLElementTagNameMap>(
       (
         popper.element as Partial<{ requestUpdate: () => void }>
       ).requestUpdate?.();
-      requestAnimationFrame(() => animateEnter(popper.element));
+      animateEnter(popper.element);
       return popper as MenuPopper<HTMLElementTagNameMap[T]>;
     }
   }
@@ -79,7 +92,7 @@ export function createPopper<T extends keyof HTMLElementTagNameMap>(
   // apply enter transition
   menu.style.transition = `all ${duration}ms ease`;
   animateLeave(menu);
-  requestAnimationFrame(() => animateEnter(menu));
+  animateEnter(menu);
 
   Object.assign(clipWrapper.style, {
     height: '100px',
@@ -102,7 +115,15 @@ export function createPopper<T extends keyof HTMLElementTagNameMap>(
     bottom: '0%',
     pointerEvents: 'auto',
   });
+  let leaveTimer: ReturnType<typeof setTimeout> | undefined;
+  const cancelLeave = () => {
+    clearTimeout(leaveTimer);
+    menu.removeEventListener('transitionend', remove);
+  };
   const remove = () => {
+    cancelLeave();
+    // Already gone, and its place perhaps taken by a newer one.
+    if (popMap.get(reference)?.get(tagName) !== popper) return;
     clipWrapper.remove();
     menu.remove();
     popMap.get(reference)?.delete(tagName);
@@ -116,7 +137,11 @@ export function createPopper<T extends keyof HTMLElementTagNameMap>(
       // apply leave transition
       animateLeave(menu);
       menu.addEventListener('transitionend', remove, { once: true });
-      popper.cancel = () => menu.removeEventListener('transitionend', remove);
+      // No transition ends when none ran: reduced motion, a menu that had not
+      // moved yet, or one hidden or detached on its way out.
+      clearTimeout(leaveTimer);
+      leaveTimer = setTimeout(remove, duration + LEAVE_GRACE_MS);
+      popper.cancel = cancelLeave;
     },
   };
 

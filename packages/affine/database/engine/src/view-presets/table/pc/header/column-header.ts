@@ -24,6 +24,12 @@ import {
   DATA_VIEW_PROPERTY_TYPE,
 } from '../../../../translations.js';
 import { PageLayoutKey } from '../../../../core/view-manager/page-layout.js';
+import {
+  drawnWidth,
+  frozenColumn,
+  frozenHeaderStyle,
+  frozenSurface,
+} from '../../freeze.js';
 import { cellDivider } from '../../styles.js';
 import type { TableGroup } from '../group.js';
 import type { DatabaseHeaderColumn } from './database-header-column.js';
@@ -129,32 +135,44 @@ export class DatabaseColumnHeader extends SignalWatcher(
   }
 
   override render() {
+    const frozen = this.tableViewLogic.frozen$.value;
     return html`
       ${this.renderGroupHeader?.()}
       <div class="affine-database-column-header database-row">
         ${
           this.readonly
             ? nothing
-            : html`<div class="${tableStyle.leftToolBarStyle}"></div>`
+            : html`<div
+              class="${tableStyle.leftToolBarStyle} ${frozen.end ? frozenSurface : ''}"
+              style="z-index: 2;"
+            ></div>`
         }
         ${repeat(
           this.tableViewManager.properties$.value,
           column => column.id,
           (column, index) => {
             const style = styleMap({
-              width: `${column.width$.value}px`,
+              width: `${drawnWidth(frozen, column)}px`,
               border: index === 0 ? 'none' : undefined,
+              scrollMarginInlineStart: frozen.lefts.has(column.id)
+                ? undefined
+                : `${frozen.end}px`,
             });
             return html`
-              <affine-database-header-column
-                style="${style}"
-                data-column-id="${column.id}"
-                data-column-index="${index}"
-                class="affine-database-column database-cell"
-                .column="${column}"
-                .tableViewLogic="${this.tableViewLogic}"
-              ></affine-database-header-column>
-              <div class="${cellDivider}" style="height: auto;"></div>
+              <div
+                class="${frozen.lefts.has(column.id) ? frozenColumn : ''}"
+                style="${styleMap(frozenHeaderStyle(frozen, column.id))}"
+              >
+                <affine-database-header-column
+                  style="${style}"
+                  data-column-id="${column.id}"
+                  data-column-index="${index}"
+                  class="affine-database-column database-cell"
+                  .column="${column}"
+                  .tableViewLogic="${this.tableViewLogic}"
+                ></affine-database-header-column>
+                <div class="${cellDivider}" style="height: auto;"></div>
+              </div>
             `;
           }
         )}

@@ -17,6 +17,7 @@ import {
   TOAST_COPIED_TO_CLIPBOARD,
   translateKey,
 } from '@labre/affine-shared/services';
+import { runUserDeletion } from '@labre/std';
 
 import { slashMenuToolTips } from './tooltips';
 import {
@@ -212,7 +213,7 @@ export const defaultSlashMenuConfig: SlashMenuConfig = {
         tooltip: slashMenuToolTips['Delete'],
         group: '8_Actions@4',
         action: ({ std, model }) => {
-          std.host.store.deleteBlock(model);
+          runUserDeletion(std, () => std.host.store.deleteBlock(model));
         },
       },
     ];

@@ -5,6 +5,8 @@ import { REFERENCE_NODE } from '@labre/affine-shared/consts';
 import {
   DOC_UNTITLED,
   DocDisplayMetaProvider,
+  LINKED_DOC_TRASHED,
+  LINKED_DOC_UNAVAILABLE,
   ToolbarRegistryIdentifier,
   translateKey,
 } from '@labre/affine-shared/services';
@@ -67,6 +69,20 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
     }
     .affine-reference-title:hover {
       border-bottom: 0.5px solid var(--affine-icon-color);
+    }
+
+    /* An inline-block, which the strike-through of its parent leaves alone. */
+    .affine-reference-state {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 0 4px;
+      border-radius: 4px;
+      background: var(--affine-background-tertiary-color);
+      color: var(--affine-text-primary-color);
+      font-size: var(--affine-font-xs);
+      font-weight: 400;
+      line-height: 20px;
+      white-space: nowrap;
     }
   `;
 
@@ -235,7 +251,12 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
 
   override render() {
     const refMeta = this.refMeta;
-    const isDeleted = !refMeta;
+    const isMissing = !refMeta;
+    const state = isMissing
+      ? LINKED_DOC_UNAVAILABLE
+      : refMeta.trash
+        ? LINKED_DOC_TRASHED
+        : null;
 
     const attributes = this.delta.attributes;
     const reference = attributes?.reference;
@@ -261,7 +282,7 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
 
     const style = affineTextStyles(
       attributes,
-      isDeleted
+      isMissing
         ? {
             color: 'var(--affine-text-disable-color)',
             textDecoration: 'line-through',
@@ -276,7 +297,13 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
             data-title=${ifDefined(title)}
             class="affine-reference-title"
             >${title}</span
-          >`;
+          >${
+            state
+              ? html`<span class="affine-reference-state"
+                >${translateKey(this.std, ...state)}</span
+              >`
+              : nothing
+          }`;
 
     // we need to add `<v-text .str=${ZERO_WIDTH_FOR_EMBED_NODE}></v-text>` in an
     // embed element to make sure inline range calculation is correct

@@ -3,6 +3,8 @@ import { getSurfaceBlock, isNoteBlock } from '@labre/affine-block-surface';
 import {
   copyMiniApp,
   EmbedHtmlModel,
+  EmbedLinkedDocModel,
+  EmbedSyncedDocModel,
   type FrameBlockModel,
   type NoteBlockModel,
   NoteDisplayMode,
@@ -12,7 +14,11 @@ import {
   DocModeProvider,
   LinkedDocCreationProvider,
 } from '@labre/affine-shared/services';
-import { getBlockProps } from '@labre/affine-shared/utils';
+import {
+  getBlockProps,
+  matchModels,
+  settleCopiedOrigin,
+} from '@labre/affine-shared/utils';
 import type { EditorHost } from '@labre/std';
 import { GfxBlockElementModel, type GfxModel } from '@labre/std/gfx';
 import {
@@ -80,7 +86,18 @@ export function createLinkedDocFromEdgelessElements(
   const linkedDoc = creation
     ? creation.createLinkedDoc(host, docTitle)
     : host.store.workspace.createDoc().getStore();
-  const transformer = host.store.getTransformer();
+  // The cards it takes are links in the new page (ADR 0071): those of a note
+  // here, those of the canvas below.
+  const transformer = host.store.getTransformer([
+    ({ slots }) => {
+      const subscription = slots.afterImport.subscribe(payload => {
+        if (payload.type === 'block') {
+          settleCopiedOrigin(payload.model, undefined);
+        }
+      });
+      return () => subscription.unsubscribe();
+    },
+  ]);
   linkedDoc.load(() => {
     const rootId = linkedDoc.addBlock('affine:page', {
       title: new Text(docTitle),
@@ -106,6 +123,9 @@ export function createLinkedDocFromEdgelessElements(
             blockProps.miniApp !== undefined
           ) {
             blockProps.miniApp = copyMiniApp(blockProps.miniApp);
+          }
+          if (matchModels(model, [EmbedLinkedDocModel, EmbedSyncedDocModel])) {
+            Object.assign(blockProps, { origin: false });
           }
           if (isFrameBlock(model)) {
             mapFrameIds(blockProps as FrameBlockModel['props'], ids);

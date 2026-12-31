@@ -50,8 +50,10 @@ export class ReactiveYArray extends BaseReactiveYData<
         if (change.insert) {
           const _arr = [change.insert].flat();
 
+          // With `onChange`, as for a local insertion: what a peer or an undo
+          // put here is edited in place afterwards.
           const proxyList = _arr.map(value =>
-            createYProxy(value, { scope: this._options.scope })
+            createYProxy(value, this._options)
           );
 
           this._updateWithSkip(() => {

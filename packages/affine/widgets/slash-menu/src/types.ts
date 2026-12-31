@@ -1,4 +1,7 @@
-import type { ChromeWording } from '@labre/affine-shared/services';
+import type {
+  ChromeWording,
+  TranslationParams,
+} from '@labre/affine-shared/services';
 import type { BlockStdScope } from '@labre/std';
 import type { BlockModel } from '@labre/store';
 import type { TemplateResult } from 'lit';
@@ -10,6 +13,13 @@ export type SlashMenuContext = {
 
 export type SlashMenuTooltip = {
   figure: TemplateResult;
+  /**
+   * {@link figure} in the reader's words, for a picture that draws some:
+   * shown instead of it, as {@link captionWording} is instead of `caption`.
+   */
+  figureWording?: (
+    say: (wording: ChromeWording, params?: TranslationParams) => string
+  ) => TemplateResult;
   caption: string;
   /**
    * {@link caption}, said as an i18n key with its English default — resolved

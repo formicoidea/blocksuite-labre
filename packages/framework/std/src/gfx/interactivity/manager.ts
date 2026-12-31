@@ -419,6 +419,8 @@ export class InteractivityManager extends GfxExtension {
       onDragMove(lastEvent as PointerEvent);
     });
     const onDragMove = (event: PointerEvent) => {
+      // Locked mid-drag: the release puts everything back.
+      if (this._readonly) return;
       // The viewport watcher replays the latest pointer position; without
       // this it replayed the drag start and snapped the elements back.
       lastEvent = event;

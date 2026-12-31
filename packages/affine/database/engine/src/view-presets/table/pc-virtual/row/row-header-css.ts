@@ -1,6 +1,8 @@
 import { css } from '@labre/affine-shared/styles';
 import { cssVarV2 } from '@toeverything/theme/v2';
 
+import { FROZEN_TINT } from '../../freeze.js';
+
 export const leftBar = css({
   display: 'flex',
   height: '34px',
@@ -30,6 +32,7 @@ export const checkboxWrapper = css({
 
 export const rowSelectedBg = css({
   backgroundColor: 'var(--affine-primary-color-04)',
+  [FROZEN_TINT]: 'var(--affine-primary-color-04)',
 });
 
 export const dragHandlerIndicator = css({

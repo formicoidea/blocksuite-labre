@@ -21,6 +21,7 @@ import { GroupTitle } from '../../../core/group-by/group-title.js';
 import { hideGroupAction } from '../../../core/group-by/group-visibility.js';
 import type { Group } from '../../../core/group-by/trait.js';
 import type { Row } from '../../../core/index.js';
+import { deleteRowsAsked } from '../../../core/utils/delete-rows.js';
 import { wordingOf, wordingFrom } from '../../../core/utils/wording.js';
 import {
   DATA_VIEW_GROUP_COLLAPSE,
@@ -155,7 +156,10 @@ export class MobileTableGroup extends SignalWatcher(
         name: wordingFrom(this)(DATA_VIEW_GROUP_DELETE_CARDS),
         hide: () => this.view.rowsDeleteLocked$.value,
         select: () => {
-          this.view.rowsDelete(group.rows.map(row => row.rowId));
+          deleteRowsAsked(
+            this.view,
+            group.rows.map(row => row.rowId)
+          );
           this.requestUpdate();
         },
       }),
@@ -211,6 +215,7 @@ export class MobileTableGroup extends SignalWatcher(
     return html`
       <mobile-table-header
         .renderGroupHeader="${this.renderGroupHeader}"
+        .frozen$="${this.tableViewLogic.frozen$}"
         .tableViewManager="${this.view}"
       ></mobile-table-header>
       <div class="mobile-affine-table-body">

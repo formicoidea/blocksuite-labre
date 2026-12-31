@@ -203,6 +203,46 @@ export const DATABASE_SLASH_KANBAN_DESCRIPTION: ChromeWording = [
   'Visualize data in a dashboard.',
 ];
 
+/** The seed of a new property's name, numbered from the second ("Column 2"). */
+export const DATABASE_PROPERTY_DEFAULT_NAME: ChromeWording = [
+  'com.labre.database.property.default-name',
+  'Column',
+];
+
+/** The read-only property that shows each row's block icon. */
+export const DATABASE_PROPERTY_BLOCK_TYPE: ChromeWording = [
+  'com.labre.database.property.block-type',
+  'Block Type',
+];
+
+/* ── The pictures beside the slash entries: a drawn table and board ── */
+
+export const DATABASE_FIGURE_TABLE: ChromeWording = [
+  'com.labre.database.figure.table',
+  'Untitled Table',
+];
+
+export const DATABASE_FIGURE_KANBAN: ChromeWording = [
+  'com.labre.database.figure.kanban',
+  'Untitled Kanban',
+];
+
+/** `number` of the row or card. */
+export const DATABASE_FIGURE_TASK: ChromeWording = [
+  'com.labre.database.figure.task',
+  'Task {{number}}',
+];
+
+export const DATABASE_FIGURE_TODO_CHECKED: ChromeWording = [
+  'com.labre.database.figure.todo-checked',
+  'Here is an example of todo list.',
+];
+
+export const DATABASE_FIGURE_TODO_OPEN: ChromeWording = [
+  'com.labre.database.figure.todo-open',
+  'Make a list for building preview.',
+];
+
 export const DATABASE_TITLE_LABEL: ChromeWording = [
   'com.labre.database.title.label',
   'Database title',
@@ -626,6 +666,13 @@ export const DATABASE_ROLLUP_CALCULATION_WORDINGS: Record<
 };
 
 export const DATABASE_WORDINGS: readonly ChromeWording[] = [
+  DATABASE_FIGURE_KANBAN,
+  DATABASE_FIGURE_TABLE,
+  DATABASE_FIGURE_TASK,
+  DATABASE_FIGURE_TODO_CHECKED,
+  DATABASE_FIGURE_TODO_OPEN,
+  DATABASE_PROPERTY_BLOCK_TYPE,
+  DATABASE_PROPERTY_DEFAULT_NAME,
   DATABASE_CREATION_TITLE,
   DATABASE_MOVE_INTO_SOURCE,
   DATABASE_NEW_RECORD_MORE,

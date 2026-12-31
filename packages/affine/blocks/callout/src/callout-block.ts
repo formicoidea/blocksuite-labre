@@ -28,8 +28,10 @@ import { getCalloutEmojiMarginTop } from './emoji-margin.js';
 const CALLOUT_PICKER_TABS: readonly IconPickerTab[] = ['emoji'];
 
 export class CalloutBlockComponent extends CaptionedBlockComponent<CalloutBlockModel> {
+  // The tag, not `:host`: a block has no shadow root, so `:host` never matched
+  // and the backgrounds of callouts in a row touched.
   static override styles = css`
-    :host {
+    affine-callout {
       display: block;
       margin: 8px 0;
     }

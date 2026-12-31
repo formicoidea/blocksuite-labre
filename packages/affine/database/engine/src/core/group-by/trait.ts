@@ -293,7 +293,9 @@ export class GroupTrait {
     this.view.propertyGetOrCreate(property.id).dataUpdate(() => data);
   };
 
+  /** Absent when the property makes no group, or the view is read-only. */
   get addGroup() {
+    if (this.view.readonly$.value) return;
     return this.property$.value?.meta$.value?.config.addGroup;
   }
 

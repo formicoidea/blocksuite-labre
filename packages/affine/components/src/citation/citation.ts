@@ -77,6 +77,18 @@ export class CitationCard extends SignalWatcher(WithDisposable(LitElement)) {
         font-weight: 500;
       }
 
+      /* Says why the page cannot be read; the words carry it, not the colour. */
+      .citation-state {
+        flex: none;
+        padding: 0 4px;
+        border-radius: 4px;
+        background: var(--affine-background-tertiary-color);
+        color: ${unsafeCSSVarV2('text/primary')};
+        font-size: var(--affine-font-xs);
+        line-height: 20px;
+        white-space: nowrap;
+      }
+
       .citation-identifier {
         display: flex;
         width: 14px;
@@ -157,6 +169,11 @@ export class CitationCard extends SignalWatcher(WithDisposable(LitElement)) {
               : nothing
           }
           <div class="citation-title">${this.citationTitle}</div>
+          ${
+            this.citationState
+              ? html`<span class="citation-state">${this.citationState}</span>`
+              : nothing
+          }
           <div class=${citationIdentifierClasses}>
             ${this.citationIdentifier}
           </div>
@@ -178,6 +195,10 @@ export class CitationCard extends SignalWatcher(WithDisposable(LitElement)) {
 
   @property({ attribute: false })
   accessor citationContent: string | undefined = undefined;
+
+  /** What the source is when it cannot be read, already translated. */
+  @property({ attribute: false })
+  accessor citationState: string | null = null;
 
   @property({ attribute: false })
   accessor citationIdentifier: string = '';

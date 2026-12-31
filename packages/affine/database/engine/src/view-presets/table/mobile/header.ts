@@ -8,6 +8,7 @@ import {
   popupTargetReturningFocus,
 } from '../../../widget-presets/tools/keyboard.js';
 import { consume } from '@lit/context';
+import type { ReadonlySignal } from '@preact/signals-core';
 import { css, nothing, type TemplateResult } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -23,13 +24,15 @@ import {
   DATA_VIEW_NEW_PROPERTY,
   DATA_VIEW_PROPERTY_TYPE,
 } from '../../../translations.js';
+import {
+  type FrozenColumns,
+  drawnWidth,
+  frozenColumn,
+  frozenHeaderStyle,
+} from '../freeze.js';
 import { cellDivider } from '../styles.js';
 import type { TableSingleView } from '../table-view-manager.js';
 import type { MobileTableColumnHeader } from './column-header.js';
-import {
-  mobileFrozenTitleWidth,
-  mobileStickyTitle,
-} from './table-view-style.js';
 
 export class MobileTableHeader extends SignalWatcher(
   WithDisposable(ShadowlessElement)
@@ -89,6 +92,7 @@ export class MobileTableHeader extends SignalWatcher(
   };
 
   override render() {
+    const frozen = this.frozen$.value;
     return html`
       ${this.renderGroupHeader?.()}
       <div class="mobile-table-header mobile-table-row">
@@ -96,20 +100,14 @@ export class MobileTableHeader extends SignalWatcher(
           this.tableViewManager.properties$.value,
           column => column.id,
           (column, index) => {
-            const isTitle =
-              this.tableViewManager.mainProperties$.value.titleColumn ===
-              column.id;
-            // Frozen, the title is capped like its row cells (#803).
             const style = styleMap({
-              width: isTitle
-                ? mobileFrozenTitleWidth(column.width$.value)
-                : `${column.width$.value}px`,
+              width: `${drawnWidth(frozen, column)}px`,
               border: index === 0 ? 'none' : undefined,
             });
             return html`
               <div
-                class="${isTitle ? mobileStickyTitle : ''}"
-                style="display: flex;"
+                class="${frozen.lefts.has(column.id) ? frozenColumn : ''}"
+                style="${styleMap(frozenHeaderStyle(frozen, column.id))}"
               >
                 <mobile-table-column-header
                   style="${style}"
@@ -150,6 +148,9 @@ export class MobileTableHeader extends SignalWatcher(
 
   @query('.scale-div')
   accessor scaleDiv!: HTMLDivElement;
+
+  @property({ attribute: false })
+  accessor frozen$!: ReadonlySignal<FrozenColumns>;
 
   @property({ attribute: false })
   accessor tableViewManager!: TableSingleView;

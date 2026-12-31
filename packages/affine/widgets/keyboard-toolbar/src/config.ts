@@ -51,6 +51,10 @@ import { REFERENCE_NODE } from '@labre/affine-shared/consts';
 import type { AffineTextStyleAttributes } from '@labre/affine-shared/types';
 import { createDefaultDoc, type Signal } from '@labre/affine-shared/utils';
 import type { AffineLinkedDocWidget } from '@labre/affine-widget-linked-doc';
+import {
+  VIEW_NAME_KANBAN,
+  VIEW_NAME_TABLE,
+} from '@labre/affine-database-engine/translations';
 import { viewPresets } from '@labre/affine-database-engine/view-presets';
 import { assertType } from '@labre/global/utils';
 import {
@@ -99,9 +103,11 @@ import {
   type BlockComponent,
   type BlockStdScope,
   ConfigExtensionFactory,
+  runUserDeletion,
 } from '@labre/std';
 import { GfxControllerIdentifier } from '@labre/std/gfx';
 import {
+  DATABASE_LABEL,
   TOAST_COPIED_TO_CLIPBOARD,
   translateKey,
 } from '@labre/affine-shared/services';
@@ -746,11 +752,11 @@ const dateToolGroup: KeyboardToolPanelGroup = {
   ],
 };
 
-const databaseToolGroup: KeyboardToolPanelGroup = {
-  name: 'Database',
+const databaseToolGroup: DynamicKeyboardToolPanelGroup = ({ std }) => ({
+  name: translateKey(std, ...DATABASE_LABEL),
   items: [
     {
-      name: 'Table view',
+      name: translateKey(std, ...VIEW_NAME_TABLE),
       icon: DatabaseTableViewIcon(),
       showWhen: ({ std }) =>
         std.store.schema.flavourSchemaMap.has('affine:database') &&
@@ -763,7 +769,7 @@ const databaseToolGroup: KeyboardToolPanelGroup = {
       },
     },
     {
-      name: 'Kanban view',
+      name: translateKey(std, ...VIEW_NAME_KANBAN),
       icon: DatabaseKanbanViewIcon(),
       showWhen: ({ std }) =>
         std.store.schema.flavourSchemaMap.has('affine:database') &&
@@ -773,7 +779,7 @@ const databaseToolGroup: KeyboardToolPanelGroup = {
       },
     },
   ],
-};
+});
 
 const moreToolPanel: KeyboardToolPanelConfig = {
   icon: PlusIcon(),
@@ -1107,11 +1113,13 @@ export const defaultKeyboardToolbarConfig: KeyboardToolbarConfig = {
       name: 'Delete',
       icon: DeleteIcon(),
       action: ({ std }) => {
-        std.command
-          .chain()
-          .pipe(getSelectedModelsCommand)
-          .pipe(deleteSelectedModelsCommand)
-          .run();
+        runUserDeletion(std, () => {
+          std.command
+            .chain()
+            .pipe(getSelectedModelsCommand)
+            .pipe(deleteSelectedModelsCommand)
+            .run();
+        });
       },
     },
   ],

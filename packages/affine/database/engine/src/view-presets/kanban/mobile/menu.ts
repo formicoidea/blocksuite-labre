@@ -15,6 +15,7 @@ import { html } from 'lit';
 
 import { groupTraitKey } from '../../../core/group-by/trait.js';
 import type { MobileKanbanViewUILogic } from './kanban-view-ui-logic.js';
+import { deleteRowsAsked } from '../../../core/utils/delete-rows.js';
 import {
   DATA_VIEW_CARD_EXPAND,
   DATA_VIEW_CARD_MOVE_TO,
@@ -139,7 +140,7 @@ export const popCardMenu = (
           },
           prefix: DeleteIcon(),
           select: () => {
-            kanbanViewLogic.view.rowsDelete([cardId]);
+            deleteRowsAsked(kanbanViewLogic.view, [cardId]);
             kanbanViewLogic.ui$.value?.requestUpdate();
           },
         }),

@@ -88,7 +88,7 @@ export function formatNumber(
 }
 
 /** The most decimals every engine's `Intl` takes. */
-const MAX_DECIMALS = 20;
+export const MAX_DECIMALS = 20;
 
 const numberFormatSchema = zod.object({
   format: NumberFormatSchema,
@@ -219,4 +219,25 @@ export function parseNumber(value: string, decimalSeparator?: string): number {
   }
 
   return parseFloat(sanitizedValue);
+}
+
+/**
+ * `parseNumber` for a column: a percent column stores 0.12 and shows "12 %",
+ * so a "%" written after the number divides it by 100, and one written
+ * anywhere else is no number. Without the mark the number is stored as
+ * written, whatever the format. Never infinite: a cell cannot store it.
+ */
+export function parseColumnNumber(
+  value: string,
+  format: NumberFormat | undefined,
+  decimalSeparator?: string
+): number {
+  // The minus a French spreadsheet or a web page writes (U+2212).
+  const number = parseNumber(value.replaceAll('\u2212', '-'), decimalSeparator);
+  if (!Number.isFinite(number)) return NaN;
+  if (format !== 'percent' || !value.includes('%')) return number;
+  if (!/^[^%]*%\s*$/.test(value)) return NaN;
+  // 12.3 / 100 is 0.12300000000000001: move the decimal mark instead.
+  const [digits, exponent = 0] = String(number).split('e');
+  return Number(`${digits}e${Number(exponent) - 2}`);
 }

@@ -6,12 +6,15 @@ import {
   EXCLUDING_MOUSE_OUT_CLASS_LIST,
   type SurfaceBlockComponent,
 } from '@labre/affine-block-surface';
+import { insertTableBlockCommand } from '@labre/affine-block-table';
 import {
   DEFAULT_NOTE_HEIGHT,
   DEFAULT_NOTE_WIDTH,
+  DefaultTheme,
   NOTE_MIN_HEIGHT,
   type NoteBlockModel,
   NoteDisplayMode,
+  NoteShadow,
 } from '@labre/affine-model';
 import { focusTextModel } from '@labre/affine-rich-text';
 import {
@@ -152,8 +155,6 @@ export class NoteTool extends BaseTool<NoteToolOption> {
 
     const point = new Point(viewX, viewY);
 
-    this.doc.captureSync();
-
     addNote(
       this.std,
       point,
@@ -228,20 +229,29 @@ function addNote(
   width = DEFAULT_NOTE_WIDTH,
   height = DEFAULT_NOTE_HEIGHT
 ) {
+  if (std.store.readonly) return;
+  const gfx = std.get(GfxControllerIdentifier);
+  const doc = std.store;
+  const isTable = options.childFlavour === 'affine:table';
+
+  doc.captureSync();
   const noteId = addNoteAtPoint(std, point, {
     width,
     height,
+    // The table is all there is to see.
+    props: isTable
+      ? {
+          background: DefaultTheme.transparent,
+          edgeless: { style: { shadowType: NoteShadow.None } },
+        }
+      : undefined,
   });
 
-  const gfx = std.get(GfxControllerIdentifier);
-  const doc = std.store;
-
-  const blockId = doc.addBlock(
-    options.childFlavour,
-    { type: options.childType },
-    noteId
-  );
-  if (options.collapse && height > NOTE_MIN_HEIGHT) {
+  const blockId = isTable
+    ? addTable(std, noteId)
+    : doc.addBlock(options.childFlavour, { type: options.childType }, noteId);
+  // A table keeps its own height: collapsed to a short drag, it would be cut.
+  if (options.collapse && !isTable && height > NOTE_MIN_HEIGHT) {
     const note = doc.getModelById(noteId) as NoteBlockModel;
     doc.updateBlock(note, () => {
       note.props.edgeless.collapse = true;
@@ -263,6 +273,9 @@ function addNote(
         editing: true,
       });
 
+      // A table has no text of its own: the caret goes to the cell clicked.
+      if (isTable) return;
+
       // Waiting dom updated, `note mask` is removed
       if (blockId) {
         focusTextModel(gfx.std, blockId);
@@ -273,6 +286,19 @@ function addNote(
       }
     }
   });
+}
+
+/** The command inserts beside a selected block, as the slash menu does. */
+function addTable(std: BlockStdScope, noteId: string) {
+  const { store } = std;
+  const line = store.getModelById(
+    store.addBlock('affine:paragraph', {}, noteId)
+  );
+  const [, { insertedTableBlockId }] = std.command.exec(
+    insertTableBlockCommand,
+    { selectedModels: line ? [line] : [], removeEmptyLine: true }
+  );
+  return insertedTableBlockId;
 }
 
 function addNoteAtPoint(
@@ -289,6 +315,7 @@ function addNoteAtPoint(
     offsetX?: number;
     offsetY?: number;
     scale?: number;
+    props?: Record<string, unknown>;
   } = {}
 ) {
   const gfx = std.get(GfxControllerIdentifier);
@@ -301,6 +328,7 @@ function addNoteAtPoint(
     parentId = gfx.doc.root?.id,
     noteIndex,
     scale = 1,
+    props,
   } = options;
   const [x, y] = gfx.viewport.toModelCoord(point.x, point.y);
   const blockId = crud.addBlock(
@@ -313,6 +341,7 @@ function addNoteAtPoint(
         height
       ),
       displayMode: NoteDisplayMode.EdgelessOnly,
+      ...props,
     },
     parentId,
     noteIndex

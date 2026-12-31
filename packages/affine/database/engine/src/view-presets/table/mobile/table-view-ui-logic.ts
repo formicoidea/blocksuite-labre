@@ -26,10 +26,9 @@ import {
   TableViewAreaSelection,
   type TableViewSelectionWithType,
 } from '../selection';
+import { followWidth, frozenColumns } from '../freeze.js';
 import type { TableSingleView } from '../table-view-manager.js';
 import {
-  MOBILE_FROZEN_DIVIDER_WIDTH,
-  mobileFrozenTitleWidth,
   mobileTableViewContainer,
   mobileTableViewHost,
   mobileTableViewWrapper,
@@ -43,6 +42,9 @@ export class MobileTableViewUILogic extends DataViewUILogicBase<
   TableViewSelectionWithType
 > {
   ui$ = signal<MobileTableViewUI | undefined>(undefined);
+
+  readonly visibleWidth$ = signal(0);
+  readonly frozen$ = frozenColumns(this.view, this.visibleWidth$, true);
 
   private get readonly() {
     return this.view.readonly$.value;
@@ -138,6 +140,7 @@ export class MobileTableViewUI extends DataViewUIBase<MobileTableViewUILogic> {
     super.connectedCallback();
     this.logic.ui$.value = this;
     this.classList.add(mobileTableViewHost);
+    this.disposables.add(followWidth(this, this.logic.visibleWidth$));
     // A blurred title stays in editing so a tap can resume it (#1321).
     // Activating a filter or sort instead must finish the edit before the
     // menu changes the criteria, or computedLock keeps the old rows.
@@ -192,16 +195,13 @@ export class MobileTableViewUI extends DataViewUIBase<MobileTableViewUILogic> {
     const vPadding = this.logic.root.config.virtualPadding$.value;
     const view = this.logic.view;
     readonlyTableDividers(this, view.readonly$.value);
-    const titleColumn = view.mainProperties$.value.titleColumn;
-    const frozen = view.properties$.value.find(p => p.id === titleColumn);
+    const frozen = this.logic.frozen$.value;
     const wrapperStyle = styleMap({
       marginLeft: `-${vPadding}px`,
       marginRight: `-${vPadding}px`,
-      // The frozen title and its divider: a cell scrolled into view stops
-      // beside it, never under it (#803).
-      scrollPaddingLeft: frozen
-        ? `calc(${mobileFrozenTitleWidth(frozen.width$.value)} + ${MOBILE_FROZEN_DIVIDER_WIDTH}px)`
-        : undefined,
+      // The frozen columns and their dividers: a cell scrolled into view stops
+      // beside them, never under them (#803).
+      scrollPaddingLeft: `${frozen.end}px`,
     });
     const containerStyle = styleMap({
       paddingLeft: `${vPadding}px`,

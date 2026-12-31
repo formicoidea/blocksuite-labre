@@ -42,7 +42,12 @@ describe('a linked page card made smaller on the canvas', () => {
       edgeless.gfx.viewport.setViewport(1, [w / 2, h / 2]);
       const id = window.doc.addBlock(
         'affine:embed-linked-doc',
-        { pageId, style, title: 'A title', xywh: `[0,0,${w},${h}]` },
+        {
+          pageId,
+          style,
+          title: 'A title of a few words',
+          xywh: `[0,0,${w},${h}]`,
+        },
         edgeless.service.surface.id
       );
       const { model } = window.doc.getBlock(id)!;

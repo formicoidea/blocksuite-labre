@@ -61,7 +61,7 @@ function insertInPage(std: BlockStdScope, pageId: string): string | null {
     getLastNoteBlock(store)?.id ?? store.addBlock('affine:note', {}, root.id);
   return store.addBlock(
     LINKED_DOC,
-    { pageId, style: LINKED_DOC_NOTE_STYLE },
+    { pageId, style: LINKED_DOC_NOTE_STYLE, origin: false },
     noteId
   );
 }
@@ -77,7 +77,11 @@ function insertOnCanvas(std: BlockStdScope, pageId: string): string | null {
   ).serialize();
   const id = std
     .get(EdgelessCRUDIdentifier)
-    .addBlock(LINKED_DOC, { pageId, xywh, style: CANVAS_STYLE }, surface);
+    .addBlock(
+      LINKED_DOC,
+      { pageId, xywh, style: CANVAS_STYLE, origin: false },
+      surface
+    );
   gfx.selection.set({ elements: [id], editing: false });
   return id;
 }

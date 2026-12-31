@@ -16,6 +16,7 @@ import {
   type DataSource,
   type DataViewDataType,
   DataViewEventTraceKey,
+  viewDefaultName,
   wordingOf,
 } from '@labre/affine-database-engine';
 import { nanoid } from '@labre/store';
@@ -134,7 +135,10 @@ export function addImportedView(
   const name =
     typeof imported.view.name === 'string' && imported.view.name
       ? imported.view.name
-      : dataSource.viewMetaGet(mode).model.defaultName;
+      : viewDefaultName(
+          dataSource.viewMetaGet(mode),
+          dataSource.serviceGet(EditorHostKey)?.std
+        );
   const id = nanoid();
   delete data.miniApp;
   // Never an own `sourceId: undefined` key: absent is the stored reading.

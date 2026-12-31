@@ -22,7 +22,8 @@ export const dataViewSlashMenuConfig: SlashMenuConfig = {
       searchAlias: ['todo view'],
       icon: DatabaseTableViewIcon(),
       tooltip: {
-        figure: ToDoListTooltip,
+        figure: ToDoListTooltip(([, english]) => english),
+        figureWording: ToDoListTooltip,
         caption: BLOCK_TYPE_TODO_LIST[1],
         captionWording: BLOCK_TYPE_TODO_LIST,
       },

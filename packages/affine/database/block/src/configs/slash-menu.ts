@@ -139,7 +139,8 @@ export const databaseSlashMenuConfig: SlashMenuConfig = {
       searchAlias: ['database'],
       icon: DatabaseTableViewIcon(),
       tooltip: {
-        figure: TableViewTooltip,
+        figure: TableViewTooltip(([, english]) => english),
+        figureWording: TableViewTooltip,
         caption: VIEW_NAME_TABLE[1],
         captionWording: VIEW_NAME_TABLE,
       },
@@ -158,7 +159,8 @@ export const databaseSlashMenuConfig: SlashMenuConfig = {
       searchAlias: ['database'],
       icon: DatabaseKanbanViewIcon(),
       tooltip: {
-        figure: KanbanViewTooltip,
+        figure: KanbanViewTooltip(([, english]) => english),
+        figureWording: KanbanViewTooltip,
         caption: VIEW_NAME_KANBAN[1],
         captionWording: VIEW_NAME_KANBAN,
       },

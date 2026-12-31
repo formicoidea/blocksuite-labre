@@ -127,6 +127,8 @@ function remapChart(
  *
  * - a column of an ignored property leaves, two columns landing on one
  *   property keep the first;
+ * - the last frozen column (`frozenThrough`, ADR 0070) follows its property,
+ *   and nothing is frozen when that one is ignored;
  * - a filter condition or a sort key on an ignored property is removed and
  *   counted; a select condition keeps the options this database has under
  *   the same name, and leaves when none is left;
@@ -210,6 +212,12 @@ export function remapView(
       columns.push({ ...column, id });
     }
     data.columns = columns;
+  }
+
+  if (typeof data.frozenThrough === 'string') {
+    const id = target(data.frozenThrough);
+    if (id) data.frozenThrough = id;
+    else delete data.frozenThrough;
   }
 
   if (isRecord(data.header)) {

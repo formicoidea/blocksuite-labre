@@ -83,4 +83,22 @@ describe('database title', () => {
     expect(root?.querySelector('.text')?.textContent).toBe('Untitled');
     element.remove();
   });
+
+  // Undoing the connection of a database to its source mounts a view and
+  // replaces it before its first render. The frame its title had asked for
+  // then wrote into a field that was never drawn, and threw.
+  it('does nothing in its first frame when it was removed before it rendered', () => {
+    const frames: FrameRequestCallback[] = [];
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation(callback =>
+      frames.push(callback)
+    );
+    const element = document.createElement(TAG) as DatabaseTitle;
+    element.titleText = new Text(new Y.Doc().getText('title'));
+    element.dataViewLogic = createDataViewLogicStub();
+    document.body.append(element);
+    element.remove();
+
+    expect(frames.length).toBeGreaterThan(0);
+    expect(() => frames.forEach(frame => frame(0))).not.toThrow();
+  });
 });

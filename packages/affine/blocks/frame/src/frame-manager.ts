@@ -29,6 +29,7 @@ import {
   GfxExtension,
   GfxExtensionIdentifier,
   type GfxModel,
+  type GfxPrimitiveElementModel,
   isGfxGroupCompatibleModel,
   renderableInEdgeless,
 } from '@labre/std/gfx';
@@ -153,7 +154,7 @@ export class EdgelessFrameManager extends GfxExtension {
   private readonly _disposable = new DisposableGroup();
 
   /** Canvas elements added locally, waiting for the adoption microtask. */
-  private readonly _pendingAdoptions: GfxModel[] = [];
+  private readonly _pendingAdoptions: GfxPrimitiveElementModel[] = [];
 
   private _pendingAdoptionTicks = 0;
 
@@ -359,7 +360,8 @@ export class EdgelessFrameManager extends GfxExtension {
           // 3. Group compatibility: Some elements may need to establish their group relationships
           //    before being considered for frame membership.
           //
-          // By embedding the entire logic in microtask, we ensure:
+          // By embedding the entire logic in microtask (or right before the
+          // undo step closes, when that comes first), we ensure:
           // - Connectors have proper bounds calculated (not [0,0,0,0])
           // - getFrameFromPoint() works correctly with valid element centers
           // - All element initialization is complete before frame detection
@@ -371,7 +373,7 @@ export class EdgelessFrameManager extends GfxExtension {
           // been, connector paths included.
           this._pendingAdoptions.push(element);
           this._pendingAdoptionTicks++;
-          queueMicrotask(() => {
+          doc.beforeCapture(() => {
             if (--this._pendingAdoptionTicks > 0) return;
 
             const elements = this._pendingAdoptions.splice(0);
@@ -379,8 +381,11 @@ export class EdgelessFrameManager extends GfxExtension {
             if (surfaceModel.store.disposed || surfaceModel.store.readonly) {
               return;
             }
+            const { frames } = this;
             doc.transact(() => {
-              elements.forEach(element => this._adoptIfInFrame(element));
+              elements.forEach(element =>
+                this._adoptIfInFrame(element, frames)
+              );
             });
           });
         }
@@ -435,8 +440,9 @@ export class EdgelessFrameManager extends GfxExtension {
   }
 
   /** A canvas element just added locally: the frame under it adopts it. */
-  private _adoptIfInFrame(element: GfxModel) {
-    const frame = this.getFrameFromPoint(element.elementBound.center);
+  private _adoptIfInFrame(element: GfxModel, frames: FrameBlockModel[]) {
+    const { center } = element.elementBound;
+    const frame = this.getFrameFromPoint(center, [], frames);
     if (!frame) return;
 
     // if the container created with a frame, skip it.
@@ -645,11 +651,16 @@ export class EdgelessFrameManager extends GfxExtension {
   }
 
   /**
-   * Get most top frame from the point.
+   * Get most top frame from the point. `frames` is listed and sorted on every
+   * read: a caller with many points passes it.
    */
-  getFrameFromPoint([x, y]: IVec, ignoreFrames: FrameBlockModel[] = []) {
-    for (let i = this.frames.length - 1; i >= 0; i--) {
-      const frame = this.frames[i];
+  getFrameFromPoint(
+    [x, y]: IVec,
+    ignoreFrames: FrameBlockModel[] = [],
+    frames = this.frames
+  ) {
+    for (let i = frames.length - 1; i >= 0; i--) {
+      const frame = frames[i];
       if (frame.includesPoint(x, y, {}) && !ignoreFrames.includes(frame)) {
         return frame;
       }

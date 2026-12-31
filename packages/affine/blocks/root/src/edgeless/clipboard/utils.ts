@@ -68,7 +68,8 @@ export async function prepareClipboardData(
   );
   const snapshot = selected.filter(d => !!d);
   restackCopied(std, selectedAll, snapshot);
-  return { snapshot, blobs };
+  // Named as in a slice, which a page puts in the clipboard.
+  return { snapshot, blobs, pageId: std.store.id };
 }
 
 export function isPureFileInClipboard(clipboardData: DataTransfer) {

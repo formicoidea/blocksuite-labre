@@ -43,6 +43,7 @@ export async function duplicate(
     {
       elementsRawData: snapshot,
       pasteCenter: totalBound.center,
+      sourceDocId: edgeless.std.store.id,
     }
   );
   if (!createdElementsPromise) return;

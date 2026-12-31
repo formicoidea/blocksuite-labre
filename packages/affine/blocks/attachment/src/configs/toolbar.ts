@@ -40,7 +40,11 @@ import {
   ResetIcon,
 } from '@blocksuite/icons/lit';
 import { replaceMenuToolbarAction } from '@labre/affine-block-image';
-import { BlockFlavourIdentifier, runCommand } from '@labre/std';
+import {
+  BlockFlavourIdentifier,
+  runCommand,
+  runUserDeletion,
+} from '@labre/std';
 import type { ExtensionType } from '@labre/store';
 import { flip, offset } from '@floating-ui/dom';
 import { computed } from '@preact/signals-core';
@@ -340,7 +344,7 @@ const builtinToolbarConfig = {
         const model = ctx.getCurrentModel();
         if (!model) return;
 
-        ctx.store.deleteBlock(model.id);
+        runUserDeletion(ctx.std, () => ctx.store.deleteBlock(model.id));
 
         // Clears
         ctx.select('note');

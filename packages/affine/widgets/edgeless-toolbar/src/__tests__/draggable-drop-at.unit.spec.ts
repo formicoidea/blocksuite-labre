@@ -19,7 +19,9 @@ type Controller = EdgelessDraggableElementController<{ name: string }>;
 const pickedUp = ({
   standardWidth,
   elementWidth = 100,
+  readonly = false,
 }: {
+  readonly?: boolean;
   standardWidth?: number;
   elementWidth?: number;
 } = {}) => {
@@ -32,7 +34,10 @@ const pickedUp = ({
   Object.assign(controller, {
     host: { requestUpdate: () => {} },
     options: {
-      edgeless: { host: document.createElement('div') },
+      edgeless: {
+        host: document.createElement('div'),
+        std: { get: () => ({ doc: { readonly } }) },
+      },
       standardWidth: 560,
       onDrop,
     },
@@ -75,6 +80,14 @@ describe('EdgelessDraggableElementController.dropAt', () => {
     controller.dropAt([0, 0]);
     const bound = onDrop.mock.calls[0][1];
     expect([bound.w, bound.h]).toEqual([560, 140]);
+  });
+
+  test('on a page locked since the pick-up, puts it back', () => {
+    const { controller, onDrop, mask } = pickedUp({ readonly: true });
+    expect(controller.dropAt([0, 0])).toBe(false);
+    expect(onDrop).not.toHaveBeenCalled();
+    expect(controller.states.draggingElement).toBeNull();
+    expect(mask.isConnected).toBe(false);
   });
 
   test('does nothing when nothing is picked up, or the pick-up was cancelled', () => {

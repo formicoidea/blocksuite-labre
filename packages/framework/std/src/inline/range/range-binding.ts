@@ -1,11 +1,38 @@
 import type { BaseSelection, BlockModel } from '@labre/store';
 import throttle from 'lodash-es/throttle';
 
+import { runUserDeletion } from '../../extension/user-deletion.js';
 import { TextSelection } from '../../selection/index.js';
 import { EditorHost } from '../../view/index.js';
+import { getCorrectionRange } from '../utils/correction-range.js';
 import { isActiveInEditor } from './active.js';
 import { RANGE_SYNC_EXCLUDE_ATTR } from './consts.js';
 import type { RangeManager } from './range-manager.js';
+
+/**
+ * The native inputs that mean "delete" or "type over" (ADR 0071). Any other one
+ * that replaces a selection (a cut, a drag, a paste, a correction, the browser's
+ * own undo) is no deletion somebody asked for, and an unknown one is not taken
+ * for it.
+ */
+const DELETION_INPUT_TYPES: ReadonlySet<string> = new Set([
+  'deleteContent',
+  'deleteContentBackward',
+  'deleteContentForward',
+  'deleteWordBackward',
+  'deleteWordForward',
+  'deleteSoftLineBackward',
+  'deleteSoftLineForward',
+  'deleteHardLineBackward',
+  'deleteHardLineForward',
+  'deleteEntireSoftLine',
+  'insertText',
+  'insertCompositionText',
+  'insertFromComposition',
+  'insertLineBreak',
+  'insertParagraph',
+]);
+
 /**
  * Two-way binding between native range and text selection
  */
@@ -36,6 +63,8 @@ export class RangeBinding {
 
     const { from, to } = selection;
     if (!to || from.blockId === to.blockId) return;
+    // The text that holds the word replaces it: not the selection's business.
+    if (getCorrectionRange(event)) return;
 
     const range = this.rangeManager?.value;
     if (!range) return;
@@ -53,25 +82,33 @@ export class RangeBinding {
     if (!startText || !endText) return;
 
     event.preventDefault();
+    // A text is written to directly, which the store does not refuse.
+    if (this.host.store.readonly) return;
 
-    this.host.store.transact(() => {
-      startText.delete(from.index, from.length);
-      startText.insert(event.data ?? '', from.index);
-      endText.delete(0, to.length);
-      startText.join(endText);
+    const write = () =>
+      this.host.store.transact(() => {
+        startText.delete(from.index, from.length);
+        startText.insert(event.data ?? '', from.index);
+        endText.delete(0, to.length);
+        startText.join(endText);
 
-      blocks
-        .slice(1)
-        // delete from lowest to highest
-        .reverse()
-        .forEach(block => {
-          const parent = this.host.store.getParent(block.model);
-          if (!parent) return;
-          this.host.store.deleteBlock(block.model, {
-            bringChildrenTo: parent,
+        blocks
+          .slice(1)
+          // delete from lowest to highest
+          .reverse()
+          .forEach(block => {
+            const parent = this.host.store.getParent(block.model);
+            if (!parent) return;
+            this.host.store.deleteBlock(block.model, {
+              bringChildrenTo: parent,
+            });
           });
-        });
-    });
+      });
+    if (DELETION_INPUT_TYPES.has(event.inputType)) {
+      runUserDeletion(this.host.std, write);
+    } else {
+      write();
+    }
 
     const newSelection = this.selectionManager.create(TextSelection, {
       from: {
@@ -128,31 +165,42 @@ export class RangeBinding {
       delete (this.host.renderRoot as any)['_$litPart$'];
       this.host.requestUpdate();
       await this.host.updateComplete;
+      // It may have become so since the composition started.
+      if (this.host.store.readonly) return;
+      // Given up: nothing was typed over the selection, which the browser only
+      // took out of the DOM drawn again above. As in a single text.
+      if (!event.data) {
+        this.host.selection.setGroup('note', [selection]);
+        this.rangeManager?.syncTextSelectionToRange(selection);
+        return;
+      }
 
       this.host.store.captureSync();
 
-      this.host.store.transact(() => {
-        endText.delete(0, to.length);
-        startText.delete(from.index, from.length);
-        startText.insert(event.data, from.index);
-        startText.join(endText);
+      runUserDeletion(this.host.std, () =>
+        this.host.store.transact(() => {
+          endText.delete(0, to.length);
+          startText.delete(from.index, from.length);
+          startText.insert(event.data, from.index);
+          startText.join(endText);
 
-        blocks
-          .slice(1)
-          // delete from lowest to highest
-          .reverse()
-          .forEach(block => {
-            const parent = this.host.store.getParent(block.model);
-            if (!parent) return;
-            this.host.store.deleteBlock(block.model, {
-              bringChildrenTo: parent,
+          blocks
+            .slice(1)
+            // delete from lowest to highest
+            .reverse()
+            .forEach(block => {
+              const parent = this.host.store.getParent(block.model);
+              if (!parent) return;
+              this.host.store.deleteBlock(block.model, {
+                bringChildrenTo: parent,
+              });
             });
-          });
-      });
+        })
+      );
 
       await this.host.updateComplete;
 
-      const selection = this.selectionManager.create(TextSelection, {
+      const newSelection = this.selectionManager.create(TextSelection, {
         from: {
           blockId: from.blockId,
           index: from.index + (event.data?.length ?? 0),
@@ -160,8 +208,8 @@ export class RangeBinding {
         },
         to: null,
       });
-      this.host.selection.setGroup('note', [selection]);
-      this.rangeManager?.syncTextSelectionToRange(selection);
+      this.host.selection.setGroup('note', [newSelection]);
+      this.rangeManager?.syncTextSelectionToRange(newSelection);
     };
   };
 

@@ -379,6 +379,8 @@ export class Transformer {
 
       const { lastChange } = doc.history.undoManager;
       const blockTree = await this._convertFlatSnapshots(flatSnapshots);
+      // Locked during the conversion: nothing is written.
+      if (doc.readonly) return;
       if (doc.history.undoManager.lastChange !== lastChange) doc.captureSync();
       if (index !== undefined) {
         // Under the closest block that was above it and still is there, or at
@@ -751,6 +753,8 @@ export class Transformer {
     this._flattenSnapshot(snapshot, flatSnapshots, parent, index);
 
     const blockTree = await this._convertFlatSnapshots(flatSnapshots);
+    // Locked during the conversion: nothing is written.
+    if (doc.readonly) return null;
 
     // Not `insertPrepared`: an import may hold thousands of blocks, and this
     // path yields to the main thread every BATCH_SIZE of them.

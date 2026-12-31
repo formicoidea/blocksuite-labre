@@ -10,7 +10,7 @@ import { ShadowlessElement } from '@labre/std';
 import { Text } from '@labre/store';
 import { autoPlacement, offset } from '@floating-ui/dom';
 import { computed, signal } from '@preact/signals-core';
-import { css, html } from 'lit';
+import { css, html, nothing } from 'lit';
 import { property } from 'lit/decorators.js';
 
 import type { Group } from '../../../core/group-by/trait.js';
@@ -25,9 +25,17 @@ import { sayLabel, wordingFrom } from '../../../core/utils/wording.js';
 import { DATA_VIEW_STATS_CALCULATE } from '../../../translations.js';
 import { LINE_STYLE_NONE } from '@labre/affine-components/translations';
 
+// The virtual table draws the same cell under its own tag.
 const styles = css`
+  affine-database-column-stats-cell,
+  affine-database-virtual-column-stats-cell {
+    display: block;
+    flex-shrink: 0;
+    /* The separator the header and the rows draw after each column. */
+    padding-inline-end: 1px;
+  }
+
   .stats-cell {
-    cursor: pointer;
     transition: opacity 230ms ease;
     font-size: 12px;
     color: var(--affine-text-secondary-color);
@@ -39,15 +47,17 @@ const styles = css`
     user-select: none;
   }
 
-  affine-database-column-stats:hover .stats-cell {
+  affine-database-column-stats:hover .stats-cell,
+  affine-database-virtual-column-stats:hover .stats-cell {
     opacity: 1;
   }
 
-  .stats-cell:hover,
-  affine-database-column-stats-cell.active .stats-cell {
-    opacity: 1;
-    background-color: var(--affine-hover-color);
+  .stats-cell[data-editable] {
     cursor: pointer;
+  }
+
+  .stats-cell[data-editable]:hover {
+    background-color: var(--affine-hover-color);
   }
 
   .stats-cell[calculated='true'] {
@@ -80,6 +90,10 @@ export class DatabaseColumnStatsCell extends SignalWatcher(
   @property({ attribute: false })
   accessor column!: TableProperty;
 
+  /** The width its column is drawn at, which the frozen one may be cut to. */
+  @property({ attribute: false })
+  accessor width: number | undefined;
+
   cellValues$ = computed(() => {
     return totalledCells(this.column, this.group).map(
       cell => cell.jsonValue$.value
@@ -90,7 +104,18 @@ export class DatabaseColumnStatsCell extends SignalWatcher(
     return statsFunctionsOf(this.column.dataType$.value);
   });
 
+  /**
+   * Whether the calculation may be picked. The view's right, not the
+   * column's: a computed column takes a total too. A fallback view stores
+   * none of its settings.
+   */
+  private readonly editable$ = computed(() => {
+    const view = this.column.view;
+    return !view.readonly$.value && !view.shownAsFallback$.value;
+  });
+
   openMenu = (ev: MouseEvent) => {
+    if (!this.editable$.peek()) return;
     const wording = wordingFrom(this);
     const menus: MenuConfig[] = Object.entries(this.groups$.value).map(
       ([group, funcs]) => {
@@ -202,23 +227,27 @@ export class DatabaseColumnStatsCell extends SignalWatcher(
   }
 
   protected override render() {
+    const editable = this.editable$.value;
     const style = {
-      width: `${this.column.width$.value}px`,
+      width: `${this.width ?? this.column.width$.value}px`,
     };
     return html` <div
       calculated="${!!this.column.statCalcOp$.value}"
+      ?data-editable=${editable}
       style="${styleMap(style)}"
       class="stats-cell"
     >
       <div class="content">
         ${
-          !this.statsResult$.value
-            ? html`${wordingFrom(this)(DATA_VIEW_STATS_CALCULATE)}
-            ${ArrowDownSmallIcon()}`
-            : html`
+          this.statsResult$.value
+            ? html`
               <span class="label">${this.statsResult$.value.name}</span>
               <span class="value">${this.statsResult$.value.value} </span>
             `
+            : editable
+              ? html`${wordingFrom(this)(DATA_VIEW_STATS_CALCULATE)}
+              ${ArrowDownSmallIcon()}`
+              : nothing
         }
       </div>
     </div>`;

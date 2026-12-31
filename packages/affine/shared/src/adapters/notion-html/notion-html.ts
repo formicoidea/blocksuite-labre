@@ -82,6 +82,7 @@ export class NotionHtmlAdapter extends BaseAdapter<NotionHtml> {
             textBuffer: { content: '' },
             assets,
             pageMap,
+            provider: this.provider,
           };
           await matcher.toBlockSnapshot.enter?.(o, adapterContext);
         }
@@ -103,6 +104,7 @@ export class NotionHtmlAdapter extends BaseAdapter<NotionHtml> {
             textBuffer: { content: '' },
             assets,
             pageMap,
+            provider: this.provider,
           };
           await matcher.toBlockSnapshot.leave?.(o, adapterContext);
         }

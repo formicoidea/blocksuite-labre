@@ -17,6 +17,12 @@ import {
   ROW_COLOR_PROPERTY,
   viewRowColor,
 } from '../../../core/view/color-rules.js';
+import {
+  DIVIDER_WIDTH,
+  drawnWidth,
+  frozenColumn,
+  frozenColumnStyle,
+} from '../freeze.js';
 import { cellDivider } from '../styles.js';
 import { popMobileRowMenu } from './menu.js';
 import {
@@ -24,11 +30,6 @@ import {
   ROW_THREAD_MARK_ROOM,
   rowThreadMarkStyles,
 } from '../../../core/view/row-thread-mark.js';
-import {
-  MOBILE_FROZEN_DIVIDER_WIDTH,
-  mobileFrozenTitleWidth,
-  mobileStickyTitle,
-} from './table-view-style.js';
 import type { MobileTableViewUILogic } from './table-view-ui-logic.js';
 
 /** The "Open" chip's widest drawing. */
@@ -273,6 +274,7 @@ export class MobileTableRow extends SignalWatcher(
     );
     // Only editable rows overlay their actions on the title.
     const readonly = view.readonly$.value;
+    const frozen = this.tableViewLogic.frozen$.value;
     const titleRoom =
       ROW_OPEN_WIDTH + (thread === nothing ? 0 : ROW_THREAD_MARK_ROOM);
     return html`
@@ -283,24 +285,27 @@ export class MobileTableRow extends SignalWatcher(
           const isTitle =
             column.view.mainProperties$.value.titleColumn === column.id;
           const fitActions = isTitle && readonly;
-          const width = isTitle
-            ? mobileFrozenTitleWidth(column.width$.value)
-            : `${column.width$.value}px`;
+          const isFrozen = frozen.lefts.has(column.id);
+          const width = `${drawnWidth(frozen, column)}px`;
           return html`
             <div
-              class="${isTitle ? `${mobileStickyTitle} mobile-row-title` : ''}"
+              class="${isFrozen ? frozenColumn : ''} ${isTitle ? 'mobile-row-title' : ''}"
+              ?data-frozen=${isFrozen}
               ?data-readonly=${fitActions}
               style=${styleMap({
                 display: 'flex',
+                // Its ops are placed in it, frozen or not.
+                position: isTitle && !isFrozen ? 'relative' : undefined,
+                ...frozenColumnStyle(frozen, column.id),
                 width: fitActions
-                  ? `calc(${width} + ${MOBILE_FROZEN_DIVIDER_WIDTH}px)`
+                  ? `calc(${width} + ${DIVIDER_WIDTH}px)`
                   : undefined,
               })}
             >
               <mobile-table-cell
                 class="mobile-table-cell"
                 style=${styleMap({
-                  // Frozen, the title is capped to half the table (#803).
+                  // Frozen alone, it is capped to half the table (#803).
                   width: fitActions ? undefined : width,
                   border: i === 0 ? 'none' : undefined,
                   // Room for the "Open" chip drawn over its right end.

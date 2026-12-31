@@ -11,12 +11,14 @@ import {
 import {
   createBoardProperty,
   type DataSourceBase,
+  viewDefaultName,
   wordingOf,
 } from '@labre/affine-database-engine';
 import type { BlockStdScope } from '@labre/std';
 import { type BlockModel, nanoid, Text } from '@labre/store';
 
 import { DatabaseDataSourceProvider } from './service/index.js';
+import { uniqueViews } from './utils/block-utils.js';
 
 /**
  * A view of a host database inserted into a document (ADR 0035 §5, §9c,
@@ -243,14 +245,14 @@ export function reconnectDatabaseView(
   const provider = std.getOptional(DatabaseDataSourceProvider);
   if (!provider) return false;
   const { database, sourceId, viewId } = choice;
-  const index = model.props.views.findIndex(view => view.id === viewId);
-  const current = model.props.views[index];
+  const current = model.props.views.find(view => view.id === viewId);
   if (!current) return false;
   const picker = std.getOptional(DataSourcePickerProvider);
   const foreign = database.id !== model.props.externalSourceId;
   const moveBlock =
     foreign &&
-    (model.props.views.length === 1 || picker?.crossDatabaseViews !== true);
+    (uniqueViews(model.props.views).length === 1 ||
+      picker?.crossDatabaseViews !== true);
   // Never an own `databaseId: undefined` key: absent is the block's database.
   const source = {
     sourceId,
@@ -263,7 +265,7 @@ export function reconnectDatabaseView(
     ...(current.miniAppRef && { miniAppRef: { ...current.miniAppRef } }),
   };
   const withView = (data: ViewBasicDataType) =>
-    model.props.views.map((old, i) => (i === index ? data : old));
+    uniqueViews(model.props.views).map(old => (old.id === viewId ? data : old));
 
   store.captureSync();
   store.transact(() => {
@@ -332,7 +334,7 @@ export function moveDatabaseIntoSource(
   const provider = std.getOptional(DatabaseDataSourceProvider);
   if (!provider) return false;
   const { database, sourceId } = choice;
-  const views = model.props.views.map(view => ({
+  const views = uniqueViews(model.props.views).map(view => ({
     id: view.id,
     name: view.name,
     mode: view.mode,
@@ -392,7 +394,7 @@ function defaultViewData(
       return {
         ...meta.model.defaultData(dataSource.viewManager),
         ...(type === 'kanban' && grouping),
-        name: meta.model.defaultName,
+        name: viewDefaultName(meta, std),
         mode: type,
       };
     } catch {

@@ -433,6 +433,10 @@ export class EdgelessDraggableElementController<
     if (!overlay || !this.states.draggingElement || this.states.cancelled) {
       return false;
     }
+    if (this.gfx.doc.readonly) {
+      this.cancelWithoutAnimation();
+      return false;
+    }
     const { elementInfo, elementRectOriginal } = info;
     const w = elementInfo.standardWidth ?? options.standardWidth ?? 100;
     const h =

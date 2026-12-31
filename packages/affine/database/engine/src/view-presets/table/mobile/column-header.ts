@@ -38,6 +38,7 @@ import {
 } from '../../../translations.js';
 import { MOBILE_TOUCH_TARGET } from '../consts.js';
 import type { TableProperty, TableSingleView } from '../table-view-manager.js';
+import { freezeConfig } from '../freeze.js';
 import { wrapToggleConfig } from '../wrap.js';
 
 export class MobileTableColumnHeader extends SignalWatcher(
@@ -58,7 +59,12 @@ export class MobileTableColumnHeader extends SignalWatcher(
       align-items: center;
     }
 
+    /* One line, as on the desktop: a frozen name would run over the next. */
     .mobile-table-column-header-name {
+      min-width: 0;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
       font-weight: 500;
       font-size: 14px;
       color: ${unsafeCSSVarV2('database/textSecondary')};
@@ -156,7 +162,10 @@ export class MobileTableColumnHeader extends SignalWatcher(
                 }),
               ]
             : [],
-          viewScoped: [wrapToggleConfig(this.column, wording)],
+          viewScoped: [
+            wrapToggleConfig(this.column, wording),
+            freezeConfig(this.tableViewManager, this.column.id, wording, true),
+          ],
           beforeOperations: [
             menu.group({
               items: [

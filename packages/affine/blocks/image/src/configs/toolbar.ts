@@ -18,7 +18,7 @@ import {
   DownloadIcon,
   DuplicateIcon,
 } from '@blocksuite/icons/lit';
-import { BlockFlavourIdentifier } from '@labre/std';
+import { BlockFlavourIdentifier, runUserDeletion } from '@labre/std';
 import type { ExtensionType } from '@labre/store';
 
 import { imageCropToolbarAction } from '../crop/crop-toolbar.js';
@@ -131,7 +131,7 @@ const builtinToolbarConfig = {
         const block = ctx.getCurrentBlockByType(ImageBlockComponent);
         if (!block) return;
 
-        ctx.store.deleteBlock(block.model);
+        runUserDeletion(ctx.std, () => ctx.store.deleteBlock(block.model));
       },
     },
   ],

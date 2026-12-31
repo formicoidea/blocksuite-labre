@@ -1123,8 +1123,11 @@ describe('"Show here"', () => {
       'affine:paragraph',
       'affine:embed-linked-doc',
     ]);
-    const card = children[1] as unknown as { props: { pageId: string } };
+    const card = children[1] as unknown as {
+      props: { pageId: string; origin?: boolean };
+    };
     expect(card.props.pageId).toBe('child-1');
+    expect(card.props.origin, 'a link to a page that existed').toBe(false);
     expect(capture).toHaveBeenCalledTimes(1);
     expect(track).toHaveBeenCalledWith('BlockCreated', {
       blockType: 'affine:embed-linked-doc',
@@ -1160,7 +1163,12 @@ describe('"Show here"', () => {
     // A vertical card (the canvas's "Linked doc" style), 364 by 390, centred.
     expect(addBlock).toHaveBeenCalledWith(
       'affine:embed-linked-doc',
-      { pageId: 'child-1', xywh: '[-82,-145,364,390]', style: 'vertical' },
+      {
+        pageId: 'child-1',
+        xywh: '[-82,-145,364,390]',
+        style: 'vertical',
+        origin: false,
+      },
       surface
     );
     expect(select).toHaveBeenCalledWith({

@@ -12,7 +12,7 @@ export const insertEmbedSyncedDocCommand: Command<
   const { docId, params, std } = ctx;
   const flavour = 'affine:embed-synced-doc';
   const targetStyle: EmbedCardStyle = 'syncedDoc';
-  const props: Record<string, unknown> = { pageId: docId };
+  const props: Record<string, unknown> = { pageId: docId, origin: false };
   if (params) props.params = params;
   const blockId = insertEmbedCard(std, { flavour, targetStyle, props });
   if (!blockId) return;

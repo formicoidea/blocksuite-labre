@@ -20,7 +20,7 @@ import type { VirtualTableViewUILogic } from '../table-view-ui-logic';
 import type { TableGridCell } from '../types';
 import { popRowMenu } from './menu';
 import { rowSelectedBg } from './row-header-css';
-import { columnDividerColor } from '../../styles.js';
+import { COLUMN_DIVIDER, columnDividerColor } from '../../styles.js';
 import { cellWrapStyles } from '../../wrap.js';
 
 /**
@@ -152,6 +152,14 @@ export class DatabaseCellContainer extends SignalWatcher(
     if (style) {
       style.borderBottom = '1px solid var(--affine-border-color)';
       style.borderRight = `1px solid ${columnDividerColor('var(--affine-border-color)')}`;
+      this.disposables.add(
+        effect(() => {
+          const { boundary } = this.tableViewLogic.frozen$.value;
+          if (boundary === this.columnId)
+            style.setProperty(COLUMN_DIVIDER, 'initial');
+          else style.removeProperty(COLUMN_DIVIDER);
+        })
+      );
     }
   }
 

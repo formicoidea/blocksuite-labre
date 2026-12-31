@@ -2,7 +2,7 @@ import type { ServiceIdentifier } from '@labre/global/di';
 import { DisposableGroup } from '@labre/global/disposable';
 import { BlockSuiteError, ErrorCode } from '@labre/global/exceptions';
 import type { IBound, IPoint } from '@labre/global/gfx';
-import { computed, Signal } from '@preact/signals-core';
+import { computed, effect, Signal, untracked } from '@preact/signals-core';
 import { Subject, type Subscription } from 'rxjs';
 
 import type { PointerEventState } from '../../event/index.js';
@@ -310,6 +310,11 @@ export class ToolController extends GfxExtension {
         return false;
       }
 
+      // Locked during its drag: the tool only gets to end it.
+      if (evtName !== 'dragEnd' && this._mustPutAway(tool)) {
+        return false;
+      }
+
       try {
         tool?.[evtName](evt);
         return true;
@@ -522,6 +527,16 @@ export class ToolController extends GfxExtension {
           w: 0,
           h: 0,
         };
+        this._putAwayWritingTool();
+      })
+    );
+
+    // Locked with a writing tool armed: `setTool` never sees it. A drag under
+    // way ends first, so that the tool lets go of what it was drawing.
+    this._disposableGroup.add(
+      effect(() => {
+        if (!this.std.store.readonly$.value || this.dragging$.peek()) return;
+        untracked(() => this._putAwayWritingTool());
       })
     );
 
@@ -579,6 +594,21 @@ export class ToolController extends GfxExtension {
     return {
       addHook,
     };
+  }
+
+  private _mustPutAway(tool: BaseTool | undefined) {
+    return (
+      this.std.store.readonly &&
+      !!tool &&
+      !READONLY_SAFE_TOOLS.has(tool.toolName)
+    );
+  }
+
+  private _putAwayWritingTool() {
+    const select = this._tools.get('default');
+    if (select && this._mustPutAway(this.currentTool$.peek())) {
+      this.setTool(select.constructor as unknown as ToolType);
+    }
   }
 
   private _register(tools: BaseTool) {
@@ -672,6 +702,8 @@ export class ToolController extends GfxExtension {
       tool.unmounted();
       tool['disposable'].dispose();
     });
+    // The store outlives the editor: what follows its lock would keep it.
+    this._disposableGroup.dispose();
     this._builtInHookSlot.complete();
   }
 }

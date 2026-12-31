@@ -14,6 +14,7 @@ import type { VirtualTableViewUILogic } from '../../table-view-ui-logic';
 import type { TableGridGroup } from '../../types';
 import * as styles from './group-header-css';
 import { GroupTitle } from './group-title';
+import { deleteRowsAsked } from '../../../../../core/utils/delete-rows.js';
 import { DATA_VIEW_GROUP_DELETE_CARDS } from '../../../../../translations.js';
 import { wordingFrom } from '../../../../../core/utils/wording.js';
 import { TOOLBAR_UNGROUP } from '@labre/affine-shared/services';
@@ -99,7 +100,10 @@ export class TableGroupHeader extends SignalWatcher(
         name: wordingFrom(this)(DATA_VIEW_GROUP_DELETE_CARDS),
         hide: () => this.tableViewManager.rowsDeleteLocked$.value,
         select: () => {
-          this.tableViewManager.rowsDelete(group.rows.map(row => row.rowId));
+          deleteRowsAsked(
+            this.tableViewManager,
+            group.rows.map(row => row.rowId)
+          );
           this.requestUpdate();
         },
       }),

@@ -42,6 +42,8 @@ import { setupEditor } from '../utils/setup.js';
 /** The suite's frame, given back at the end (`isolate: false`). */
 const FRAME_WIDTH = 1024;
 const FRAME_HEIGHT = 768;
+/** Tall enough for the whole column menu, whose entries grow with features. */
+const ROOMY_HEIGHT = 900;
 /** Too short for the column menu on either side of its header. */
 const SHORT_HEIGHT = 420;
 /** Short enough for the column menu to scroll a long way. */
@@ -298,7 +300,7 @@ describe('a column menu on a short base, in a short window', () => {
 
   test('is left as it is when it fits', async () => {
     const { header } = await mountShortBase();
-    await page.viewport(FRAME_WIDTH, FRAME_HEIGHT);
+    await page.viewport(FRAME_WIDTH, ROOMY_HEIGHT);
 
     const menu = await openHeaderMenu(header);
     await settle();

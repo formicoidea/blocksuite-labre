@@ -7,6 +7,7 @@ import {
   EmbedSyncedDocBlockSchemaExtension,
 } from '@labre/affine-model';
 
+import { RestoredOriginExtension } from './common/restored-origin';
 import { EmbedLinkedDocBlockAdapterExtensions } from './embed-linked-doc-block/adapters/extension';
 import { EmbedSyncedDocBlockAdapterExtensions } from './embed-synced-doc-block/adapters/extension';
 
@@ -18,6 +19,7 @@ export class EmbedDocStoreExtension extends StoreExtensionProvider {
     context.register([
       EmbedSyncedDocBlockSchemaExtension,
       EmbedLinkedDocBlockSchemaExtension,
+      RestoredOriginExtension,
     ]);
     context.register(EmbedLinkedDocBlockAdapterExtensions);
     context.register(EmbedSyncedDocBlockAdapterExtensions);

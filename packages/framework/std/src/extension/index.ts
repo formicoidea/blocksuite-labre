@@ -10,4 +10,5 @@ export * from './service.js';
 export * from './shortcut.js';
 export * from './service-manager.js';
 export * from './translation-manifest.js';
+export * from './user-deletion.js';
 export * from './widget-view-map.js';

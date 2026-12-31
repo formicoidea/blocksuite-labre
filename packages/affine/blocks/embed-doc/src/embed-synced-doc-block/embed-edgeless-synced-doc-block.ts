@@ -142,7 +142,7 @@ export class EmbedEdgelessSyncedDocBlockComponent extends toEdgelessEmbedBlock(
 
   override convertToCard = (aliasInfo?: AliasInfo) => {
     const { xywh } = this.model;
-    const { caption } = this.model.props;
+    const { caption, origin } = this.model.props;
 
     const style = 'vertical';
     const bound = Bound.deserialize(xywh);
@@ -157,6 +157,7 @@ export class EmbedEdgelessSyncedDocBlockComponent extends toEdgelessEmbedBlock(
         xywh: bound.serialize(),
         style,
         caption,
+        origin,
         ...this.referenceInfo,
         ...aliasInfo,
       }
@@ -170,19 +171,18 @@ export class EmbedEdgelessSyncedDocBlockComponent extends toEdgelessEmbedBlock(
   };
 
   override renderGfxBlock() {
-    const { style, xywh$ } = this.model.props;
+    const { xywh$ } = this.model.props;
     const bound = Bound.deserialize(xywh$.value);
 
     this.embedContainerStyle.width = `${bound.w}px`;
     this.embedContainerStyle.height = `${bound.h}px`;
 
-    this.cardStyleMap = {
+    // The card shown in place of the page fills the embed's frame.
+    this.cardStyleMap = styleMap({
       display: 'block',
-      width: `${EMBED_CARD_WIDTH[style]}px`,
-      height: `${EMBED_CARD_HEIGHT[style]}px`,
-      transform: `scale(${bound.w / EMBED_CARD_WIDTH[style]}, ${bound.h / EMBED_CARD_HEIGHT[style]})`,
-      transformOrigin: '0 0',
-    };
+      width: `${bound.w}px`,
+      height: `${bound.h}px`,
+    });
 
     return this.renderPageContent();
   }

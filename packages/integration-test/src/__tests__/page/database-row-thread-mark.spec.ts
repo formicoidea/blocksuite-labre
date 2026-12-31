@@ -94,6 +94,9 @@ describe('a table row with a discussion', () => {
     expect(title.dataset['wrap']).toBe('true');
     const room = () => getComputedStyle(title).paddingRight;
 
+    // The page is shared: an earlier spec may have left the mouse over it.
+    await userEvent.hover(document.body, { position: { x: 2, y: 2 } });
+    await settle();
     expect(room()).toBe(`${REST_ROOM}px`);
     await userEvent.hover(title);
     await settle();

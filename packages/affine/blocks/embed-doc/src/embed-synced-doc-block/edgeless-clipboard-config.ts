@@ -8,7 +8,7 @@ export class EdgelessClipboardEmbedSyncedDocConfig extends EdgelessClipboardConf
   override createBlock(syncedDocEmbed: BlockSnapshot): string | null {
     if (!this.surface) return null;
 
-    const { xywh, style, caption, scale, pageId, params } =
+    const { xywh, style, caption, scale, pageId, params, origin } =
       syncedDocEmbed.props;
     const referenceInfo = ReferenceInfoSchema.parse({ pageId, params });
 
@@ -19,6 +19,8 @@ export class EdgelessClipboardEmbedSyncedDocConfig extends EdgelessClipboardConf
         style,
         caption,
         scale,
+        // Anything but a boolean reads as « unknown ».
+        origin: typeof origin === 'boolean' ? origin : undefined,
         ...referenceInfo,
       },
       this.surface.model.id

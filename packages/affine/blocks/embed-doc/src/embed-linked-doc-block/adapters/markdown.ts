@@ -64,6 +64,7 @@ export const embedLinkedDocBlockMarkdownAdapterMatcher: BlockMarkdownAdapterMatc
                   pageId: docId,
                   footnoteIdentifier,
                   style: 'citation',
+                  origin: false,
                 },
                 children: [],
               },

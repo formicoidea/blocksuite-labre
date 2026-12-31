@@ -170,7 +170,10 @@ export class MindMapDragExtension extends InteractivityExtension {
         }
       },
       onDragEnd: (dragEndContext: ExtensionDragEndContext) => {
-        if (hoveredCtx?.merge) {
+        if (this.std.store.readonly) {
+          // Locked mid-drag: only the preview is undone.
+          hoveredCtx?.abort?.();
+        } else if (hoveredCtx?.merge) {
           hoveredCtx.merge();
         } else {
           hoveredCtx?.abort?.();
@@ -224,6 +227,7 @@ export class MindMapDragExtension extends InteractivityExtension {
         });
       },
       onDragEnd: () => {
+        if (this.std.store.readonly) return;
         ctx.mindmaps.forEach(mindmap => {
           mindmap.layout();
         });

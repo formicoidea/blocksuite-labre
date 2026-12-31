@@ -249,6 +249,12 @@ export class FilterConditionView extends SignalWatcher(ShadowlessElement) {
     this.onChange(list);
   };
 
+  private numberText(argType: TypeInstance) {
+    return t.number.is(argType)
+      ? this.leftVar$.value?.numberText?.()
+      : undefined;
+  }
+
   text$ = computed(() => {
     const variable = this.leftVar$.value;
     const name = variable ? variableLabel(variable, this.wording) : '';
@@ -262,7 +268,12 @@ export class FilterConditionView extends SignalWatcher(ShadowlessElement) {
       if (v == null) return undefined;
       const argType = type.args[i + 1];
       if (!argType) return undefined;
-      return { value: v, type: argType };
+      return {
+        value: v,
+        type: argType,
+        text:
+          typeof v === 'number' ? this.numberText(argType)?.show(v) : undefined,
+      };
     });
     const valueString = data.shortString?.(this.wording, ...argDataList) ?? '';
     if (valueString) {
@@ -289,7 +300,8 @@ export class FilterConditionView extends SignalWatcher(ShadowlessElement) {
           args: args,
         });
       },
-      this.wording
+      this.wording,
+      this.numberText(argType)
     );
   }
 

@@ -9,6 +9,7 @@ import type { ReactiveController } from 'lit';
 
 import { autoScrollOnBoundary } from '../../../../core/utils/auto-scroll.js';
 import { startDrag } from '../../../../core/utils/drag.js';
+import { unstickFrozen } from '../../freeze.js';
 import { TableRowView } from '../row/row.js';
 import type { TableViewUILogic } from '../table-view-ui-logic.js';
 
@@ -192,6 +193,7 @@ const createDragPreview = (row: TableRowView, x: number, y: number) => {
   cloneRow.rowId = row.rowId;
   cloneRow.tableViewLogic = row.tableViewLogic;
   div.append(cloneRow);
+  unstickFrozen(div);
   div.className = 'with-data-view-css-variable';
   div.style.width = `${row.getBoundingClientRect().width}px`;
   div.style.position = 'fixed';

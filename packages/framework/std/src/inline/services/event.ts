@@ -8,6 +8,7 @@ import {
   isInEmbedGap,
   isInEmptyLine,
 } from '../utils/index.js';
+import { getCorrectionRange } from '../utils/correction-range.js';
 import { isMaybeInlineRangeEqual } from '../utils/inline-range.js';
 import { transformInput } from '../utils/transform-input.js';
 import type { BeforeinputHookCtx, CompositionEndHookCtx } from './hook.js';
@@ -41,7 +42,8 @@ export class EventService<TextAttributes extends BaseTextAttributes> {
   };
 
   private readonly _onBeforeInput = async (event: InputEvent) => {
-    const range = this.editor.rangeService.getNativeRange();
+    const range =
+      getCorrectionRange(event) ?? this.editor.rangeService.getNativeRange();
     if (this.editor.isReadonly || !range) return;
 
     const rootElement = this.editor.rootElement;
@@ -136,7 +138,16 @@ export class EventService<TextAttributes extends BaseTextAttributes> {
       inlineRange.length === 0 || event.inputType === 'insertReplacementText';
 
     if (event.inputType.startsWith('delete')) {
-      if (
+      const next =
+        event.inputType === 'deleteContentForward' && inlineRange.length === 0
+          ? this.editor.getDeltaByRangeIndex(inlineRange.index + 1)
+          : null;
+      if (next && this.editor.isEmbed(next)) {
+        // An embed is not editable: the target range of Firefox goes over it and
+        // takes the character that follows too.
+        inlineRange = { index: inlineRange.index, length: next.insert.length };
+        ifHandleTargetRange = false;
+      } else if (
         isInEmbedGap(range.commonAncestorContainer) &&
         inlineRange.length === 0 &&
         inlineRange.index > 0
@@ -166,10 +177,31 @@ export class EventService<TextAttributes extends BaseTextAttributes> {
       const targetRanges = event.getTargetRanges();
       if (targetRanges.length > 0) {
         const staticRange = targetRanges[0];
-        const range = document.createRange();
-        range.setStart(staticRange.startContainer, staticRange.startOffset);
-        range.setEnd(staticRange.endContainer, staticRange.endOffset);
-        const targetInlineRange = this.editor.toInlineRange(range);
+        const targetRange = document.createRange();
+        targetRange.setStart(
+          staticRange.startContainer,
+          staticRange.startOffset
+        );
+        targetRange.setEnd(staticRange.endContainer, staticRange.endOffset);
+        let targetInlineRange = this.editor.toInlineRange(targetRange);
+
+        // A forward deletion starts at the caret. At the start of a line Firefox
+        // reports the start of its target range before the line, on the inline
+        // root or outside it: that point resolves to nothing or to other text.
+        // Its end is right. A start inside a line is right too, and the caret may
+        // not be: a caret on the inline root is read as the end of a text. A
+        // start that already is the caret is left as it is: an embed only
+        // resolves when both ends are inside it.
+        if (
+          /^delete.*Forward$/.test(event.inputType) &&
+          targetInlineRange?.index !== inlineRange.index &&
+          !Array.from(
+            this.editor.rootElement?.querySelectorAll('v-line') ?? []
+          ).some(line => line.contains(staticRange.startContainer))
+        ) {
+          targetRange.setStart(range.startContainer, range.startOffset);
+          targetInlineRange = this.editor.toInlineRange(targetRange);
+        }
 
         // Ignore an un-resolvable target range to avoid swallowing the input.
         if (

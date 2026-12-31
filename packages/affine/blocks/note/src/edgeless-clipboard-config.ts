@@ -9,7 +9,8 @@ export class EdgelessClipboardNoteConfig extends EdgelessClipboardConfig {
   static override readonly key = 'affine:note';
 
   override async prepare(
-    note: BlockSnapshot
+    note: BlockSnapshot,
+    context: ClipboardConfigCreationContext
   ): Promise<PreparedClipboardBlock | null> {
     const oldId = note.id;
 
@@ -22,7 +23,9 @@ export class EdgelessClipboardNoteConfig extends EdgelessClipboardConfig {
     const prepared = await this.prepareBlockSnapshotPaste(
       note,
       this.std.store,
-      this.std.store.root!.id
+      this.std.store.root!.id,
+      undefined,
+      context.sourceDocId
     );
     if (!prepared) {
       console.error(`Failed to paste note block(id: ${oldId})`);

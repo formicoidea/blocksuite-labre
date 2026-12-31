@@ -16,6 +16,7 @@ const defaultEmbedLinkedDocBlockProps: EmbedLinkedDocBlockProps = {
   description: undefined,
 
   footnoteIdentifier: null,
+  origin: undefined,
 };
 
 export const EmbedLinkedDocBlockSchema = createEmbedBlockSchema({

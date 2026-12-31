@@ -3,9 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { numberPropertyModelConfig } from '../property-presets/number/define.js';
 import { parseNumber } from '../property-presets/number/utils/formatter.js';
 
-const fromString = (value: string) =>
+const fromString = (value: string, format?: string) =>
   numberPropertyModelConfig.config.rawValue.fromString({
     value,
+    data: format && { format },
   } as never).value;
 
 describe('number property fromString', () => {
@@ -75,6 +76,54 @@ describe('number property fromString', () => {
     'reads a point under a language that writes a comma: %s',
     (text, value) => {
       expect(parseNumber(text, ',')).toBe(value);
+    }
+  );
+
+  // "12 %" stored 12, which the column then showed as 1200 %.
+  it.each([
+    ['12 %', 0.12],
+    ['12%', 0.12],
+    ['12\u00a0%', 0.12],
+    ['12.3 %', 0.123],
+    ['12,3 %', 0.123],
+    ['-7.1%', -0.071],
+    ['\u221212,3 %', -0.123],
+    ['1,200 %', 12],
+    ['0 %', 0],
+    // What one number holds past 15 digits, small or large, and no dust.
+    ['12.345678901234567 %', 0.12345678901234567],
+    ['1234567890123456 %', 12345678901234.56],
+    ['0.0000001 %', 1e-9],
+    ['1e-7 %', 1e-9],
+    ['1e21 %', 1e19],
+    ['0.07 %', 0.0007],
+    ['0.12', 0.12],
+    ['12', 12],
+    ['%', null],
+    ['%12', null],
+    ['12%3', null],
+    ['12 %%', null],
+  ])('divides an explicit %% by 100 in a percent column: %s', (text, value) => {
+    expect(fromString(text, 'percent')).toBe(value);
+  });
+
+  it.each(['number', 'numberWithCommas', 'currencyEUR', undefined])(
+    'keeps the number written before a %% in a column formatted as %s',
+    format => {
+      expect(fromString('12 %', format)).toBe(12);
+    }
+  );
+
+  it('reads the typographic minus, whatever the format', () => {
+    expect(fromString('\u221212,3')).toBe(-12.3);
+    expect(fromString('\u22121 234,5 €', 'currencyEUR')).toBe(-1234.5);
+  });
+
+  it.each(['1e309', '-1e309', '1e309 %'])(
+    'refuses a number too large to store: %s',
+    text => {
+      expect(fromString(text)).toBeNull();
+      expect(fromString(text, 'percent')).toBeNull();
     }
   );
 

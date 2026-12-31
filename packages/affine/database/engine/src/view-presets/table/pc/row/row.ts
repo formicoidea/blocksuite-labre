@@ -12,6 +12,15 @@ import {
   TableViewRowSelection,
   type TableViewSelection,
 } from '../../selection';
+import {
+  DIVIDER_WIDTH,
+  drawnWidth,
+  frozenAt,
+  frozenColumn,
+  frozenColumnStyle,
+  frozenPlace,
+  FROZEN_TINT,
+} from '../../freeze';
 import { cellDivider } from '../../styles';
 import { isNewTabClick } from '../../../../core/utils/new-tab-click.js';
 import {
@@ -47,6 +56,7 @@ export class TableRowView extends SignalWatcher(
       }
       .affine-database-block-row:has(.row-select-checkbox.selected) {
         background: var(--affine-primary-color-04);
+        ${unsafeCSS(FROZEN_TINT)}: var(--affine-primary-color-04);
       }
       .affine-database-block-row:has(.row-select-checkbox.selected)
         .row-selected-bg {
@@ -260,11 +270,17 @@ export class TableRowView extends SignalWatcher(
   protected override render(): unknown {
     const view = this.view;
     paintRowColor(this, viewRowColor(view, this.rowId));
+    const frozen = this.tableViewLogic.frozen$.value;
     return html`
       ${
         view.readonly$.value
           ? nothing
-          : html`<div class="data-view-table-left-bar" style="height: 34px">
+          : html`<div
+            class="data-view-table-left-bar ${frozen.end ? frozenColumn : ''}"
+            style=${styleMap(
+              frozen.end ? { ...frozenAt(0) } : { height: '34px' }
+            )}
+          >
             <div style="display: flex;">
               <div
                 class="data-view-table-view-drag-handler show-on-hover-row row-selected-bg"
@@ -332,12 +348,27 @@ export class TableRowView extends SignalWatcher(
               this.selectionController
             );
           };
+          // Laid over the title's end, its buttons and bubble stay with it.
+          const isFrozen = frozen.lefts.has(column.id);
+          const width = drawnWidth(frozen, column);
+          const titleEnd = styleMap(
+            isFrozen
+              ? frozenAt(frozen.lefts.get(column.id)! + width + DIVIDER_WIDTH)
+              : {}
+          );
+          const besideTitle = isFrozen ? frozenPlace : '';
           return html`
-            <div style="display: flex;">
+            <div
+              class=${isFrozen ? frozenColumn : ''}
+              style=${styleMap({
+                display: 'flex',
+                ...frozenColumnStyle(frozen, column.id),
+              })}
+            >
               <dv-table-view-cell-container
                 class="database-cell"
                 style=${styleMap({
-                  width: `${column.width$.value}px`,
+                  width: `${width}px`,
                   border: i === 0 ? 'none' : undefined,
                 })}
                 .tableViewLogic="${this.tableViewLogic}"
@@ -358,7 +389,10 @@ export class TableRowView extends SignalWatcher(
               (!column.readonly$.value ||
                 opensRowsWhenReadonly(view.manager.dataSource)) &&
               isTitle
-                ? html`<div class="row-ops show-on-hover-row">
+                ? html`<div
+                  class="row-ops show-on-hover-row ${besideTitle}"
+                  style=${titleEnd}
+                >
                   <div
                     class="row-op"
                     data-testid="dv-row-open"
@@ -378,7 +412,10 @@ export class TableRowView extends SignalWatcher(
             }
             ${
               isTitle
-                ? html`<div class="row-thread-anchor">
+                ? html`<div
+                  class="row-thread-anchor ${besideTitle}"
+                  style=${titleEnd}
+                >
                   ${renderRowThreadMark(
                     this.tableViewLogic.root,
                     view,

@@ -45,7 +45,11 @@ import {
   DuplicateIcon,
   ResetIcon,
 } from '@blocksuite/icons/lit';
-import { BlockFlavourIdentifier, BlockSelection } from '@labre/std';
+import {
+  BlockFlavourIdentifier,
+  BlockSelection,
+  runUserDeletion,
+} from '@labre/std';
 import { type ExtensionType, Slice, Text } from '@labre/store';
 import { computed, signal } from '@preact/signals-core';
 import { html } from 'lit';
@@ -435,7 +439,7 @@ function createBuiltinToolbarConfigForExternal(
           const model = ctx.getCurrentBlockByType(klass)?.model;
           if (!model || !isExternalEmbedModel(model)) return;
 
-          ctx.store.deleteBlock(model.id);
+          runUserDeletion(ctx.std, () => ctx.store.deleteBlock(model.id));
 
           // Clears
           ctx.select('note');

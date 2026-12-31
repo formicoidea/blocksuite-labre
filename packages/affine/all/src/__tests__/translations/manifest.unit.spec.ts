@@ -144,6 +144,8 @@ const KEPT_SEPARATE_CHROME_WORDS: Readonly<Record<string, string>> = {
   Title:
     "the page title's placeholder vs a database property type (Notion says « Name »)",
   Tomorrow: "the slash menu's insert-tomorrow entry vs a date group's name",
+  Unavailable:
+    "a database formula nobody can read vs a page the workspace doesn't have",
   // #657: a select option has a name, not a title.
   Untitled:
     'a page with no title vs a select option with a blank name (a host may say « Sans nom »)',
@@ -299,6 +301,8 @@ describe('getTranslationKeyManifest', () => {
       'com.labre.embed.linked-doc.deleted',
       'This linked page is deleted.'
     );
+    pinned('com.labre.embed.linked-doc.trashed', 'In trash');
+    pinned('com.labre.embed.linked-doc.unavailable', 'Unavailable');
     pinned(
       'com.labre.embed.linked-doc.empty-preview',
       'Preview of the page will be displayed here.'
@@ -512,17 +516,6 @@ describe('getTranslationKeyManifest', () => {
     });
 
     /**
-     * `Database` is the only group deliberately left out: it belongs to the
-     * postponed `database/block` / `database/view-block` surfaces (ADR 0023,
-     * "Consequences"), whose English is pinned in `literals.baseline.json`
-     * under `deferred`. It renders its raw name, exactly as every group did
-     * before the table existed.
-     */
-    const SLASH_GROUPS_WITHOUT_A_WORDING: Readonly<Record<string, string>> = {
-      Database: 'postponed surface (database/block, database/view-block)',
-    };
-
-    /**
      * A group id, `'<order>_<Name>@<index>'`, wherever it is written — the
      * `<Name>` between the `_` and the `@` is what `parseGroup` extracts and
      * what `slashMenuGroupWording` is asked for.
@@ -553,17 +546,12 @@ describe('getTranslationKeyManifest', () => {
       expect(declared.has('Style')).toBe(true);
 
       const uncovered = [...declared]
-        .filter(
-          name =>
-            !slashMenuGroupWording(name) &&
-            !(name in SLASH_GROUPS_WITHOUT_A_WORDING)
-        )
+        .filter(name => !slashMenuGroupWording(name))
         .sort();
       expect(
         uncovered,
         'a slash-menu group header with no wording: add one to ' +
-          'SLASH_MENU_GROUP_WORDINGS (widgets/slash-menu/src/translations.ts), ' +
-          'or, for a postponed surface, to SLASH_GROUPS_WITHOUT_A_WORDING here'
+          'SLASH_MENU_GROUP_WORDINGS (widgets/slash-menu/src/translations.ts)'
       ).toEqual([]);
     });
   });

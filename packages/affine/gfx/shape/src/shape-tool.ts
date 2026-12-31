@@ -4,15 +4,20 @@ import {
   EXCLUDING_MOUSE_OUT_CLASS_LIST,
   type SurfaceBlockComponent,
 } from '@labre/affine-block-surface';
-import type { ShapeElementModel, ShapeName } from '@labre/affine-model';
-import { DefaultTheme, getShapeType, ShapeType } from '@labre/affine-model';
+import type { ShapeName } from '@labre/affine-model';
+import {
+  DefaultTheme,
+  getShapeType,
+  LocalShapeElementModel,
+  ShapeType,
+} from '@labre/affine-model';
 import {
   EditPropsStore,
   TelemetryProvider,
   ThemeProvider,
 } from '@labre/affine-shared/services';
 import { hasClassNameInList } from '@labre/affine-shared/utils';
-import type { IBound } from '@labre/global/gfx';
+import type { IBound, SerializedXYWH } from '@labre/global/gfx';
 import { Bound } from '@labre/global/gfx';
 import type { PointerEventState } from '@labre/std';
 import { BaseTool, type GfxController } from '@labre/std/gfx';
@@ -34,9 +39,11 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
 
   private _disableOverlay = false;
 
-  private _draggingElement: ShapeElementModel | null = null;
-
-  private _draggingElementId: string | null = null;
+  /**
+   * The shape under the pointer during a drag. The document gets it on release
+   * only: a page locked mid-drag would keep whatever had been inserted.
+   */
+  private _drawing: LocalShapeElementModel | null = null;
 
   // shape overlay
   private _shapeOverlay: ShapeOverlay | null = null;
@@ -54,28 +61,19 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
     };
   } | null = null;
 
-  private _addNewShape(
-    e: PointerEventState,
-    width: number,
-    height: number
-  ): string {
-    const { viewport } = this.gfx;
+  private get _lastProps() {
     const { shapeName } = this.activatedOption;
-    const attributes =
-      this.std.get(EditPropsStore).lastProps$.value[`shape:${shapeName}`];
+    return this.std.get(EditPropsStore).lastProps$.value[`shape:${shapeName}`];
+  }
 
-    if (shapeName === 'roundedRect') {
-      width += 40;
-    }
-    // create a shape block when drag start
-    const [modelX, modelY] = viewport.toModelCoord(e.point.x, e.point.y);
-    const bound = new Bound(modelX, modelY, width, height);
+  private _addNewShape(xywh: SerializedXYWH): string {
+    const { shapeName } = this.activatedOption;
 
     const id = this.gfx.surface!.addElement({
       type: CanvasElementType.SHAPE,
       shapeType: getShapeType(shapeName),
-      xywh: bound.serialize(),
-      radius: attributes.radius,
+      xywh,
+      radius: this._lastProps.radius,
     });
 
     this.std.getOptional(TelemetryProvider)?.track('CanvasElementAdded', {
@@ -92,6 +90,11 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
     return id;
   }
 
+  private _stopDrawing() {
+    if (this._drawing) this.gfx.surface?.deleteLocalElement(this._drawing);
+    this._drawing = null;
+  }
+
   private _hideOverlay() {
     if (!this._shapeOverlay) return;
     this._shapeOverlay.globalAlpha = 0;
@@ -99,8 +102,8 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
   }
 
   private _resize(shiftPressed = false, spacePressed = false) {
-    const { _draggingElement, _draggingElementId: id, controller } = this;
-    if (!id || !_draggingElement) return;
+    const { _drawing, controller } = this;
+    if (!_drawing) return;
 
     const draggingArea = this.controller.draggingArea$.peek();
     const { startX, startY } = draggingArea;
@@ -147,9 +150,7 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
       Math.abs(startY - endY)
     );
 
-    this.gfx.updateElement(_draggingElement, {
-      xywh: bound.serialize(),
-    });
+    _drawing.xywh = bound.serialize();
   }
 
   private _updateOverlayPosition(x: number, y: number) {
@@ -187,7 +188,14 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
 
     this.doc.captureSync();
 
-    const id = this._addNewShape(e, SHAPE_OVERLAY_WIDTH, SHAPE_OVERLAY_HEIGHT);
+    const [x, y] = this.gfx.viewport.toModelCoord(e.point.x, e.point.y);
+    const width =
+      this.activatedOption.shapeName === 'roundedRect'
+        ? SHAPE_OVERLAY_WIDTH + 40
+        : SHAPE_OVERLAY_WIDTH;
+    const id = this._addNewShape(
+      new Bound(x, y, width, SHAPE_OVERLAY_HEIGHT).serialize()
+    );
 
     const element = this.gfx.getElementById(id);
     if (!element) return;
@@ -204,8 +212,7 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
     if (this._disableOverlay) return;
     const options = SHAPE_OVERLAY_OPTIONS;
     const { shapeName } = this.activatedOption;
-    const attributes =
-      this.std.get(EditPropsStore).lastProps$.value[`shape:${shapeName}`];
+    const attributes = this._lastProps;
 
     options.stroke = this.std
       .get(ThemeProvider)
@@ -250,41 +257,31 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
 
   override deactivate() {
     this.clearOverlay();
+    this._stopDrawing();
   }
 
   override dragEnd() {
     if (this._disableOverlay) return;
-    if (this._draggingElement) {
-      const draggingElement = this._draggingElement;
+    if (!this._drawing) return;
+    const { xywh } = this._drawing;
+    this._stopDrawing();
+    if (this.doc.readonly) return;
 
-      draggingElement.pop('xywh');
-    }
-
-    const id = this._draggingElementId;
-    if (!id) return;
     const draggingArea = this.controller.draggingArea$.peek();
-
-    if (draggingArea.w < 20 && draggingArea.h < 20) {
-      this.gfx.deleteElement(id);
-      return;
-    }
-
-    this._draggingElement = null;
-    this._draggingElementId = null;
+    if (draggingArea.w < 20 && draggingArea.h < 20) return;
 
     this.doc.captureSync();
-
-    const element = this.gfx.getElementById(id);
-    if (!element) return;
+    const id = this._addNewShape(xywh);
+    this.doc.captureSync();
 
     this.controller.setTool(DefaultTool);
     this.gfx.selection.set({
-      elements: [element.id],
+      elements: [id],
     });
   }
 
   override dragMove(e: PointerEventState) {
-    if (this._disableOverlay || !this._draggingElementId) return;
+    if (this._disableOverlay) return;
 
     this._resize(
       e.keys.shift || this.gfx.keyboard.shiftKey$.peek(),
@@ -292,25 +289,26 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
     );
   }
 
-  override dragStart(e: PointerEventState) {
-    if (this._disableOverlay) return;
+  override dragStart() {
+    const { surface } = this.gfx;
+    if (this._disableOverlay || !surface) return;
     this.clearOverlay();
 
-    this.doc.captureSync();
-
-    const id = this._addNewShape(e, 0, 0);
-
     this._spacePressedCtx = null;
-    this._draggingElementId = id;
-    this._draggingElement = this.gfx.getElementById(id) as ShapeElementModel;
-    this._draggingElement.stash('xywh');
+    this._drawing = Object.assign(new LocalShapeElementModel(surface), {
+      ...this._lastProps,
+      id: '#drawn-shape',
+      index: this.gfx.layer.generateIndex(),
+      shapeType: getShapeType(this.activatedOption.shapeName),
+    });
+    surface.addLocalElement(this._drawing);
   }
 
   override mounted() {
     this.disposable.add(
       effect(() => {
         const pressed = this.gfx.keyboard.shiftKey$.value;
-        if (!this._draggingElementId || !this.activate) {
+        if (!this._drawing || !this.activate) {
           return;
         }
 
@@ -322,7 +320,7 @@ export class ShapeTool extends BaseTool<ShapeToolOption> {
       effect(() => {
         const spacePressed = this.gfx.keyboard.spaceKey$.value;
 
-        if (spacePressed && this._draggingElementId) {
+        if (spacePressed && this._drawing) {
           this._spacePressedCtx = {
             draggingArea: this.controller.draggingArea$.peek(),
           };

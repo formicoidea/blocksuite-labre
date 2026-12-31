@@ -50,7 +50,11 @@ import {
   InsertIntoPageIcon,
   OpenInNewIcon,
 } from '@blocksuite/icons/lit';
-import { BlockFlavourIdentifier, isGfxBlockComponent } from '@labre/std';
+import {
+  BlockFlavourIdentifier,
+  isGfxBlockComponent,
+  runUserDeletion,
+} from '@labre/std';
 import { type BlockModel, type ExtensionType, Slice, Text } from '@labre/store';
 import { computed, signal } from '@preact/signals-core';
 import { html } from 'lit';
@@ -291,6 +295,8 @@ const builtinToolbarConfig = {
 
             const { flavour, parent } = model;
             const props = getBlockProps(model);
+            // The original stays the original (ADR 0071).
+            if (props.origin) props.origin = false;
             const index = parent?.children.indexOf(model);
 
             ctx.store.addBlock(flavour, props, parent, index);
@@ -308,7 +314,7 @@ const builtinToolbarConfig = {
         const model = ctx.getCurrentModelByType(EmbedSyncedDocModel);
         if (!model) return;
 
-        ctx.store.deleteBlock(model);
+        runUserDeletion(ctx.std, () => ctx.store.deleteBlock(model));
 
         // Clears
         ctx.select('note');

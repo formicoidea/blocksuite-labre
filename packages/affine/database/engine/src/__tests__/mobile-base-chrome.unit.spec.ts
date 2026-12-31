@@ -25,10 +25,8 @@ vi.mock('@labre/global/env', async importOriginal => ({
 }));
 
 import { ROW_COLOR_PROPERTY } from '../core/view/color-rules.js';
-import {
-  mobileStickyTitle,
-  mobileTableViewWrapper,
-} from '../view-presets/table/mobile/table-view-style.js';
+import { frozenPlace, frozenSurface } from '../view-presets/table/freeze.js';
+import { mobileTableViewWrapper } from '../view-presets/table/mobile/table-view-style.js';
 import { FilterBar } from '../widget-presets/quick-setting-bar/filter/list-view.js';
 import { DataViewHeaderToolsSearch } from '../widget-presets/tools/presets/search/search.js';
 import { DataViewHeaderToolsAddRow } from '../widget-presets/tools/presets/table-add-row/add-row.js';
@@ -59,7 +57,7 @@ const emotionRule = (className: string) =>
     .concat(
       Array.from(document.querySelectorAll('style'))
         .map(style => style.textContent ?? '')
-        .filter(text => text.includes(`.${className}{`))
+        .filter(text => text.includes(`.${className}`))
         .join(' ')
     );
 
@@ -69,9 +67,8 @@ describe('mobile table', () => {
   });
 
   test('keeps an opaque title column in view', () => {
-    const rule = emotionRule(mobileStickyTitle);
-    expect(rule).toMatch(/position: ?sticky/);
-    expect(rule).toMatch(/left: ?0/);
+    expect(emotionRule(frozenPlace)).toMatch(/position: ?sticky/);
+    const rule = emotionRule(frozenSurface);
     expect(rule).toMatch(
       /background-color: ?var\(--affine-background-primary-color\)/
     );

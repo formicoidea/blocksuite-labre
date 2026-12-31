@@ -87,7 +87,11 @@ export const builtinInlineReferenceToolbarConfig = {
 
             const blockId = ctx.store.addBlock(
               'affine:embed-linked-doc',
-              { ...referenceInfo, style: LINKED_DOC_NOTE_STYLE },
+              {
+                ...referenceInfo,
+                style: LINKED_DOC_NOTE_STYLE,
+                origin: false,
+              },
               parent,
               index + 1
             );
@@ -161,7 +165,10 @@ export const builtinInlineReferenceToolbarConfig = {
 
             const blockId = ctx.store.addBlock(
               'affine:embed-synced-doc',
-              cloneReferenceInfoWithoutAliases(referenceInfo),
+              {
+                ...cloneReferenceInfoWithoutAliases(referenceInfo),
+                origin: false,
+              },
               parent,
               index + 1
             );

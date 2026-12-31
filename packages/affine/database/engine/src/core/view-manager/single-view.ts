@@ -13,6 +13,7 @@ import { fromJson } from '../property/utils.js';
 import type { PropertyMetaConfig } from '../property/property-config.js';
 import type { TraitKey } from '../traits/key.js';
 import type { DatabaseFlags } from '../types.js';
+import { columnNumberText } from '../../property-presets/number/utils/column-number.js';
 import { computedLock } from '../utils/lock.js';
 import type { DataViewDataType, ViewMeta } from '../view/data-view.js';
 import { type Cell, CellBase } from './cell.js';
@@ -280,6 +281,22 @@ export abstract class SingleViewBase<
         }),
         icon: property.icon,
         propertyType: property.type$.value,
+        numberText: () => {
+          const everyRow$ = this.rowsRaw$;
+          return columnNumberText(
+            this.dataSource,
+            propertyMeta.config.numberFormat?.({
+              data: property.data$.value,
+              // Every row, not the filtered ones: a condition that matches
+              // none keeps its unit. Read only by the types that need them.
+              get rawValues() {
+                return everyRow$.value.map(
+                  row => property.cellGetOrCreate(row.rowId).value$.value
+                );
+              },
+            })
+          );
+        },
       };
     });
   });
@@ -349,6 +366,8 @@ export abstract class SingleViewBase<
     if (this.shownAsFallback$.peek()) return;
     const criteria = this.criteria;
     if (!criteria) {
+      // A menu left open when the right was withdrawn writes nothing.
+      if (this.readonly$.peek()) return;
       this.dataSource.viewDataUpdate<ViewData>(this.id, data =>
         this.keepWorkspaceColumns(data, updater(data))
       );

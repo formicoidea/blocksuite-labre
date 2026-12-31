@@ -468,8 +468,88 @@ export class Store {
    * @category History
    */
   captureSync = () => {
+    if (!this._captureHeld) this._closeStep();
+  };
+
+  private readonly _closeStep = () => {
+    this._runBeforeCapture();
     this._history.undoManager.stopCapturing();
   };
+
+  private _captureHeld = false;
+
+  private readonly _beforeCapture: (() => void)[] = [];
+
+  private _beforeCaptureSince = 0;
+
+  /**
+   * Run `work` at the end of the tick, or right before the next
+   * {@link captureSync} if it comes first: what a change entails, but is only
+   * known once its author has finished, lands in that change's undo step.
+   *
+   * To be called when the change is notified. `work` checks for itself that the
+   * store may still be written.
+   *
+   * @category History
+   */
+  beforeCapture(work: () => void) {
+    if (this._beforeCapture.push(work) > 1) return;
+    this._beforeCaptureSince = Date.now();
+    queueMicrotask(this._runBeforeCapture);
+  }
+
+  private readonly _runBeforeCapture = () => {
+    const { undoManager } = this._history;
+    const { captureTimeout } = undoManager;
+    // The change made a step, or joined one: so does what it entails, however
+    // long it takes.
+    if (undoManager.lastChange >= this._beforeCaptureSince) {
+      undoManager.captureTimeout = Infinity;
+    }
+    try {
+      for (let work; (work = this._beforeCapture.shift());) {
+        try {
+          work();
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    } finally {
+      undoManager.captureTimeout = captureTimeout;
+    }
+  };
+
+  /**
+   * Run `write` as one undo step of its own, whatever {@link captureSync} is
+   * called meanwhile.
+   *
+   * @category History
+   */
+  captureOnce<T>(write: () => T): T {
+    return this._captureHeld ? write() : this.captureApart(write);
+  }
+
+  /**
+   * {@link captureOnce} that keeps a step of its own inside another one, which it
+   * cuts in two: for a write that may be taken back alone.
+   *
+   * @category History
+   */
+  captureApart<T>(write: () => T): T {
+    const held = this._captureHeld;
+    this._closeStep();
+    this._captureHeld = true;
+    const { undoManager } = this._history;
+    const { captureTimeout } = undoManager;
+    undoManager.captureTimeout = Infinity;
+    try {
+      return write();
+    } finally {
+      undoManager.captureTimeout = captureTimeout;
+      this._captureHeld = held;
+      this._closeStep();
+    }
+  }
 
   /**
    * Get the {@link Workspace} instance for current store.

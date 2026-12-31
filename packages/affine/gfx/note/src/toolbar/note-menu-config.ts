@@ -1,3 +1,4 @@
+import { TABLE_SLASH_NAME } from '@labre/affine-block-table/translations';
 import {
   BulletedListIcon,
   CheckBoxIcon,
@@ -28,6 +29,7 @@ import {
   type ChromeWording,
 } from '@labre/affine-shared/services';
 import type { NoteChildrenFlavour } from '@labre/affine-shared/types';
+import { TableIcon } from '@blocksuite/icons/lit';
 import type { TemplateResult } from 'lit';
 
 export const BUTTON_GROUP_LENGTH = 10;
@@ -41,7 +43,7 @@ export type NoteMenuItem = {
 
 /**
  * The "add to note" quick-tool row's own items — text, then every heading,
- * then the code/quote blocks, then the three list kinds. Deliberately NOT
+ * then the code/quote blocks, the simple table, then the three list kinds. Deliberately NOT
  * "Divider": the original menu built it and then filtered it back out
  * (`item.name !== 'Divider'`), so it never actually reached the row; this
  * table just never adds it, which is why there is no `BLOCK_NAME_DIVIDER`
@@ -106,6 +108,14 @@ const MENU_ITEM_SOURCE: {
     type: 'quote',
     icon: QuoteIcon,
     wording: BLOCK_NAME_QUOTE,
+  },
+  {
+    flavour: 'affine:table',
+    // A table has no type: this only marks the entry as the active one, which
+    // the menu tells by the type and ignores when null.
+    type: 'table',
+    icon: TableIcon(),
+    wording: TABLE_SLASH_NAME,
   },
   {
     flavour: 'affine:list',

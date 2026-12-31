@@ -11,7 +11,7 @@ import {
   type IVec,
   linePolygonIntersects,
 } from '@labre/global/gfx';
-import type { PointerEventState } from '@labre/std';
+import { type PointerEventState, runUserDeletion } from '@labre/std';
 import { BaseTool, type GfxModel } from '@labre/std/gfx';
 
 class EraserOverlay extends Overlay {
@@ -103,9 +103,14 @@ export class EraserTool extends BaseTool {
   }
 
   override dragEnd(_: PointerEventState): void {
-    this.gfx.std
-      .get(EdgelessCRUDIdentifier)
-      .deleteElements(Array.from(this._eraseTargets));
+    // Locked meanwhile: what was to go is shown again.
+    if (this.doc.readonly) return this.activate();
+    const { std } = this.gfx;
+    runUserDeletion(std, () =>
+      std
+        .get(EdgelessCRUDIdentifier)
+        .deleteElements(Array.from(this._eraseTargets))
+    );
     this._reset();
     this.doc.captureSync();
   }

@@ -67,6 +67,7 @@ import {
   type BlockComponent,
   BlockSelection,
   BlockViewIdentifier,
+  runUserDeletion,
 } from '@labre/std';
 import { type BlockModel, toDraftModel } from '@labre/store';
 import { html } from 'lit';
@@ -444,24 +445,26 @@ export const builtinToolbarConfig = {
           labelWording: TOOLBAR_DELETE,
           icon: DeleteIcon(),
           variant: 'destructive',
-          run({ chain }) {
-            // removes text
-            const [ok] = chain
-              .pipe(getTextSelectionCommand)
-              .pipe(deleteTextCommand)
-              .run();
+          run({ chain, std }) {
+            runUserDeletion(std, () => {
+              // removes text
+              const [ok] = chain
+                .pipe(getTextSelectionCommand)
+                .pipe(deleteTextCommand)
+                .run();
 
-            if (ok) return;
+              if (ok) return;
 
-            // removes blocks
-            chain
-              .tryAll(chain => [
-                chain.pipe(getBlockSelectionsCommand),
-                chain.pipe(getImageSelectionsCommand),
-              ])
-              .pipe(getSelectedModelsCommand)
-              .pipe(deleteSelectedModelsCommand)
-              .run();
+              // removes blocks
+              chain
+                .tryAll(chain => [
+                  chain.pipe(getBlockSelectionsCommand),
+                  chain.pipe(getImageSelectionsCommand),
+                ])
+                .pipe(getSelectedModelsCommand)
+                .pipe(deleteSelectedModelsCommand)
+                .run();
+            });
           },
         },
       ],

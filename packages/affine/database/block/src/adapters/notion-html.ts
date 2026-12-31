@@ -4,8 +4,10 @@ import {
   BlockNotionHtmlAdapterExtension,
   type BlockNotionHtmlAdapterMatcher,
   HastUtils,
+  resolveWording,
 } from '@labre/affine-shared/adapters';
 import { getTagColor } from '@labre/affine-database-engine';
+import { VIEW_NAME_TABLE } from '@labre/affine-database-engine/translations';
 import { type BlockSnapshot, nanoid } from '@labre/store';
 
 const ColumnClassMap: Record<string, string> = {
@@ -302,7 +304,7 @@ export const databaseBlockNotionHtmlAdapterMatcher: BlockNotionHtmlAdapterMatche
                   views: [
                     {
                       id: nanoid(),
-                      name: 'Table View',
+                      name: resolveWording(context.provider, VIEW_NAME_TABLE),
                       mode: 'table',
                       columns: [],
                       filter: {

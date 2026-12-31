@@ -67,6 +67,7 @@ import {
   VIEWS_BAR_MOVE_LEFT,
   VIEWS_BAR_MOVE_RIGHT,
 } from '../../../../translations.js';
+import { freezeConfig } from '../../freeze.js';
 import { wrapToggleConfig } from '../../wrap.js';
 
 export class DatabaseHeaderColumn extends SignalWatcher(
@@ -293,7 +294,14 @@ export class DatabaseHeaderColumn extends SignalWatcher(
             ]
           : []),
       ],
-      viewScoped: [wrapToggleConfig(this.column, wordingOf(this.std))],
+      viewScoped: [
+        wrapToggleConfig(this.column, wordingOf(this.std)),
+        freezeConfig(
+          this.tableViewManager,
+          this.column.id,
+          wordingOf(this.std)
+        ),
+      ],
       beforeOperations: [
         menu.group({
           items: [

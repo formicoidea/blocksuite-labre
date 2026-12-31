@@ -16,6 +16,12 @@ import { ClipboardAdapterProvider } from './adapter-provider.js';
 import { ClipboardAdapterConfigIdentifier } from './clipboard-adapter.js';
 import { escapeHTML, onlyContainImgElement } from './utils.js';
 
+/**
+ * The `adapterConfigs` key under which an import middleware reads the id of the
+ * document a block pasted alone was copied from; a slice says its own.
+ */
+export const SOURCE_DOC_ID_KEY = 'sourceDocId';
+
 /** What `Clipboard.prepareBlockSnapshot` resolves to. */
 export interface PreparedBlockSnapshotPaste {
   readonly id: string;
@@ -216,13 +222,23 @@ export class Clipboard extends LifeCycleWatcher {
     }
   };
 
+  /**
+   * `sourceDocId` is the document the snapshot was taken from. Without it the
+   * block is taken for one of another document (blocksuite ADR 0071).
+   */
   pasteBlockSnapshot = async (
     snapshot: BlockSnapshot,
     doc: Store,
     parent?: string,
-    index?: number
+    index?: number,
+    sourceDocId?: string
   ) => {
-    return this._getJob().snapshotToBlock(snapshot, doc, parent, index);
+    return this._getJob(sourceDocId).snapshotToBlock(
+      snapshot,
+      doc,
+      parent,
+      index
+    );
   };
 
   /**
@@ -236,9 +252,10 @@ export class Clipboard extends LifeCycleWatcher {
   prepareBlockSnapshot = async (
     snapshot: BlockSnapshot,
     parent?: string,
-    index?: number
+    index?: number,
+    sourceDocId?: string
   ): Promise<PreparedBlockSnapshotPaste | undefined> => {
-    const job = this._getJob();
+    const job = this._getJob(sourceDocId);
     const prepared = await job.prepareSnapshotToBlock(snapshot, parent, index);
     if (!prepared) return;
     return {
@@ -284,8 +301,10 @@ export class Clipboard extends LifeCycleWatcher {
     return result.file;
   }
 
-  private _getJob() {
-    return this.std.store.getTransformer(this._jobMiddlewares);
+  private _getJob(sourceDocId?: string) {
+    const job = this.std.store.getTransformer(this._jobMiddlewares);
+    if (sourceDocId) job.adapterConfigs.set(SOURCE_DOC_ID_KEY, sourceDocId);
+    return job;
   }
 
   readFromClipboard(clipboardData: DataTransfer) {

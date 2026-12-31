@@ -1,6 +1,7 @@
 import { popupTargetFromElement } from '@labre/affine-components/context-menu';
 import type { ReactiveController } from 'lit';
 
+import { deleteRowsAsked } from '../../../../core/utils/delete-rows.js';
 import { TableViewAreaSelection, TableViewRowSelection } from '../../selection';
 import { handleCharStartEdit, handleDraftBackspace } from '../../utils.js';
 import type { TableViewCellContainer } from '../cell.js';
@@ -28,7 +29,7 @@ export class TableHotkeysController implements ReactiveController {
       if (this.logic.view.rowsDeleteLocked$.value) return;
       const rows = TableViewRowSelection.rowsIds(selection);
       this.selectionController.selection = undefined;
-      this.logic.view.rowsDelete(rows);
+      deleteRowsAsked(this.logic.view, rows);
       this.logic.ui$.value?.requestUpdate();
       return;
     }
