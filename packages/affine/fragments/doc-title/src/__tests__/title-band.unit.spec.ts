@@ -1030,6 +1030,48 @@ describe('the title band', () => {
     }
   );
 
+  it('opens through the scope it is given last, once', async () => {
+    const { service } = bandService(
+      { status: 'ready', properties: [] },
+      {
+        notShown$: () => signal([{ docId: 'child-1', title: 'Child' }]),
+      }
+    );
+    const opened: string[] = [];
+    const scope = (name: string) => {
+      const slots = { docLinkClicked: new Subject<unknown>() };
+      slots.docLinkClicked.subscribe(() => opened.push(name));
+      return fakeStd(
+        new Map<unknown, unknown>([
+          [TitleBandProvider, service],
+          [RefNodeSlotsProvider, slots],
+          [OpenDocExtensionIdentifier, { declared: true, items: [] }],
+        ])
+      ).std;
+    };
+    const band = await mount(scope('first'), 'page');
+    const ctrlClick = () =>
+      q(band, 'title-band-not-shown-page')!.dispatchEvent(
+        new MouseEvent('click', {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          ctrlKey: true,
+        })
+      );
+    band.std = scope('second');
+    await band.updateComplete;
+    ctrlClick();
+    expect(opened).toEqual(['second']);
+
+    const parent = band.parentElement!;
+    band.remove();
+    parent.append(band);
+    await band.updateComplete;
+    ctrlClick();
+    expect(opened).toEqual(['second', 'second']);
+  });
+
   it('draws "Not shown on this page" in both views', async () => {
     const notShown$ = signal([
       { docId: 'child-1', title: 'Child' },

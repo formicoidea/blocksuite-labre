@@ -133,7 +133,10 @@ const isPreventedByCanvas = (event: MouseEvent) => {
     .some(node => node instanceof EditorHost && isInsideEdgelessEditor(node));
 };
 
-/** Where a press started, and what was selected before it. */
+/**
+ * Where a press started, and what was selected before it.
+ * @internal shared with the database engine.
+ */
 export interface Press {
   x: number;
   y: number;
@@ -143,6 +146,7 @@ export interface Press {
 /**
  * For `pointerdown`: a Mac's right click then selects the word under it, a
  * selection the reader did not make.
+ * @internal
  */
 export const pressOf = (event: MouseEvent): Press => {
   const selection = document.getSelection();
@@ -156,15 +160,21 @@ export const pressOf = (event: MouseEvent): Press => {
   };
 };
 
-/** Whether the event ends a drag or a pan, not a click. */
+/**
+ * Whether the event ends a drag or a pan, not a click. Enter on a link clicks
+ * it with no press, at no position.
+ * @internal
+ */
 export const isDragEnd = (press: Press | null, event: MouseEvent) =>
   !!press &&
   !isMenuKey(event) &&
+  !(event.type === 'click' && event.detail === 0) &&
   Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_THRESHOLD;
 
 /**
  * Whether a right click lands on text the reader selected: the browser's menu
  * copies it. A selection inside one link does not count.
+ * @internal
  */
 export const isOnSelectedText = (press: Press | null, event: MouseEvent) => {
   const selected = press?.selected;
@@ -188,7 +198,10 @@ export const isOnSelectedText = (press: Press | null, event: MouseEvent) => {
   );
 };
 
-/** Gives the focus back, and the caret with it, unless something took it. */
+/**
+ * Gives the focus back, and the caret with it, unless something took it.
+ * @internal
+ */
 export const focusRestorer = () => {
   const trigger = document.activeElement;
   const selection = document.getSelection();

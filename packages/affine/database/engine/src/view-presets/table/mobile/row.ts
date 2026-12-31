@@ -261,8 +261,10 @@ export class MobileTableRow extends SignalWatcher(
     });
     this.disposables.addFromEvent(this, 'pointerup', this.cancelPress);
     this.disposables.addFromEvent(this, 'pointercancel', this.cancelPress);
-    // Android opens its own menu on a long press; the row's is the one.
+    // Android opens its own menu on a long press; the row's is the one, except
+    // on a reader's link, where the row opens none.
     this.disposables.addFromEvent(this, 'contextmenu', (e: Event) => {
+      if (this.view.readonly$.value && clickFollowsLink(e)) return;
       e.preventDefault();
     });
     this.disposables.addFromEvent(

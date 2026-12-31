@@ -23,6 +23,7 @@ import {
   type StandaloneCellHost,
   StandaloneCellMetaProvider,
 } from '@labre/affine-database-engine';
+import { DisposableGroup } from '@labre/global/disposable';
 import { SignalWatcher, WithDisposable } from '@labre/global/lit';
 import { type BlockStdScope, ShadowlessElement, stdContext } from '@labre/std';
 import { ContextProvider } from '@lit/context';
@@ -804,21 +805,24 @@ export class TitleBand extends SignalWatcher(
 
   override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed);
-    if (changed.has('std') && this.std) this._stdProvider.setValue(this.std);
+    if (!changed.has('std')) return;
+    if (this.std) this._stdProvider.setValue(this.std);
+    this._bindOpenDoc();
   }
 
-  override connectedCallback() {
-    super.connectedCallback();
-    // The band lives inside the title and inside the note: a key or a press
-    // on one of its buttons is the band's, not the title editor's (Enter would
-    // split the title) nor the canvas's (a press would start a drag).
-    this._disposables.addFromEvent(this, 'keydown', stopPropagation);
-    this._disposables.addFromEvent(this, 'pointerdown', stopPropagation);
+  private _openDocGestures = new DisposableGroup();
+
+  // A host may hand the band another scope while it stays mounted: the menu
+  // and its picks belong to the current one.
+  private _bindOpenDoc() {
+    this._openDocGestures.dispose();
     const { std } = this;
     if (!std) return;
+    this._openDocGestures = new DisposableGroup();
+    this._disposables.add(this._openDocGestures);
     bindOpenDocGestures(this, {
       std,
-      disposables: this._disposables,
+      disposables: this._openDocGestures,
       target: ({ target }) => {
         const pageId =
           target instanceof Element &&
@@ -839,6 +843,16 @@ export class TitleBand extends SignalWatcher(
           : null;
       },
     });
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    // The band lives inside the title and inside the note: a key or a press
+    // on one of its buttons is the band's, not the title editor's (Enter would
+    // split the title) nor the canvas's (a press would start a drag).
+    this._disposables.addFromEvent(this, 'keydown', stopPropagation);
+    this._disposables.addFromEvent(this, 'pointerdown', stopPropagation);
+    this._bindOpenDoc();
   }
 
   override render() {

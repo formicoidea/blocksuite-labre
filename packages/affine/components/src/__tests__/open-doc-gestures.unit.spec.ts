@@ -140,9 +140,17 @@ describe('a click that names a mode', () => {
     fire('auxclick', { button: 1, clientX: 60, clientY: 10 });
     expect(open).not.toHaveBeenCalled();
     // The browser would follow the `href` of an internal link.
-    const click = fire('click', { ctrlKey: true, clientX: 60, clientY: 10 });
+    const click = fire('click', {
+      ctrlKey: true,
+      clientX: 60,
+      clientY: 10,
+      detail: 1,
+    });
     expect(open).not.toHaveBeenCalled();
     expect(click.defaultPrevented).toBe(true);
+    // Enter on a link clicks it at no position, whatever the last press was.
+    fire('click', { ctrlKey: true, detail: 0 });
+    expect(open).toHaveBeenCalledOnce();
   });
 
   it('is left to what already answered it inside', () => {
