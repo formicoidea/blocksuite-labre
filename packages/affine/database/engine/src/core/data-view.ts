@@ -1,6 +1,7 @@
 import type {
   DatabaseAllEvents,
   EventTraceFn,
+  OpenDocAction,
 } from '@labre/affine-shared/services';
 import type { DisposableMember } from '@labre/global/disposable';
 import { IS_MOBILE } from '@labre/global/env';
@@ -27,6 +28,7 @@ import { dataViewCommonStyle } from './common/css-variable.js';
 import type { DataSource } from './data-source/index.js';
 import type { DataViewSelection } from './types.js';
 import { renderUniLit } from './utils/uni-component/index.js';
+import { notePress } from './view/open-row-modes.js';
 import type { DataViewUILogicBase } from './view/data-view-base.js';
 import type { RowThreadMark } from './view/row-thread-mark.js';
 import type { SingleView } from './view-manager/single-view.js';
@@ -79,6 +81,15 @@ export type DataViewRendererConfig = {
    * amendment of 2026-12-01). Absent: no menu offers it. Writes nothing.
    */
   discussRow?: (data: { view: SingleView; rowId: string }) => void;
+  /**
+   * The ways the host opens a row, in place of "Open" in every preset's row
+   * menu: a choice for this once, the view's stored "Open pages in" is not
+   * written. Absent or empty: the menus keep "Open".
+   */
+  openRowActions?: (data: {
+    view: SingleView;
+    rowId: string;
+  }) => readonly OpenDocAction[];
   /**
    * Whether a row has a discussion, as the host says (PO request of
    * 2026-12-01): read while rendering, so a signal the caller reads repaints
@@ -360,6 +371,7 @@ export class DataViewRootUI extends SignalWatcher(
   override connectedCallback() {
     super.connectedCallback();
     this.disposables.add(this.logic.setupViewChangeListener());
+    this.disposables.addFromEvent(this, 'pointerdown', notePress, true);
   }
 
   override render() {

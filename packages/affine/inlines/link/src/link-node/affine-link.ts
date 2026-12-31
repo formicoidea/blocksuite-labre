@@ -1,7 +1,11 @@
 import { whenHover } from '@labre/affine-components/hover';
+import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-menu';
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import type { ReferenceInfo } from '@labre/affine-model';
 import {
+  asksOpenDocMode,
+  type OpenDocMode,
+  type OpenDocTarget,
   ParseDocUrlProvider,
   ToolbarRegistryIdentifier,
 } from '@labre/affine-shared/services';
@@ -27,9 +31,6 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
     }
   `;
 
-  // The link has been identified.
-  private _identified: boolean = false;
-
   // see https://github.com/toeverything/AFFiNE/issues/1540
   private readonly _onMouseUp = () => {
     const anchorElement = this.querySelector('a');
@@ -40,15 +41,40 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
     }, 0);
   };
 
-  private _referenceInfo: ReferenceInfo | null = null;
+  /**
+   * The page of an internal link, `null` for a web address. Never kept: the
+   * link may be edited in place.
+   */
+  private _internalPage(): ReferenceInfo | null {
+    const { link } = this;
+    if (!link) return null;
 
-  openLink = (e?: MouseEvent) => {
-    if (!this._identified) {
-      this._identified = true;
-      this._identify();
-    }
+    const result = this.std.getOptional(ParseDocUrlProvider)?.parseDocUrl(link);
+    if (!result) return null;
 
-    const referenceInfo = this._referenceInfo;
+    const { docId: pageId, ...params } = result;
+    return { pageId, params };
+  }
+
+  /** The page this link leads to, `null` for a web address. */
+  get openTarget(): OpenDocTarget | null {
+    const page = this._internalPage();
+    return (
+      page && {
+        pageId: page.pageId,
+        open: (openMode, event) => this.openLink(event, openMode),
+      }
+    );
+  }
+
+  private readonly _onClick = (event: MouseEvent) => {
+    // `auxclick` is also the right button's.
+    if (event.button > 1) return;
+    if (!asksOpenDocMode(this.std, event)) this.openLink(event);
+  };
+
+  openLink = (e?: MouseEvent, openMode?: OpenDocMode) => {
+    const referenceInfo = this._internalPage();
     if (!referenceInfo) return;
 
     const refNodeSlotsProvider = this.std.getOptional(RefNodeSlotsProvider);
@@ -58,7 +84,7 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
 
     refNodeSlotsProvider.docLinkClicked.next({
       ...referenceInfo,
-      openMode: e?.button === 1 ? 'open-in-new-tab' : undefined,
+      openMode: openMode ?? (e?.button === 1 ? 'open-in-new-tab' : undefined),
       host: this.std.host,
     });
   };
@@ -124,6 +150,16 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
 
     this._whenHover.setReference(this);
 
+    bindOpenDocGestures(this, {
+      std: this.std,
+      disposables: this._disposables,
+      target: () => this.openTarget,
+      focused: () => {
+        const selection = document.getSelection();
+        return !!selection?.isCollapsed && this.contains(selection.anchorNode);
+      },
+    });
+
     const message$ = this.std.get(ToolbarRegistryIdentifier).message$;
 
     this._disposables.add(() => {
@@ -165,19 +201,6 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
     return selfInlineRange;
   }
 
-  // Identify if url is an internal link
-  private _identify() {
-    const link = this.link;
-    if (!link) return;
-
-    const result = this.std.getOptional(ParseDocUrlProvider)?.parseDocUrl(link);
-    if (!result) return;
-
-    const { docId: pageId, ...params } = result;
-
-    this._referenceInfo = { pageId, params };
-  }
-
   private _renderLink(style: StyleInfo) {
     const { link } = this;
     // A stored link may come from an imported or shared document: a refused
@@ -187,8 +210,8 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
       rel="noopener noreferrer"
       target="_blank"
       style=${styleMap(style)}
-      @click=${this.openLink}
-      @auxclick=${this.openLink}
+      @click=${this._onClick}
+      @auxclick=${this._onClick}
       @mouseup=${this._onMouseUp}
       ><v-text .str=${this.delta.insert}></v-text
     ></a>`;

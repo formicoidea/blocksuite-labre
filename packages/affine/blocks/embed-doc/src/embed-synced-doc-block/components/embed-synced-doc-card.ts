@@ -4,6 +4,7 @@ import {
   CHROME_LOADING,
   LINKED_DOC_DELETED,
   LINKED_DOC_FAILED,
+  asksOpenDocMode,
   SYNCED_DOC_EMPTY_PREVIEW,
   ThemeProvider,
   TOOLBAR_RELOAD,
@@ -62,6 +63,8 @@ export class EmbedSyncedDocCard extends WithDisposable(ShadowlessElement) {
   }
 
   private _handleClick(event: MouseEvent) {
+    // The block opens the page.
+    if (asksOpenDocMode(this.std, event)) return;
     event.stopPropagation();
     if (!isGfxBlockComponent(this.block)) {
       this._selectBlock();

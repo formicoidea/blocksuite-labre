@@ -4,7 +4,7 @@ import type { EditorHost } from '@labre/std';
 import type { Subject } from 'rxjs';
 
 export type DocLinkClickedEvent = ReferenceInfo & {
-  // default is active view
+  // absent: the host's default
   openMode?: OpenDocMode;
   event?: MouseEvent;
   host: EditorHost;

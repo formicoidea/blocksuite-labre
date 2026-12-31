@@ -9,10 +9,15 @@
 import {
   EmbedIframeService,
   EmbedOptionProvider,
+  OpenDocExtension,
+  OpenDocExtensionIdentifier,
+  ParseDocUrlProvider,
   type ToolbarAction,
   type ToolbarActionGroup,
   type ToolbarContext,
 } from '@labre/affine-shared/services';
+import { Container } from '@labre/global/di';
+import { nothing, render } from 'lit';
 import { describe, expect, it } from 'vitest';
 
 import { AffineLink } from '../link-node/affine-link.js';
@@ -119,5 +124,50 @@ describe('link toolbar conversions honor block flags', () => {
         'embed'
       )
     ).toBe(false);
+  });
+});
+
+/** The bar of an internal link once offered no way to open its page. */
+describe('the ways to open the page of an internal link', () => {
+  const openDoc = builtinInlineLinkToolbarConfig.actions.find(
+    action => action.id === 'A.open-doc'
+  ) as ToolbarAction;
+
+  const container = new Container();
+  OpenDocExtension({
+    items: [{ type: 'open-in-side-peek' }, { type: 'open-in-new-tab' }],
+  }).setup(container);
+  const service = container.provider().get(OpenDocExtensionIdentifier);
+
+  it.each([
+    ['its page', 'doc:child', ['open-in-side-peek', 'open-in-new-tab']],
+    ['nothing for a web address', undefined, []],
+  ])('lists the modes for %s', (_name, docId, modes) => {
+    const std = {
+      store: { id: 'doc:home' },
+      getOptional: (id: unknown) =>
+        id === OpenDocExtensionIdentifier
+          ? service
+          : id === ParseDocUrlProvider
+            ? { parseDocUrl: () => docId && { docId } }
+            : null,
+    };
+    const link = Object.create(AffineLink.prototype);
+    Object.defineProperties(link, {
+      link: { value: URL },
+      std: { value: std },
+    });
+    const content = openDoc.content as (ctx: unknown) => unknown;
+    const box = document.createElement('div');
+    render(
+      content({ std, message$: { peek: () => ({ element: link }) } }) ??
+        nothing,
+      box
+    );
+    expect(
+      Array.from(box.querySelectorAll('editor-menu-action'), entry =>
+        entry.getAttribute('data-testid')
+      )
+    ).toEqual(modes);
   });
 });

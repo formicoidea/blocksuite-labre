@@ -26,6 +26,7 @@ import {
 } from '../../../translations.js';
 import { stdAround, wordingFrom } from '../../../core/utils/wording.js';
 import { discussRowAction } from '../../../core/view/discuss-row.js';
+import { openRowEntries } from '../../../core/view/open-row-modes.js';
 
 export const popCardMenu = (
   ele: PopupTarget,
@@ -41,16 +42,21 @@ export const popCardMenu = (
   popFilterableSimpleMenu(ele, [
     menu.group({
       items: [
-        menu.action({
-          name: wordingFrom(ele.element)(DATA_VIEW_CARD_EXPAND),
-          prefix: ExpandFullIcon(),
-          select: () => {
-            kanbanViewLogic.root.openDetailPanel({
-              view: kanbanViewLogic.view,
-              rowId: cardId,
-            });
-          },
-        }),
+        ...openRowEntries(
+          kanbanViewLogic.root,
+          kanbanViewLogic.view,
+          cardId,
+          menu.action({
+            name: wordingFrom(ele.element)(DATA_VIEW_CARD_EXPAND),
+            prefix: ExpandFullIcon(),
+            select: () => {
+              kanbanViewLogic.root.openDetailPanel({
+                view: kanbanViewLogic.view,
+                rowId: cardId,
+              });
+            },
+          })
+        ),
         discussRowAction(
           kanbanViewLogic.root,
           kanbanViewLogic.view,

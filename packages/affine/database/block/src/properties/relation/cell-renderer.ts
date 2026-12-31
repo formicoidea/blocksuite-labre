@@ -38,6 +38,7 @@ import {
   toggleRelationLink,
 } from './host.js';
 import { relationSettings } from './menu.js';
+import { bindPageChips, openPageChip } from './page-chip.js';
 
 const infoItem =
   (text: string): MenuConfig =>
@@ -90,6 +91,11 @@ export class RelationCell extends BaseCellRenderer<
     // The views exit inside their selection change; the menu's own close
     // reaches back into it (`onClose`), so it waits for the next frame.
     if (close) requestAnimationFrame(close);
+  }
+
+  override connectedCallback() {
+    super.connectedCallback();
+    bindPageChips(this);
   }
 
   override disconnectedCallback() {
@@ -173,15 +179,6 @@ export class RelationCell extends BaseCellRenderer<
     this.closePicker = handler.close;
   }
 
-  private readonly openRow = (docId: string) => (event: Event) => {
-    if (event instanceof KeyboardEvent) {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-    }
-    event.stopPropagation();
-    this.host?.openRow(docId);
-  };
-
   private renderChip(docId: string, host: RelationHost | undefined) {
     const title = host?.title$(docId).value;
     if (!host || title === undefined) {
@@ -197,8 +194,9 @@ export class RelationCell extends BaseCellRenderer<
       role="link"
       tabindex="0"
       data-testid="relation-chip"
-      @click="${this.openRow(docId)}"
-      @keydown="${this.openRow(docId)}"
+      data-open-doc="${docId}"
+      @click="${openPageChip(this, docId)}"
+      @keydown="${openPageChip(this, docId)}"
       >${title || this.wording(DOC_UNTITLED)}</span
     >`;
   }

@@ -1,8 +1,12 @@
 import { notifyLinkedDocSwitchedToEmbed } from '@labre/affine-components/notification';
+import { renderOpenDocMenu } from '@labre/affine-components/open-doc-dropdown-menu';
 import { LINKED_DOC_NOTE_STYLE } from '@labre/affine-shared/consts';
 import {
   ActionPlacement,
+  asksOpenDocMode,
   DocDisplayMetaProvider,
+  openDocActions,
+  openDocModeOf,
   TOOLBAR_CARD_VIEW,
   TOOLBAR_DELETE,
   TOOLBAR_EMBED_VIEW,
@@ -37,6 +41,18 @@ const trackBaseProps = {
 export const builtinInlineReferenceToolbarConfig = {
   actions: [
     {
+      placement: ActionPlacement.Start,
+      id: 'A.open-doc',
+      content(ctx) {
+        const target = ctx.message$.peek()?.element;
+        if (!(target instanceof AffineReference)) return null;
+        return renderOpenDocMenu(
+          ctx.std,
+          openDocActions(ctx.std, target.openTarget)
+        );
+      },
+    },
+    {
       id: 'a.doc-title',
       content(ctx) {
         const target = ctx.message$.peek()?.element;
@@ -46,7 +62,13 @@ export const builtinInlineReferenceToolbarConfig = {
         const originalTitle =
           ctx.std.get(DocDisplayMetaProvider).title(target.referenceInfo.pageId)
             .value || translateKey(ctx.std, ...UNTITLED_DOC_LABEL);
-        const open = (event: MouseEvent) => target.open({ event });
+        const open = (event: MouseEvent) =>
+          target.open({
+            openMode: asksOpenDocMode(ctx.std, event)
+              ? openDocModeOf(event)
+              : undefined,
+            event,
+          });
 
         return html`<affine-linked-doc-title
           .title=${originalTitle}

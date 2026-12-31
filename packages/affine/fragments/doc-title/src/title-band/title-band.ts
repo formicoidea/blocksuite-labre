@@ -1,6 +1,8 @@
 import { LoadingIcon } from '@labre/affine-components/icons';
+import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-menu';
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import {
+  asksOpenDocMode,
   DOC_UNTITLED,
   FeatureFlagService,
   formatLocale,
@@ -21,6 +23,7 @@ import {
   type StandaloneCellHost,
   StandaloneCellMetaProvider,
 } from '@labre/affine-database-engine';
+import { DisposableGroup } from '@labre/global/disposable';
 import { SignalWatcher, WithDisposable } from '@labre/global/lit';
 import { type BlockStdScope, ShadowlessElement, stdContext } from '@labre/std';
 import { ContextProvider } from '@lit/context';
@@ -760,6 +763,7 @@ export class TitleBand extends SignalWatcher(
               data-testid="title-band-not-shown-page"
               data-doc-id=${page.docId}
               @click=${(event: MouseEvent) => {
+                if (asksOpenDocMode(std, event)) return;
                 event.stopPropagation();
                 slots.docLinkClicked.next({
                   pageId: page.docId,
@@ -801,7 +805,44 @@ export class TitleBand extends SignalWatcher(
 
   override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed);
-    if (changed.has('std') && this.std) this._stdProvider.setValue(this.std);
+    if (!changed.has('std')) return;
+    if (this.std) this._stdProvider.setValue(this.std);
+    this._bindOpenDoc();
+  }
+
+  private _openDocGestures = new DisposableGroup();
+
+  // A host may hand the band another scope while it stays mounted: the menu
+  // and its picks belong to the current one.
+  private _bindOpenDoc() {
+    this._openDocGestures.dispose();
+    const { std } = this;
+    if (!std) return;
+    this._openDocGestures = new DisposableGroup();
+    this._disposables.add(this._openDocGestures);
+    bindOpenDocGestures(this, {
+      std,
+      disposables: this._openDocGestures,
+      target: ({ target }) => {
+        const pageId =
+          target instanceof Element &&
+          target.closest<HTMLElement>(
+            '[data-testid="title-band-not-shown-page"]'
+          )?.dataset.docId;
+        return pageId
+          ? {
+              pageId,
+              open: (openMode, event) =>
+                std.getOptional(RefNodeSlotsProvider)?.docLinkClicked.next({
+                  pageId,
+                  openMode,
+                  host: std.host,
+                  event,
+                }),
+            }
+          : null;
+      },
+    });
   }
 
   override connectedCallback() {
@@ -811,6 +852,7 @@ export class TitleBand extends SignalWatcher(
     // split the title) nor the canvas's (a press would start a drag).
     this._disposables.addFromEvent(this, 'keydown', stopPropagation);
     this._disposables.addFromEvent(this, 'pointerdown', stopPropagation);
+    this._bindOpenDoc();
   }
 
   override render() {

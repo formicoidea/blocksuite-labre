@@ -18,6 +18,7 @@ import {
   rollupNumberStyle,
 } from '../relation/cell-renderer-css.js';
 import { relationHostOfView } from '../relation/host.js';
+import { bindPageChips, openPageChip } from '../relation/page-chip.js';
 import {
   readRollupValue,
   type RollupValue,
@@ -44,6 +45,11 @@ export class RollupCell extends BaseCellRenderer<
   number | string | null,
   RollupPropertyData
 > {
+  override connectedCallback() {
+    super.connectedCallback();
+    bindPageChips(this);
+  }
+
   override beforeEnterEditMode(): boolean {
     return false;
   }
@@ -82,15 +88,6 @@ export class RollupCell extends BaseCellRenderer<
     return number.format(value);
   }
 
-  private readonly openRow = (docId: string) => (event: Event) => {
-    if (event instanceof KeyboardEvent) {
-      if (event.key !== 'Enter' && event.key !== ' ') return;
-      event.preventDefault();
-    }
-    event.stopPropagation();
-    relationHostOfView(this.view)?.openRow(docId);
-  };
-
   private renderList(items: { text: string; docId?: string }[]) {
     const host = relationHostOfView(this.view);
     return repeat(
@@ -103,8 +100,9 @@ export class RollupCell extends BaseCellRenderer<
               role="link"
               tabindex="0"
               data-testid="rollup-item"
-              @click="${this.openRow(item.docId)}"
-              @keydown="${this.openRow(item.docId)}"
+              data-open-doc="${item.docId}"
+              @click="${openPageChip(this, item.docId)}"
+              @keydown="${openPageChip(this, item.docId)}"
               >${item.text}</span
             >`
           : html`<span

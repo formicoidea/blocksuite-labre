@@ -1,4 +1,5 @@
 import { whenHover } from '@labre/affine-components/hover';
+import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-menu';
 import { Peekable } from '@labre/affine-components/peek';
 import type { ReferenceInfo } from '@labre/affine-model';
 import { REFERENCE_NODE } from '@labre/affine-shared/consts';
@@ -7,6 +8,8 @@ import {
   DocDisplayMetaProvider,
   LINKED_DOC_TRASHED,
   LINKED_DOC_UNAVAILABLE,
+  asksOpenDocMode,
+  type OpenDocTarget,
   ToolbarRegistryIdentifier,
   translateKey,
 } from '@labre/affine-shared/services';
@@ -162,6 +165,12 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
     return selfInlineRange;
   }
 
+  private readonly _onClick = (event: MouseEvent) => {
+    // `auxclick` is also the right button's.
+    if (event.button > 1) return;
+    if (!asksOpenDocMode(this.std, event)) this.open({ event });
+  };
+
   readonly open = (event?: Partial<DocLinkClickedEvent>) => {
     if (!this.config.interactable) return;
 
@@ -173,6 +182,13 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
       host: this.std.host,
     });
   };
+
+  get openTarget(): OpenDocTarget {
+    return {
+      pageId: this.referenceInfo.pageId,
+      open: (openMode, event) => this.open({ openMode, event }),
+    };
+  }
 
   _whenHover = whenHover(
     hovered => {
@@ -214,6 +230,15 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
       console.error('`reference-node` need `ReferenceNodeConfig`.');
       return;
     }
+
+    bindOpenDocGestures(this, {
+      std: this.std,
+      disposables: this._disposables,
+      target: () => (this.config.interactable ? this.openTarget : null),
+      // An embed is one character long: selected by itself, not swept.
+      focused: () =>
+        this.selected && this.inlineEditor?.getInlineRange()?.length === 1,
+    });
 
     if (this.delta.insert !== REFERENCE_NODE) {
       console.error(
@@ -311,8 +336,9 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
       data-selected=${this.selected}
       class="affine-reference"
       style=${styleMap(style)}
-      @click=${(event: MouseEvent) => this.open({ event })}
-      @auxclick=${(event: MouseEvent) => this.open({ event })}
+      ?data-open-doc=${this.config.interactable}
+      @click=${this._onClick}
+      @auxclick=${this._onClick}
       >${content}<v-text .str=${ZERO_WIDTH_FOR_EMBED_NODE}></v-text
     ></span>`;
   }

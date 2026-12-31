@@ -39,6 +39,13 @@ import { isNewTabClick } from '../../core/utils/new-tab-click.js';
 import type { Wording } from '../../core/utils/wording.js';
 import { discussRowAction } from '../../core/view/discuss-row.js';
 import {
+  clickFollowsLink,
+  middleClickRow,
+  openRowEntries,
+  openRowModeActions,
+  popOpenRowMenu,
+} from '../../core/view/open-row-modes.js';
+import {
   DATA_VIEW_CARD_DELETE,
   DATA_VIEW_CARD_EXPAND,
   DATA_VIEW_ROW_DELETE,
@@ -254,11 +261,14 @@ export abstract class FlatViewUI<
   /**
    * The pair a table row and a kanban card show on hover, open and "⋯"
    * (labre recette of 2026-11-25: one access whatever the view). "⋯" opens
-   * {@link popFlatRowMenu}; like the table's, it is not drawn read-only.
+   * {@link popFlatRowMenu}; read-only, it is drawn for the ways to open the
+   * row the host lists, and offers them alone.
    */
   protected renderRowOps(rowId: string, groupKey?: string) {
     const openLabel = this.wording(OPEN_LABEL);
     const moreLabel = this.wording(TOOLBAR_MORE);
+    const { root } = this.logic;
+    const readonly = this.view.readonly$.value;
     return html`<div class="dv-flat-ops">
         <button
           class="dv-flat-op dv-flat-open"
@@ -273,7 +283,7 @@ export abstract class FlatViewUI<
           ${CenterPeekIcon()}
         </button>
         ${
-          this.view.readonly$.value
+          readonly && !openRowModeActions(root, this.view, rowId).length
             ? nothing
             : html`<button
               class="dv-flat-op"
@@ -283,9 +293,14 @@ export abstract class FlatViewUI<
               aria-haspopup="menu"
               @click="${(event: MouseEvent) => {
                 event.stopPropagation();
+                const button = event.currentTarget as HTMLElement;
+                if (readonly) {
+                  popOpenRowMenu(root, this.view, rowId, event, button);
+                  return;
+                }
                 popFlatRowMenu(
                   this.logic,
-                  popupTargetFromElement(event.currentTarget as HTMLElement),
+                  popupTargetFromElement(button),
                   rowId,
                   groupKey,
                   pair => this.wording(pair),
@@ -358,7 +373,16 @@ export abstract class FlatViewUI<
 
   protected readonly onRowClick = (event: MouseEvent) => {
     const rowId = (event.currentTarget as HTMLElement).dataset.rowId;
-    if (rowId) this.logic.openRow(rowId, isNewTabClick(event));
+    if (!rowId || clickFollowsLink(event)) return;
+    this.logic.openRow(rowId, isNewTabClick(event));
+  };
+
+  protected readonly onRowMiddleClick = (event: MouseEvent) => {
+    const row = (event.currentTarget as HTMLElement).closest<HTMLElement>(
+      '[data-row-id]'
+    );
+    if (!row?.dataset.rowId) return;
+    middleClickRow(this.logic.root, this.view, row.dataset.rowId, event);
   };
 }
 
@@ -383,15 +407,20 @@ export const popFlatRowMenu = (
       ${icon}
     </div>`;
   popFilterableSimpleMenu(target, [
-    menu.action({
-      name: wording(
-        noun === 'card' ? DATA_VIEW_CARD_EXPAND : DATA_VIEW_ROW_EXPAND
-      ),
-      prefix: ExpandFullIcon(),
-      select: () => {
-        logic.openRow(rowId);
-      },
-    }),
+    ...openRowEntries(
+      logic.root,
+      view,
+      rowId,
+      menu.action({
+        name: wording(
+          noun === 'card' ? DATA_VIEW_CARD_EXPAND : DATA_VIEW_ROW_EXPAND
+        ),
+        prefix: ExpandFullIcon(),
+        select: () => {
+          logic.openRow(rowId);
+        },
+      })
+    ),
     discussRowAction(logic.root, view, rowId, wording),
     menu.group({
       name: '',
@@ -519,6 +548,11 @@ export const flatOpenButtonStyles = css`
   .dv-flat-op svg {
     width: 16px;
     height: 16px;
+  }
+
+  /* Its menu is open: hidden, the button could not take the focus back. */
+  .dv-flat-op.active {
+    visibility: visible;
   }
 
   .dv-flat-op:focus-visible {

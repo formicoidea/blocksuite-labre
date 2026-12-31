@@ -30,6 +30,10 @@ import {
 } from '../../../../core/view/color-rules.js';
 import { opensRowsWhenReadonly } from '../../../../core/view/open-in.js';
 import {
+  middleClickRow,
+  popOpenRowMenu,
+} from '../../../../core/view/open-row-modes.js';
+import {
   renderRowThreadMark,
   ROW_THREAD_MARK_ROOM,
   rowThreadMarkStyles,
@@ -222,7 +226,11 @@ export class TableRowView extends SignalWatcher(
   };
 
   contextMenu = (e: MouseEvent) => {
+    const ele = e.target as HTMLElement;
+    const cell = ele.closest('dv-table-view-cell-container');
     if (this.view.readonly$.value) {
+      const { root } = this.tableViewLogic;
+      popOpenRowMenu(root, this.view, this.rowId, e, cell ?? ele);
       return;
     }
     const selection = this.selectionController;
@@ -230,8 +238,6 @@ export class TableRowView extends SignalWatcher(
       return;
     }
     e.preventDefault();
-    const ele = e.target as HTMLElement;
-    const cell = ele.closest('dv-table-view-cell-container');
     const row = { id: this.rowId, groupKey: this.groupKey };
     if (!TableViewRowSelection.includes(selection.selection, row)) {
       selection.selection = TableViewRowSelection.create({
@@ -323,6 +329,8 @@ export class TableRowView extends SignalWatcher(
               isNewTabClick(event)
             );
           };
+          const middleClick = (event: MouseEvent) =>
+            middleClickRow(this.tableViewLogic.root, view, this.rowId, event);
           const openMenu = (e: MouseEvent) => {
             if (!this.selectionController) {
               return;
@@ -397,6 +405,8 @@ export class TableRowView extends SignalWatcher(
                     class="row-op"
                     data-testid="dv-row-open"
                     @click="${clickDetail}"
+                    @mousedown="${middleClick}"
+                    @auxclick="${middleClick}"
                   >
                     ${CenterPeekIcon()}
                   </div>

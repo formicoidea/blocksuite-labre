@@ -189,6 +189,8 @@ export class ListViewUI extends FlatViewUI<ListViewUILogic> {
       data-row-id="${rowId}"
       style=${styleMap(rowColorStyle(viewRowColor(view, rowId)))}
       @click="${this.onRowClick}"
+      @mousedown="${this.onRowMiddleClick}"
+      @auxclick="${this.onRowMiddleClick}"
     >
       <div class="dv-list-row-title">
         ${title ? this.renderCell(title, rowId, true) : nothing}

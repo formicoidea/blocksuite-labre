@@ -1,8 +1,10 @@
+import { renderOpenDocMenu } from '@labre/affine-components/open-doc-dropdown-menu';
 import { toast } from '@labre/affine-components/toast';
 import {
   ActionPlacement,
   EmbedIframeService,
   EmbedOptionProvider,
+  openDocActions,
   TOOLBAR_CARD_VIEW,
   TOOLBAR_DELETE,
   TOOLBAR_EMBED_VIEW,
@@ -88,6 +90,17 @@ function isOffered(ctx: ToolbarContext, action: ToolbarAction) {
 
 export const builtinInlineLinkToolbarConfig = {
   actions: [
+    {
+      placement: ActionPlacement.Start,
+      id: 'A.open-doc',
+      content(ctx) {
+        const link = ctx.message$.peek()?.element;
+        const target = link instanceof AffineLink ? link.openTarget : null;
+        return target
+          ? renderOpenDocMenu(ctx.std, openDocActions(ctx.std, target))
+          : null;
+      },
+    },
     {
       id: 'a.preview',
       content(cx) {

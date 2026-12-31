@@ -29,6 +29,7 @@
     { "path": "../../gfx/text" },
     { "path": "../../inlines/link" },
     { "path": "../../inlines/preset" },
+    { "path": "../../inlines/reference" },
     { "path": "../../model" },
     { "path": "../../rich-text" },
     { "path": "../../shared" },

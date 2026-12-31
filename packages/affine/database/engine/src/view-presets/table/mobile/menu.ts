@@ -11,6 +11,7 @@ import type { SingleView } from '../../../core/index.js';
 import { deleteRowsAsked } from '../../../core/utils/delete-rows.js';
 import { englishWording, type Wording } from '../../../core/utils/wording.js';
 import { discussRowAction } from '../../../core/view/discuss-row.js';
+import { openRowEntries } from '../../../core/view/open-row-modes.js';
 import type { MobileTableViewUILogic } from './table-view-ui-logic.js';
 
 /** A row's menu on a phone, opened by a long press on the row. */
@@ -24,16 +25,21 @@ export const popMobileRowMenu = (
   popFilterableSimpleMenu(target, [
     menu.group({
       items: [
-        menu.action({
-          name: wording(OPEN_LABEL),
-          prefix: ExpandFullIcon(),
-          select: () => {
-            tableViewLogic.root.openDetailPanel({
-              view: view,
-              rowId: rowId,
-            });
-          },
-        }),
+        ...openRowEntries(
+          tableViewLogic.root,
+          view,
+          rowId,
+          menu.action({
+            name: wording(OPEN_LABEL),
+            prefix: ExpandFullIcon(),
+            select: () => {
+              tableViewLogic.root.openDetailPanel({
+                view: view,
+                rowId: rowId,
+              });
+            },
+          })
+        ),
         discussRowAction(tableViewLogic.root, view, rowId, wording),
       ],
     }),

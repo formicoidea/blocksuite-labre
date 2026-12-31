@@ -13,6 +13,7 @@ import {
   replaceCanvasBlock,
 } from '@labre/affine-block-surface';
 import { createGroupFromSelectedCommand } from '@labre/affine-gfx-group';
+import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import {
   AttachmentBlockModel,
   BookmarkBlockModel,
@@ -32,6 +33,7 @@ import type {
   ToolbarContext,
 } from '@labre/affine-shared/services';
 import {
+  openDocActions,
   QuickSearchProvider,
   TOOLBAR_BRING_TO_FRONT,
   TOOLBAR_COPY,
@@ -233,6 +235,33 @@ export const moreActions = [
         },
       },
     ],
+  },
+
+  // Open Group: the page a drawing element links to
+  {
+    id: 'c.open-linked-doc',
+    generate(ctx) {
+      const pageId = getLinkableElement(ctx)?.linkedDocId;
+      const actions = pageId
+        ? openDocActions(ctx.std, {
+            pageId,
+            open: openMode =>
+              ctx.std.getOptional(RefNodeSlotsProvider)?.docLinkClicked.next({
+                pageId,
+                openMode,
+                host: ctx.host,
+              }),
+          })
+        : [];
+      return {
+        when: actions.length > 0,
+        // A group is drawn in the order of its ids.
+        actions: actions.map(({ mode, ...action }, index) => ({
+          id: `${index}.${mode}`,
+          ...action,
+        })),
+      };
+    },
   },
 
   // Conversions Group

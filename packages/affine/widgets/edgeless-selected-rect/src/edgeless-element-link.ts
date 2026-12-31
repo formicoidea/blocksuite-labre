@@ -1,6 +1,11 @@
+import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-menu';
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import type { RootBlockModel } from '@labre/affine-model';
-import { translateKey } from '@labre/affine-shared/services';
+import {
+  asksOpenDocMode,
+  type OpenDocMode,
+  translateKey,
+} from '@labre/affine-shared/services';
 import {
   isSafeLinkUrl,
   overlayScale,
@@ -141,15 +146,29 @@ export class EdgelessElementLinkWidget extends WidgetComponent<RootBlockModel> {
     return null;
   }
 
+  private _openDoc(pageId: string, openMode?: OpenDocMode, event?: MouseEvent) {
+    this.std.getOptional(RefNodeSlotsProvider)?.docLinkClicked.next({
+      pageId,
+      openMode,
+      event,
+      host: this.std.host,
+    });
+  }
+
   private readonly _open = (e: Event) => {
-    e.stopPropagation();
     const el = this._target;
+    // A click that names a mode is `bindOpenDocGestures`'s.
+    if (
+      el?.linkedDocId &&
+      e instanceof MouseEvent &&
+      asksOpenDocMode(this.std, e)
+    ) {
+      return;
+    }
+    e.stopPropagation();
     if (!el) return;
     if (el.linkedDocId) {
-      this.std.getOptional(RefNodeSlotsProvider)?.docLinkClicked.next({
-        pageId: el.linkedDocId,
-        host: this.std.host,
-      });
+      this._openDoc(el.linkedDocId);
     } else if (isSafeLinkUrl(el.externalLink)) {
       window.open(el.externalLink, '_blank', 'noopener,noreferrer');
     }
@@ -161,6 +180,23 @@ export class EdgelessElementLinkWidget extends WidgetComponent<RootBlockModel> {
       this._open(e);
     }
   };
+
+  override connectedCallback() {
+    super.connectedCallback();
+    bindOpenDocGestures(this, {
+      std: this.std,
+      disposables: this._disposables,
+      target: () => {
+        const pageId = this._target?.linkedDocId;
+        return pageId
+          ? {
+              pageId,
+              open: (mode, event) => this._openDoc(pageId, mode, event),
+            }
+          : null;
+      },
+    });
+  }
 
   override firstUpdated() {
     const { _disposables, gfx } = this;

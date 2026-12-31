@@ -39,6 +39,7 @@
     "@labre/affine-gfx-text": "workspace:*",
     "@labre/affine-inline-link": "workspace:*",
     "@labre/affine-inline-preset": "workspace:*",
+    "@labre/affine-inline-reference": "workspace:*",
     "@labre/affine-model": "workspace:*",
     "@labre/affine-rich-text": "workspace:*",
     "@labre/affine-shared": "workspace:*",

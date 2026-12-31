@@ -1123,6 +1123,31 @@ export const TOOLBAR_OPEN_THIS_DOC: ChromeWording = [
 ];
 
 /**
+ * The ways a host can open a page (`OpenDocExtension`), the same words in
+ * every toolbar, right-click menu and row menu.
+ */
+export const OPEN_DOC_SIDE_PEEK: ChromeWording = [
+  'com.labre.open-doc.side-peek',
+  'Open in side panel',
+];
+export const OPEN_DOC_FULL_PAGE: ChromeWording = [
+  'com.labre.open-doc.full-page',
+  'Open full page',
+];
+export const OPEN_DOC_NEW_TAB: ChromeWording = [
+  'com.labre.open-doc.new-tab',
+  'Open in new tab',
+];
+export const OPEN_DOC_CENTER_PEEK: ChromeWording = [
+  'com.labre.open-doc.center-peek',
+  'Open in center peek',
+];
+export const OPEN_DOC_NEW_VIEW: ChromeWording = [
+  'com.labre.open-doc.new-view',
+  'Open in split view',
+];
+
+/**
  * The card-style switcher's four wordings — the bookmark's, the linked-doc
  * embed's and the generic embed's (github) style menus all offer the same
  * four choices in the same words.
@@ -1580,6 +1605,11 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   TOOLBAR_HIDE_TOOLBAR,
   TOOLBAR_PLAYBACK_SETTINGS,
   TOOLBAR_OPEN_THIS_DOC,
+  OPEN_DOC_SIDE_PEEK,
+  OPEN_DOC_FULL_PAGE,
+  OPEN_DOC_NEW_TAB,
+  OPEN_DOC_CENTER_PEEK,
+  OPEN_DOC_NEW_VIEW,
   TOOLBAR_LARGE_HORIZONTAL_STYLE,
   TOOLBAR_SMALL_HORIZONTAL_STYLE,
   TOOLBAR_LARGE_VERTICAL_STYLE,

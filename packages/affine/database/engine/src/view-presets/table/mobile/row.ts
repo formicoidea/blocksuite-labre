@@ -26,6 +26,11 @@ import {
 import { cellDivider } from '../styles.js';
 import { popMobileRowMenu } from './menu.js';
 import {
+  clickFollowsLink,
+  openRowModeActions,
+  popOpenRowMenu,
+} from '../../../core/view/open-row-modes.js';
+import {
   renderRowThreadMark,
   ROW_THREAD_MARK_ROOM,
   rowThreadMarkStyles,
@@ -221,11 +226,24 @@ export class MobileTableRow extends SignalWatcher(
     this.disposables.addFromEvent(this, 'pointerdown', (e: PointerEvent) => {
       this.pressFired = false;
       this.cancelPress();
-      if (this.view.readonly$.value) return;
+      const { root } = this.tableViewLogic;
+      const readonly = this.view.readonly$.value;
+      // Read now: the event has no path left when the timer fires.
+      if (
+        readonly &&
+        (clickFollowsLink(e) ||
+          !openRowModeActions(root, this.view, this.rowId).length)
+      ) {
+        return;
+      }
       this.pressOrigin = { x: e.clientX, y: e.clientY };
       this.pressTimer = setTimeout(() => {
         this.cancelPress();
         this.pressFired = true;
+        if (readonly) {
+          popOpenRowMenu(root, this.view, this.rowId, e, this);
+          return;
+        }
         popMobileRowMenu(
           popupTargetFromElement(this),
           this.rowId,
@@ -243,8 +261,10 @@ export class MobileTableRow extends SignalWatcher(
     });
     this.disposables.addFromEvent(this, 'pointerup', this.cancelPress);
     this.disposables.addFromEvent(this, 'pointercancel', this.cancelPress);
-    // Android opens its own menu on a long press; the row's is the one.
+    // Android opens its own menu on a long press; the row's is the one, except
+    // on a reader's link, where the row opens none.
     this.disposables.addFromEvent(this, 'contextmenu', (e: Event) => {
+      if (this.view.readonly$.value && clickFollowsLink(e)) return;
       e.preventDefault();
     });
     this.disposables.addFromEvent(

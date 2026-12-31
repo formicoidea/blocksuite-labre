@@ -162,6 +162,8 @@ export class GalleryViewUI extends FlatViewUI<GalleryViewUILogic> {
       data-row-id="${rowId}"
       style=${styleMap(rowColorStyle(viewRowColor(view, rowId)))}
       @click="${this.onRowClick}"
+      @mousedown="${this.onRowMiddleClick}"
+      @auxclick="${this.onRowMiddleClick}"
     >
       ${
         title

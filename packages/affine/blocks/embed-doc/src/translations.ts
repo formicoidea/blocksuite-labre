@@ -1,3 +1,4 @@
+import { OPEN_DOC_BUTTON } from '@labre/affine-components/translations';
 import {
   type ChromeWording,
   NEW_DOC_LABEL,
@@ -32,15 +33,8 @@ export const EMBED_DOC_SLASH_LINKED_DOC_DESCRIPTION: ChromeWording = [
 
 /* ── Toolbar chrome shared by the linked-doc and synced-doc toolbars ───── */
 
-/**
- * The "Open page" dropdown button — its own `aria-label`/`tooltip` AND the
- * dropdown's single entry label, in both `embed-linked-doc-block/configs/toolbar.ts`
- * and `embed-synced-doc-block/configs/toolbar.ts`.
- */
-export const EMBED_DOC_OPEN_DOC: ChromeWording = [
-  'com.labre.embed-doc.toolbar.open-doc',
-  'Open page',
-];
+/** The button of the shared « open » dropdown, under its first name. */
+export const EMBED_DOC_OPEN_DOC = OPEN_DOC_BUTTON;
 
 /** The card's "last updated" date label (`components/embed-synced-doc-card.ts`, `embed-linked-doc-block.ts`). */
 export const EMBED_DOC_UPDATED_LABEL: ChromeWording = [
@@ -93,7 +87,6 @@ export const EMBED_DOC_WORDINGS: readonly ChromeWording[] = [
   EMBED_DOC_SLASH_LINKED_DOC_NAME,
   EMBED_DOC_SLASH_LINKED_DOC_CAPTION,
   EMBED_DOC_SLASH_LINKED_DOC_DESCRIPTION,
-  EMBED_DOC_OPEN_DOC,
   EMBED_DOC_UPDATED_LABEL,
   EMBED_DOC_INSERT_TO_PAGE,
   EMBED_DOC_DUPLICATE_AS_NOTE,

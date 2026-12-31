@@ -8,11 +8,7 @@ import {
   EMBED_CARD_HEIGHT,
   EMBED_CARD_WIDTH,
 } from '@labre/affine-shared/consts';
-import {
-  cloneReferenceInfoWithoutAliases,
-  isNewTabTrigger,
-  isNewViewTrigger,
-} from '@labre/affine-shared/utils';
+import { cloneReferenceInfoWithoutAliases } from '@labre/affine-shared/utils';
 import { Bound } from '@labre/global/gfx';
 
 import { EmbedLinkedDocBlockComponent } from './embed-linked-doc-block.js';
@@ -47,13 +43,9 @@ export class EmbedEdgelessLinkedDocBlockComponent extends toEdgelessEmbedBlock(
     });
   };
 
-  protected override _handleClick = (evt: MouseEvent): void => {
-    if (isNewTabTrigger(evt)) {
-      this.open({ openMode: 'open-in-new-tab', event: evt });
-    } else if (isNewViewTrigger(evt)) {
-      this.open({ openMode: 'open-in-new-view', event: evt });
-    }
-  };
+  // The canvas selects.
+  protected override _handleClick = (event: MouseEvent): void =>
+    this._openInMode(event);
 }
 
 export const EmbedLinkedDocInteraction = createEmbedEdgelessBlockInteraction(

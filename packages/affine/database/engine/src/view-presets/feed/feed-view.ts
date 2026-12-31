@@ -8,6 +8,7 @@ import { repeat } from 'lit/directives/repeat.js';
 
 import { createUniComponentFromWebComponent } from '../../core/utils/uni-component/uni-component.js';
 import { isNewTabClick } from '../../core/utils/new-tab-click.js';
+import { clickFollowsLink } from '../../core/view/open-row-modes.js';
 import {
   flatOpenButtonStyles,
   FlatViewUI,
@@ -639,8 +640,12 @@ export class FeedViewUI extends FlatViewUI<FeedViewUILogic> {
             class="dv-feed-title"
             id="${titleId}"
             data-testid="dv-feed-title"
-            @click="${(event: MouseEvent) =>
-              this.logic.openRow(rowId, isNewTabClick(event))}"
+            @click="${(event: MouseEvent) => {
+              if (clickFollowsLink(event)) return;
+              this.logic.openRow(rowId, isNewTabClick(event));
+            }}"
+            @mousedown="${this.onRowMiddleClick}"
+            @auxclick="${this.onRowMiddleClick}"
           >
             ${this.renderCell(title, rowId, true)}
           </h3>`

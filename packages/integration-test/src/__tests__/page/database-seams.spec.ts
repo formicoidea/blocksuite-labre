@@ -15,6 +15,7 @@ import {
 import { viewOpenInSet } from '@labre/affine/data-view';
 import type { DatabaseBlockModel } from '@labre/affine/model';
 import {
+  OpenDocExtension,
   type DataSourcePickerDatabase,
   DataSourcePickerExtension,
   PropertiesPanelExtension,
@@ -26,6 +27,7 @@ import { signal } from '@preact/signals-core';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';
+import { deepQueryAll } from '../utils/deep-query.js';
 import { setupEditor } from '../utils/setup.js';
 
 /**
@@ -190,6 +192,42 @@ describe('opening a row (B9)', () => {
         expect.objectContaining({ mode, newTab: false })
       );
     }
+  });
+
+  test("the row's menu opens it another way for this once", async () => {
+    const open = vi.fn<(request: DatabaseOpenRowRequest) => void>();
+    cleanup = await setupEditor('page', [
+      hostSources,
+      DatabaseOpenRowExtension({ open }),
+      OpenDocExtension({
+        items: [{ type: 'open-in-side-peek' }, { type: 'open-in-new-tab' }],
+      }),
+    ]);
+    const { model, rowIds } = writeDatabase({ hosted: true, openIn: 'center' });
+    await settle();
+
+    const pick = async (mode: string) => {
+      cardOf(model, rowIds[0]!)
+        .querySelector<HTMLElement>('[data-testid="dv-flat-row-menu"]')!
+        .click();
+      await settle();
+      deepQueryAll(document, `[data-testid="${mode}"]`)[0]!.click();
+      await settle();
+    };
+    await pick('open-in-side-peek');
+    expect(open).toHaveBeenLastCalledWith(
+      expect.objectContaining({ docId: rowIds[0], mode: 'side', newTab: false })
+    );
+    await pick('open-in-new-tab');
+    expect(open).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mode: 'full', newTab: true })
+    );
+    // The view's own setting is what it was.
+    cardOf(model, rowIds[0]!).click();
+    expect(open).toHaveBeenLastCalledWith(
+      expect.objectContaining({ mode: 'center', newTab: false })
+    );
+    expect(open).toHaveBeenCalledTimes(3);
   });
 
   test('a row that is a block keeps the library path', async () => {
