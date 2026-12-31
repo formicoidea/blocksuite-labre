@@ -1,3 +1,4 @@
+import { renderOpenDocMenu } from '@labre/affine-components/open-doc-dropdown-menu';
 import { toast } from '@labre/affine-components/toast';
 import {
   copySelectedModelsCommand,
@@ -6,6 +7,7 @@ import {
 import {
   ActionPlacement,
   blockCommentToolbarButton,
+  openDocActions,
   TOAST_COPIED_TO_CLIPBOARD,
   TOOLBAR_COPY,
   TOOLBAR_DELETE,
@@ -20,6 +22,18 @@ import { SurfaceRefBlockComponent } from '../surface-ref-block';
 
 export const surfaceRefToolbarModuleConfig: ToolbarModuleConfig = {
   actions: [
+    {
+      placement: ActionPlacement.Start,
+      id: 'A.open-doc',
+      content: ctx => {
+        const target = ctx.getCurrentBlockByType(
+          SurfaceRefBlockComponent
+        )?.openTarget;
+        return target
+          ? renderOpenDocMenu(ctx.std, openDocActions(ctx.std, target))
+          : null;
+      },
+    },
     {
       id: 'a.surface-ref-title',
       when: ctx =>

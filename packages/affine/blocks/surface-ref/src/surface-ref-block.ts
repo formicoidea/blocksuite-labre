@@ -5,6 +5,7 @@ import {
 } from '@labre/affine-block-surface';
 import type { BlockCaptionEditor } from '@labre/affine-components/caption';
 import { whenHover } from '@labre/affine-components/hover';
+import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-menu';
 import { Peekable } from '@labre/affine-components/peek';
 import { ViewExtensionManagerIdentifier } from '@labre/affine-ext-loader';
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
@@ -18,6 +19,8 @@ import {
   documentShowsGrid,
   EditPropsStore,
   type OpenDocMode,
+  openDocModeOf,
+  type OpenDocTarget,
   ThemeProvider,
   ToolbarRegistryIdentifier,
   translateKey,
@@ -518,6 +521,7 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
           type="button"
           class="ref-link-target"
           data-element-id=${target.id}
+          data-page-id=${target.pageId}
           aria-label=${label}
           title=${label}
           style=${styleMap({
@@ -529,6 +533,8 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
           @pointerdown=${keep}
           @keydown=${keep}
           @click=${(event: MouseEvent) => {
+            // A click that names a mode is `bindOpenDocGestures`'s.
+            if (openDocModeOf(event)) return;
             event.stopPropagation();
             slots.docLinkClicked.next({
               pageId: target.pageId,
@@ -562,12 +568,48 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
     });
   };
 
+  /** The page of the drawing this block shows, `null` while it has none. */
+  get openTarget(): OpenDocTarget | null {
+    const pageId = this.referenceModel?.surface?.store.id;
+    return pageId
+      ? {
+          pageId,
+          open: (openMode, event) => this.open({ openMode, event }),
+        }
+      : null;
+  }
+
+  /** The linked shape under the event, or else the drawing itself. */
+  private _openTargetAt({ target }: MouseEvent): OpenDocTarget | null {
+    const pageId =
+      target instanceof Element
+        ? target.closest<HTMLElement>('.ref-link-target')?.dataset.pageId
+        : undefined;
+    if (!pageId) return this.openTarget;
+    return {
+      pageId,
+      open: (openMode, event) =>
+        this.std.getOptional(RefNodeSlotsProvider)?.docLinkClicked.next({
+          pageId,
+          openMode,
+          event,
+          host: this.host,
+        }),
+    };
+  }
+
   override connectedCallback() {
     super.connectedCallback();
 
     this.contentEditable = 'false';
 
     if (!this._shouldRender) return;
+
+    bindOpenDocGestures(this, {
+      std: this.std,
+      disposables: this.disposables,
+      target: event => this._openTargetAt(event),
+    });
 
     this._initReferencedModel();
     this._initHotkey();

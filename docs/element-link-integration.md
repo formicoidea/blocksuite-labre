@@ -67,7 +67,11 @@ Behaviour when absent:
    - `{ externalUrl }` → store `{ externalLink: url }`
 2. **Open** (hover arrow, or a frame preview's button: click / Enter / Space):
    - `linkedDocId` → `RefNodeSlotsProvider.docLinkClicked.next({ pageId, host })`
-     — the host routes this to wherever it opens doc references.
+     — the host routes this to wherever it opens doc references. Ctrl/Cmd+click
+     and the middle button add `openMode: 'open-in-new-tab'`; the right click on
+     the arrow or the button, and the element's « More » menu, offer the modes the
+     host lists with `OpenDocExtension`
+     ([« Opening a page »](integrate/04-host-seams.md)).
    - `externalLink` → `window.open(url, '_blank')`.
 
 ## Host verification checklist
@@ -76,7 +80,7 @@ Behaviour when absent:
       its modal returns a doc id or URL.
 - [ ] The `docLinkClicked` handler opens the linked doc **in the document
       side-view** for this case (not only the active view), matching the desired
-      UX. Our event carries `{ pageId, params?, host }` — same shape as every
+      UX. Our event carries `{ pageId, params?, openMode?, host }` — same shape as every
       other doc link, so the existing handler should cover it unchanged.
 - [ ] External-URL links open in a new tab.
 - [ ] A frame shown in a page: the linked component opens its page in the same

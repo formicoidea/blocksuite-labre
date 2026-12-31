@@ -1,7 +1,10 @@
 import { whenHover } from '@labre/affine-components/hover';
+import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-menu';
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import type { ReferenceInfo } from '@labre/affine-model';
 import {
+  type OpenDocMode,
+  openDocModeOf,
   ParseDocUrlProvider,
   ToolbarRegistryIdentifier,
 } from '@labre/affine-shared/services';
@@ -42,13 +45,20 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
 
   private _referenceInfo: ReferenceInfo | null = null;
 
-  openLink = (e?: MouseEvent) => {
+  /** The page of an internal link, `null` for a web address. */
+  private _internalPage() {
     if (!this._identified) {
       this._identified = true;
       this._identify();
     }
+    return this._referenceInfo;
+  }
 
-    const referenceInfo = this._referenceInfo;
+  openLink = (
+    e?: MouseEvent,
+    openMode: OpenDocMode | undefined = openDocModeOf(e)
+  ) => {
+    const referenceInfo = this._internalPage();
     if (!referenceInfo) return;
 
     const refNodeSlotsProvider = this.std.getOptional(RefNodeSlotsProvider);
@@ -58,7 +68,7 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
 
     refNodeSlotsProvider.docLinkClicked.next({
       ...referenceInfo,
-      openMode: e?.button === 1 ? 'open-in-new-tab' : undefined,
+      openMode,
       host: this.std.host,
     });
   };
@@ -124,6 +134,24 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
 
     this._whenHover.setReference(this);
 
+    bindOpenDocGestures(this, {
+      std: this.std,
+      disposables: this._disposables,
+      target: () => {
+        const page = this._internalPage();
+        return (
+          page && {
+            pageId: page.pageId,
+            open: (openMode, event) => this.openLink(event, openMode),
+          }
+        );
+      },
+      focused: () => {
+        const selection = document.getSelection();
+        return !!selection?.isCollapsed && this.contains(selection.anchorNode);
+      },
+    });
+
     const message$ = this.std.get(ToolbarRegistryIdentifier).message$;
 
     this._disposables.add(() => {
@@ -187,8 +215,7 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
       rel="noopener noreferrer"
       target="_blank"
       style=${styleMap(style)}
-      @click=${this.openLink}
-      @auxclick=${this.openLink}
+      @click=${(e: MouseEvent) => this.openLink(e)}
       @mouseup=${this._onMouseUp}
       ><v-text .str=${this.delta.insert}></v-text
     ></a>`;

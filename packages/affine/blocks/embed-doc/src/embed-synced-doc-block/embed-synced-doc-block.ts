@@ -1,4 +1,5 @@
 import { EmbedBlockComponent, isEmptyDoc } from '@labre/affine-block-embed';
+import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-menu';
 import { Peekable } from '@labre/affine-components/peek';
 import { ViewExtensionManagerIdentifier } from '@labre/affine-ext-loader';
 import {
@@ -22,6 +23,9 @@ import {
   GeneralSettingSchema,
   LinkedDocContentResolverExtension,
   LinkedDocContentResolverIdentifier,
+  OpenDocExtension,
+  OpenDocExtensionIdentifier,
+  type OpenDocTarget,
   ThemeExtensionIdentifier,
   ThemeProvider,
   translateKey,
@@ -136,6 +140,7 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
     // The host adds it to its own editor only: the pages an embedded page
     // shows would ask nobody.
     const resolver = this.std.getOptional(LinkedDocContentResolverIdentifier);
+    const openDoc = this.std.getOptional(OpenDocExtensionIdentifier);
 
     class EmbedSyncedDocWatcher extends LifeCycleWatcher {
       static override key = 'embed-synced-doc-watcher';
@@ -178,6 +183,7 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
       GfxViewportInitializer,
       EditorSettingExtension(editorSetting),
       ...(resolver ? [LinkedDocContentResolverExtension(resolver)] : []),
+      ...(openDoc?.declared ? [OpenDocExtension(openDoc)] : []),
     ]);
   };
 
@@ -365,12 +371,21 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
 
   open = (event?: Partial<DocLinkClickedEvent>) => {
     const pageId = this.model.props.pageId;
-    if (pageId === this.store.id) return;
+    // Already here in full; another place is still a choice.
+    const { openMode = 'open-in-active-view' } = event ?? {};
+    if (pageId === this.store.id && openMode === 'open-in-active-view') return;
 
     this.std
       .getOptional(RefNodeSlotsProvider)
       ?.docLinkClicked.next({ ...event, pageId, host: this.host });
   };
+
+  get openTarget(): OpenDocTarget {
+    return {
+      pageId: this.model.props.pageId,
+      open: (openMode, event) => this.open({ openMode, event }),
+    };
+  }
 
   refreshData = () => {
     this._load()
@@ -536,6 +551,17 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
   override connectedCallback() {
     super.connectedCallback();
     this._cardStyle = this.model.props.style;
+    bindOpenDocGestures(this, {
+      std: this.std,
+      disposables: this.disposables,
+      // A base shown inside opens its rows with the same clicks.
+      target: ({ type, target }) =>
+        type !== 'contextmenu' &&
+        target instanceof Element &&
+        target.closest('affine-database')
+          ? null
+          : this.openTarget,
+    });
 
     this.style.display = 'block';
     this._load().catch(e => {

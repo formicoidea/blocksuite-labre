@@ -5,6 +5,7 @@ import {
   matchModels,
 } from '@labre/affine-shared/utils';
 import type { Constructor } from '@labre/global/utils';
+import type { BlockStdScope } from '@labre/std';
 import { GfxBlockElementModel, GfxControllerIdentifier } from '@labre/std/gfx';
 import type { BlockModel } from '@labre/store';
 import type { LitElement, TemplateResult } from 'lit';
@@ -23,6 +24,45 @@ export const peek = <Element extends LitElement>(
   template?: TemplateResult
 ): void => {
   isPeekable(e) && (e as any)[symbol]?.peek(template);
+};
+
+/**
+ * In edgeless mode, whether the event is really about this block: another
+ * element may cover it, and is then what the user aims at.
+ */
+export const isTopOnCanvas = (
+  std: BlockStdScope,
+  model: BlockModel,
+  e: MouseEvent
+): boolean => {
+  if (std.getOptional(DocModeProvider)?.getEditorMode() !== 'edgeless') {
+    return true;
+  }
+
+  const gfx = std.get(GfxControllerIdentifier);
+  const hitTarget = gfx.getElementByPoint(
+    ...gfx.viewport.toModelCoordFromClientCoord([e.clientX, e.clientY])
+  );
+
+  if (hitTarget && hitTarget !== model) {
+    // Check if hitTarget is a GfxBlockElementModel (which extends BlockModel)
+    // and if it's a NoteBlockModel, then check if current model is inside it
+    if (
+      hitTarget instanceof GfxBlockElementModel &&
+      matchModels(hitTarget, [NoteBlockModel])
+    ) {
+      let curModel: BlockModel | null = model;
+      while (curModel) {
+        if (curModel === hitTarget) {
+          return true; // Model is inside the NoteBlockModel
+        }
+        curModel = curModel.parent;
+      }
+    }
+    return false;
+  }
+
+  return true;
 };
 
 /**
@@ -54,46 +94,11 @@ export const Peekable =
     const derivedClass = class extends Class {
       [symbol] = new PeekableController(this as unknown as T, options.enableOn);
 
-      /**
-       * In edgeless mode, we need to check if the click target is not covered by
-       * other elements. If it is, we should not show the peek view.
-       */
       private _peekableInEdgeless(e: MouseEvent) {
-        const docModeService = this.std.getOptional(DocModeProvider);
-
-        if (
+        return (
           !('model' in this) ||
-          !docModeService ||
-          docModeService.getEditorMode() !== 'edgeless'
-        ) {
-          return true;
-        }
-
-        const model = this['model'] as BlockModel;
-        const gfx = this.std.get(GfxControllerIdentifier);
-        const hitTarget = gfx.getElementByPoint(
-          ...gfx.viewport.toModelCoordFromClientCoord([e.clientX, e.clientY])
+          isTopOnCanvas(this.std, this['model'] as BlockModel, e)
         );
-
-        if (hitTarget && hitTarget !== model) {
-          // Check if hitTarget is a GfxBlockElementModel (which extends BlockModel)
-          // and if it's a NoteBlockModel, then check if current model is inside it
-          if (
-            hitTarget instanceof GfxBlockElementModel &&
-            matchModels(hitTarget, [NoteBlockModel])
-          ) {
-            let curModel: BlockModel | null = model;
-            while (curModel) {
-              if (curModel === hitTarget) {
-                return true; // Model is inside the NoteBlockModel, allow peek
-              }
-              curModel = curModel.parent;
-            }
-          }
-          return false;
-        }
-
-        return true;
       }
 
       override connectedCallback() {

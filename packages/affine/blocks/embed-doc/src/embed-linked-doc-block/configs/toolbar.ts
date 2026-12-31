@@ -1,5 +1,5 @@
 import { toast } from '@labre/affine-components/toast';
-import { EditorChevronDown } from '@labre/affine-components/toolbar';
+import { renderOpenDocMenu } from '@labre/affine-components/open-doc-dropdown-menu';
 import {
   type EmbedCardStyle,
   EmbedLinkedDocModel,
@@ -16,7 +16,7 @@ import {
   DocDisplayMetaProvider,
   EditorSettingProvider,
   type LinkEventType,
-  type OpenDocMode,
+  openDocActions,
   TOAST_COPIED_TO_CLIPBOARD,
   TOOLBAR_CAPTION,
   TOOLBAR_CARD_VIEW,
@@ -27,12 +27,10 @@ import {
   TOOLBAR_INLINE_VIEW,
   TOOLBAR_LARGE_HORIZONTAL_STYLE,
   TOOLBAR_LARGE_VERTICAL_STYLE,
-  TOOLBAR_OPEN_THIS_DOC,
   TOOLBAR_SMALL_HORIZONTAL_STYLE,
   TOOLBAR_SMALL_VERTICAL_STYLE,
   type ToolbarAction,
   type ToolbarActionGroup,
-  toolbarActionLabel,
   type ToolbarContext,
   type ToolbarModuleConfig,
   ToolbarModuleExtension,
@@ -45,8 +43,6 @@ import {
   CopyIcon,
   DeleteIcon,
   DuplicateIcon,
-  ExpandFullIcon,
-  OpenInNewIcon,
 } from '@blocksuite/icons/lit';
 import {
   BlockFlavourIdentifier,
@@ -56,12 +52,9 @@ import {
 import { type ExtensionType, Slice } from '@labre/store';
 import { computed, signal } from '@preact/signals-core';
 import { html } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { keyed } from 'lit/directives/keyed.js';
-import { repeat } from 'lit/directives/repeat.js';
 
 import { EmbedLinkedDocBlockComponent } from '../embed-linked-doc-block';
-import { EMBED_DOC_OPEN_DOC } from '../../translations';
 
 const trackBaseProps = {
   category: 'linked doc',
@@ -124,77 +117,18 @@ const captionAction = {
   },
 } as const satisfies ToolbarAction;
 
-const openDocActions = [
-  {
-    mode: 'open-in-active-view',
-    id: 'a.open-in-active-view',
-    label: 'Open this page',
-    labelWording: TOOLBAR_OPEN_THIS_DOC,
-    icon: ExpandFullIcon(),
-  },
-] as const satisfies (Pick<
-  ToolbarAction,
-  'id' | 'label' | 'labelWording' | 'icon'
-> & {
-  mode: OpenDocMode;
-})[];
-
 const openDocActionGroup = {
   placement: ActionPlacement.Start,
   id: 'A.open-doc',
   content(ctx) {
     const block = ctx.getCurrentBlockByType(EmbedLinkedDocBlockComponent);
     if (!block) return null;
-
-    const actions = openDocActions.map<ToolbarAction>(action => {
-      const openMode = action.mode;
-      const shouldOpenInActiveView = openMode === 'open-in-active-view';
-      return {
-        ...action,
-        disabled: shouldOpenInActiveView
-          ? block.model.props.pageId === ctx.store.id
-          : false,
-        when: true,
-        run: (_ctx: ToolbarContext) => block.open({ openMode }),
-      };
-    });
-    const openDocLabel = translateKey(ctx.std, ...EMBED_DOC_OPEN_DOC);
-
-    return html`
-      <editor-menu-button
-        .contentPadding="${'8px'}"
-        .button=${html`
-          <editor-icon-button
-            aria-label=${openDocLabel}
-            .tooltip=${openDocLabel}
-          >
-            ${OpenInNewIcon()} ${EditorChevronDown}
-          </editor-icon-button>
-        `}
-      >
-        <div data-size="small" data-orientation="vertical">
-          ${repeat(
-            actions,
-            action => action.id,
-            action => {
-              const label = toolbarActionLabel(ctx.std, action);
-              const { icon, run, disabled } = action;
-              return html`
-                <editor-menu-action
-                  aria-label=${ifDefined(label)}
-                  ?disabled=${ifDefined(
-                    typeof disabled === 'function' ? disabled(ctx) : disabled
-                  )}
-                  @click=${() => run?.(ctx)}
-                >
-                  ${icon}<span class="label">${label}</span>
-                </editor-menu-action>
-              `;
-            }
-          )}
-        </div>
-      </editor-menu-button>
-    `;
+    return renderOpenDocMenu(
+      ctx.std,
+      openDocActions(ctx.std, block.openTarget, {
+        keepOpenThisPage: isGfxBlockComponent(block),
+      })
+    );
   },
 } as const satisfies ToolbarAction;
 
@@ -287,6 +221,7 @@ const conversionsActionGroup = {
 
 const builtinToolbarConfig = {
   actions: [
+    openDocActionGroup,
     docTitleAction,
     conversionsActionGroup,
     {

@@ -464,6 +464,11 @@ export const NOTIFY_CLEARED_ALIASES_MESSAGE: ChromeWording = [
 /* ── Open-doc dropdown ────────────────────────────────────────────────── */
 
 export const OPEN_LABEL: ChromeWording = ['com.labre.open-doc.open', 'Open'];
+/** The button of an « open » dropdown; its key predates the shared menu. */
+export const OPEN_DOC_BUTTON: ChromeWording = [
+  'com.labre.embed-doc.toolbar.open-doc',
+  'Open page',
+];
 export const OPEN_DOC_MENU_ARIA: ChromeWording = [
   'com.labre.open-doc.menu-aria',
   'Open page menu',
@@ -653,6 +658,7 @@ export const COMPONENTS_WORDINGS: readonly ChromeWording[] = [
   NOTIFY_CLEARED_ALIASES_TITLE,
   NOTIFY_CLEARED_ALIASES_MESSAGE,
   OPEN_LABEL,
+  OPEN_DOC_BUTTON,
   OPEN_DOC_MENU_ARIA,
   OPEN_DOC_WITH_ARIA,
   RESOURCE_BLOB_NOT_FOUND,

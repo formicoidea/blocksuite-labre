@@ -1,6 +1,6 @@
 import { applyCreationLayer, sourceLayerOf } from '@labre/affine-block-surface';
 import { toast } from '@labre/affine-components/toast';
-import { EditorChevronDown } from '@labre/affine-components/toolbar';
+import { renderOpenDocMenu } from '@labre/affine-components/open-doc-dropdown-menu';
 import {
   DEFAULT_NOTE_HEIGHT,
   DEFAULT_NOTE_WIDTH,
@@ -20,7 +20,7 @@ import {
   blockCommentToolbarButton,
   EditorSettingProvider,
   type LinkEventType,
-  type OpenDocMode,
+  openDocActions,
   TOAST_COPIED_TO_CLIPBOARD,
   TOOLBAR_CAPTION,
   TOOLBAR_CARD_VIEW,
@@ -29,10 +29,8 @@ import {
   TOOLBAR_DUPLICATE,
   TOOLBAR_EMBED_VIEW,
   TOOLBAR_INLINE_VIEW,
-  TOOLBAR_OPEN_THIS_DOC,
   type ToolbarAction,
   type ToolbarActionGroup,
-  toolbarActionLabel,
   type ToolbarContext,
   type ToolbarModuleConfig,
   ToolbarModuleExtension,
@@ -46,9 +44,7 @@ import {
   CopyIcon,
   DeleteIcon,
   DuplicateIcon,
-  ExpandFullIcon,
   InsertIntoPageIcon,
-  OpenInNewIcon,
 } from '@blocksuite/icons/lit';
 import {
   BlockFlavourIdentifier,
@@ -58,16 +54,13 @@ import {
 import { type BlockModel, type ExtensionType, Slice, Text } from '@labre/store';
 import { computed, signal } from '@preact/signals-core';
 import { html } from 'lit';
-import { ifDefined } from 'lit/directives/if-defined.js';
 import { keyed } from 'lit/directives/keyed.js';
-import { repeat } from 'lit/directives/repeat.js';
 
 import { EmbedSyncedDocBlockComponent } from '../embed-synced-doc-block';
 import {
   EMBED_DOC_DUPLICATE_AS_NOTE,
   EMBED_DOC_DUPLICATE_AS_NOTE_TOOLTIP,
   EMBED_DOC_INSERT_TO_PAGE,
-  EMBED_DOC_OPEN_DOC,
 } from '../../translations';
 
 const trackBaseProps = {
@@ -92,77 +85,18 @@ const createOnToggleFn =
     ctx.track(name, { ...trackBaseProps, control });
   };
 
-const openDocActions = [
-  {
-    mode: 'open-in-active-view',
-    id: 'a.open-in-active-view',
-    label: 'Open this page',
-    labelWording: TOOLBAR_OPEN_THIS_DOC,
-    icon: ExpandFullIcon(),
-  },
-] as const satisfies (Pick<
-  ToolbarAction,
-  'id' | 'label' | 'labelWording' | 'icon'
-> & {
-  mode: OpenDocMode;
-})[];
-
 const openDocActionGroup = {
   placement: ActionPlacement.Start,
   id: 'A.open-doc',
   content(ctx) {
     const block = ctx.getCurrentBlockByType(EmbedSyncedDocBlockComponent);
     if (!block) return null;
-
-    const actions = openDocActions.map<ToolbarAction>(action => {
-      const openMode = action.mode;
-      const shouldOpenInActiveView = openMode === 'open-in-active-view';
-      return {
-        ...action,
-        disabled: shouldOpenInActiveView
-          ? block.model.props.pageId === ctx.store.id
-          : false,
-        when: true,
-        run: (_ctx: ToolbarContext) => block.open({ openMode }),
-      };
-    });
-    const openDocLabel = translateKey(ctx.std, ...EMBED_DOC_OPEN_DOC);
-
-    return html`
-      <editor-menu-button
-        .contentPadding="${'8px'}"
-        .button=${html`
-          <editor-icon-button
-            aria-label=${openDocLabel}
-            .tooltip=${openDocLabel}
-          >
-            ${OpenInNewIcon()} ${EditorChevronDown}
-          </editor-icon-button>
-        `}
-      >
-        <div data-size="small" data-orientation="vertical">
-          ${repeat(
-            actions,
-            action => action.id,
-            action => {
-              const label = toolbarActionLabel(ctx.std, action);
-              const { icon, run, disabled } = action;
-              return html`
-                <editor-menu-action
-                  aria-label=${ifDefined(label)}
-                  ?disabled=${ifDefined(
-                    typeof disabled === 'function' ? disabled(ctx) : disabled
-                  )}
-                  @click=${() => run?.(ctx)}
-                >
-                  ${icon}<span class="label">${label}</span>
-                </editor-menu-action>
-              `;
-            }
-          )}
-        </div>
-      </editor-menu-button>
-    `;
+    return renderOpenDocMenu(
+      ctx.std,
+      openDocActions(ctx.std, block.openTarget, {
+        keepOpenThisPage: true,
+      })
+    );
   },
 } as const satisfies ToolbarAction;
 

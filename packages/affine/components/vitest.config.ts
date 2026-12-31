@@ -21,6 +21,7 @@ export default defineConfig({
       'src/__tests__/color-picker*.unit.spec.ts',
       'src/__tests__/framework-palette*.unit.spec.ts',
       'src/__tests__/palette-carousel*.unit.spec.ts',
+      'src/__tests__/open-doc*.unit.spec.ts',
       'src/__tests__/popup-overflow*.unit.spec.ts',
       'src/__tests__/resource-controller*.unit.spec.ts',
       'src/__tests__/filterable-list*.unit.spec.ts',

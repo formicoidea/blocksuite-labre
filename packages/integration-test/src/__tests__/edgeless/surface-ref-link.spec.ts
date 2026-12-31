@@ -132,6 +132,26 @@ describe('a frame preview opens the page a component links to', () => {
     }
   });
 
+  test('a click that asks for a new tab names the page under it', async () => {
+    const opened: DocLinkClickedEvent[] = [];
+    const sub = editor.std
+      .get(RefNodeSlotsProvider)
+      .docLinkClicked.subscribe(e => opened.push(e));
+    try {
+      const init = { bubbles: true, cancelable: true, ctrlKey: true };
+      linkButtons()[0]!.dispatchEvent(new MouseEvent('click', init));
+      surfaceRef()
+        .querySelector('.ref-viewport-event-mask')!
+        .dispatchEvent(new MouseEvent('click', init));
+      expect(opened.map(e => [e.pageId, e.openMode])).toEqual([
+        [TARGET_PAGE, 'open-in-new-tab'],
+        [doc.id, 'open-in-new-tab'],
+      ]);
+    } finally {
+      sub.unsubscribe();
+    }
+  });
+
   test('lets Escape close the host preview while keeping editing keys local', () => {
     const target = linkButtons()[0]!;
     const keys: string[] = [];

@@ -4,6 +4,7 @@ import {
 } from '@labre/affine-block-embed';
 import { SurfaceBlockModel } from '@labre/affine-block-surface';
 import { LoadingIcon } from '@labre/affine-components/icons';
+import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-menu';
 import { isPeekable, Peekable } from '@labre/affine-components/peek';
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import type {
@@ -27,6 +28,8 @@ import {
   LINKED_DOC_FAILED,
   OpenDocExtensionIdentifier,
   type OpenDocMode,
+  openDocModeOf,
+  type OpenDocTarget,
   ThemeProvider,
   TOOLBAR_RELOAD,
   translateKey,
@@ -35,8 +38,6 @@ import {
 import {
   cloneReferenceInfo,
   cloneReferenceInfoWithoutAliases,
-  isNewTabTrigger,
-  isNewViewTrigger,
   matchModels,
   referenceToNode,
 } from '@labre/affine-shared/utils';
@@ -255,6 +256,13 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
     });
   };
 
+  get openTarget(): OpenDocTarget {
+    return {
+      pageId: this.model.props.pageId,
+      open: (openMode, event) => this.open({ openMode, event }),
+    };
+  }
+
   refreshData = () => {
     this._load().catch(e => {
       console.error(e);
@@ -374,15 +382,17 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
 
   private readonly _handleDoubleClick = (event: MouseEvent) => {
     event.stopPropagation();
+    // Its two clicks already opened it.
+    if (openDocModeOf(event)) return;
     const openDocService = this.std.get(OpenDocExtensionIdentifier);
-    const shouldOpenInPeek =
-      openDocService.isAllowed('open-in-center-peek') && isPeekable(this);
-    this.open({
-      openMode: shouldOpenInPeek
+    const openMode =
+      openDocService.isAllowed('open-in-center-peek') && isPeekable(this)
         ? 'open-in-center-peek'
-        : 'open-in-active-view',
-      event,
-    });
+        : // A host that listed its modes also has a default one.
+          openDocService.declared
+          ? undefined
+          : 'open-in-active-view';
+    this.open({ openMode, event });
   };
 
   private _isDocEmpty() {
@@ -391,13 +401,7 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
     );
   }
 
-  protected _handleClick = (event: MouseEvent) => {
-    if (isNewTabTrigger(event)) {
-      this.open({ openMode: 'open-in-new-tab', event });
-    } else if (isNewViewTrigger(event)) {
-      this.open({ openMode: 'open-in-new-view', event });
-    }
-
+  protected _handleClick = (_event: MouseEvent) => {
     if (this.readonly) {
       return;
     }
@@ -619,6 +623,11 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
   override connectedCallback() {
     super.connectedCallback();
     this.disposables.add(() => releaseLinkedDocPreview(this));
+    bindOpenDocGestures(this, {
+      std: this.std,
+      disposables: this.disposables,
+      target: () => this.openTarget,
+    });
 
     this._cardStyle = this.model.props.style;
     this._referenceToNode = referenceToNode(this.model.props);
