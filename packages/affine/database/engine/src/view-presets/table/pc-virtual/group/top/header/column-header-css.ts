@@ -22,6 +22,8 @@ export const columnHeader = css({
 });
 
 export const column = css({
+  // The resize handle stands at the end of the title, not under it.
+  display: 'flex',
   cursor: 'pointer',
 });
 

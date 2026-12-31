@@ -57,18 +57,37 @@ type ViewData = { id: string; name: string; mode: string; sourceId?: string };
 function hostModel(views: ViewData[]) {
   const views$ = signal(views);
   const write = vi.fn();
+  let next: ViewData[] | undefined;
+  const transact = (call: () => void) => {
+    call();
+    if (next) write(next);
+    next = undefined;
+  };
   const model = {
     props: {
       views$,
+      // As a block's: a setting is written on its view, in a transaction.
       get views() {
-        return views$.value;
-      },
-      set views(value: ViewData[]) {
-        write(value);
+        return views$.value.map(
+          view =>
+            new Proxy(view, {
+              set: (_, key, value) => {
+                next = (next ?? views$.value).map(v =>
+                  v.id === view.id ? { ...v, [key]: value } : v
+                );
+                return true;
+              },
+            })
+        );
       },
     },
   };
-  return { model: model as unknown as DatabaseBlockModel, views$, write };
+  return {
+    model: model as unknown as DatabaseBlockModel,
+    views$,
+    write,
+    transact,
+  };
 }
 
 function schema(id: string): DatabaseBlockModel {
@@ -457,12 +476,12 @@ describe('workspace fields in a hosted view', () => {
           }
         : {}),
     });
-    const { model, views$, write } = hostModel([
+    const { model, views$, write, transact } = hostModel([
       data('first', mode),
       data('other', 'table'),
     ]);
     Object.assign(model, {
-      store: { readonly: false, transact: (call: () => void) => call() },
+      store: { readonly: false, transact },
     });
     write.mockImplementation((next: ViewData[]) => {
       views$.value = next;

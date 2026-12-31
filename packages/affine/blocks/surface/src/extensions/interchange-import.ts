@@ -1,4 +1,4 @@
-import { ConnectorElementModel } from '@labre/affine-model';
+import { ConnectorElementModel, NoteDisplayMode } from '@labre/affine-model';
 import {
   FILE_READONLY_MEANWHILE,
   FileSizeLimitProvider,
@@ -10,7 +10,7 @@ import { formatSize, openSingleFileWithSpec } from '@labre/affine-shared/utils';
 import type { ServiceProvider } from '@labre/global/di';
 import { Bound, getCommonBound } from '@labre/global/gfx';
 import type { BlockStdScope } from '@labre/std';
-import { GfxControllerIdentifier } from '@labre/std/gfx';
+import { GfxControllerIdentifier, type GfxModel } from '@labre/std/gfx';
 
 import { DefaultTool } from '../tool/default-tool.js';
 import {
@@ -23,6 +23,7 @@ import {
   interchangeCapabilities,
   type SerializedElementProps,
 } from './interchange.js';
+import { isNoteBlock } from './query.js';
 
 /**
  * **The public import API** — what an editor, a host application or a plugin
@@ -102,7 +103,9 @@ import {
  * twice put the second board exactly on top of the first. The offset is applied
  * here, once, for every framework, because the only thing that knows what the
  * canvas already holds is the function doing the writing — see
- * {@link importOffset}, and note that an empty surface is left alone.
+ * {@link importOffset}, and note that an empty canvas is left alone. « Drawn »
+ * is the elements AND the gfx blocks: a new page already holds its note. What
+ * is hidden takes no room.
  *
  * ## A read-only document is answered, not thrown at
  *
@@ -122,11 +125,16 @@ export function materializeInterchangeImport(
   elements: readonly SerializedElementProps[],
   options: { onNote?: (note: InterchangeNote) => void } = {}
 ): string[] {
-  const surface = std.get(GfxControllerIdentifier).surface;
+  const { surface, layer, localVisibility } = std.get(GfxControllerIdentifier);
   if (!surface) return [];
   if (std.store.readonly) return [];
 
-  const shift = importOffset(surface.elementModels, elements);
+  const shift = importOffset(
+    [...(surface.elementModels ?? []), ...blocksOnCanvas(layer)].filter(
+      model => !localVisibility?.isHidden(model)
+    ),
+    elements
+  );
 
   const bySource = new Map<string, string>();
   const byLocal = new Map<string, string>();
@@ -234,6 +242,18 @@ export function materializeInterchangeImport(
  */
 const IMPORT_BESIDE_GAP = 200;
 
+/**
+ * The gfx blocks the canvas shows: the page's note first of all, frames, cards,
+ * images. Not a page-only note, which has a box and paints nothing here. Read
+ * defensively for the reason {@link importOffset} is.
+ */
+function blocksOnCanvas(layer: { blocks: GfxModel[] } | undefined) {
+  return (layer?.blocks ?? []).filter(
+    block =>
+      !isNoteBlock(block) || block.props.displayMode !== NoteDisplayMode.DocOnly
+  );
+}
+
 /** A box off one element's props, or nothing — `[x,y,w,h]`, as the store holds it. */
 function propsBound(props: SerializedElementProps): Bound | undefined {
   const xywh = props.xywh;
@@ -257,7 +277,7 @@ function propsBound(props: SerializedElementProps): Bound | undefined {
  * bug and none of them could fix it: the only thing that knows what the canvas
  * already holds is the function doing the writing.
  *
- * `undefined` on an EMPTY surface, and deliberately: with nothing to avoid, the
+ * `undefined` on an EMPTY canvas, and deliberately: with nothing to avoid, the
  * board keeps the file's own coordinates, which is what every golden and every
  * round-trip assertion is written against. Only a second import moves, which is
  * exactly the case that was wrong.
@@ -273,11 +293,11 @@ function propsBound(props: SerializedElementProps): Bound | undefined {
  * elements is an empty canvas, which is the one case that must not move.
  */
 function importOffset(
-  drawn: readonly { elementBound?: Bound }[] | undefined,
+  drawn: readonly { elementBound?: Bound }[],
   arriving: readonly SerializedElementProps[]
 ): { x: number; y: number } | undefined {
   const occupied = getCommonBound(
-    (drawn ?? [])
+    drawn
       .map(model => model.elementBound)
       .filter((bound): bound is Bound => !!bound && bound.w > 0 && bound.h > 0)
   );

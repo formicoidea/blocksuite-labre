@@ -203,6 +203,7 @@ describe.each([
     const readonly$ = signal(false);
     const propertiesLocked$ = signal(false);
     header.tableViewLogic = {
+      frozen$: signal({ lefts: new Map(), end: 0 }),
       view: {
         readonly$,
         propertiesLocked$,
@@ -240,6 +241,7 @@ describe('the classic table header "+"', () => {
     ) as DatabaseColumnHeader;
     const propertyAdd = vi.fn();
     header.tableViewLogic = {
+      frozen$: signal({ lefts: new Map(), end: 0 }),
       view: {
         readonly$: signal(false),
         propertiesLocked$: signal(false),

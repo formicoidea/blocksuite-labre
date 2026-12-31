@@ -84,6 +84,25 @@ export const styles = css`
     line-height: 22px;
   }
 
+  /* Says why the page cannot be read; the words carry it, not the colour. */
+  .affine-embed-linked-doc-content-title-state {
+    flex: none;
+    padding: 0 4px;
+    border-radius: 4px;
+    background: var(--affine-background-tertiary-color);
+    color: var(--affine-text-primary-color);
+    font-family: var(--affine-font-family);
+    font-size: var(--affine-font-xs);
+    font-weight: 400;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+
+  .affine-embed-linked-doc-block.deleted
+    .affine-embed-linked-doc-content-title-text {
+    flex-grow: 0;
+  }
+
   .affine-embed-linked-doc-content-note.render {
     display: none;
     overflow: hidden;

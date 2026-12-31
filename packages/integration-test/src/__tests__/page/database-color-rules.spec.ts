@@ -7,6 +7,7 @@ import {
 import type { DatabaseBlockModel } from '@labre/affine-model';
 import { Text } from '@labre/store';
 import { beforeEach, describe, expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import { wait } from '../utils/common.js';
 import { setupEditor } from '../utils/setup.js';
@@ -129,6 +130,9 @@ describe('conditional colours on every layout', () => {
           : {}),
       })),
     });
+    // The page is shared: an earlier spec may have left the mouse where a row
+    // is drawn: a hovered card or list row shows the hover colour instead.
+    await userEvent.hover(document.body, { position: { x: 2, y: 2 } });
     await settle();
     return cleanup;
   });

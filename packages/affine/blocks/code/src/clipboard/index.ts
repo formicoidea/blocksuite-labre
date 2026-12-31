@@ -103,6 +103,7 @@ export class CodeBlockClipboardController extends LifeCycleWatcher {
     const e = ctx.get('clipboardState').raw;
     e.preventDefault();
 
+    if (this.std.store.readonly) return true;
     this.std.store.captureSync();
     this.std.command
       .chain()

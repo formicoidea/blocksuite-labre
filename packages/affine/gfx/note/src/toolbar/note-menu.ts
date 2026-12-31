@@ -17,6 +17,7 @@ import {
   ImageIcon,
   LinkIcon,
 } from '@blocksuite/icons/lit';
+import { type BlockStdScope, BlockViewIdentifier } from '@labre/std';
 import type { ToolOptions } from '@labre/std/gfx';
 import { effect } from '@preact/signals-core';
 import { css, html, LitElement, nothing } from 'lit';
@@ -26,10 +27,17 @@ import { repeat } from 'lit/directives/repeat.js';
 import { NoteTool, type NoteToolOption } from '../note-tool.js';
 import { NOTE_MENU_ITEMS } from './note-menu-config.js';
 import {
+  type NoteMenuEntry,
+  NoteMenuEntryIdentifier,
+} from './note-menu-entry.js';
+import {
   GFX_NOTE_MENU_FILE,
   GFX_NOTE_MENU_IMAGE,
   GFX_NOTE_MENU_LINK,
 } from '../translations.js';
+
+/** The host entries still choosing, by editor: the menu may close meanwhile. */
+const runningEntries = new WeakMap<BlockStdScope, Set<NoteMenuEntry>>();
 
 export class EdgelessNoteMenu extends EdgelessToolbarToolMixin(LitElement) {
   static override styles = css`
@@ -80,6 +88,37 @@ export class EdgelessNoteMenu extends EdgelessToolbarToolMixin(LitElement) {
     }
   }
 
+  private async _runEntry(entry: NoteMenuEntry) {
+    const { gfx, edgeless } = this;
+    const { std } = edgeless;
+    const { store } = std;
+    const running = runningEntries.get(std) ?? new Set();
+    runningEntries.set(std, running);
+    if (store.readonly || running.has(entry)) return;
+
+    const { x, y } = gfx.viewport.center;
+    const tool = gfx.tool.currentToolOption$.peek();
+    // Picking takes as long as the user likes: this menu may be gone by then,
+    // the page may have been locked and unlocked, the editor closed.
+    let locked = false;
+    const unsubscribe = store.readonly$.subscribe(readonly => {
+      locked ||= readonly;
+    });
+    running.add(entry);
+    try {
+      const write = await entry.action({ std, gfx, point: [x, y] });
+      if (!write || locked || store.disposed || !edgeless.isConnected) return;
+      // Before the writing: it clears the selection, which the host may set.
+      if (gfx.tool.currentToolOption$.peek() === tool) {
+        gfx.tool.setTool(DefaultTool);
+      }
+      store.captureOnce(write);
+    } finally {
+      unsubscribe();
+      running.delete(entry);
+    }
+  }
+
   private _onHandleLinkButtonClick() {
     const [_, { insertedLinkType }] = this.edgeless.service.std.command.exec(
       insertLinkByQuickSearchCommand
@@ -124,6 +163,9 @@ export class EdgelessNoteMenu extends EdgelessToolbarToolMixin(LitElement) {
     const { childType } = this;
     const { std } = this.edgeless;
     const miniApp = std.getOptional(MiniAppTool);
+    const canAddTable =
+      !std.store.readonly &&
+      std.getOptional(BlockViewIdentifier('affine:table'));
 
     return html`
       <edgeless-slide-menu>
@@ -193,6 +235,24 @@ export class EdgelessNoteMenu extends EdgelessToolbarToolMixin(LitElement) {
                 </edgeless-tool-icon-button>`
                 : nothing
             }
+            ${repeat(
+              std.store.readonly
+                ? []
+                : std.provider.getAll(NoteMenuEntryIdentifier),
+              ([id]) => id,
+              ([id, entry]) =>
+                entry.when?.(std) === false
+                  ? nothing
+                  : html`<edgeless-tool-icon-button
+                    data-entry-id=${id}
+                    .activeMode=${'background'}
+                    .tooltip=${translateKey(std, ...entry.wording)}
+                    @click=${() => {
+                      this._runEntry(entry).catch(console.error);
+                    }}>
+                    ${entry.icon}
+                  </edgeless-tool-icon-button>`
+            )}
           </div>
 
           <div class="divider"></div>
@@ -200,7 +260,9 @@ export class EdgelessNoteMenu extends EdgelessToolbarToolMixin(LitElement) {
           <!-- add to note -->
           <div class="button-group-container">
             ${repeat(
-              NOTE_MENU_ITEMS,
+              NOTE_MENU_ITEMS.filter(
+                item => item.childFlavour !== 'affine:table' || canAddTable
+              ),
               item => item.childFlavour,
               item => {
                 const tip = translateKey(

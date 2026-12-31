@@ -105,8 +105,7 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
     // The segment handles sit on the drawn path, which the watcher recomputes
     // in a microtask after anything moves (a bound shape, an undo, a peer):
     // the `connector` property itself never changes, so nothing else would
-    // repaint them. Bound here, not in `firstUpdated`, because the endpoint
-    // drags rebuild `_disposables` and call this again.
+    // repaint them.
     const surface = this.gfx.surface;
     if (surface) {
       this._disposables.add(
@@ -148,6 +147,34 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
   }
 
   /**
+   * The life of a handle's drag, from its pointerdown on: `move` until the
+   * release, then `end`, once. The handle may be torn down mid-drag (the page
+   * is locked, the selection changes under the pointer): that ends the gesture
+   * too, or the editor would stay in a resize nobody finishes, and a stash
+   * would shadow the stored value for good.
+   */
+  private _drag(move: (e: PointerEvent) => void, end?: () => void) {
+    const { doc, slots } = this;
+    slots.elementResizeStart.next();
+
+    const drag = new DisposableGroup();
+    const finish = () => {
+      if (drag.disposed) return;
+      drag.dispose();
+      end?.();
+      this.connectionOverlay.clear();
+      doc.captureSync();
+      slots.elementResizeEnd.next();
+    };
+    drag.addFromEvent(document, 'pointermove', (e: PointerEvent) => {
+      if (!doc.readonly) move(e);
+    });
+    drag.addFromEvent(document, 'pointerup', finish);
+    drag.addFromEvent(document, 'pointercancel', finish);
+    this._disposables.add(finish);
+  }
+
+  /**
    * Handles the full drag lifecycle (pointerdown → pointermove → pointerup)
    * for the curve midpoint handle.  On each move the pointer position is
    * converted to absolute model coordinates and written to
@@ -156,14 +183,12 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
    * endpoint drags).
    */
   private _startCurveMidpointDrag(_startEvent: PointerEvent) {
-    const { gfx, connector, slots, _disposables } = this;
+    const { gfx, connector } = this;
     // The `@field()` setter below writes the Y.Map with no readonly check of
     // its own: a drag started here would write (#855).
     if (this.doc.readonly) return;
 
-    slots.elementResizeStart.next();
-
-    _disposables.addFromEvent(document, 'pointermove', (e: PointerEvent) => {
+    this._drag(e => {
       // Convert client coordinates to absolute model coordinates
       const modelPoint: IVec = gfx.viewport.toModelCoordFromClientCoord([
         e.clientX,
@@ -173,14 +198,6 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
       // Store the absolute control point on the model (persisted via @field)
       connector.curveControlPoint = modelPoint;
       this.requestUpdate();
-    });
-
-    _disposables.addFromEvent(document, 'pointerup', () => {
-      this.doc.captureSync();
-      _disposables.dispose();
-      this._disposables = new DisposableGroup();
-      this._bindEvent();
-      slots.elementResizeEnd.next();
     });
   }
 
@@ -201,7 +218,7 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
    */
   private _startSegmentDrag(e: PointerEvent, index: number) {
     e.stopPropagation();
-    const { gfx, connector, doc, slots } = this;
+    const { gfx, connector, doc } = this;
     if (doc.readonly) return;
 
     const path = connector.absolutePath.map(p => [p[0], p[1]] as IVec);
@@ -218,42 +235,29 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
 
     doc.captureSync();
     connector.stash('orthogonalRoute');
-    slots.elementResizeStart.next();
 
-    const drag = new DisposableGroup();
-    let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      drag.dispose();
-      // Turned read-only mid-drag: put the stashed value back, so the pop
-      // below finds nothing to write.
-      if (doc.readonly) connector.orthogonalRoute = initial;
-      // Inside a store transaction: `pop` writes the Y.Map directly, and
-      // only a write carrying the store's origin is tracked by the undo
-      // manager — the interaction manager wraps its own resize end the same
-      // way. Outside one, the undo step would be the PREVIOUS gesture.
-      doc.transact(() => connector.pop('orthogonalRoute'));
-      doc.captureSync();
-      slots.elementResizeEnd.next();
-    };
-
-    drag.addFromEvent(document, 'pointermove', (event: PointerEvent) => {
-      if (doc.readonly) return;
-      const point = gfx.viewport.toModelCoordFromClientCoord([
-        event.clientX,
-        event.clientY,
-      ]);
-      const offset =
-        axis === 'horizontal' ? point[1] - origin[1] : point[0] - origin[0];
-      connector.orthogonalRoute =
-        moveOrthogonalSegment(path, index, offset, ports) ?? initial;
-    });
-    drag.addFromEvent(document, 'pointerup', finish);
-    drag.addFromEvent(document, 'pointercancel', finish);
-    // Torn down mid-drag (the selection changed under the pointer): still
-    // end the gesture, or the stash would shadow the stored route for good.
-    this._disposables.add(finish);
+    this._drag(
+      event => {
+        const point = gfx.viewport.toModelCoordFromClientCoord([
+          event.clientX,
+          event.clientY,
+        ]);
+        const offset =
+          axis === 'horizontal' ? point[1] - origin[1] : point[0] - origin[0];
+        connector.orthogonalRoute =
+          moveOrthogonalSegment(path, index, offset, ports) ?? initial;
+      },
+      () => {
+        // Turned read-only mid-drag: put the stashed value back, so the pop
+        // below finds nothing to write.
+        if (doc.readonly) connector.orthogonalRoute = initial;
+        // Inside a store transaction: `pop` writes the Y.Map directly, and
+        // only a write carrying the store's origin is tracked by the undo
+        // manager — the interaction manager wraps its own resize end the same
+        // way. Outside one, the undo step would be the PREVIOUS gesture.
+        doc.transact(() => connector.pop('orthogonalRoute'));
+      }
+    );
   }
 
   /** The side each end leaves its shape through, as the router draws it. */
@@ -332,15 +336,14 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
   }
 
   private _capPointerDown(e: PointerEvent, connection: 'target' | 'source') {
-    const { gfx, connector, slots, _disposables } = this;
+    const { gfx, connector } = this;
     e.stopPropagation();
     // Every move writes `connector[connection]` through its `@field()`
     // setter, which does not check readonly itself (#855). Checked before the
     // resize slot, so a refused gesture does not open one it never closes.
     if (this.doc.readonly) return;
-    slots.elementResizeStart.next();
     const otherSide = connection === 'source' ? 'target' : 'source';
-    _disposables.addFromEvent(document, 'pointermove', e => {
+    this._drag(e => {
       const point = gfx.viewport.toModelCoordFromClientCoord([e.x, e.y]);
       const otherSideId = connector[otherSide].id;
 
@@ -369,14 +372,6 @@ export class EdgelessConnectorHandle extends WithDisposable(LitElement) {
         );
       }
       this.requestUpdate();
-    });
-
-    _disposables.addFromEvent(document, 'pointerup', () => {
-      this.doc.captureSync();
-      _disposables.dispose();
-      this._disposables = new DisposableGroup();
-      this._bindEvent();
-      slots.elementResizeEnd.next();
     });
   }
 

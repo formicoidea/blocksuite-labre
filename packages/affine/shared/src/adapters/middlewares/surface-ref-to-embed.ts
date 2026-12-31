@@ -34,6 +34,7 @@ export const surfaceRefToEmbed =
               mode: 'page',
               blockIds: [blockId],
             },
+            origin: false,
           };
         }
       }

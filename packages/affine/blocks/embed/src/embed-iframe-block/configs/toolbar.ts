@@ -35,7 +35,11 @@ import {
   OpenInNewIcon,
   ResetIcon,
 } from '@blocksuite/icons/lit';
-import { BlockFlavourIdentifier, BlockSelection } from '@labre/std';
+import {
+  BlockFlavourIdentifier,
+  BlockSelection,
+  runUserDeletion,
+} from '@labre/std';
 import { type ExtensionType, Slice, Text, toDraftModel } from '@labre/store';
 import { computed, signal } from '@preact/signals-core';
 import { html } from 'lit';
@@ -341,7 +345,7 @@ export const builtinToolbarConfig = {
         const model = ctx.getCurrentModelByType(EmbedIframeBlockModel);
         if (!model) return;
 
-        ctx.store.deleteBlock(model);
+        runUserDeletion(ctx.std, () => ctx.store.deleteBlock(model));
 
         // Clears
         ctx.select('note');

@@ -6,4 +6,5 @@ export {
   resolveSlashItemDescription,
   resolveSlashItemName,
   resolveSlashTooltipCaption,
+  resolveSlashTooltipFigure,
 } from './utils';

@@ -184,21 +184,18 @@ export function placeArtefactAt(
   const dx = x - viewport.centerX;
   const dy = y - viewport.centerY;
 
-  gfx.doc.captureSync();
-
-  // THE bottleneck, not a shortcut past it: the placement is an invocation
-  // like any other, so `FrameworkElementAdded` and the usage measure are
-  // emitted exactly where they were before the tool existed.
-  const created = collectCreated(gfx, () => {
-    runCommand(gfx.std, command, invocation);
-  });
-
   // The frameworks' actions close their undo step once they have created. The
-  // move is part of that same gesture: reopen the step, or the first undo only
-  // takes the artefact back to the centre of the view.
-  if (created.length) gfx.doc.history.undoManager.lastChange = Date.now();
-  const placed = translateCreated(gfx, created, dx, dy);
-  if (created.length) gfx.doc.captureSync();
+  // move is part of that same gesture, or the first undo would only take the
+  // artefact back to the centre of the view, whose frame would have adopted it.
+  const placed = gfx.doc.captureOnce(() => {
+    // THE bottleneck, not a shortcut past it: the placement is an invocation
+    // like any other, so `FrameworkElementAdded` and the usage measure are
+    // emitted exactly where they were before the tool existed.
+    const created = collectCreated(gfx, () => {
+      runCommand(gfx.std, command, invocation);
+    });
+    return translateCreated(gfx, created, dx, dy);
+  });
 
   // `setTool` clears the selection, so the selection goes after it.
   gfx.tool.setTool(DefaultTool);

@@ -72,21 +72,11 @@ export class SyncController {
           ? true
           : event.transaction.origin === this.yBlock.doc.clientID;
       if (type.action === 'update' || type.action === 'add') {
-        const value = this.yBlock.get(key);
-        const keyName = key.replace('prop:', '');
-        const proxy = this._getPropsProxy(keyName, value);
-        this._byPassUpdate(() => {
-          // @ts-expect-error allow magic props
-          this.model.props[keyName] = proxy;
-          const signalKey = `${keyName}$`;
-          this._mutex(() => {
-            if (signalKey in this.model.props) {
-              // @ts-expect-error allow magic props
-              this.model.props[signalKey].value = this._y2Native(value);
-            }
-          });
-        });
-        this.onChange?.(keyName, isLocal);
+        this._readStored(
+          key.replace('prop:', ''),
+          this.yBlock.get(key),
+          isLocal
+        );
         return;
       }
       if (type.action === 'delete') {
@@ -115,6 +105,12 @@ export class SyncController {
 
   readonly pop = (prop: string) => {
     if (!this._stashed.has(prop)) return;
+    if (this.doc?.readonly) {
+      // Locked since the stash: the preview gives way to the stored value.
+      this._stashed.delete(prop);
+      this._readStored(prop, this.yBlock.get(`prop:${prop}`), true);
+      return;
+    }
     this._popProp(prop);
   };
 
@@ -264,7 +260,8 @@ export class SyncController {
     return attachYProxy(value, {
       scope: this._scope,
       onChange: (_, isLocal) => {
-        this.onChange?.(name, isLocal);
+        // The signal first, as when the whole prop is written: a listener of
+        // `blockUpdated` finds `prop$` up to date.
         const signalKey = `${name}$`;
         if (signalKey in this.model.props) {
           this._mutex(() => {
@@ -272,6 +269,7 @@ export class SyncController {
             this.model.props[signalKey].value = this._y2Native(value);
           });
         }
+        this.onChange?.(name, isLocal);
       },
     });
   }
@@ -368,6 +366,23 @@ export class SyncController {
     const value = model.props[prop];
     this._stashed.delete(prop);
     model.props[prop] = value;
+  }
+
+  /** Bring a prop of the model to `value`, which Yjs holds. Writes nothing. */
+  private _readStored(prop: string, value: unknown, isLocal: boolean) {
+    const proxy = this._getPropsProxy(prop, value);
+    this._byPassUpdate(() => {
+      // @ts-expect-error allow magic props
+      this.model.props[prop] = proxy;
+      const signalKey = `${prop}$`;
+      this._mutex(() => {
+        if (signalKey in this.model.props) {
+          // @ts-expect-error allow magic props
+          this.model.props[signalKey].value = this._y2Native(value);
+        }
+      });
+    });
+    this.onChange?.(prop, isLocal);
   }
 
   private _stashProp(prop: string) {

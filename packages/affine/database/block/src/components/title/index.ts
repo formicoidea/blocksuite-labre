@@ -114,7 +114,8 @@ export class DatabaseTitle extends SignalWatcher(
   };
 
   updateText = () => {
-    if (!this.isFocus$.value) {
+    // No field yet when the title is removed before its first render.
+    if (!this.isFocus$.value && this.input) {
       this.input.value = this.titleText.toString();
       this.text$.value = this.input.value;
     }

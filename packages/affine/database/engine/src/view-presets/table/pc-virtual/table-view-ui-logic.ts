@@ -32,6 +32,12 @@ import {
   type TableViewSelectionWithType,
 } from '../../index.js';
 import { LEFT_TOOL_BAR_WIDTH } from '../consts.js';
+import {
+  DIVIDER_WIDTH,
+  drawnWidth,
+  frozenCells,
+  frozenColumns,
+} from '../freeze.js';
 import { TableClipboardController } from './controller/clipboard.js';
 import { TableDragController } from './controller/drag.js';
 import { TableHotkeysController } from './controller/hotkeys.js';
@@ -69,15 +75,30 @@ export class VirtualTableViewUILogic extends DataViewUILogicBase<
   virtualScroll$ = signal<TableGrid>();
   yScrollContainer: HTMLElement | undefined;
 
+  readonly frozen$ = frozenColumns(
+    this.view,
+    computed(
+      () =>
+        this.virtualScroll$.value?.container.xScrollContainerWidth$.value ?? 0
+    )
+  );
+
+  /** The grid columns that do not scroll: the frozen ones and the gutter. */
+  private readonly pinned$ = computed(() => {
+    const { lefts } = this.frozen$.value;
+    return new Set(lefts.size ? ['row-header', ...lefts.keys()] : []);
+  });
+
   columns$ = computed(() => {
     return [
       {
         id: 'row-header',
-        width: LEFT_TOOL_BAR_WIDTH,
+        // No gutter for a reader, as in the header and the totals.
+        width: this.view.readonly$.value ? 0 : LEFT_TOOL_BAR_WIDTH,
       },
       ...this.view.properties$.value.map(property => ({
         id: property.id,
-        width: property.width$.value + 1,
+        width: drawnWidth(this.frozen$.value, property) + DIVIDER_WIDTH,
       })),
       {
         id: 'row-last',
@@ -251,6 +272,7 @@ export class VirtualTableViewUILogic extends DataViewUILogicBase<
         selected$: signal(false),
       }),
       columns$: this.columns$,
+      pinned$: this.pinned$,
       groups$: this.groups$,
       createCell: (cell, wrapper) => {
         if (cell.columnId === 'row-header') {
@@ -291,6 +313,7 @@ export class VirtualTableViewUILogic extends DataViewUILogicBase<
 
     this.yScrollContainer = yScrollContainer;
 
+    virtualScroll.container.pinned.classList.add(frozenCells);
     this.virtualScroll$.value = virtualScroll;
     requestAnimationFrame(() => {
       if (virtualScroll) {

@@ -51,10 +51,12 @@ export class FrameTool extends BaseTool {
         editing: false,
       });
 
-      this.frameManager.addElementsToFrame(
-        frame,
-        getTopElements(this.frameManager.getElementsInFrameBound(frame))
-      );
+      if (!this.doc.readonly) {
+        this.frameManager.addElementsToFrame(
+          frame,
+          getTopElements(this.frameManager.getElementsInFrameBound(frame))
+        );
+      }
     }
 
     this._frame = null;

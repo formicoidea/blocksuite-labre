@@ -48,6 +48,7 @@ import {
   resolveSlashItemDescription,
   resolveSlashItemName,
   resolveSlashTooltipCaption,
+  resolveSlashTooltipFigure,
   slashItemClassName,
   slashItemMatchesQuery,
 } from './utils.js';
@@ -455,7 +456,9 @@ export class InnerSlashMenu extends WithDisposable(LitElement) {
           allowMultiple: false,
         }}
       >
-        <div class="tooltip-figure">${tooltip.figure}</div>
+        <div class="tooltip-figure">
+          ${resolveSlashTooltipFigure(std, tooltip)}
+        </div>
         <div class="tooltip-caption">${caption}</div>
       </affine-tooltip>`
       }

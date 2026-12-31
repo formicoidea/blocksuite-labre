@@ -189,6 +189,13 @@ export class EdgelessAutoComplete extends WithDisposable(LitElement) {
 
     let connector: ConnectorElementModel | null;
 
+    // Released, or taken away with the arrow by a page locked mid-drag.
+    this._disposables.add(() => {
+      this.std.get(ToolbarRegistryIdentifier).flags.show();
+      this._isMoving = false;
+      this.connectionOverlay.clear();
+    });
+
     this._disposables.addFromEvent(document, 'pointermove', e => {
       const point = this.gfx.viewport.toModelCoord(
         e.clientX - viewportRect.left,
@@ -231,10 +238,6 @@ export class EdgelessAutoComplete extends WithDisposable(LitElement) {
         this._createAutoCompletePanel(e, connector);
       }
 
-      this.std.get(ToolbarRegistryIdentifier).flags.show();
-
-      this._isMoving = false;
-      this.connectionOverlay.clear();
       this._disposables.dispose();
       this._disposables = new DisposableGroup();
     });

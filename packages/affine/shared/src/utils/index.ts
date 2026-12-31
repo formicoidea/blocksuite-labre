@@ -5,6 +5,7 @@ export * from './collapsed';
 export * from './computing';
 export * from './date-mode.js';
 export * from './dnd';
+export * from './doc-card-origin.js';
 export * from './dom';
 export * from './drag-helper';
 export * from './edgeless';

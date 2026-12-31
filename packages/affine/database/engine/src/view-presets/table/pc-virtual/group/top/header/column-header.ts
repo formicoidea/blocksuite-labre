@@ -6,13 +6,18 @@ import {
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
 import { PlusIcon } from '@blocksuite/icons/lit';
 import { ShadowlessElement } from '@labre/std';
-import { css } from '@labre/affine-shared/styles';
 import { nothing } from 'lit';
 import { property, query } from 'lit/decorators.js';
 import { repeat } from 'lit/directives/repeat.js';
 import { html } from 'lit/static-html.js';
 
-import { LEFT_TOOL_BAR_WIDTH } from '../../../../consts';
+import {
+  drawnWidth,
+  frozenColumn,
+  frozenHeaderStyle,
+  frozenSurface,
+} from '../../../../freeze';
+import { tableStyle } from '../../../../pc/table-view-style';
 import { cellDivider } from '../../../../styles';
 import type { VirtualTableViewUILogic } from '../../../table-view-ui-logic';
 import * as styles from './column-header-css';
@@ -26,9 +31,6 @@ import {
   DATA_VIEW_NEW_PROPERTY,
   DATA_VIEW_PROPERTY_TYPE,
 } from '../../../../../../translations.js';
-const leftBarStyle = css({
-  width: LEFT_TOOL_BAR_WIDTH,
-});
 export class VirtualTableHeader extends SignalWatcher(
   WithDisposable(ShadowlessElement)
 ) {
@@ -75,27 +77,43 @@ export class VirtualTableHeader extends SignalWatcher(
   }
 
   override render() {
+    const frozen = this.tableViewLogic.frozen$.value;
     return html`
       <div class="${styles.columnHeader} database-row">
-        ${this.readonly ? nothing : html` <div class="${leftBarStyle}"></div>`}
+        ${
+          this.readonly
+            ? nothing
+            : html`<div
+              class="${tableStyle.leftToolBarStyle} ${frozen.end ? frozenSurface : ''}"
+              style="z-index: 2;"
+            ></div>`
+        }
         ${repeat(
           this.tableViewManager.properties$.value,
           column => column.id,
           (column, index) => {
             const style = styleMap({
-              width: `${column.width$.value}px`,
+              width: `${drawnWidth(frozen, column)}px`,
               border: index === 0 ? 'none' : undefined,
+              scrollMarginInlineStart: frozen.lefts.has(column.id)
+                ? undefined
+                : `${frozen.end}px`,
             });
             return html`
-              <virtual-database-header-column
-                style="${style}"
-                data-column-id="${column.id}"
-                data-column-index="${index}"
-                class="${styles.column} ${styles.cell}"
-                .column="${column}"
-                .tableViewLogic="${this.tableViewLogic}"
-              ></virtual-database-header-column>
-              <div class="${cellDivider}" style="height: auto;"></div>
+              <div
+                class="${frozen.lefts.has(column.id) ? frozenColumn : ''}"
+                style="${styleMap(frozenHeaderStyle(frozen, column.id))}"
+              >
+                <virtual-database-header-column
+                  style="${style}"
+                  data-column-id="${column.id}"
+                  data-column-index="${index}"
+                  class="${styles.column} ${styles.cell}"
+                  .column="${column}"
+                  .tableViewLogic="${this.tableViewLogic}"
+                ></virtual-database-header-column>
+                <div class="${cellDivider}" style="height: auto;"></div>
+              </div>
             `;
           }
         )}

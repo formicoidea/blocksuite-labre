@@ -9,7 +9,7 @@ import { cssVarV2 } from '@toeverything/theme/v2';
  * focus, headers and density stay those of the editable table. A table with
  * computed columns is not read-only: only `view.readonly$` counts.
  */
-const COLUMN_DIVIDER = '--dv-column-divider';
+export const COLUMN_DIVIDER = '--dv-column-divider';
 
 export const columnDividerColor = (fallback: string) =>
   `var(${COLUMN_DIVIDER}, ${fallback})`;

@@ -32,6 +32,19 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
     return this.propertiesRaw$.value.filter(property => !property.hide$.value);
   });
 
+  /**
+   * The leading columns the view asks to freeze (`frozenThrough`): none when
+   * a person switched it off, `undefined` when nobody chose or when the
+   * boundary is hidden or gone, which leaves it to the renderer.
+   */
+  frozenProperties$ = computed(() => {
+    const through = this.data$.value?.frozenThrough;
+    if (through === null) return [];
+    const shown = this.properties$.value;
+    const boundary = shown.findIndex(property => property.id === through);
+    return boundary < 0 ? undefined : shown.slice(0, boundary + 1);
+  });
+
   private readonly filter$ = computed(() => {
     return (
       this.criteria?.effective$.value.filter ??
@@ -126,6 +139,11 @@ export class TableSingleView extends SingleViewBase<TableViewData> {
   readonly$ = computed(() => {
     return this.manager.readonly$.value;
   });
+
+  /** Freezes the columns up to `propertyId`, or none with `null`. */
+  freezeThrough(propertyId: string | null): void {
+    this.dataUpdate(() => ({ frozenThrough: propertyId }));
+  }
 
   get groupProperties() {
     return this.data$.value?.groupProperties ?? [];

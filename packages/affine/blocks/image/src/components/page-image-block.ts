@@ -9,7 +9,11 @@ import { ImageSelection } from '@labre/affine-shared/selection';
 import { translateKey } from '@labre/affine-shared/services';
 import { unsafeCSSVarV2 } from '@labre/affine-shared/theme';
 import { SignalWatcher, styleMap, WithDisposable } from '@labre/global/lit';
-import type { BlockComponent, UIEventStateContext } from '@labre/std';
+import {
+  type BlockComponent,
+  type UIEventStateContext,
+  runUserDeletion,
+} from '@labre/std';
 import { BlockSelection, ShadowlessElement, TextSelection } from '@labre/std';
 import type { BaseSelection } from '@labre/store';
 import { computed } from '@preact/signals-core';
@@ -201,15 +205,19 @@ export class ImageBlockPageComponent extends SignalWatcher(
       Delete: ctx => {
         if (this._host.store.readonly || !this.resizeable$.peek()) return;
 
-        addParagraph(ctx);
-        this._doc.deleteBlock(this._model);
+        runUserDeletion(this._host.std, () => {
+          addParagraph(ctx);
+          this._doc.deleteBlock(this._model);
+        });
         return true;
       },
       Backspace: ctx => {
         if (this._host.store.readonly || !this.resizeable$.peek()) return;
 
-        addParagraph(ctx);
-        this._doc.deleteBlock(this._model);
+        runUserDeletion(this._host.std, () => {
+          addParagraph(ctx);
+          this._doc.deleteBlock(this._model);
+        });
         return true;
       },
       Enter: ctx => {

@@ -7,6 +7,7 @@ import {
   resolveCreationLayer,
   writeModelLayer,
 } from '@labre/affine-block-surface';
+import { settleCopiedOrigin } from '@labre/affine-shared/utils';
 import { Bound, type IVec, type SerializedXYWH } from '@labre/global/gfx';
 import { assertType } from '@labre/global/utils';
 import type { BlockStdScope, Command } from '@labre/std';
@@ -32,6 +33,8 @@ import {
 interface Input {
   elementsRawData: (SerializedElement | BlockSnapshot)[];
   pasteCenter?: IVec;
+  /** The document the data was copied from; another one when undefined. */
+  sourceDocId?: string;
 }
 
 type CreatedElements = {
@@ -47,7 +50,7 @@ export const createElementsFromClipboardDataCommand: Command<Input, Output> = (
   ctx,
   next
 ) => {
-  const { std, elementsRawData } = ctx;
+  const { std, elementsRawData, sourceDocId } = ctx;
   let { pasteCenter } = ctx;
 
   const gfx = std.get(GfxControllerIdentifier);
@@ -84,6 +87,7 @@ export const createElementsFromClipboardDataCommand: Command<Input, Output> = (
         elementsRawData,
         std
       ),
+      sourceDocId,
     };
 
     const blockModels: GfxBlockElementModel[] = [];
@@ -242,6 +246,7 @@ export const createElementsFromClipboardDataCommand: Command<Input, Output> = (
           crud.updateElement(block.model.id, { index });
         }
         keepSourceLayerAndHide(std, block.model, requested);
+        settleCopiedOrigin(block.model, sourceDocId);
       }
 
       oldParents.forEach((oldParent, oldChild) => {

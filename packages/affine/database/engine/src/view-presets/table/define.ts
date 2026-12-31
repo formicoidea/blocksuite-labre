@@ -32,6 +32,14 @@ type DataType = {
     iconColumn?: string;
     imageColumn?: string;
   };
+  /**
+   * The last of the leading columns that stay in place while the others
+   * scroll, for everyone (ADR 0070). It names a property, so the boundary
+   * follows it when it moves, waits while it is hidden, and is ignored once
+   * it is deleted. `null`: nothing is frozen. Absent, the default: each
+   * renderer's own rule (the phone keeps its title), nothing is written.
+   */
+  frozenThrough?: string | null;
 };
 export type TableViewData = BasicViewDataType<
   typeof tableViewType.type,

@@ -297,7 +297,8 @@ export function isPointOnlines(
     y = rotatedPoint[1] - element.y;
   }
 
-  let [A, B] = points;
+  // A dot is a line of one point: a pen that never moved, or was stopped.
+  let [A, B = A] = points;
   let P: readonly [number, number];
 
   // For freedraw dots

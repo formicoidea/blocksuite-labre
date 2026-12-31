@@ -9,7 +9,8 @@ export class EdgelessClipboardEdgelessTextConfig extends EdgelessClipboardConfig
   static override readonly key = 'affine:edgeless-text';
 
   override async prepare(
-    edgelessText: BlockSnapshot
+    edgelessText: BlockSnapshot,
+    context: ClipboardConfigCreationContext
   ): Promise<PreparedClipboardBlock | null> {
     const oldId = edgelessText.id;
     delete edgelessText.props.index;
@@ -25,7 +26,9 @@ export class EdgelessClipboardEdgelessTextConfig extends EdgelessClipboardConfig
     const prepared = await this.prepareBlockSnapshotPaste(
       edgelessText,
       this.std.store,
-      this.surface.model.id
+      this.surface.model.id,
+      undefined,
+      context.sourceDocId
     );
     if (!prepared) {
       console.error(`Failed to paste EdgelessText block(id: ${oldId})`);

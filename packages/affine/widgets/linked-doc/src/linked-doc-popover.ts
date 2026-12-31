@@ -232,7 +232,7 @@ export class LinkedDocPopover extends SignalWatcher(
       },
       onConfirm: () => {
         this._flattenActionList[this._activatedItemIndex]
-          .action()
+          ?.action()
           ?.catch(console.error);
       },
       onAbort: () => {

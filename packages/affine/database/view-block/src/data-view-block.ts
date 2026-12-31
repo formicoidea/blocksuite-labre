@@ -25,7 +25,7 @@ import {
 } from '@labre/affine-database-engine';
 import { widgetPresets } from '@labre/affine-database-engine/widget-presets';
 import { MoreHorizontalIcon } from '@blocksuite/icons/lit';
-import { type BlockComponent } from '@labre/std';
+import { type BlockComponent, runUserDeletion } from '@labre/std';
 import { RANGE_SYNC_EXCLUDE_ATTR } from '@labre/std/inline';
 import { Slice } from '@labre/store';
 import { computed } from '@preact/signals-core';
@@ -149,10 +149,12 @@ export class DataViewBlockComponent extends CaptionedBlockComponent<DataViewBloc
                 },
                 name: translateKey(this.std, ...DATABASE_DELETE),
                 select: () => {
-                  this.model.children.slice().forEach(block => {
-                    this.store.deleteBlock(block);
+                  runUserDeletion(this.std, () => {
+                    this.model.children.slice().forEach(block => {
+                      this.store.deleteBlock(block);
+                    });
+                    this.store.deleteBlock(this.model);
                   });
-                  this.store.deleteBlock(this.model);
                 },
               }),
             ],

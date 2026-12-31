@@ -21,7 +21,7 @@ export class EmbedEdgelessLinkedDocBlockComponent extends toEdgelessEmbedBlock(
   EmbedLinkedDocBlockComponent
 ) {
   override convertToEmbed = () => {
-    const { caption, xywh } = this.model.props;
+    const { caption, origin, xywh } = this.model.props;
 
     const style = 'syncedDoc';
     const bound = Bound.deserialize(xywh);
@@ -35,6 +35,7 @@ export class EmbedEdgelessLinkedDocBlockComponent extends toEdgelessEmbedBlock(
       {
         xywh: bound.serialize(),
         caption,
+        origin,
         ...cloneReferenceInfoWithoutAliases(this.referenceInfo$.peek()),
       }
     );

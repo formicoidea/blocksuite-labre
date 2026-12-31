@@ -11,6 +11,7 @@
     { "path": "../../blocks/bookmark" },
     { "path": "../../blocks/image" },
     { "path": "../../blocks/surface" },
+    { "path": "../../blocks/table" },
     { "path": "../../components" },
     { "path": "../../ext-loader" },
     { "path": "../../model" },

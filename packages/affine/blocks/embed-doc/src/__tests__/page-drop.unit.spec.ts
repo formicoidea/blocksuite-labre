@@ -21,7 +21,6 @@ import {
   dropPage,
   PageDropWatcher,
   placePageCard,
-  runUndoHooks,
 } from '../page-drop/page-drop';
 
 /**
@@ -188,6 +187,12 @@ describe('placePageCard', () => {
       'affine:callout',
     ]);
     expect(cardsOf(store)).toEqual(['p1', 'p2']);
+    expect(
+      store
+        .getModelsByFlavour('affine:embed-linked-doc')
+        .map(card => (card.props as { origin?: boolean }).origin),
+      'links to pages that existed'
+    ).toEqual([false, false]);
   });
 
   it('climbs out of a block that cannot hold a card', () => {
@@ -236,12 +241,6 @@ describe('dropPage', () => {
     const { store, ids } = pageStore();
     const { calls, service } = host();
     const std = stdFor(store, [[PageDropProvider, service]]);
-    // The watcher's listener, without mounting an editor.
-    const onPopped = (event: {
-      stackItem: { meta: Map<unknown, unknown> };
-      type: 'undo' | 'redo';
-    }) => runUndoHooks(store, event);
-    store.history.undoManager.on('stack-item-popped', onPopped);
 
     const id = dropPage(std, dragOf('child'), false);
 
@@ -266,7 +265,6 @@ describe('dropPage', () => {
       'redo child',
       'undo child',
     ]);
-    store.history.undoManager.off('stack-item-popped', onPopped);
   });
 
   it('places one card when two nested editors see the same event', () => {

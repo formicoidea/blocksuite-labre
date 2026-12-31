@@ -108,9 +108,10 @@ describe('slash "New Page"', () => {
       'affine:callout',
     ]);
     const card = model(store, ids.note).children[1] as unknown as {
-      props: { pageId: string };
+      props: { pageId: string; origin?: boolean };
     };
     expect(card.props.pageId).toBe('host-page');
+    expect(card.props.origin, 'created with its page').toBe(true);
     expect(capture).toHaveBeenCalledTimes(1);
     expect(track).toHaveBeenCalledWith('BlockCreated', {
       blockType: 'affine:embed-linked-doc',

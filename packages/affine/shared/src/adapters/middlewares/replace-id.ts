@@ -7,6 +7,7 @@ import {
   SurfaceRefBlockModel,
 } from '@labre/affine-model';
 import { BlockSuiteError } from '@labre/global/exceptions';
+import { SOURCE_DOC_ID_KEY } from '@labre/std';
 import type {
   AfterImportBlockPayload,
   BeforeImportBlockPayload,
@@ -15,12 +16,13 @@ import type {
 } from '@labre/store';
 import { filter, map } from 'rxjs';
 
-import { matchModels } from '../../utils';
+import { matchModels, settleCopiedOrigin } from '../../utils';
 
 export const replaceIdMiddleware =
   (idGenerator: () => string): TransformerMiddleware =>
-  ({ slots, docCRUD, assetsManager }) => {
+  ({ slots, docCRUD, assetsManager, adapterConfigs }) => {
     const idMap = new Map<string, string>();
+    let sliceDocId: string | undefined;
 
     // After Import
 
@@ -124,9 +126,20 @@ export const replaceIdMiddleware =
             model.props.pageId = newId;
           }
         }
+        settleCopiedOrigin(
+          model,
+          sliceDocId ??
+            (adapterConfigs.get(SOURCE_DOC_ID_KEY) as string | undefined)
+        );
       });
 
     // Before Import
+
+    const beforeImportSliceSubscription = slots.beforeImport
+      .pipe(filter(payload => payload.type === 'slice'))
+      .subscribe(({ snapshot }) => {
+        sliceDocId = snapshot.pageId;
+      });
 
     const beforeImportPageSubscription = slots.beforeImport
       .pipe(filter(payload => payload.type === 'page'))
@@ -250,6 +263,7 @@ export const replaceIdMiddleware =
       replaceLinkedPageIdSubscription.unsubscribe();
       replaceSurfaceRefIdSubscription.unsubscribe();
       replaceLinkedDocIdSubscription.unsubscribe();
+      beforeImportSliceSubscription.unsubscribe();
       beforeImportPageSubscription.unsubscribe();
       beforeImportBlockSubscription.unsubscribe();
     };

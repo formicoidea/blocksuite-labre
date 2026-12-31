@@ -69,3 +69,16 @@ Prepare everything, then write in two synchronous transactions back to back
   `PreparedBlockSnapshotPaste`, `EdgelessClipboardConfig.prepare`,
   `prepareBlockSnapshotPaste`, `createPreparedBlock`,
   `PreparedClipboardBlock`.
+
+## Amendment (2026-12-30): a lock that falls during a gesture
+
+The rule of §3 (rights are checked again once the slow part is done) is held
+where writes converge, not by each gesture. No stored format changes.
+
+- `Transformer`: a snapshot converted on a store locked meanwhile inserts
+  nothing and resolves to `undefined`, like a refused paste.
+- `pop` of a stashed prop, on a block or a surface element: on a locked store
+  the preview gives way to the stored value.
+- `ToolController`: locking the page puts a writing tool away. During its drag
+  it receives `dragEnd` alone, to let go of its preview, and a tool's `dragEnd`
+  must write nothing when `doc.readonly`.

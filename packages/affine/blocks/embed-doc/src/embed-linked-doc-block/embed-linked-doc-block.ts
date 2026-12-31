@@ -56,7 +56,7 @@ import { filter } from 'rxjs/operators';
 import * as Y from 'yjs';
 
 import { cardIcon } from '../common/child-card.js';
-import { isDocTrashed } from '../common/doc-trashed.js';
+import { docStateLabel, isDocTrashed } from '../common/doc-trashed.js';
 import {
   type BlockUpdate,
   LinkedDocSource,
@@ -174,7 +174,7 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
   convertToEmbed = () => {
     if (this._referenceToNode) return;
 
-    const { caption } = this.model.props;
+    const { caption, origin } = this.model.props;
     const { parent, store } = this.model;
     const index = parent?.children.indexOf(this.model);
 
@@ -182,6 +182,7 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
       'affine:embed-synced-doc',
       {
         caption,
+        origin,
         ...cloneReferenceInfoWithoutAliases(this.referenceInfo$.peek()),
       },
       parent,
@@ -419,6 +420,11 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
         .icon=${this.icon$.value}
         .citationTitle=${this.title$.value}
         .citationIdentifier=${footnoteIdentifier}
+        .citationState=${
+          this._loading
+            ? null
+            : docStateLabel(this.std, this.model.props.pageId)
+        }
         .active=${this.selected$.value}
         .onClickCallback=${this._handleClick}
         .onDoubleClickCallback=${this._handleDoubleClick}
@@ -461,6 +467,9 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
     const title = isLoading
       ? translateKey(this.std, ...CHROME_LOADING)
       : this.title$;
+    const state = isLoading
+      ? null
+      : docStateLabel(this.std, this.model.props.pageId);
     const description = this.model.props.description$;
 
     const showDefaultNoteContent = isError || isLoading || isDeleted || isEmpty;
@@ -468,9 +477,9 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
       ? translateKey(this.std, ...LINKED_DOC_FAILED)
       : isLoading
         ? ''
-        : isDeleted
+        : !linkedDoc
           ? translateKey(this.std, ...LINKED_DOC_DELETED)
-          : isEmpty
+          : isEmpty && !isDeleted
             ? translateKey(this.std, ...LINKED_DOC_EMPTY_PREVIEW)
             : '';
 
@@ -507,6 +516,13 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
               <div class="affine-embed-linked-doc-content-title-text">
                 ${title}
               </div>
+              ${
+                state
+                  ? html`<span class="affine-embed-linked-doc-content-title-state"
+                    >${state}</span
+                  >`
+                  : nothing
+              }
             </div>
 
             ${when(

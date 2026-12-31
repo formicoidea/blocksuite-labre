@@ -15,7 +15,7 @@ import {
   DeleteIcon,
   DuplicateIcon,
 } from '@blocksuite/icons/lit';
-import { BlockFlavourIdentifier } from '@labre/std';
+import { BlockFlavourIdentifier, runUserDeletion } from '@labre/std';
 import { type ExtensionType, Slice } from '@labre/store';
 
 import { EmbedHtmlBlockComponent } from '../embed-html-block.js';
@@ -96,7 +96,7 @@ const htmlToolbar = {
         const model = ctx.getCurrentModelByType(EmbedHtmlModel);
         if (!model || ctx.store.readonly) return;
 
-        ctx.store.deleteBlock(model);
+        runUserDeletion(ctx.std, () => ctx.store.deleteBlock(model));
 
         ctx.select('note');
         ctx.reset();

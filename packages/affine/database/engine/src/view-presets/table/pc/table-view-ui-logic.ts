@@ -3,9 +3,12 @@ import {
   popMenu,
   popupTargetFromElement,
 } from '@labre/affine-components/context-menu';
-import type { InsertToPosition } from '@labre/affine-shared/utils';
+import {
+  getScrollContainer,
+  type InsertToPosition,
+} from '@labre/affine-shared/utils';
 import { AddCursorIcon } from '@blocksuite/icons/lit';
-import { signal } from '@preact/signals-core';
+import { effect, signal } from '@preact/signals-core';
 import type { TemplateResult } from 'lit';
 import { ref } from 'lit/directives/ref.js';
 import { repeat } from 'lit/directives/repeat.js';
@@ -27,6 +30,7 @@ import {
   TableViewAreaSelection,
   type TableViewSelectionWithType,
 } from '../selection';
+import { followWidth, frozenColumns } from '../freeze.js';
 import type { TableSingleView } from '../table-view-manager.js';
 import { TableClipboardController } from './controller/clipboard.js';
 import { TableDragController } from './controller/drag.js';
@@ -51,6 +55,10 @@ export class TableViewUILogic extends DataViewUILogicBase<
   ui$ = signal<TableViewUI>();
   scrollContainer$ = signal<HTMLDivElement>();
   tableContainer$ = signal<HTMLDivElement>();
+
+  /** How wide the table shows, whatever its columns take. */
+  readonly visibleWidth$ = signal(0);
+  readonly frozen$ = frozenColumns(this.view, this.visibleWidth$);
 
   clipboardController = new TableClipboardController(this);
   dragController = new TableDragController(this);
@@ -176,6 +184,14 @@ export class TableViewUI extends DataViewUIBase<TableViewUILogic> {
     this.logic.selectionController.hostConnected();
     this.classList.add('affine-database-table', tableViewStyle);
     this.dataset['testid'] = 'dv-table-view';
+    this.disposables.add(
+      effect(() => {
+        const scroller = this.logic.view.serviceGet(PageLayoutKey)?.value
+          ? getScrollContainer(this)
+          : this.logic.scrollContainer$.value;
+        return scroller && followWidth(scroller, this.logic.visibleWidth$);
+      })
+    );
   }
 
   private renderTable() {

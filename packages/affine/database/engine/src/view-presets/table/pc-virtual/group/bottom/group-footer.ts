@@ -98,6 +98,7 @@ export class TableGroupFooter extends WithDisposable(ShadowlessElement) {
       }
       <affine-database-virtual-column-stats
         .view="${this.tableViewManager}"
+        .frozen$="${this.tableViewLogic.frozen$}"
         .group="${this.group$.value}"
       ></affine-database-virtual-column-stats>
     `;

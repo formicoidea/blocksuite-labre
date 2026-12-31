@@ -221,6 +221,7 @@ export async function convertSelectedBlocksToLinkedDoc(
         flavour: 'affine:embed-linked-doc',
         pageId: linkedDoc.id,
         style: LINKED_DOC_NOTE_STYLE,
+        origin: true,
       },
     ],
     'before'

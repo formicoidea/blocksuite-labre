@@ -36,7 +36,12 @@ async function openMenu() {
     'edgeless-note-menu'
   ) as unknown as LitElement & { edgeless: BlockComponent };
   menu.edgeless = {
-    std: { get: () => gfx, getOptional: () => null },
+    std: {
+      get: () => gfx,
+      getOptional: () => null,
+      provider: { getAll: () => new Map() },
+      store: { readonly: false },
+    },
   } as unknown as BlockComponent;
   document.body.append(menu);
   await menu.updateComplete;

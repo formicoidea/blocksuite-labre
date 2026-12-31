@@ -21,6 +21,7 @@ import { GroupTitle } from '../../../core/group-by/group-title.js';
 import { hideGroupAction } from '../../../core/group-by/group-visibility.js';
 import type { Group } from '../../../core/group-by/trait.js';
 import type { Row } from '../../../core/index.js';
+import { deleteRowsAsked } from '../../../core/utils/delete-rows.js';
 import { createDndContext } from '../../../core/utils/wc-dnd/dnd-context.js';
 import { defaultActivators } from '../../../core/utils/wc-dnd/sensors/index.js';
 import { linearMove } from '../../../core/utils/wc-dnd/utils/linear-move.js';
@@ -33,6 +34,7 @@ import {
 } from '../../../translations.js';
 import { getCollapsedState, setCollapsedState } from '../collapsed-state.js';
 import { LEFT_TOOL_BAR_WIDTH } from '../consts.js';
+import { drawnWidth, dropRects, shiftRect } from '../freeze.js';
 import { TableViewAreaSelection } from '../selection';
 import { DataViewColumnPreview } from './header/column-renderer.js';
 import { getVerticalIndicator } from './header/vertical-indicator.js';
@@ -199,7 +201,10 @@ export class TableGroup extends SignalWatcher(
         name: wordingFrom(this)(DATA_VIEW_GROUP_DELETE_CARDS),
         hide: () => this.view.rowsDeleteLocked$.value,
         select: () => {
-          this.view.rowsDelete(group.rows.map(row => row.rowId));
+          deleteRowsAsked(
+            this.view,
+            group.rows.map(row => row.rowId)
+          );
           this.requestUpdate();
         },
       }),
@@ -275,7 +280,19 @@ export class TableGroup extends SignalWatcher(
         });
       }
     },
-    collisionDetection: linearMove(true),
+    collisionDetection: drag => {
+      const frozen = this.tableViewLogic.frozen$.peek();
+      if (!frozen.end) return linearMove(true)(drag);
+      const { x } = this.dndContext.scrollOffset$.value;
+      const { active, droppableRects } = drag;
+      return linearMove(true)({
+        ...drag,
+        active: frozen.lefts.has(active.id)
+          ? { ...active, rect: shiftRect(active.rect, x) }
+          : active,
+        droppableRects: dropRects(droppableRects, frozen, x),
+      });
+    },
     createOverlay: active => {
       const column = this.view.propertyGetOrCreate(active.id);
       const preview = new DataViewColumnPreview();
@@ -290,7 +307,7 @@ export class TableGroup extends SignalWatcher(
       if (!offsetParentRect) {
         return;
       }
-      preview.style.width = `${column.width$.value}px`;
+      preview.style.width = `${drawnWidth(this.tableViewLogic.frozen$.peek(), column)}px`;
       preview.style.top = `${(active.rect.top - offsetParentRect.top - 1) / scale.y}px`;
       preview.style.left = `${(active.rect.left - offsetParentRect.left) / scale.x}px`;
       const cells = Array.from(
@@ -322,7 +339,9 @@ export class TableGroup extends SignalWatcher(
           columnMoveIndicator.remove();
           return;
         }
-        const scrollX = this.dndContext.scrollOffset$.value.x;
+        const scrollX = this.tableViewLogic.frozen$.value.lefts.has(over.id)
+          ? 0
+          : this.dndContext.scrollOffset$.value.x;
         const bottom =
           this.rowsContainer?.getBoundingClientRect().bottom ??
           this.getBoundingClientRect().bottom;

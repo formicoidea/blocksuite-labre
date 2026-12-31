@@ -9,13 +9,20 @@
  * What it would have caught: an entry whose name, description or caption
  * has no wording, or a wording whose fallback is not the English the entry
  * is matched by (`name` stays the entry's English identity for search and
- * tests).
+ * tests), or a word drawn in the entry's picture and never keyed (labre
+ * recette of 2026-12-30: a table in English beside a French entry).
  */
 import {
   VIEW_NAME_KANBAN,
   VIEW_NAME_TABLE,
 } from '@labre/affine-database-engine/translations';
-import type { SlashMenuActionItem } from '@labre/affine-widget-slash-menu';
+import { TranslationProvider } from '@labre/affine-shared/services';
+import {
+  resolveSlashTooltipFigure,
+  type SlashMenuActionItem,
+} from '@labre/affine-widget-slash-menu';
+import type { BlockStdScope } from '@labre/std';
+import { render, type TemplateResult } from 'lit';
 import { describe, expect, test } from 'vitest';
 
 import { databaseSlashMenuConfig } from '../configs/slash-menu.js';
@@ -34,4 +41,36 @@ describe('the database slash entries', () => {
     expect(item!.descriptionWording?.[0]).toMatch(/^com\.labre\.database\./);
     expect(item!.descriptionWording?.[1]).toBe(item!.description);
   });
+
+  test.each(['Table View', 'Kanban View'])(
+    '%s: every word of its picture is keyed',
+    name => {
+      const { tooltip } = items.find(entry => entry.name === name)!;
+      const std = {
+        getOptional: (key: unknown) =>
+          key === TranslationProvider ? { t: () => 'FR' } : null,
+      } as unknown as BlockStdScope;
+      const box = document.createElement('div');
+      render(resolveSlashTooltipFigure(std, tooltip!), box);
+      const words = [...box.querySelectorAll('tspan')]
+        .map(({ textContent }) => textContent)
+        .filter(text => !/^\d+$/.test(text ?? ''));
+      expect(words.length).toBeGreaterThan(5);
+      expect(new Set(words)).toEqual(new Set(['FR']));
+    }
+  );
+
+  // A host that draws a tooltip itself reads `figure` as the picture it has
+  // always been: the type as much as the value is the contract.
+  test.each(['Table View', 'Kanban View'])(
+    '%s: its figure is still a picture, in English',
+    name => {
+      const { tooltip } = items.find(entry => entry.name === name)!;
+      const figure: TemplateResult = tooltip!.figure;
+      const box = document.createElement('div');
+      render(figure, box);
+      expect(box.querySelector('svg')).not.toBeNull();
+      expect(box.textContent).toContain('Untitled');
+    }
+  );
 });

@@ -15,6 +15,7 @@ import { html } from 'lit';
 import { TableViewRowSelection } from '../selection';
 import type { TableSelectionController } from './controller/selection.js';
 import type { TableViewUILogic } from './table-view-ui-logic.js';
+import { deleteRowsAsked } from '../../../core/utils/delete-rows.js';
 import {
   DATA_VIEW_ROWS_DELETE,
   DATA_VIEW_ROW_EXPAND,
@@ -83,7 +84,7 @@ export const popRowMenu = (
             },
             prefix: DeleteIcon(),
             select: () => {
-              selectionController.view.rowsDelete(rows);
+              deleteRowsAsked(selectionController.view, rows);
               selectionController.logic.ui$.value?.requestUpdate();
             },
           }),

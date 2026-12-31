@@ -251,6 +251,37 @@ describe('block model should has signal props', () => {
     model.pop('count');
     expect(yBlock.get('prop:count')).toBe(4);
   });
+
+  test('a pop on a store locked since the stash writes nothing', () => {
+    // A drag previews `xywh` this way: released after the page was locked, it
+    // moved the block in the document.
+    const doc = createTestDoc();
+    const yDoc = new Y.Doc();
+    const yBlock = yDoc.getMap('yBlock') as YBlock;
+    yBlock.set('sys:id', '0');
+    yBlock.set('sys:flavour', 'page');
+    yBlock.set('sys:children', new Y.Array());
+
+    const onChange = vi.fn();
+    const model = new Block(doc.schema, yBlock, doc, { onChange })
+      .model as RootModel;
+    model.stash('count');
+    model.props.count = 5;
+    const before = Y.encodeStateAsUpdate(yDoc);
+    onChange.mockClear();
+
+    doc.readonly = true;
+    model.pop('count');
+    expect(Y.encodeStateAsUpdate(yDoc)).toEqual(before);
+    expect(model.props.count).toBe(0);
+    expect(model.props.count$.value).toBe(0);
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    // The stash is over: the next write is the document's again.
+    doc.readonly = false;
+    model.props.count = 6;
+    expect(yBlock.get('prop:count')).toBe(6);
+  });
 });
 
 test('on change', () => {

@@ -44,6 +44,8 @@ export class DNDAPIExtension extends Extension {
       return null;
     }
     const props = {
+      // A page dragged in already exists (ADR 0071).
+      origin: false,
       ...options.props,
       ...(blockId ? { blockId } : {}),
       pageId: docId,

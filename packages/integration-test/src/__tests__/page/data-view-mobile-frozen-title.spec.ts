@@ -13,7 +13,9 @@
  * - a second column less than half visible after a half-column scroll
  *   (66 of 180px before the cap);
  * - an edited cell left under the frozen title (its left edge 180px left of
- *   the title's right edge before).
+ *   the title's right edge before);
+ * - ADR 0070: a second column chosen as frozen that scrolls, or loses its
+ *   header on the way, and a title that sticks once unfrozen.
  *
  * The phone table is mounted directly: the view of a real database block
  * (title and two text columns, at their default widths) drawn by the logic
@@ -51,9 +53,16 @@ afterEach(() => {
   teardown = undefined;
 });
 
+/** What these tests use of the table's own view, which no barrel exports. */
+type FreezableView = {
+  properties$: {
+    value: { id: string; updateWidth: (width: number) => void }[];
+  };
+  freezeThrough: (id: string | null) => void;
+};
 type PhoneTableUI = HTMLElement & { logic: unknown };
 
-async function mountPhoneTable() {
+async function mountPhoneTable(tableWidth = TABLE_WIDTH) {
   const cleanup = await setupEditor('page');
   const noteId = doc.addBlock('affine:note', {}, doc.root!.id);
   const hostId = doc.addBlock(
@@ -91,7 +100,7 @@ async function mountPhoneTable() {
   ui.logic = new LogicClass(root, view);
 
   const base = document.createElement('div');
-  base.style.width = `${TABLE_WIDTH}px`;
+  base.style.width = `${tableWidth}px`;
   base.append(ui);
   document.querySelector('editor-host')!.append(base);
   teardown = () => {
@@ -111,6 +120,8 @@ async function mountPhoneTable() {
       : scrollerOf(parent);
   })(stickyTitle);
   return {
+    ui,
+    view: view as unknown as FreezableView,
     title,
     stickyTitle,
     scroller,
@@ -165,4 +176,48 @@ describe('#803 the frozen title column on a phone', () => {
       });
     }
   );
+});
+
+describe('the columns a person froze on a phone (ADR 0070)', () => {
+  const parts = (ui: HTMLElement, column: number) => [
+    ui.querySelector<HTMLElement>(
+      `mobile-table-header [data-column-index="${column}"]`
+    )!,
+    ui.querySelector<HTMLElement>(
+      `mobile-table-row [data-column-index="${column}"]`
+    )!,
+  ];
+
+  test('hold together, header and rows', async () => {
+    // Wide enough for two columns at their minimum: a phone on its side.
+    const { ui, view, scroller } = await mountPhoneTable(500);
+    const [title, owner, notes] = view.properties$.value;
+    title!.updateWidth(120);
+    owner!.updateWidth(100);
+    notes!.updateWidth(400);
+    view.freezeThrough(owner!.id);
+    await wait(SETTLE_MS);
+    const before = [0, 1, 2].map(i => parts(ui, i).map(el => rect(el).left));
+    scroller.scrollLeft = 60;
+    await wait(SETTLE_MS);
+    const after = [0, 1, 2].map(i => parts(ui, i).map(el => rect(el).left));
+    after.forEach((lefts, column) =>
+      lefts.forEach((left, part) =>
+        expect(
+          Math.abs(left - before[column]![part]! + (column === 2 ? 60 : 0)),
+          `column ${column} part ${part}`
+        ).toBeLessThan(EPSILON)
+      )
+    );
+  });
+
+  test('let the title scroll once unfrozen', async () => {
+    const { view, title, scroller } = await mountPhoneTable();
+    view.freezeThrough(null);
+    await wait(SETTLE_MS);
+    const { left } = rect(title);
+    scroller.scrollLeft = HALF_COLUMN;
+    await wait(SETTLE_MS);
+    expect(rect(title).left).toBeCloseTo(left - HALF_COLUMN, 0);
+  });
 });

@@ -189,7 +189,7 @@ export class EdgelessClipboardController extends PageClipboard {
 
     await this._onCopy(_context, surfaceSelections);
     // The copy is async: the document may be closed by now (ADR 0057).
-    if (this.doc.disposed) return;
+    if (this.doc.disposed || this.doc.readonly) return;
 
     if (surfaceSelections[0]?.editing) {
       // use build-in cut handler in rich-text when cut in surface text element
@@ -220,6 +220,7 @@ export class EdgelessClipboardController extends PageClipboard {
     }
     const event = _context.get('clipboardState').raw;
     event.preventDefault();
+    if (this.doc.readonly) return;
 
     const { surfaceSelections, selectedElements } = this.selectionManager;
 
@@ -302,6 +303,7 @@ export class EdgelessClipboardController extends PageClipboard {
         isInternalLink = true;
         isLinkedBlock = referenceToNode({ pageId, params });
         options.pageId = pageId;
+        options.origin = false;
         if (params) options.params = params;
       } else {
         options.url = url;
@@ -367,14 +369,14 @@ export class EdgelessClipboardController extends PageClipboard {
       const mayBeSurfaceDataJson = json[BLOCKSUITE_SURFACE];
       if (mayBeSurfaceDataJson !== undefined) {
         const elementsRawData = JSON.parse(mayBeSurfaceDataJson);
-        const { snapshot, blobs } = elementsRawData;
+        const { snapshot, blobs, pageId } = elementsRawData;
         const job = this.std.store.getTransformer();
         const map = job.assetsManager.getAssets();
         decodeClipboardBlobs(blobs, map);
         for (const blobId of map.keys()) {
           await job.assetsManager.writeToBlob(blobId);
         }
-        await this._pasteShapesAndBlocks(snapshot);
+        await this._pasteShapesAndBlocks(snapshot, pageId);
         return;
       }
       // check for slice snapshot in clipboard
@@ -382,7 +384,10 @@ export class EdgelessClipboardController extends PageClipboard {
       if (mayBeSliceDataJson === undefined) return;
       const clipData = JSON.parse(mayBeSliceDataJson);
       const sliceSnapShot = clipData?.snapshot as SliceSnapshot;
-      await this._pasteTextContentAsNote(sliceSnapShot.content);
+      await this._pasteTextContentAsNote(
+        sliceSnapShot.content,
+        sliceSnapShot.pageId
+      );
     } catch {
       // if it is not parsable
       await this._pasteTextContentAsNote(data.getData('text/plain'));
@@ -596,12 +601,14 @@ export class EdgelessClipboardController extends PageClipboard {
   }
 
   private async _pasteShapesAndBlocks(
-    elementsRawData: (SerializedElement | BlockSnapshot)[]
+    elementsRawData: (SerializedElement | BlockSnapshot)[],
+    sourceDocId?: string
   ) {
     const [_, { createdElementsPromise }] = this.std.command.exec(
       createElementsFromClipboardDataCommand,
       {
         elementsRawData,
+        sourceDocId,
       }
     );
     if (!createdElementsPromise) return;
@@ -612,8 +619,12 @@ export class EdgelessClipboardController extends PageClipboard {
     );
   }
 
-  private async _pasteTextContentAsNote(content: BlockSnapshot[] | string) {
-    if (content === '') {
+  private async _pasteTextContentAsNote(
+    content: BlockSnapshot[] | string,
+    sourceDocId?: string
+  ) {
+    // Reached after an await, and from the fallback of a failed one.
+    if (content === '' || this.doc.readonly) {
       return;
     }
 
@@ -652,16 +663,24 @@ export class EdgelessClipboardController extends PageClipboard {
         );
       });
     } else {
+      const paste = (block: BlockSnapshot) =>
+        this.onBlockSnapshotPaste(
+          block,
+          this.doc,
+          noteId,
+          undefined,
+          sourceDocId
+        );
       // eslint-disable-next-line @typescript-eslint/prefer-for-of
       for (let index = 0; index < content.length; index++) {
         const blockSnapshot = content[index];
         if (blockSnapshot.flavour === 'affine:note') {
           for (const child of blockSnapshot.children) {
-            await this.onBlockSnapshotPaste(child, this.doc, noteId);
+            await paste(child);
           }
           continue;
         }
-        await this.onBlockSnapshotPaste(content[index], this.doc, noteId);
+        await paste(content[index]);
       }
     }
 

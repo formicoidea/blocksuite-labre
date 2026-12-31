@@ -8,6 +8,7 @@ import { TOOLBAR_DELETE } from '@labre/affine-shared/services';
 import { DeleteIcon, ExpandFullIcon } from '@blocksuite/icons/lit';
 
 import type { SingleView } from '../../../core/index.js';
+import { deleteRowsAsked } from '../../../core/utils/delete-rows.js';
 import { englishWording, type Wording } from '../../../core/utils/wording.js';
 import { discussRowAction } from '../../../core/view/discuss-row.js';
 import type { MobileTableViewUILogic } from './table-view-ui-logic.js';
@@ -45,7 +46,7 @@ export const popMobileRowMenu = (
           class: { 'delete-item': true },
           prefix: DeleteIcon(),
           select: () => {
-            view.rowsDelete([rowId]);
+            deleteRowsAsked(view, [rowId]);
             tableViewLogic.ui$.value?.requestUpdate();
           },
         }),

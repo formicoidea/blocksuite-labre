@@ -509,6 +509,16 @@ describe('remapView', () => {
     expect(data.header).toEqual({ titleColumn: 'title', iconColumn: 'type' });
   });
 
+  test('the last frozen column follows its property, or nothing is frozen', () => {
+    const frozenThrough = (id: unknown) =>
+      remapView({ ...stored, frozenThrough: id }, from, to, mapping).data
+        .frozenThrough;
+    expect(frozenThrough('s-status')).toBe('t-state');
+    expect(frozenThrough('s-owner')).toBeUndefined();
+    expect(frozenThrough(null)).toBeNull();
+    expect(data).not.toHaveProperty('frozenThrough');
+  });
+
   test('a grouping by an ignored property is undone and counted', () => {
     const result = remapView(stored, from, to, {
       ...mapping,

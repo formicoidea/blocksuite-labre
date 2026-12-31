@@ -77,6 +77,7 @@ function setup(options: SelectTag[]) {
       propertiesRaw$: properties,
       readonly$: signal(false),
       propertiesLocked$: signal(false),
+      frozenProperties$: signal(undefined),
     },
     dataUpdate: vi.fn((update: Parameters<Property['dataUpdate']>[0]) => {
       data.value = { ...data.value, ...update(data.value) };

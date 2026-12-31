@@ -21,7 +21,7 @@ import {
   NumberedListIcon,
   ToggleRightIcon,
 } from '@blocksuite/icons/lit';
-import { BlockSelection } from '@labre/std';
+import { BlockSelection, runUserDeletion } from '@labre/std';
 import { html } from 'lit';
 
 import { CodeBlockConfigExtension } from '../code-block-config.js';
@@ -406,7 +406,9 @@ export const deleteGroup: MenuItemGroup<CodeBlockToolbarContext> = {
       generate: ({ doc, blockComponent, close }) => {
         return {
           action: () => {
-            doc.deleteBlock(blockComponent.model);
+            runUserDeletion(blockComponent.std, () =>
+              doc.deleteBlock(blockComponent.model)
+            );
             close();
           },
           render: item => {

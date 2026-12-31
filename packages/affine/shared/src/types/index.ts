@@ -15,7 +15,8 @@ export type NoteChildrenFlavour =
   | 'affine:image'
   | 'affine:bookmark'
   | 'affine:attachment'
-  | 'affine:surface-ref';
+  | 'affine:surface-ref'
+  | 'affine:table';
 
 export interface Viewport {
   left: number;

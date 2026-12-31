@@ -34,6 +34,7 @@ import {
   renderGroupToggle,
 } from '../../core/group-by/group-visibility.js';
 import type { Group } from '../../core/group-by/trait.js';
+import { deleteRowsAsked } from '../../core/utils/delete-rows.js';
 import { isNewTabClick } from '../../core/utils/new-tab-click.js';
 import type { Wording } from '../../core/utils/wording.js';
 import { discussRowAction } from '../../core/view/discuss-row.js';
@@ -424,7 +425,7 @@ export const popFlatRowMenu = (
           class: { 'delete-item': true },
           prefix: DeleteIcon(),
           select: () => {
-            view.rowsDelete([rowId]);
+            deleteRowsAsked(view, [rowId]);
           },
         }),
       ],

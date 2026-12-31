@@ -1,5 +1,6 @@
 import {
   type ChromeWording,
+  DATABASE_LABEL,
   STYLE_MENU_LABEL,
   TOOLBAR_COPY,
   TOOLBAR_DELETE,
@@ -129,12 +130,11 @@ export const SLASH_MENU_DELETE_DESCRIPTION: ChromeWording = [
  * The inventory covers template literals too: the `<Name>` is read between the
  * `_` and the `@`, whichever way the group string was built.
  *
- * NOT included: `Database`, used only by the postponed `database/block` and
- * `database/view-block` — the PO's decision excludes those surfaces, and
- * `Database` has no other user today. A framework or a later lot that adds a
- * group name not in this table is unaffected: `slashMenuGroupWording` returns
- * `undefined` and the header renders the raw group name, same as before any
- * of this existed.
+ * - `Database` — the database blocks, with the shared `DATABASE_LABEL`.
+ *
+ * A framework or a later lot that adds a group name not in this table is
+ * unaffected: `slashMenuGroupWording` returns `undefined` and the header
+ * renders the raw group name, same as before any of this existed.
  */
 export const SLASH_MENU_GROUP_BASIC: ChromeWording = [
   'com.labre.slash-menu.group.basic',
@@ -188,6 +188,7 @@ const SLASH_MENU_GROUP_WORDINGS: Readonly<Record<string, ChromeWording>> = {
   'Content & Media': SLASH_MENU_GROUP_CONTENT_MEDIA,
   Page: SLASH_MENU_GROUP_PAGE,
   'Edgeless Element': SLASH_MENU_GROUP_EDGELESS_ELEMENT,
+  Database: DATABASE_LABEL,
   Date: SLASH_MENU_GROUP_DATE,
   Actions: SLASH_MENU_GROUP_ACTIONS,
 };

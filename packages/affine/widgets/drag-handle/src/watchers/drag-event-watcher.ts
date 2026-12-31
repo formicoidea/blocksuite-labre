@@ -659,6 +659,7 @@ export class DragEventWatcher {
             'affine:embed-linked-doc',
             {
               pageId: store.doc.id,
+              origin: false,
             },
             parent.id,
             index
@@ -671,7 +672,7 @@ export class DragEventWatcher {
         this._mergeSnapshotToCurDoc(snapshot)
           .then(idRemap => {
             // The merge is async: the document may be closed by now.
-            if (store.disposed) return;
+            if (store.disposed || store.readonly) return;
             let largestElem!: {
               size: number;
               id: string;
@@ -699,6 +700,7 @@ export class DragEventWatcher {
                 'affine:embed-linked-doc',
                 {
                   pageId: store.doc.id,
+                  origin: false,
                 },
                 parent.id,
                 index
@@ -726,6 +728,7 @@ export class DragEventWatcher {
     dropPayload: DropPayload,
     point: Point
   ) => {
+    if (this.std.store.readonly) return;
     this.std.store.captureSync();
     if (this.mode === 'edgeless') {
       this._onEdgelessDrop(dropBlock, dragPayload, dropPayload, point);
@@ -751,7 +754,7 @@ export class DragEventWatcher {
     job
       .snapshotToSlice(snapshotWithoutNote, std.store, parent, index)
       .then(() => {
-        if (std.store.disposed) return;
+        if (std.store.disposed || std.store.readonly) return;
         const block = std.store.getBlock(id)?.model;
         if (block) {
           std.store.deleteBlock(block);
@@ -899,8 +902,9 @@ export class DragEventWatcher {
           await addInDependencyOrder(childId);
         }
       }
-      // Each child awaited: the document may be closed by now (ADR 0057).
-      if (surface.store.disposed) return;
+      // Each child awaited: the document may be closed (ADR 0057) or locked
+      // by now.
+      if (surface.store.disposed || surface.store.readonly) return;
 
       if (blockMap[id]) {
         const { surfaceChild, snapshot: blockSnapshot } = blockMap[id];

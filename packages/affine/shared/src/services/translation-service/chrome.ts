@@ -181,6 +181,21 @@ export const LINKED_DOC_DELETED: ChromeWording = [
   'This linked page is deleted.',
 ];
 
+/**
+ * The state a card or an inline mention adds to the page's title when the page
+ * cannot be read there (ADR 0071): moved to the trash by the host, or not in
+ * the workspace at all (erased, or not shared with this reader).
+ */
+export const LINKED_DOC_TRASHED: ChromeWording = [
+  'com.labre.embed.linked-doc.trashed',
+  'In trash',
+];
+
+export const LINKED_DOC_UNAVAILABLE: ChromeWording = [
+  'com.labre.embed.linked-doc.unavailable',
+  'Unavailable',
+];
+
 export const LINKED_DOC_FAILED: ChromeWording = [
   'com.labre.embed.linked-doc.failed',
   'This linked page failed to load.',
@@ -1206,6 +1221,15 @@ export const ATTACHMENT_LABEL: ChromeWording = [
 ];
 
 /**
+ * The outline panel's placeholder for an untitled database AND the phone
+ * toolbar's group of database entries. The key keeps the name it shipped with.
+ */
+export const DATABASE_LABEL: ChromeWording = [
+  'com.labre.outline.placeholder.database',
+  'Database',
+];
+
+/**
  * The note block's display-mode dropdown, said identically by the outline
  * panel's own note-card mode chip. Was `NOTE_DISPLAY_MODE_BOTH` / `_EDGELESS`
  * / `_PAGE` / `_SHOW_IN` (`blocks/note`).
@@ -1460,6 +1484,8 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   TOOLBAR_CARD_VIEW,
   TOOLBAR_EMBED_VIEW,
   LINKED_DOC_DELETED,
+  LINKED_DOC_TRASHED,
+  LINKED_DOC_UNAVAILABLE,
   LINKED_DOC_FAILED,
   LINKED_DOC_EMPTY_PREVIEW,
   SYNCED_DOC_EMPTY_PREVIEW,
@@ -1567,6 +1593,7 @@ export const CHROME_WORDINGS: readonly ChromeWording[] = [
   ICON_BUTTON_COMING_SOON,
   ADD_TEXT_TOOLTIP,
   ATTACHMENT_LABEL,
+  DATABASE_LABEL,
   DISPLAY_MODE_BOTH,
   DISPLAY_MODE_EDGELESS,
   DISPLAY_MODE_PAGE,

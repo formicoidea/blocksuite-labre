@@ -437,12 +437,6 @@ function allFileTextPairs(counts: CountsByFile): [string, string][] {
  * SURFACE itself — not any one string on it — is out of scope for now.
  */
 const DEFERRED_DIRS = [
-  // The database family was keyed at the recette of 1.1 (#572) but for
-  // its slash tooltips, which are illustrations (an SVG drawing a fake
-  // table), and the Notion import adapter, which runs headless.
-  'packages/affine/database/block/src/configs/tooltips.ts',
-  'packages/affine/database/view-block/src/configs/tooltips.ts',
-  'packages/affine/database/block/src/adapters/notion-html.ts',
   'packages/affine/blocks/table/',
   'packages/affine/blocks/embed/src/embed-youtube-block/',
   'packages/affine/blocks/embed/src/embed-loom-block/',

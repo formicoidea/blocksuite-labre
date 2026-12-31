@@ -11,12 +11,8 @@ import { TypingCommit } from '../typing-commit.js';
 import { numberInputStyle, numberStyle } from './cell-renderer-css.js';
 import { numberPropertyModelConfig } from './define.js';
 import type { NumberPropertyDataType } from './types.js';
-import {
-  formatNumber,
-  getLocaleDecimalSeparator,
-  type NumberFormat,
-  parseNumber,
-} from './utils/formatter.js';
+import { columnNumberText } from './utils/column-number.js';
+import { formatNumber, type NumberFormat } from './utils/formatter.js';
 import { numberLocale } from './utils/locale.js';
 
 export class NumberCell extends BaseCellRenderer<
@@ -44,7 +40,8 @@ export class NumberCell extends BaseCellRenderer<
   private readonly _keydown = (e: KeyboardEvent) => {
     const ctrlKey = IS_MAC ? e.metaKey : e.ctrlKey;
 
-    if (e.key.toLowerCase() === 'z' && ctrlKey) {
+    // The input undoes and redoes its own typing; Ctrl+Y is not a Mac's redo.
+    if ((IS_MAC ? /^z$/i : /^[yz]$/i).test(e.key) && ctrlKey) {
       e.stopPropagation();
       return;
     }
@@ -61,28 +58,13 @@ export class NumberCell extends BaseCellRenderer<
     if (this.isConnected) this.commitEdit();
   });
 
-  /** Parsed input; `null` for text that is not a number yet. */
-  private _parse(str: string): number | undefined | null {
-    if (!str) return undefined;
-    const enableNewFormatting =
-      this.view.featureFlags$.value.enable_number_formatting;
-    const value = enableNewFormatting
-      ? parseNumber(str, getLocaleDecimalSeparator(numberLocale(this.view)))
-      : parseFloat(str);
-    return isNaN(value) ? null : value;
+  private get _text() {
+    return columnNumberText(this.view, this.property.data$.value);
   }
 
-  /**
-   * The exact value as the input shows it: the format the cell is drawn with
-   * rounds it, and what was not typed is not to be lost. The decimal mark is
-   * the reader's, which `parseNumber` reads back.
-   */
+  /** The exact value as the input shows it. */
   private _exactText(value: number | null | undefined): string {
-    if (value == null) return '';
-    const text = value.toString();
-    return this.view.featureFlags$.value.enable_number_formatting
-      ? text.replace('.', getLocaleDecimalSeparator(numberLocale(this.view)))
-      : text;
+    return value == null ? '' : this._text.exact(value);
   }
 
   protected override editedValue() {
@@ -90,7 +72,7 @@ export class NumberCell extends BaseCellRenderer<
     if (!input) return undefined;
     const opened = this.openedValue;
     if (input.value === this._exactText(opened)) return { value: opened };
-    const value = this._parse(input.value);
+    const value = this._text.read(input.value);
     return value === null ? undefined : { value };
   }
 

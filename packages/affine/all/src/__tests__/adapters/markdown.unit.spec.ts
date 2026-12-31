@@ -4629,6 +4629,7 @@ hhh
             style: 'citation',
             pageId: 'deadbeef',
             footnoteIdentifier: '2',
+            origin: false,
           },
           children: [],
         },

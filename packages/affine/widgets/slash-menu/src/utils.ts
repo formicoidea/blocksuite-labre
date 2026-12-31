@@ -1,6 +1,7 @@
 import { translateKey } from '@labre/affine-shared/services';
 import { isFuzzyMatch } from '@labre/affine-shared/utils';
 import type { BlockStdScope } from '@labre/std';
+import type { TemplateResult } from 'lit';
 
 import type {
   SlashMenuActionItem,
@@ -78,6 +79,18 @@ export function resolveSlashTooltipCaption(
   return tooltip.captionWording
     ? translateKey(std, ...tooltip.captionWording)
     : tooltip.caption;
+}
+
+/** {@link resolveSlashItemName}, for the words a tooltip's `figure` draws. */
+export function resolveSlashTooltipFigure(
+  std: BlockStdScope,
+  { figure, figureWording }: SlashMenuTooltip
+): TemplateResult {
+  return figureWording
+    ? figureWording(([key, fallback], params) =>
+        translateKey(std, key, fallback, params)
+      )
+    : figure;
 }
 
 /**

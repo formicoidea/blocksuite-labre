@@ -45,6 +45,7 @@ import {
   DATA_VIEW_FILTER_TURN_INTO_GROUP,
   DATA_VIEW_FILTER_WRAP_IN_GROUP,
   DATA_VIEW_GROUP_ADD,
+  DATA_VIEW_FILTER_RULES,
 } from '../../../translations.js';
 
 export class FilterRootView extends SignalWatcher(ShadowlessElement) {
@@ -354,8 +355,9 @@ export class FilterRootView extends SignalWatcher(ShadowlessElement) {
         i
       );
     };
-    const length = condition.conditions.length;
-    const text = length > 1 ? `${length} rules` : `${length} rule`;
+    const text = wordingFrom(this)(DATA_VIEW_FILTER_RULES, {
+      count: condition.conditions.length,
+    });
     return html` <data-view-component-button
       hoverType="border"
       .icon="${FilterIcon()}"

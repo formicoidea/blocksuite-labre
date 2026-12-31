@@ -12,6 +12,7 @@ import {
 import {
   addViewWithBoardProperty,
   type CalculationStatus,
+  EditorHostKey,
   type PropertyMetaConfig,
   type TypeInstance,
   viewDefaultName,
@@ -30,6 +31,10 @@ import {
   databasePropertyConverts,
 } from './properties/index.js';
 import { readStoredCellValue } from './properties/stored-shapes.js';
+import {
+  DATABASE_PROPERTY_BLOCK_TYPE,
+  DATABASE_PROPERTY_DEFAULT_NAME,
+} from './translations.js';
 import { canTurnIntoSource, turnBlocksIntoSource } from './turn-into-source.js';
 import {
   addProperty,
@@ -176,7 +181,15 @@ export class DatabaseBlockDataSource extends HostedDataSourceBase {
     return this._model.children[this._model.childMap.value.get(rowId) ?? -1];
   }
 
-  private newPropertyName(prefix = 'Column'): string {
+  /** The author's words at a gesture; English without an editor. */
+  private get wording() {
+    return wordingOf(this.serviceGet(EditorHostKey)?.std);
+  }
+
+  // The seed is said once, at the gesture: a stored name is never translated.
+  private newPropertyName(
+    prefix = this.wording(DATABASE_PROPERTY_DEFAULT_NAME)
+  ): string {
     let i = 1;
     const hasSameName = (name: string) => {
       return this._model.props.columns$.value.some(
@@ -280,7 +293,9 @@ export class DatabaseBlockDataSource extends HostedDataSourceBase {
           data: defaultData,
           id: propertyId,
           type: propertyId,
-          name: meta.config.name,
+          name: meta.config.nameWording
+            ? this.wording(meta.config.nameWording)
+            : meta.config.name,
         },
         index: -1,
       };
@@ -314,7 +329,7 @@ export class DatabaseBlockDataSource extends HostedDataSourceBase {
 
   protected getPropertyName(propertyId: string): string {
     if (propertyId === 'type') {
-      return 'Block Type';
+      return this.wording(DATABASE_PROPERTY_BLOCK_TYPE);
     }
     const result = this.getPropertyAndIndex(propertyId);
     if (!result) {

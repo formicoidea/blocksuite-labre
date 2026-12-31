@@ -19,6 +19,7 @@ import {
   renderGroupToggle,
 } from '../../../core/group-by/group-visibility.js';
 import type { Group } from '../../../core/group-by/trait.js';
+import { deleteRowsAsked } from '../../../core/utils/delete-rows.js';
 import { dragHandler } from '../../../core/utils/wc-dnd/dnd-context.js';
 import { wordingOf, wordingFrom } from '../../../core/utils/wording.js';
 import type { KanbanViewUILogic } from './kanban-view-ui-logic.js';
@@ -193,7 +194,10 @@ export class KanbanGroup extends SignalWatcher(
         name: wordingFrom(this)(DATA_VIEW_GROUP_DELETE_CARDS),
         hide: () => this.view.rowsDeleteLocked$.value,
         select: () => {
-          this.view.rowsDelete(this.group.rows.map(row => row.rowId));
+          deleteRowsAsked(
+            this.view,
+            this.group.rows.map(row => row.rowId)
+          );
           this.requestUpdate();
         },
       }),

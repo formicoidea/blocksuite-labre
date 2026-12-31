@@ -31,6 +31,7 @@ export const insertEmbedLinkedDocCommand: Command<
   const props: Record<string, unknown> = {
     pageId: docId,
     style: LINKED_DOC_NOTE_STYLE,
+    origin: false,
   };
   if (params) props.params = params;
   const blockId = insertEmbedCard(std, { flavour, targetStyle, props });

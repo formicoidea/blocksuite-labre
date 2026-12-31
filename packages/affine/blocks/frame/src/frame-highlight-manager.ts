@@ -56,7 +56,12 @@ export class FrameHighlightManager extends InteractivityExtension {
             frameHighlightOverlay.clear();
           }
         },
-        onDragEnd(context) {
+        onDragEnd: context => {
+          if (this.std.store.readonly) {
+            frameHighlightOverlay.clear();
+            return;
+          }
+
           const topElements = getTopElements(
             context.elements.map(elem =>
               elem.model.group instanceof MindmapElementModel

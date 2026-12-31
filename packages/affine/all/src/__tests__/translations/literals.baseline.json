@@ -200,37 +200,6 @@
       "Move Up",
       "Paste"
     ],
-    "packages/affine/database/block/src/adapters/notion-html.ts": [
-      "Table View"
-    ],
-    "packages/affine/database/block/src/configs/tooltips.ts": [
-      "Display items in a table format.",
-      "Done",
-      "Done",
-      "Done",
-      "Here is an example of todo list.",
-      "In Progress",
-      "In Progress",
-      "In Progress",
-      "Make a list for building preview.",
-      "Status",
-      "Task 1",
-      "Task 1",
-      "Task 2",
-      "Task 3",
-      "Task 4",
-      "Task 5",
-      "Title",
-      "Todo",
-      "Ungroups",
-      "Untitled Kanban",
-      "Untitled Table",
-      "Visualize data in a dashboard."
-    ],
-    "packages/affine/database/view-block/src/configs/tooltips.ts": [
-      "Here is an example of todo list.",
-      "Make a list for building preview."
-    ],
     "packages/affine/widgets/keyboard-toolbar/src/config.ts": [
       "BulletedList",
       "CheckBox",
@@ -245,14 +214,12 @@
       "Group:",
       "Heading ${}",
       "InlineTex",
-      "Kanban view",
       "LinkedPage",
       "NewPage",
       "NumberedList",
       "Redo",
       "RightTab",
       "StrikeThrough",
-      "Table view",
       "UnderLine",
       "Youtube"
     ]

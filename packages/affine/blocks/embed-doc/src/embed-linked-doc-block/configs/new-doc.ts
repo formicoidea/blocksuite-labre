@@ -87,7 +87,7 @@ function insertCard(
   }
   const cardId = store.addBlock(
     LINKED_DOC,
-    { pageId, style: LINKED_DOC_NOTE_STYLE },
+    { pageId, style: LINKED_DOC_NOTE_STYLE, origin: true },
     parent,
     parent.children.indexOf(anchor) + 1
   );

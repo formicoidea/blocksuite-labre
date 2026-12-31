@@ -76,6 +76,7 @@ import {
   TOOLBAR_DUPLICATE,
   TOOLBAR_DELETE,
 } from '@labre/affine-shared/services';
+import { freezeConfig } from '../../../../freeze.js';
 import { wrapToggleConfig } from '../../../../wrap.js';
 
 export class DatabaseHeaderColumn extends SignalWatcher(
@@ -318,6 +319,11 @@ export class DatabaseHeaderColumn extends SignalWatcher(
                 },
               }),
               wrapToggleConfig(this.column, wordingFrom(this)),
+              freezeConfig(
+                this.tableViewManager,
+                this.column.id,
+                wordingFrom(this)
+              ),
             ],
           }),
           menu.group({

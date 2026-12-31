@@ -13,6 +13,7 @@ import {
   translateKey,
 } from '@labre/affine-shared/services';
 import { CaptionIcon, CopyIcon, DeleteIcon } from '@blocksuite/icons/lit';
+import { runUserDeletion } from '@labre/std';
 import { html } from 'lit';
 
 import { SurfaceRefBlockComponent } from '../surface-ref-block';
@@ -99,7 +100,9 @@ export const surfaceRefToolbarModuleConfig: ToolbarModuleConfig = {
         );
         if (!surfaceRefBlock) return;
 
-        ctx.store.deleteBlock(surfaceRefBlock.model);
+        runUserDeletion(ctx.std, () =>
+          ctx.store.deleteBlock(surfaceRefBlock.model)
+        );
       },
     },
   ],

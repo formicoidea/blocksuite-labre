@@ -70,7 +70,11 @@ import {
   DeleteIcon,
   MoreHorizontalIcon,
 } from '@blocksuite/icons/lit';
-import { type BlockComponent, BlockSelection } from '@labre/std';
+import {
+  type BlockComponent,
+  BlockSelection,
+  runUserDeletion,
+} from '@labre/std';
 import { RANGE_SYNC_EXCLUDE_ATTR } from '@labre/std/inline';
 import { Slice } from '@labre/store';
 import { computed, type ReadonlySignal, signal } from '@preact/signals-core';
@@ -214,10 +218,12 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
               },
               name: translateKey(this.std, ...DATABASE_DELETE),
               select: () => {
-                this.model.children.slice().forEach(block => {
-                  this.store.deleteBlock(block);
+                runUserDeletion(this.std, () => {
+                  this.model.children.slice().forEach(block => {
+                    this.store.deleteBlock(block);
+                  });
+                  this.store.deleteBlock(this.model);
                 });
-                this.store.deleteBlock(this.model);
               },
             }),
           ],

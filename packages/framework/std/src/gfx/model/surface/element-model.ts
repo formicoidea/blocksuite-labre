@@ -466,6 +466,16 @@ export abstract class GfxPrimitiveElementModel<
     // @ts-expect-error ignore
     delete this[prop];
 
+    // Locked since the stash: the preview gives way to the stored value.
+    if (this.surface.store.readonly) {
+      this._onChange({
+        props: { [prop]: this[prop as unknown as keyof this] },
+        oldValues: { [prop]: value },
+        local: true,
+      });
+      return;
+    }
+
     if (getFieldPropsSet(this).has(prop as string)) {
       if (!isEqual(value, this.yMap.get(prop as string))) {
         this.yMap.set(prop as string, value);

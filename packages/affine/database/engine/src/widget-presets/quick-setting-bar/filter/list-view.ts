@@ -16,7 +16,10 @@ import type { Filter, FilterGroup } from '../../../core/filter/types.js';
 import { popCreateFilter } from '../../../core/index.js';
 import { wordingOf } from '../../../core/utils/wording.js';
 import type { DataViewUILogicBase } from '../../../core/view/data-view-base.js';
-import { DATA_VIEW_ADD_FILTER } from '../../../translations.js';
+import {
+  DATA_VIEW_ADD_FILTER,
+  DATA_VIEW_FILTER_RULES,
+} from '../../../translations.js';
 import { popFilterGroup } from './group-panel-view.js';
 import {
   activateOnEnterOrSpace,
@@ -216,8 +219,9 @@ export class FilterBar extends SignalWatcher(ShadowlessElement) {
         i
       );
     };
-    const length = condition.conditions.length;
-    const text = length > 1 ? `${length} rules` : `${length} rule`;
+    const text = wordingOf(this.std)(DATA_VIEW_FILTER_RULES, {
+      count: condition.conditions.length,
+    });
     return html` <data-view-component-button
       hoverType="border"
       role="button"

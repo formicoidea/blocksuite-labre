@@ -471,6 +471,15 @@ describe('reconnectDatabaseView across databases', () => {
     expect('databaseId' in model.props.views[0]!).toBe(false);
   });
 
+  // Two people had moved it at once (`views-concurrent-edits.unit.spec.ts`):
+  // counted as two views, it pointed itself elsewhere and the block stayed.
+  test('a block that stores its one view twice moves too', () => {
+    const { store, model } = database([STORED_23[0], STORED_23[0]]);
+    reconnectDatabaseView(stdWith(store, optedIn()), model, choice);
+    expect(model.props.externalSourceId).toBe(choice.database.id);
+    expect(model.props.views).toHaveLength(1);
+  });
+
   test('without the opt-in the block moves, as in 2.3', () => {
     const { store, model } = database(STORED_23);
     reconnectDatabaseView(

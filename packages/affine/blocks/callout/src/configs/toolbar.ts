@@ -30,6 +30,7 @@ import {
   DuplicateIcon,
   FontIcon,
 } from '@blocksuite/icons/lit';
+import { runUserDeletion } from '@labre/std';
 import { html } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 
@@ -202,11 +203,13 @@ export const calloutToolbarConfig = {
           labelWording: TOOLBAR_DELETE,
           icon: DeleteIcon(),
           variant: 'destructive',
-          run({ chain }) {
-            chain
-              .pipe(getSelectedModelsCommand, { types: ['block'] })
-              .pipe(deleteSelectedModelsCommand)
-              .run();
+          run({ chain, std }) {
+            runUserDeletion(std, () => {
+              chain
+                .pipe(getSelectedModelsCommand, { types: ['block'] })
+                .pipe(deleteSelectedModelsCommand)
+                .run();
+            });
           },
         },
       ],

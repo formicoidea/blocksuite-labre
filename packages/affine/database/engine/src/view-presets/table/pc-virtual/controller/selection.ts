@@ -7,6 +7,7 @@ import { css, html } from 'lit';
 import { property } from 'lit/decorators.js';
 
 import { autoScrollOnBoundary } from '../../../../core/utils/auto-scroll.js';
+import { deleteRowsAsked } from '../../../../core/utils/delete-rows.js';
 import { startDrag } from '../../../../core/utils/drag.js';
 import {
   type MultiSelection,
@@ -60,9 +61,9 @@ export class TableSelectionController implements ReactiveController {
     return this.__dragToFillElement.dragToFillRef.value;
   }
 
-  // private get focusSelectionElement() {
-  //   return this.__selectionElement;
-  // }
+  private get focusSelectionElement() {
+    return this.__selectionElement.querySelector('.database-focus');
+  }
 
   get selection(): TableViewSelectionWithType | undefined {
     return this._tableViewSelection;
@@ -297,10 +298,10 @@ export class TableSelectionController implements ReactiveController {
   }
 
   private scrollToFocus() {
-    // this.focusSelectionElement?.scrollIntoView({
-    //   block: 'nearest',
-    //   inline: 'nearest',
-    // });
+    this.focusSelectionElement?.scrollIntoView({
+      block: 'nearest',
+      inline: 'nearest',
+    });
   }
 
   areaToRows(selection: TableViewAreaSelection) {
@@ -364,16 +365,38 @@ export class TableSelectionController implements ReactiveController {
     );
   });
 
+  /** The frozen columns lead the row: a lower column index is frozen. */
+  get frozenCount() {
+    return this.logic.frozen$.value.lefts.size;
+  }
+
+  /** How far the frozen columns stand from their place in the content. */
+  readonly frozenShift$ = computed(() =>
+    Math.max(
+      0,
+      (this.virtualScroll?.container.scrollLeft$.value ?? 0) -
+        this.logic.root.config.virtualPadding$.value
+    )
+  );
+
   cellPosition(groupKey: string | undefined) {
-    const containerRect = this.virtualScroll?.content.getBoundingClientRect();
-    if (containerRect == null) {
+    const content = this.virtualScroll?.content;
+    if (content == null) {
       return;
     }
     return (x1: number, x2: number, y1: number, y2: number) => {
-      x1 = x1 - containerRect.left;
-      x2 = x2 - containerRect.left;
-      y1 = y1 - containerRect.top;
-      y2 = y2 - containerRect.top;
+      const containerRect = content.getBoundingClientRect();
+      // The pointer is in screen pixels, the offsets are not: in a note of the
+      // canvas the zoom stands between them.
+      const scale = containerRect.width / content.offsetWidth || 1;
+      x1 = (x1 - containerRect.left) / scale;
+      x2 = (x2 - containerRect.left) / scale;
+      y1 = (y1 - containerRect.top) / scale;
+      y2 = (y2 - containerRect.top) / scale;
+      const shift = this.frozenShift$.value;
+      const { end } = this.logic.frozen$.value;
+      if (x1 - shift < end) x1 -= shift;
+      if (x2 - shift < end) x2 -= shift;
       const rowOffsets = this.groupRowOffsets$.value[groupKey ?? ''];
       if (rowOffsets == null) {
         return;
@@ -398,7 +421,7 @@ export class TableSelectionController implements ReactiveController {
   }
 
   deleteRow(rowId: string) {
-    this.view.rowsDelete([rowId]);
+    deleteRowsAsked(this.view, [rowId]);
     this.focusToCell('up');
     this.logic.ui$.value?.requestUpdate();
   }
@@ -539,10 +562,18 @@ export class TableSelectionController implements ReactiveController {
     if (top == null || bottom == null) {
       return;
     }
-    const left = this.columnPositions$.value[leftIndex]?.left;
-    const right = this.columnPositions$.value[rightIndex]?.right;
+    const columns = this.columnPositions$.value;
+    let left = columns[leftIndex]?.left;
+    let right = columns[rightIndex]?.right;
     if (left == null || right == null) {
       return;
+    }
+    if (leftIndex < this.frozenCount) {
+      // From a frozen column, never narrower than the frozen ones it covers.
+      const shift = this.frozenShift$.value;
+      const last = columns[Math.min(rightIndex, this.frozenCount - 1)];
+      left += shift;
+      right = Math.max(right, (last?.right ?? 0) + shift);
     }
     return {
       top,
@@ -876,7 +907,6 @@ export class TableSelectionController implements ReactiveController {
       return;
     }
     const tableRect = table.getBoundingClientRect();
-    const startOffsetX = evt.x - tableRect.left;
     const startOffsetY = evt.y - tableRect.top;
     const offsetToSelection = this.cellPosition(groupKey);
     const select = (selection: {
@@ -916,12 +946,18 @@ export class TableSelectionController implements ReactiveController {
       onMove: ({ x, y }) => {
         if (!table) return;
         const tableRect = table.getBoundingClientRect();
-        const startX = tableRect.left + startOffsetX;
         const startY = tableRect.top + startOffsetY;
-        const selection = offsetToSelection?.(startX, x, startY, y);
+        const selection = offsetToSelection?.(x, x, startY, y);
         if (!selection) {
           return;
         }
+        // From the pressed cell itself: a scroll moves it, or not if frozen.
+        // Past the last column only `end` names one, before the first neither.
+        const at = Math.max(0, selection.column.end);
+        selection.column = {
+          start: Math.min(cell.columnIndex$.value, at),
+          end: Math.max(cell.columnIndex$.value, at),
+        };
         if (fillValues)
           selection.column = {
             start: cell.columnIndex$.value,
@@ -1043,7 +1079,9 @@ export class SelectionElement extends SignalWatcher(
     if (!columnPosition) {
       return;
     }
-    const left = columnPosition.left;
+    const frozen = focus.columnIndex < this.controller.frozenCount;
+    const left =
+      columnPosition.left + (frozen ? this.controller.frozenShift$.value : 0);
     const top = row.top$.value;
     const width = columnPosition.width;
     const height = row.height$.value;
@@ -1057,6 +1095,9 @@ export class SelectionElement extends SignalWatcher(
       width,
       height,
       editing: selection.isEditing,
+      // Scrolled into sight beside the frozen columns, not under them.
+      scrollMargin: frozen ? 0 : this.controller.logic.frozen$.value.end,
+      zIndex: this.zIndex(focus.columnIndex),
     };
   });
 
@@ -1086,8 +1127,15 @@ export class SelectionElement extends SignalWatcher(
       top: rect.top,
       width: rect.width,
       height: rect.height,
+      zIndex: this.zIndex(selection.columnsSelection.start),
     };
   });
+
+  /** A selection of scrolling columns passes under the frozen ones. */
+  private zIndex(firstColumn: number) {
+    const count = this.controller.frozenCount;
+    return count > 0 && firstColumn >= count ? '0' : undefined;
+  }
 
   get selection$() {
     return this.controller.logic.selection$;
@@ -1101,6 +1149,8 @@ export class SelectionElement extends SignalWatcher(
           top: `${focus.top}px`,
           width: `${focus.width}px`,
           height: `${focus.height}px`,
+          zIndex: focus.zIndex,
+          scrollMarginInlineStart: `${focus.scrollMargin}px`,
           display: 'block',
           boxShadow: focus.editing
             ? '0px 0px 0px 2px color-mix(in srgb, var(--affine-primary-color) 30%, transparent)'
@@ -1114,6 +1164,7 @@ export class SelectionElement extends SignalWatcher(
           top: `${area.top}px`,
           width: `${area.width}px`,
           height: `${area.height}px`,
+          zIndex: area.zIndex,
           display: 'block',
         })
       : undefined;

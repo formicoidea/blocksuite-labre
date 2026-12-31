@@ -115,6 +115,9 @@ export class GridCell<GroupData, RowData, CellData> extends GridNode<CellData> {
   private readonly columnPosition$ = computed(() => {
     return this.row.grid.columnPosition$.value[this.columnIndex$.value];
   });
+  private readonly pinned$ = computed(
+    () => this.grid.options.pinned$?.value.has(this.columnId) ?? false
+  );
   readonly height$ = computed(
     () => this.grid.fixedRowHeight$.value ?? this.contentHeight$.value
   );
@@ -166,7 +169,17 @@ export class GridCell<GroupData, RowData, CellData> extends GridNode<CellData> {
     const isInit = computed(() => {
       return this.height$.value != null;
     });
-    this.renderTask = this.grid.container.initElement(this.element, isInit);
+    const { container } = this.grid;
+    const parent = () =>
+      this.pinned$.value ? container.pinned : container.content;
+    this.renderTask = container.initElement(this.element, isInit, parent);
+    this.disposables.push(
+      effect(() => {
+        const home = parent();
+        const { isConnected, parentElement } = this.element;
+        if (isConnected && parentElement !== home) home.append(this.element);
+      })
+    );
     const cancel = effect(() => {
       if (isInit.value && !this.isVisible$.peek()) {
         this.renderTask.hide();
@@ -198,7 +211,8 @@ export class GridCell<GroupData, RowData, CellData> extends GridNode<CellData> {
     const offsetRight = this.right$.value ?? 0;
     const viewport = this.grid.container.viewport$.value;
     const xInView =
-      offsetRight >= viewport.left && offsetLeft <= viewport.right;
+      this.pinned$.value ||
+      (offsetRight >= viewport.left && offsetLeft <= viewport.right);
     const yInView =
       offsetBottom >= viewport.top && offsetTop <= viewport.bottom;
     const isVisible = xInView && yInView;
@@ -504,6 +518,8 @@ export interface GridVirtualScrollOptions<
       width: number;
     }[]
   >;
+  /** The leading columns that stay in view while the others scroll. */
+  pinned$?: ReadonlySignal<ReadonlySet<string>>;
   fixedRowHeight$: ReadonlySignal<number | undefined>;
   createGroup: {
     top: (
@@ -734,10 +750,15 @@ export const getScrollContainer = (
 export class VirtualScrollContainer {
   private readonly options: VirtualScrollOptions;
   private xScrollContainer?: HTMLElement;
-  private readonly xScrollContainerWidth$ = signal(0);
+  readonly xScrollContainerWidth$ = signal(0);
   private yScrollContainer?: HTMLElement;
   private readonly yScrollContainerHeight$ = signal(0);
   readonly content: HTMLElement = document.createElement('div');
+  /**
+   * Holds the pinned cells: one empty box stuck to the scroller's edge, which
+   * carries them at their usual place in the content's coordinates.
+   */
+  readonly pinned: HTMLElement = document.createElement('div');
   readonly scrollTop$ = signal(0);
   readonly scrollLeft$ = signal(0);
   private readonly disposables: (() => void)[] = [];
@@ -782,7 +803,9 @@ export class VirtualScrollContainer {
 
   init() {
     this.content.style.position = 'relative';
-    this.content.style.overflow = 'hidden';
+    // Not `hidden`: that makes a scroller, and nothing in it would stick.
+    this.content.style.overflow = 'clip';
+    this.content.prepend(this.pinned);
     this.xScrollContainer =
       this.options.xScrollContainer ??
       getScrollContainer(this.content, 'x') ??
@@ -876,7 +899,11 @@ export class VirtualScrollContainer {
   }
   readonly batchTaskManager = new BatchTaskManager([5, 50], 50);
 
-  initElement(element: HTMLElement, isInit: ReadonlySignal<boolean>) {
+  initElement(
+    element: HTMLElement,
+    isInit: ReadonlySignal<boolean>,
+    parent: () => HTMLElement = () => this.content
+  ) {
     const initTask = this.batchTaskManager.newTask();
     initTask.updateTask(
       0,
@@ -884,7 +911,7 @@ export class VirtualScrollContainer {
         if (element.isConnected || isInit.value) {
           return false;
         }
-        this.content.append(element);
+        parent().append(element);
         return;
       },
       true
@@ -900,7 +927,7 @@ export class VirtualScrollContainer {
           if (element.isConnected) {
             return false;
           }
-          this.content.append(element);
+          parent().append(element);
           return;
         });
       },
@@ -917,6 +944,7 @@ export class VirtualScrollContainer {
   }
 
   dispose() {
+    clearTimeout(this.updateOffsetTask);
     this.batchTaskManager.clean();
     this.disposables.forEach(disposable => disposable());
   }

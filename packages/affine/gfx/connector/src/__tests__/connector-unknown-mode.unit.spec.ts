@@ -84,9 +84,7 @@ describe('the connector watcher', () => {
 
   function mount(atMount: object[] = []) {
     const scheduled: (() => void)[] = [];
-    vi.spyOn(globalThis, 'queueMicrotask').mockImplementation(task => {
-      scheduled.push(task);
-    });
+
     const routed: unknown[] = [];
     vi.spyOn(ConnectorPathGenerator, 'updatePath').mockImplementation(
       connector => {
@@ -104,6 +102,7 @@ describe('the connector watcher', () => {
         slots: { blockUpdated: new Subject() },
         hasBlock: () => false,
         getModelById: () => null,
+        beforeCapture: (work: () => void) => scheduled.push(work),
       },
       hasElementById: () => true,
       getElementById: (id: string) => byId[id] ?? null,

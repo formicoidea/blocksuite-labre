@@ -25,6 +25,7 @@ export const defaultEmbedSyncedDocBlockProps: EmbedSyncedDocBlockProps = {
   index: 'a0',
   xywh: `[0,0,${SYNCED_DEFAULT_WIDTH},100]`,
   lockedBySelf: undefined,
+  origin: undefined,
 };
 
 export const EmbedSyncedDocBlockSchema = createEmbedBlockSchema({

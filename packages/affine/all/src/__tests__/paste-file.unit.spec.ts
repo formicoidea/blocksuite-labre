@@ -197,10 +197,7 @@ describe.each([
     expect(toast.mock.calls.map(([, message]) => message)).toEqual([
       FILE_READONLY_MEANWHILE[1],
     ]);
-    expect(log.mock.calls.map(args => args.map(String))).toEqual([
-      ['Error when transforming snapshot to slice:'],
-      ['BlockSuiteError: cannot modify data in readonly mode'],
-    ]);
+    expect(log).not.toHaveBeenCalled();
     log.mockRestore();
   });
 
@@ -342,9 +339,10 @@ describe('a page that changes while the host is slow to answer', () => {
       to: null,
     });
     std.selection.setGroup('note', [caret]);
+    let pasted: Promise<unknown> | undefined;
     if (copied) {
       const paste = await pasteAroundPicture(author);
-      void paste();
+      pasted = paste();
     } else if (index === undefined) {
       firePaste(std.host, [picture()]);
     } else {
@@ -363,6 +361,8 @@ describe('a page that changes while the host is slow to answer', () => {
       other,
       here: paragraph.id,
       below: last,
+      /** The paste of what was copied, over once written or refused. */
+      pasted,
       /** The other person writes a line at the top. */
       writeAbove: () =>
         other.store.addBlock(
@@ -497,14 +497,15 @@ describe('a page that changes while the host is slow to answer', () => {
 
   test('text pasted with it, the page locked: the end of the line stays', async () => {
     const log = silenceRefusals();
-    const { author, answer, page } = await pasteBetween(undefined, {
+    const { author, answer, pasted, page } = await pasteBetween(undefined, {
       copied: true,
       at: 2,
     });
     author.store.readonly = true;
     answer();
-    await vi.waitFor(() => expect(log).toHaveBeenCalled(), SLOW);
+    await pasted;
     expect(page()).toEqual(['above', 'heonere', 'below']);
+    expect(log).not.toHaveBeenCalled();
   });
 
   test('text pasted with it, the page locked before: nothing is written', async () => {

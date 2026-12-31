@@ -288,7 +288,7 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
 
   convertToCard = (aliasInfo?: AliasInfo) => {
     const { store } = this.model;
-    const { caption } = this.model.props;
+    const { caption, origin } = this.model.props;
 
     const parent = store.getParent(this.model);
     if (!parent) {
@@ -301,7 +301,7 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
 
     const blockId = store.addBlock(
       'affine:embed-linked-doc',
-      { caption, ...this.referenceInfo, ...aliasInfo },
+      { caption, origin, ...this.referenceInfo, ...aliasInfo },
       parent,
       index
     );

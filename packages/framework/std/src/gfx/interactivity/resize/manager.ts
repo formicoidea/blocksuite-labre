@@ -237,6 +237,8 @@ export class ResizeController {
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      // Locked mid-gesture: only its end is left to come.
+      if (this.gfx.std.store.readonly) return;
       const currPt = this.gfx.viewport.toModelCoordFromClientCoord([
         e.clientX,
         e.clientY,
@@ -438,6 +440,7 @@ export class ResizeController {
       event.clientY,
     ]);
     const onPointerMove = (e: PointerEvent) => {
+      if (this.gfx.std.store.readonly) return;
       const currentPt = this.gfx.viewport.toModelCoordFromClientCoord([
         e.clientX,
         e.clientY,

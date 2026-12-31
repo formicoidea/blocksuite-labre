@@ -115,7 +115,7 @@ export const connectorWatcher: SurfaceMiddleware = (
    * Routes one connector, and never throws (ADR 0056). A connector whose
    * routing throws used to stop the loop it was in: the connectors after it
    * went unrouted, at mount and in every batch it was part of, and a throw in
-   * the microtask left `pendingFlag` up for the session. It is reported once,
+   * the microtask stopped the routing for the session. It is reported once,
    * the others are routed.
    */
   const reported = new WeakSet<ConnectorElementModel>();
@@ -129,28 +129,27 @@ export const connectorWatcher: SurfaceMiddleware = (
     }
   };
   /**
-   * Connectors whose path must be recomputed in the next microtask, mapped to
+   * Connectors whose path must be recomputed at the end of the tick, mapped to
    * whether ANY of the changes that queued them was local — a single local
-   * gesture is enough to let the peer persist the derived label box.
+   * gesture is enough to let the peer persist the derived label box, in the
+   * undo step of that gesture.
    */
   const pendingList = new Map<ConnectorElementModel, boolean>();
-  let pendingFlag = false;
   const addToUpdateList = (
     connector: ConnectorElementModel,
     local: boolean
   ) => {
+    const queued = pendingList.size > 0;
     pendingList.set(connector, (pendingList.get(connector) ?? false) || local);
+    if (queued) return;
 
-    if (!pendingFlag) {
-      pendingFlag = true;
-      queueMicrotask(() => {
-        pendingList.forEach((isLocal, connector) =>
-          routeConnector(connector, isLocal)
-        );
-        pendingList.clear();
-        pendingFlag = false;
-      });
-    }
+    surface.store.beforeCapture(() => {
+      const batch = [...pendingList];
+      pendingList.clear();
+      batch.forEach(([connector, isLocal]) =>
+        routeConnector(connector, isLocal)
+      );
+    });
   };
 
   const disposables = [
@@ -174,7 +173,10 @@ export const connectorWatcher: SurfaceMiddleware = (
       // (a remote peer that moved and then deleted it, an undo…).
       if (!element) return;
 
-      if (local && props['vertices']) {
+      // A preview given up on a page locked mid-gesture is a local update too.
+      const writes = local && !surface.store.readonly;
+
+      if (writes && props['vertices']) {
         // When polygon vertices change, re-anchor connected connectors to the
         // nearest valid boundary point BEFORE scheduling the path update, so
         // the path generator uses the corrected anchor positions.
@@ -211,7 +213,7 @@ export const connectorWatcher: SurfaceMiddleware = (
         // Clear custom handle data when connector mode changes. `local` only:
         // `curveControlPoint` is persisted, and the peer that changed the mode
         // cleared it in the same gesture.
-        if (local && props['mode'] !== undefined) {
+        if (writes && props['mode'] !== undefined) {
           if (connector.curveControlPoint !== null) {
             connector.curveControlPoint = null;
           }
@@ -225,8 +227,7 @@ export const connectorWatcher: SurfaceMiddleware = (
         // rule as above, plus writeable; the key is removed, never set to
         // `undefined`, so the connector stores what it stored before.
         if (
-          local &&
-          !surface.store.readonly &&
+          writes &&
           props['mode'] !== undefined &&
           props['mode'] !== ConnectorMode.Orthogonal &&
           connector.yMap.has('orthogonalRoute')

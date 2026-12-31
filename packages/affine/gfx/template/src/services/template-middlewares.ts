@@ -76,6 +76,14 @@ export const replaceIdMiddleware = (job: TemplateJob) => {
         regeneratedIdMap.get(blockJson.props['reference']) ?? '';
     }
 
+    // A card out of a template points at a page that already exists (ADR 0071).
+    if (
+      blockJson.flavour === 'affine:embed-linked-doc' ||
+      blockJson.flavour === 'affine:embed-synced-doc'
+    ) {
+      blockJson.props['origin'] = false;
+    }
+
     if (blockJson.flavour === 'affine:surface') {
       const elements: Record<string, Record<string, unknown>> = {};
       const defered: string[] = [];

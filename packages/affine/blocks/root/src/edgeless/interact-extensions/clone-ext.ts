@@ -18,6 +18,7 @@ export class AltCloneExtension extends InteractivityExtension {
         {
           elementsRawData: snapshot,
           pasteCenter: bound.center,
+          sourceDocId: this.std.store.id,
         }
       );
 

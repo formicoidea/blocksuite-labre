@@ -3,6 +3,10 @@ import {
   databasePropertyConverts,
   storedShapeIsReadable,
 } from '@labre/affine-database-block';
+import {
+  DATABASE_PROPERTY_BLOCK_TYPE,
+  DATABASE_PROPERTY_DEFAULT_NAME,
+} from '@labre/affine-database-block/translations';
 import type { ColumnDataType } from '@labre/affine-model';
 import {
   followDefaultStore,
@@ -12,6 +16,7 @@ import {
 import {
   DataSourceBase,
   type PropertyMetaConfig,
+  wordingOf,
 } from '@labre/affine-database-engine';
 import { propertyPresets } from '@labre/affine-database-engine/property-presets';
 import { BlockSuiteError } from '@labre/global/exceptions';
@@ -113,13 +118,14 @@ export class BlockQueryDataSource extends DataSourceBase {
   }
 
   private newColumnName() {
+    const seed = wordingOf(this.host.std)(DATABASE_PROPERTY_DEFAULT_NAME);
     let i = 1;
     while (
-      this.block.props.columns.some(column => column.name === `Column ${i}`)
+      this.block.props.columns.some(column => column.name === `${seed} ${i}`)
     ) {
       i++;
     }
-    return `Column ${i}`;
+    return `${seed} ${i}`;
   }
 
   cellValueChange(rowId: string, propertyId: string, value: unknown): void {
@@ -296,7 +302,7 @@ export class BlockQueryDataSource extends DataSourceBase {
       return viewColumn.name;
     }
     if (propertyId === 'type') {
-      return 'Block Type';
+      return wordingOf(this.host.std)(DATABASE_PROPERTY_BLOCK_TYPE);
     }
     return this.getProperty(propertyId)?.name ?? '';
   }

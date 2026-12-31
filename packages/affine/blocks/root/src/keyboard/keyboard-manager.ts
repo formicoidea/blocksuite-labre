@@ -16,6 +16,7 @@ import {
   type BlockComponent,
   BlockSelection,
   type UIEventHandler,
+  runUserDeletion,
 } from '@labre/std';
 import { toDraftModel } from '@labre/store';
 
@@ -57,16 +58,18 @@ export class PageKeyboardManager {
       }
     });
 
-    this._doc.transact(() => {
-      deletedBlocks.forEach(id => {
-        const block = this._doc.getBlock(id);
-        if (block) {
-          this._doc.deleteBlock(block.model);
-        }
-      });
+    runUserDeletion(this.rootComponent.std, () =>
+      this._doc.transact(() => {
+        deletedBlocks.forEach(id => {
+          const block = this._doc.getBlock(id);
+          if (block) {
+            this._doc.deleteBlock(block.model);
+          }
+        });
 
-      this._selection.clear(['block', 'text']);
-    });
+        this._selection.clear(['block', 'text']);
+      })
+    );
   };
 
   private get _currentSelection() {

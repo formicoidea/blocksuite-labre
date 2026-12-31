@@ -1,6 +1,7 @@
 import { BlockSuiteError, ErrorCode } from '@labre/global/exceptions';
 import type { ReactiveController } from 'lit';
 
+import { deleteRowsAsked } from '../../../../core/utils/delete-rows.js';
 import {
   firstDrawnRow,
   locateRow,
@@ -134,7 +135,10 @@ export class KanbanSelectionController implements ReactiveController {
     // A source that keeps its rows: the key does nothing (issue #763).
     if (this.view.rowsDeleteLocked$.value) return;
     if (selection.selectionType === 'card') {
-      this.view.rowsDelete(selection.cards.map(v => v.cardId));
+      deleteRowsAsked(
+        this.view,
+        selection.cards.map(v => v.cardId)
+      );
       this.selection = undefined;
       this.logic.ui$.value?.requestUpdate();
     }
