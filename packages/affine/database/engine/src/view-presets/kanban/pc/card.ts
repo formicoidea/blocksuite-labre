@@ -18,6 +18,11 @@ import {
 } from '../../../core/view/color-rules.js';
 import { opensRowsWhenReadonly } from '../../../core/view/open-in.js';
 import {
+  clickFollowsLink,
+  middleClickRow,
+  popOpenRowMenu,
+} from '../../../core/view/open-row-modes.js';
+import {
   clickOnThreadMark,
   renderRowThreadMark,
   ROW_THREAD_MARK_ROOM,
@@ -158,12 +163,6 @@ const styles = css`
     height: 16px;
   }
 `;
-
-/** Whether a click lands on a link (`a[href]`), shadow roots included. */
-const clickFollowsLink = (event: Event): boolean =>
-  event
-    .composedPath()
-    .some(target => target instanceof Element && target.matches('a[href]'));
 
 export class KanbanCard extends SignalWatcher(
   WithDisposable(ShadowlessElement)
@@ -341,6 +340,18 @@ export class KanbanCard extends SignalWatcher(
       },
       { capture: true }
     );
+    // The reader's other ways to open it, in a menu and with the middle button.
+    this._disposables.addFromEvent(this, 'contextmenu', e => {
+      if (!this.view.readonly$.peek()) return;
+      const { root } = this.kanbanViewLogic;
+      popOpenRowMenu(root, this.view, this.cardId, e, this);
+    });
+    const middleClick = (e: MouseEvent) => {
+      if (!this.view.readonly$.peek()) return;
+      middleClickRow(this.kanbanViewLogic.root, this.view, this.cardId, e);
+    };
+    this._disposables.addFromEvent(this, 'mousedown', middleClick);
+    this._disposables.addFromEvent(this, 'auxclick', middleClick);
     if (this.view.readonly$.value) {
       return;
     }

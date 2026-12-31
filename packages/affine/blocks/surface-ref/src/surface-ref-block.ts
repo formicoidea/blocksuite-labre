@@ -19,7 +19,7 @@ import {
   documentShowsGrid,
   EditPropsStore,
   type OpenDocMode,
-  openDocModeOf,
+  asksOpenDocMode,
   type OpenDocTarget,
   ThemeProvider,
   ToolbarRegistryIdentifier,
@@ -534,7 +534,7 @@ export class SurfaceRefBlockComponent extends BlockComponent<SurfaceRefBlockMode
           @keydown=${keep}
           @click=${(event: MouseEvent) => {
             // A click that names a mode is `bindOpenDocGestures`'s.
-            if (openDocModeOf(event)) return;
+            if (asksOpenDocMode(this.std, event)) return;
             event.stopPropagation();
             slots.docLinkClicked.next({
               pageId: target.pageId,

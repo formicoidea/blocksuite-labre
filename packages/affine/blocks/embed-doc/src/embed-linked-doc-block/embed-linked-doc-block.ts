@@ -28,6 +28,7 @@ import {
   LINKED_DOC_FAILED,
   OpenDocExtensionIdentifier,
   type OpenDocMode,
+  asksOpenDocMode,
   openDocModeOf,
   type OpenDocTarget,
   ThemeProvider,
@@ -383,7 +384,7 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
   private readonly _handleDoubleClick = (event: MouseEvent) => {
     event.stopPropagation();
     // Its two clicks already opened it.
-    if (openDocModeOf(event)) return;
+    if (asksOpenDocMode(this.std, event)) return;
     const openDocService = this.std.get(OpenDocExtensionIdentifier);
     const openMode =
       openDocService.isAllowed('open-in-center-peek') && isPeekable(this)
@@ -401,7 +402,16 @@ export class EmbedLinkedDocBlockComponent extends EmbedBlockComponent<EmbedLinke
     );
   }
 
-  protected _handleClick = (_event: MouseEvent) => {
+  /** Ctrl/Cmd+click where `bindOpenDocGestures` does not answer it. */
+  protected _openInMode(event: MouseEvent) {
+    const openMode = openDocModeOf(event);
+    if (openMode && !asksOpenDocMode(this.std, event)) {
+      this.open({ openMode, event });
+    }
+  }
+
+  protected _handleClick = (event: MouseEvent) => {
+    this._openInMode(event);
     if (this.readonly) {
       return;
     }

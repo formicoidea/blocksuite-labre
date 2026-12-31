@@ -35,6 +35,9 @@ import { setupEditor } from '../utils/setup.js';
  * « Copy »), a menu a reader does not get, the right button opening the page
  * behind the menu, two pages opened by one gesture, and the library's menu
  * taking the place of the browser's on ordinary text, its spelling included.
+ *
+ * And a host that declared no mode finding its clicks changed: what each
+ * surface answered before the modes is pinned below, gesture by gesture.
  */
 
 const MODES: OpenDocMode[] = [
@@ -44,11 +47,12 @@ const MODES: OpenDocMode[] = [
 ];
 const INTERNAL = 'https://labre.invalid/child';
 
+const parseDocUrl = ParseDocUrlExtension({
+  parseDocUrl: url => (url === INTERNAL ? { docId: CHILD } : undefined),
+});
 const extensions = [
   OpenDocExtension({ items: MODES.map(type => ({ type })) }),
-  ParseDocUrlExtension({
-    parseDocUrl: url => (url === INTERNAL ? { docId: CHILD } : undefined),
-  }),
+  parseDocUrl,
 ];
 
 let opened: [pageId: string, mode: OpenDocMode | undefined][];
@@ -101,6 +105,44 @@ const browserMenu = async (gesture: () => Promise<void>) => {
   return kept;
 };
 
+/** A page with the four surfaces, and ordinary words beside them. */
+const addSurfaces = () => {
+  const { doc } = window;
+  const note = doc.addBlock('affine:note', {}, doc.root!.id);
+  ids = {
+    text: doc.addBlock(
+      'affine:paragraph',
+      {
+        text: new Text([
+          { insert: 'ordinary words ' },
+          { insert: 'inside', attributes: { link: INTERNAL } },
+          { insert: ' and ' },
+          { insert: 'outside', attributes: { link: 'https://example.org' } },
+        ]),
+      },
+      note
+    ),
+    reference: doc.addBlock(
+      'affine:paragraph',
+      {
+        text: new Text<AffineTextAttributes>([
+          {
+            insert: REFERENCE_NODE,
+            attributes: { reference: { type: 'LinkedPage', pageId: CHILD } },
+          },
+        ]),
+      },
+      note
+    ),
+    card: doc.addBlock(
+      'affine:embed-linked-doc',
+      { pageId: CHILD, style: 'horizontal' },
+      note
+    ),
+    view: doc.addBlock('affine:embed-synced-doc', { pageId: CHILD }, note),
+  };
+};
+
 describe.each([
   ['a writer', false],
   ['a reader', true],
@@ -109,41 +151,8 @@ describe.each([
     const cleanup = await setupEditor('page', extensions);
     rootBlock().std.event.active = true;
     addChildPage();
-    const { doc } = window;
-    const note = doc.addBlock('affine:note', {}, doc.root!.id);
-    ids = {
-      text: doc.addBlock(
-        'affine:paragraph',
-        {
-          text: new Text([
-            { insert: 'ordinary words ' },
-            { insert: 'inside', attributes: { link: INTERNAL } },
-            { insert: ' and ' },
-            { insert: 'outside', attributes: { link: 'https://example.org' } },
-          ]),
-        },
-        note
-      ),
-      reference: doc.addBlock(
-        'affine:paragraph',
-        {
-          text: new Text<AffineTextAttributes>([
-            {
-              insert: REFERENCE_NODE,
-              attributes: { reference: { type: 'LinkedPage', pageId: CHILD } },
-            },
-          ]),
-        },
-        note
-      ),
-      card: doc.addBlock(
-        'affine:embed-linked-doc',
-        { pageId: CHILD, style: 'horizontal' },
-        note
-      ),
-      view: doc.addBlock('affine:embed-synced-doc', { pageId: CHILD }, note),
-    };
-    doc.readonly = readonly;
+    addSurfaces();
+    window.doc.readonly = readonly;
     await settle(300);
     const stop = listen();
     return () => {
@@ -206,8 +215,170 @@ describe.each([
       const kept = await browserMenu(() => press('{ContextMenu}'));
       expect(kept).toBe(false);
       expect(entries()).toEqual(MODES);
+
+      await press('{Escape}');
+      expect(entries()).toEqual([]);
+      expect(window.editor.std.selection.value).toMatchObject([
+        { type: 'block', blockId: ids.card },
+      ]);
     }
   );
+
+  test.skipIf(readonly)(
+    'Escape gives an internal link its caret back',
+    async () => {
+      const link = surfaces[1]![1]();
+      const words = document
+        .createTreeWalker(link, NodeFilter.SHOW_TEXT, node =>
+          node.textContent?.trim()
+            ? NodeFilter.FILTER_ACCEPT
+            : NodeFilter.FILTER_SKIP
+        )
+        .nextNode()!;
+      window.editor.host!.focus();
+      document.getSelection()!.collapse(words, 3);
+      await settle();
+      const trigger = document.activeElement;
+      expect(trigger).not.toBe(document.body);
+      expect(await browserMenu(() => press('{ContextMenu}'))).toBe(false);
+      expect(entries()).toEqual(MODES);
+      await press('{Escape}');
+      expect(entries()).toEqual([]);
+      const { anchorNode, anchorOffset } = document.getSelection()!;
+      expect(document.activeElement).toBe(trigger);
+      expect(link.contains(anchorNode)).toBe(true);
+      expect(anchorOffset).toBe(3);
+    }
+  );
+
+  // The handler of the `<a>` once opened the page before the drag was seen.
+  test('a Ctrl/Cmd+click that ends a drag opens nothing', async () => {
+    const link = surfaces[1]![1]();
+    const at = { bubbles: true, composed: true, cancelable: true };
+    link.dispatchEvent(new PointerEvent('pointerdown', { ...at, clientX: 10 }));
+    const click = new MouseEvent('click', {
+      ...at,
+      clientX: 60,
+      ctrlKey: true,
+    });
+    link.dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(opened).toEqual([]);
+  });
+});
+
+test('a base inside an embedded view keeps its own right click', async () => {
+  const cleanup = await setupEditor('page', extensions);
+  try {
+    const child = addChildPage();
+    const [note] = child.getModelsByFlavour('affine:note');
+    const columns = [{ id: 'title', hide: false }];
+    const filter = { type: 'group', op: 'and', conditions: [] };
+    const base = child.addBlock(
+      'affine:database',
+      {
+        columns: [],
+        title: new Text('Plan'),
+        views: [{ id: 't', name: 'T', mode: 'table', columns, filter }],
+      } as never,
+      note
+    );
+    child.addBlock('affine:paragraph', { text: new Text('Alpha') }, base);
+    addSurfaces();
+    await settle(500);
+    const view = block(ids.view);
+    const row = view.querySelector('affine-database data-view-table-row')!;
+    expect(row).not.toBeNull();
+    // Dispatched: a preview is inert to the pointer, not to the focus.
+    const event = new PointerEvent('contextmenu', {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      button: 2,
+    });
+    row.dispatchEvent(event);
+    await settle();
+    expect(event.defaultPrevented).toBe(false);
+    expect(entries()).toEqual([]);
+  } finally {
+    cleanup();
+  }
+});
+
+describe('for a host that declared no mode', () => {
+  beforeEach(async () => {
+    const cleanup = await setupEditor('page', [parseDocUrl]);
+    rootBlock().std.event.active = true;
+    addChildPage();
+    addSurfaces();
+    await settle(300);
+    const stop = listen();
+    return () => {
+      stop();
+      cleanup();
+    };
+  });
+
+  const TAB = 'open-in-new-tab';
+  test.each<
+    [index: number, ctrl: unknown[], ctrlAlt: unknown[], middle: unknown[]]
+  >([
+    [0, [undefined], [undefined], [TAB]],
+    [1, [undefined], [undefined], [TAB]],
+    [2, [TAB], ['open-in-new-view'], []],
+    [3, [], [], []],
+  ])(
+    'surface %i answers its clicks as before',
+    async (i, ctrl, ctrlAlt, middle) => {
+      const el = surfaces[i]![1]();
+      const modes = async (gesture: Promise<void>) => {
+        await gesture;
+        await settle();
+        return opened.splice(0).map(([, mode]) => mode);
+      };
+      const click = userEvent.click;
+      expect(await modes(click(el, { modifiers: ['ControlOrMeta'] }))).toEqual(
+        ctrl
+      );
+      expect(
+        await modes(click(el, { modifiers: ['ControlOrMeta', 'Alt'] }))
+      ).toEqual(ctrlAlt);
+      // Dispatched: the browser's autoscroll may take a real one, as before.
+      const auxclick = { bubbles: true, composed: true, cancelable: true };
+      const press = async () => {
+        el.dispatchEvent(
+          new MouseEvent('auxclick', { ...auxclick, button: 1 })
+        );
+      };
+      expect(await modes(press())).toEqual(middle);
+      const kept = await browserMenu(() => click(el, { button: 'right' }));
+      expect(kept).toBe(true);
+      expect(await modes(Promise.resolve())).toEqual([]);
+      expect(entries()).toEqual([]);
+    }
+  );
+});
+
+test('on a canvas, a host that declared no mode keeps the clicks of a card', async () => {
+  const cleanup = await setupEditor('edgeless');
+  addChildPage();
+  const { doc } = window;
+  const card = doc.addBlock(
+    'affine:embed-linked-doc',
+    { pageId: CHILD, style: 'vertical', xywh: '[0,0,364,390]' },
+    doc.getModelsByFlavour('affine:surface')[0]!.id
+  );
+  await settle(500);
+  const stop = listen();
+  try {
+    await userEvent.click(block(card), { modifiers: ['ControlOrMeta'] });
+    await userEvent.click(block(card), { button: 'middle' });
+    await settle();
+    expect(opened).toEqual([[CHILD, 'open-in-new-tab']]);
+  } finally {
+    stop();
+    cleanup();
+  }
 });
 
 describe('on a canvas', () => {

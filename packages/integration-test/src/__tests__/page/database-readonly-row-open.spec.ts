@@ -9,11 +9,20 @@ import {
   updateCell,
 } from '@labre/affine/blocks/database';
 import type { DatabaseBlockModel } from '@labre/affine/model';
-import { TelemetryExtension } from '@labre/affine/shared/services';
+import { RefNodeSlotsProvider } from '@labre/affine/inlines/reference';
+import { REFERENCE_NODE } from '@labre/affine/shared/consts';
+import {
+  OpenDocExtension,
+  ParseDocUrlExtension,
+  TelemetryExtension,
+} from '@labre/affine/shared/services';
+import type { AffineTextAttributes } from '@labre/affine/shared/types';
 import { type ExtensionType, Text } from '@labre/store';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 import { wait } from '../utils/common.js';
+import { deepQueryAll } from '../utils/deep-query.js';
+import { addChildPage, CHILD } from '../utils/doc-cards.js';
 import { setupEditor } from '../utils/setup.js';
 
 /**
@@ -49,7 +58,11 @@ import { setupEditor } from '../utils/setup.js';
  * - such a card, left selected as a card by an editing gesture, opening its
  *   row twice once read-only (the read-only listener, then the editing
  *   one: two host navigations, two tabs on Ctrl/Cmd), or still offering
- *   its editing menu on a right click.
+ *   its editing menu on a right click;
+ * - a page reference or an internal link in a card opening its page and the
+ *   row behind it, two tabs on Ctrl/Cmd;
+ * - the ways to open a row the host lists out of a reader's reach, or an
+ *   editing entry beside them.
  */
 
 /** A host source whose rows are documents (the Labre app's bases). */
@@ -100,7 +113,7 @@ afterEach(() => {
 });
 
 const MODES = ['table', 'kanban'] as const;
-type Mode = (typeof MODES)[number];
+type Mode = (typeof MODES)[number] | 'gallery' | 'list';
 
 /**
  * A database of two rows on a page made read-only, then shown as `mode`: a
@@ -111,7 +124,11 @@ type Mode = (typeof MODES)[number];
 async function readonlyDatabase(
   mode: Mode,
   hosted: boolean,
-  { mountedWritable = false } = {}
+  {
+    mountedWritable = false,
+    site = SITE,
+    titles = ['Alpha', 'Bravo'].map(title => new Text(title)),
+  } = {}
 ) {
   const doc = window.doc;
   const noteId = doc.addBlock('affine:note', {}, doc.root!.id);
@@ -137,18 +154,18 @@ async function readonlyDatabase(
     'end',
     databaseBlockProperties.numberColumnConfig.create('Estimate')
   );
-  const site = addProperty(
+  const siteId = addProperty(
     model,
     'end',
     databaseBlockProperties.linkColumnConfig.create('Site')
   );
-  const rowIds = ['Alpha', 'Bravo'].map(title =>
-    doc.addBlock('affine:paragraph', { text: new Text(title) }, databaseId)
+  const rowIds = titles.map(text =>
+    doc.addBlock('affine:paragraph', { text }, databaseId)
   );
   rowIds.forEach(rowId => {
     updateCell(model, rowId, { columnId: status, value: 'todo' });
     updateCell(model, rowId, { columnId: estimate, value: ESTIMATE });
-    updateCell(model, rowId, { columnId: site, value: SITE });
+    updateCell(model, rowId, { columnId: siteId, value: site });
   });
   const columns = [
     { id: 'title', hide: false },
@@ -439,5 +456,157 @@ describe('opening a row of a read-only database', () => {
     );
     await settle();
     expect(document.querySelectorAll('affine-menu')).toHaveLength(menusBefore);
+  });
+});
+
+describe('a reader of a host that lists its ways to open a page', () => {
+  const INTERNAL = 'https://example.invalid/child';
+
+  const setup = async (mode: Mode, declared = true) => {
+    const open = vi.fn<(request: DatabaseOpenRowRequest) => void>();
+    cleanup = await setupEditor('page', [
+      documentRows,
+      DatabaseOpenRowExtension({ open }),
+      ParseDocUrlExtension({
+        parseDocUrl: url => (url === INTERNAL ? { docId: CHILD } : undefined),
+      }),
+      ...(declared
+        ? [
+            OpenDocExtension({
+              items: [
+                { type: 'open-in-side-peek' },
+                { type: 'open-in-new-tab' },
+              ],
+            }),
+          ]
+        : []),
+    ]);
+    addChildPage();
+    const pages = vi.fn();
+    const slots = window.editor.std.get(RefNodeSlotsProvider);
+    const sub = slots.docLinkClicked.subscribe(pages);
+    const stop = cleanup;
+    cleanup = () => {
+      sub.unsubscribe();
+      stop();
+    };
+    const database = await readonlyDatabase(mode, true, {
+      site: INTERNAL,
+      titles: [
+        new Text<AffineTextAttributes>([
+          { insert: 'See ' },
+          {
+            insert: REFERENCE_NODE,
+            attributes: { reference: { type: 'LinkedPage', pageId: CHILD } },
+          },
+        ]),
+        new Text('Bravo'),
+      ],
+    });
+    return { ...database, open, pages };
+  };
+
+  const rowOf = (block: Element, mode: Mode, rowId: string) =>
+    ({
+      table: () =>
+        block.querySelector(`data-view-table-row[data-row-id="${rowId}"]`),
+      kanban: () => cardOf(block, rowId),
+      gallery: () =>
+        block.querySelector(`.dv-gallery-card[data-row-id="${rowId}"]`),
+      list: () => block.querySelector(`.dv-list-row[data-row-id="${rowId}"]`),
+    })[mode]() as HTMLElement;
+
+  const VIEWS: Mode[] = ['table', 'kanban', 'gallery', 'list'];
+
+  const fire = (el: Element, type: string, init: PointerEventInit = {}) => {
+    const event = new PointerEvent(type, {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      pointerType: 'mouse',
+      ...init,
+    });
+    el.dispatchEvent(event);
+    return event;
+  };
+
+  const items = () => deepQueryAll(document, '.affine-menu-button');
+
+  describe.each([
+    ['declared', true],
+    ['undeclared', false],
+  ])('modes %s', (_name, declared) => {
+    test.each(VIEWS)('a link in a %s opens its page alone', async mode => {
+      const { block, rowIds, open, pages } = await setup(mode, declared);
+      const row = rowOf(block, mode, rowIds[0]!);
+      const links = [
+        row.querySelector('.affine-reference')!,
+        ...row.querySelectorAll('span[data-open-doc]:not(.affine-reference)'),
+      ];
+      expect(links).toHaveLength(2);
+      for (const link of links) {
+        for (const init of [{}, { ctrlKey: true }]) {
+          pages.mockClear();
+          fire(link, 'click', init);
+          await settle();
+          expect(pages).toHaveBeenCalledTimes(1);
+        }
+      }
+      expect(open).not.toHaveBeenCalled();
+    });
+  });
+
+  test.each(VIEWS)('a row of a %s lists them, and nothing else', async mode => {
+    const { block, rowIds, open } = await setup(mode);
+    const row = rowOf(block, mode, rowIds[1]!);
+    const more = row.querySelector<HTMLElement>(
+      '[data-testid="dv-flat-row-menu"]'
+    );
+    if (more) more.click();
+    else {
+      const cell = '.database-cell, affine-data-view-kanban-cell';
+      expect(
+        fire(row.querySelector(cell)!, 'contextmenu', { button: 2 })
+          .defaultPrevented
+      ).toBe(true);
+    }
+    await settle();
+    expect(items().map(item => item.dataset.testid ?? '')).toEqual([
+      'open-in-side-peek',
+      'open-in-new-tab',
+    ]);
+    items()[1]!.click();
+    await settle();
+    expect(open.mock.calls).toMatchObject([
+      [{ docId: rowIds[1], newTab: true }],
+    ]);
+  });
+
+  test.each(VIEWS)(
+    'the middle button opens a row of a %s in a tab',
+    async mode => {
+      const { block, rowIds, open } = await setup(mode);
+      const row = rowOf(block, mode, rowIds[1]!);
+      const target = row.querySelector('[data-testid="dv-row-open"]') ?? row;
+      expect(fire(target, 'mousedown', { button: 1 }).defaultPrevented).toBe(
+        true
+      );
+      fire(target, 'auxclick', { button: 1 });
+      expect(open.mock.calls).toMatchObject([
+        [{ docId: rowIds[1], newTab: true }],
+      ]);
+    }
+  );
+
+  test.each(VIEWS)('a %s offers none when it lists none', async mode => {
+    const { block, rowIds, open } = await setup(mode, false);
+    const row = rowOf(block, mode, rowIds[1]!);
+    expect(row.querySelector('[data-testid="dv-flat-row-menu"]')).toBeNull();
+    const target = row.querySelector('[data-testid="dv-row-open"]') ?? row;
+    fire(target, 'auxclick', { button: 1 });
+    fire(target, 'contextmenu', { button: 2 });
+    await settle();
+    expect(items()).toEqual([]);
+    expect(open).not.toHaveBeenCalled();
   });
 });

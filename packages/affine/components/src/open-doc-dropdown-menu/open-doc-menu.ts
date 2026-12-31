@@ -1,15 +1,18 @@
 import {
   type OpenDocAction,
   openDocActions,
+  OpenDocExtensionIdentifier,
   openDocModeOf,
   type OpenDocTarget,
   translateKey,
 } from '@labre/affine-shared/services';
+import { isInsideEdgelessEditor } from '@labre/affine-shared/utils';
 import type { DisposableGroup } from '@labre/global/disposable';
 import { OpenInNewIcon } from '@blocksuite/icons/lit';
 import {
   BlockComponent,
   type BlockStdScope,
+  EditorHost,
   SurfaceSelection,
 } from '@labre/std';
 import { MouseButton } from '@labre/std/gfx';
@@ -18,6 +21,7 @@ import { repeat } from 'lit/directives/repeat.js';
 
 import {
   getDefaultModalRoot,
+  type Menu,
   menu,
   type MenuConfig,
   popMenu,
@@ -118,6 +122,38 @@ const isMenuKey = (event: MouseEvent) =>
     ['touch', 'pen'].includes(event.pointerType)
   );
 
+/**
+ * Whether a canvas the event went through prevented it: it prevents every
+ * `contextmenu` and answers none, so there the flag says nothing.
+ */
+const isPreventedByCanvas = (event: MouseEvent) => {
+  const path = event.composedPath();
+  return path
+    .slice(0, event.currentTarget ? path.indexOf(event.currentTarget) : 0)
+    .some(node => node instanceof EditorHost && isInsideEdgelessEditor(node));
+};
+
+/** Gives the focus back, and the caret with it, unless something took it. */
+const focusRestorer = () => {
+  const trigger = document.activeElement;
+  const selection = document.getSelection();
+  const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+  return () => {
+    if (
+      !(trigger instanceof HTMLElement) ||
+      !trigger.isConnected ||
+      document.activeElement !== document.body
+    ) {
+      return;
+    }
+    trigger.focus({ preventScroll: true });
+    // An editable that takes the focus back puts the caret at its start.
+    if (!trigger.isContentEditable) return;
+    selection?.removeAllRanges();
+    if (range?.startContainer.isConnected) selection?.addRange(range);
+  };
+};
+
 export interface OpenDocGestures {
   std: BlockStdScope;
   disposables: DisposableGroup;
@@ -134,18 +170,28 @@ export interface OpenDocGestures {
  * The ways to choose how a page opens from what points at it, the same on
  * every reference, link, card and view: the right button or the context-menu
  * key lists the host's modes; Ctrl/Cmd+click and the middle button ask for a
- * new tab, Ctrl/Cmd+Alt+click for a new view. Read-only included.
+ * new tab, Ctrl/Cmd+Alt+click for a new view. Read-only included. A host that
+ * declared no mode has none of them.
  *
  * A plain click stays the element's. A click something inside already answered
  * (`defaultPrevented`) is left alone, and an event answered here goes no
- * further, so that one gesture opens one page. The canvas prevents every
- * `contextmenu` and answers none, so for that one the flag says nothing.
+ * further, so that one gesture opens one page.
  */
 export function bindOpenDocGestures(
   el: HTMLElement,
   { std, disposables, target, focused }: OpenDocGestures
 ) {
+  if (!std.getOptional(OpenDocExtensionIdentifier)?.declared) return;
+
   let pressed: { x: number; y: number } | null = null;
+  let opened: Menu | undefined;
+  disposables.add(() => opened?.close());
+
+  const isDragEnd = (event: MouseEvent) =>
+    !!pressed &&
+    !isMenuKey(event) &&
+    Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) >
+      DRAG_THRESHOLD;
 
   const targetOf = (event: MouseEvent) => {
     const [origin] = event.composedPath();
@@ -153,14 +199,6 @@ export function bindOpenDocGestures(
     if (
       origin instanceof HTMLInputElement ||
       origin instanceof HTMLTextAreaElement
-    ) {
-      return null;
-    }
-    if (
-      pressed &&
-      !isMenuKey(event) &&
-      Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) >
-        DRAG_THRESHOLD
     ) {
       return null;
     }
@@ -187,6 +225,11 @@ export function bindOpenDocGestures(
     const mode = event.defaultPrevented ? undefined : openDocModeOf(event);
     const page = mode && targetOf(event);
     if (!page) return;
+    if (isDragEnd(event)) {
+      // Nor does the browser follow the `href` of an internal link.
+      event.preventDefault();
+      return;
+    }
     claim(event);
     page.open(mode, event);
   };
@@ -194,14 +237,15 @@ export function bindOpenDocGestures(
   const openMenu = (event: MouseEvent) => {
     // A long press selects text on a touch screen.
     if (event instanceof PointerEvent && event.pointerType === 'touch') return;
-    const page = targetOf(event);
+    if (event.defaultPrevented && !isPreventedByCanvas(event)) return;
+    const page = isDragEnd(event) ? null : targetOf(event);
     if (!page) return;
     const items = openDocMenuItems(openDocActions(std, page));
     if (!items.length) return;
     claim(event);
-    popMenu(menuTarget(el, event), {
-      options: { items, testId: 'open-doc-menu' },
-    });
+    opened = popMenu(menuTarget(el, event), {
+      options: { items, testId: 'open-doc-menu', onClose: focusRestorer() },
+    }).menu;
   };
 
   // Captured: a button inside may keep its presses from the editor.

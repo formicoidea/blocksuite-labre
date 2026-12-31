@@ -67,10 +67,10 @@ Behaviour when absent:
    - `{ externalUrl }` → store `{ externalLink: url }`
 2. **Open** (hover arrow, or a frame preview's button: click / Enter / Space):
    - `linkedDocId` → `RefNodeSlotsProvider.docLinkClicked.next({ pageId, host })`
-     — the host routes this to wherever it opens doc references. Ctrl/Cmd+click
-     and the middle button add `openMode: 'open-in-new-tab'`; the right click on
-     the arrow or the button, and the element's « More » menu, offer the modes the
-     host lists with `OpenDocExtension`
+     — the host routes this to wherever it opens doc references. When it lists
+     its modes with `OpenDocExtension`, Ctrl/Cmd+click and the middle button add
+     `openMode: 'open-in-new-tab'`, and the right click on the arrow or the
+     button, and the element's « More » menu, offer those modes
      ([« Opening a page »](integrate/04-host-seams.md)).
    - `externalLink` → `window.open(url, '_blank')`.
 

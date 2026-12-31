@@ -19,6 +19,11 @@ import type { KanbanColumn } from '../kanban-view-manager.js';
 import type { MobileKanbanViewUILogic } from './kanban-view-ui-logic.js';
 import { popCardMenu } from './menu.js';
 import {
+  clickFollowsLink,
+  openRowModeActions,
+  popOpenRowMenu,
+} from '../../../core/view/open-row-modes.js';
+import {
   renderRowThreadMark,
   ROW_THREAD_MARK_ROOM,
   rowThreadMarkStyles,
@@ -154,13 +159,21 @@ export class MobileKanbanCard extends SignalWatcher(
 
   override connectedCallback() {
     super.connectedCallback();
-    this.disposables.addFromEvent(this, 'click', this.openCard);
+    this.disposables.addFromEvent(this, 'click', e => {
+      if (!clickFollowsLink(e)) this.openCard();
+    });
   }
 
   private readonly clickMore = (e: MouseEvent) => {
     e.stopPropagation();
+    const button = e.currentTarget as HTMLElement;
+    const { root } = this.kanbanViewLogic;
+    if (this.view.readonly$.value) {
+      popOpenRowMenu(root, this.view, this.cardId, e, button);
+      return;
+    }
     popCardMenu(
-      popupTargetFromElement(e.currentTarget as HTMLElement),
+      popupTargetFromElement(button),
       this.groupKey,
       this.cardId,
       this.kanbanViewLogic
@@ -224,7 +237,11 @@ export class MobileKanbanCard extends SignalWatcher(
       this.cardId,
       wordingFrom(this)
     );
-    if (this.view.readonly$.value) {
+    const { root } = this.kanbanViewLogic;
+    if (
+      this.view.readonly$.value &&
+      !openRowModeActions(root, this.view, this.cardId).length
+    ) {
       return thread === nothing
         ? nothing
         : html`<div class="mobile-card-ops">${thread}</div>`;

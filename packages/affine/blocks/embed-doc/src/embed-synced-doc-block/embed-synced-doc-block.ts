@@ -554,13 +554,17 @@ export class EmbedSyncedDocBlockComponent extends EmbedBlockComponent<EmbedSynce
     bindOpenDocGestures(this, {
       std: this.std,
       disposables: this.disposables,
-      // A base shown inside opens its rows with the same clicks.
-      target: ({ type, target }) =>
-        type !== 'contextmenu' &&
-        target instanceof Element &&
-        target.closest('affine-database')
+      // A base shown inside opens its rows with the same gestures.
+      target: event => {
+        const path = event.composedPath();
+        return path
+          .slice(0, Math.max(path.indexOf(this), 0))
+          .some(
+            node => node instanceof Element && node.matches('affine-database')
+          )
           ? null
-          : this.openTarget,
+          : this.openTarget;
+      },
     });
 
     this.style.display = 'block';

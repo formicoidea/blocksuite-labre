@@ -44,7 +44,8 @@ export class EmbedEdgelessLinkedDocBlockComponent extends toEdgelessEmbedBlock(
   };
 
   // The canvas selects.
-  protected override _handleClick = (): void => {};
+  protected override _handleClick = (event: MouseEvent): void =>
+    this._openInMode(event);
 }
 
 export const EmbedLinkedDocInteraction = createEmbedEdgelessBlockInteraction(

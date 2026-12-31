@@ -8,7 +8,7 @@ import {
   DocDisplayMetaProvider,
   LINKED_DOC_TRASHED,
   LINKED_DOC_UNAVAILABLE,
-  openDocModeOf,
+  asksOpenDocMode,
   type OpenDocTarget,
   ToolbarRegistryIdentifier,
   translateKey,
@@ -165,9 +165,10 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
     return selfInlineRange;
   }
 
-  // A click that names a mode is `bindOpenDocGestures`'s.
   private readonly _onClick = (event: MouseEvent) => {
-    if (!openDocModeOf(event)) this.open({ event });
+    // `auxclick` is also the right button's.
+    if (event.button > 1) return;
+    if (!asksOpenDocMode(this.std, event)) this.open({ event });
   };
 
   readonly open = (event?: Partial<DocLinkClickedEvent>) => {
@@ -176,7 +177,8 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
     this.std.getOptional(RefNodeSlotsProvider)?.docLinkClicked.next({
       ...this.referenceInfo,
       ...event,
-      openMode: event?.openMode ?? openDocModeOf(event?.event),
+      openMode:
+        event?.event?.button === 1 ? 'open-in-new-tab' : event?.openMode,
       host: this.std.host,
     });
   };
@@ -334,7 +336,9 @@ export class AffineReference extends WithDisposable(ShadowlessElement) {
       data-selected=${this.selected}
       class="affine-reference"
       style=${styleMap(style)}
+      ?data-open-doc=${this.config.interactable}
       @click=${this._onClick}
+      @auxclick=${this._onClick}
       >${content}<v-text .str=${ZERO_WIDTH_FOR_EMBED_NODE}></v-text
     ></span>`;
   }

@@ -3,8 +3,9 @@ import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import type { ReferenceInfo } from '@labre/affine-model';
 import {
+  asksOpenDocMode,
   type OpenDocMode,
-  openDocModeOf,
+  type OpenDocTarget,
   ParseDocUrlProvider,
   ToolbarRegistryIdentifier,
 } from '@labre/affine-shared/services';
@@ -54,10 +55,24 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
     return this._referenceInfo;
   }
 
-  openLink = (
-    e?: MouseEvent,
-    openMode: OpenDocMode | undefined = openDocModeOf(e)
-  ) => {
+  /** The page this link leads to, `null` for a web address. */
+  get openTarget(): OpenDocTarget | null {
+    const page = this._internalPage();
+    return (
+      page && {
+        pageId: page.pageId,
+        open: (openMode, event) => this.openLink(event, openMode),
+      }
+    );
+  }
+
+  private readonly _onClick = (event: MouseEvent) => {
+    // `auxclick` is also the right button's.
+    if (event.button > 1) return;
+    if (!asksOpenDocMode(this.std, event)) this.openLink(event);
+  };
+
+  openLink = (e?: MouseEvent, openMode?: OpenDocMode) => {
     const referenceInfo = this._internalPage();
     if (!referenceInfo) return;
 
@@ -68,7 +83,7 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
 
     refNodeSlotsProvider.docLinkClicked.next({
       ...referenceInfo,
-      openMode,
+      openMode: openMode ?? (e?.button === 1 ? 'open-in-new-tab' : undefined),
       host: this.std.host,
     });
   };
@@ -137,15 +152,7 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
     bindOpenDocGestures(this, {
       std: this.std,
       disposables: this._disposables,
-      target: () => {
-        const page = this._internalPage();
-        return (
-          page && {
-            pageId: page.pageId,
-            open: (openMode, event) => this.openLink(event, openMode),
-          }
-        );
-      },
+      target: () => this.openTarget,
       focused: () => {
         const selection = document.getSelection();
         return !!selection?.isCollapsed && this.contains(selection.anchorNode);
@@ -215,7 +222,8 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
       rel="noopener noreferrer"
       target="_blank"
       style=${styleMap(style)}
-      @click=${(e: MouseEvent) => this.openLink(e)}
+      @click=${this._onClick}
+      @auxclick=${this._onClick}
       @mouseup=${this._onMouseUp}
       ><v-text .str=${this.delta.insert}></v-text
     ></a>`;

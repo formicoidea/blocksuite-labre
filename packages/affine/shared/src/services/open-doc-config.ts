@@ -154,3 +154,18 @@ export function openDocModeOf(event?: MouseEvent): OpenDocMode | undefined {
   if (isNewViewTrigger(event)) return 'open-in-new-view';
   return undefined;
 }
+
+/**
+ * Whether `bindOpenDocGestures` decides this click, so that the element's own
+ * handler leaves it alone: it names a mode, and the host declared its modes.
+ * Undeclared, the element answers every click as it always did.
+ */
+export function asksOpenDocMode(
+  std: BlockStdScope,
+  event?: MouseEvent
+): boolean {
+  return (
+    !!std.getOptional(OpenDocExtensionIdentifier)?.declared &&
+    !!openDocModeOf(event)
+  );
+}

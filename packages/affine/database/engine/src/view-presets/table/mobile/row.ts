@@ -26,6 +26,10 @@ import {
 import { cellDivider } from '../styles.js';
 import { popMobileRowMenu } from './menu.js';
 import {
+  openRowModeActions,
+  popOpenRowMenu,
+} from '../../../core/view/open-row-modes.js';
+import {
   renderRowThreadMark,
   ROW_THREAD_MARK_ROOM,
   rowThreadMarkStyles,
@@ -221,11 +225,19 @@ export class MobileTableRow extends SignalWatcher(
     this.disposables.addFromEvent(this, 'pointerdown', (e: PointerEvent) => {
       this.pressFired = false;
       this.cancelPress();
-      if (this.view.readonly$.value) return;
+      const { root } = this.tableViewLogic;
+      const readonly = this.view.readonly$.value;
+      if (readonly && !openRowModeActions(root, this.view, this.rowId).length) {
+        return;
+      }
       this.pressOrigin = { x: e.clientX, y: e.clientY };
       this.pressTimer = setTimeout(() => {
         this.cancelPress();
         this.pressFired = true;
+        if (readonly) {
+          popOpenRowMenu(root, this.view, this.rowId, e, this);
+          return;
+        }
         popMobileRowMenu(
           popupTargetFromElement(this),
           this.rowId,

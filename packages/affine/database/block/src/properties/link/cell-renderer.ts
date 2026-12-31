@@ -2,7 +2,7 @@ import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import {
   type OpenDocMode,
-  openDocModeOf,
+  asksOpenDocMode,
   ParseDocUrlProvider,
   DOC_UNTITLED,
   translateKey,
@@ -97,21 +97,20 @@ export class LinkCell extends BaseCellRenderer<string, string> {
   }
 
   openDoc = (e?: MouseEvent, openMode?: OpenDocMode) => {
+    const { std } = this;
     // A click that names a mode is `bindOpenDocGestures`'s.
-    if (!openMode && openDocModeOf(e)) return;
+    if (!openMode && std && asksOpenDocMode(std, e)) return;
     e?.stopPropagation();
     if (!this.docId$.value) {
       return;
     }
-    const std = this.std;
     if (!std) {
       return;
     }
 
     std.getOptional(RefNodeSlotsProvider)?.docLinkClicked.next({
       pageId: this.docId$.value,
-      openMode,
-      event: e,
+      ...(openMode && { openMode, event: e }),
       host: std.host,
     });
   };
@@ -162,7 +161,7 @@ export class LinkCell extends BaseCellRenderer<string, string> {
         <div class="${linkContainerStyle}">
           ${
             isDoc
-              ? html`<span class="${linkedDocStyle}" @click="${(e: MouseEvent) => this.openDoc(e)}"
+              ? html`<span class="${linkedDocStyle}" data-open-doc @click="${(e: MouseEvent) => this.openDoc(e)}"
                 >${docName}</span
               >`
               : isValidUrl(linkText) && isSafeLinkUrl(linkText)

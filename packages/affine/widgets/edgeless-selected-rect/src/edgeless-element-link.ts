@@ -2,7 +2,7 @@ import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import type { RootBlockModel } from '@labre/affine-model';
 import {
-  openDocModeOf,
+  asksOpenDocMode,
   type OpenDocMode,
   translateKey,
 } from '@labre/affine-shared/services';
@@ -158,7 +158,13 @@ export class EdgelessElementLinkWidget extends WidgetComponent<RootBlockModel> {
   private readonly _open = (e: Event) => {
     const el = this._target;
     // A click that names a mode is `bindOpenDocGestures`'s.
-    if (el?.linkedDocId && e instanceof MouseEvent && openDocModeOf(e)) return;
+    if (
+      el?.linkedDocId &&
+      e instanceof MouseEvent &&
+      asksOpenDocMode(this.std, e)
+    ) {
+      return;
+    }
     e.stopPropagation();
     if (!el) return;
     if (el.linkedDocId) {

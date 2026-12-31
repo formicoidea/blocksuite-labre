@@ -1,10 +1,12 @@
 import {
+  DefaultOpenDocExtension,
   OpenDocExtension,
   type OpenDocTarget,
 } from '@labre/affine-shared/services';
 import { Container } from '@labre/global/di';
 import { DisposableGroup } from '@labre/global/disposable';
 import type { BlockStdScope } from '@labre/std';
+import type { ExtensionType } from '@labre/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { effects } from '../context-menu/index.js';
@@ -20,25 +22,32 @@ import {
  * is its event too), one gesture opening two pages (a reference inside an
  * embedded view), the browser's menu lost where the library has none to offer
  * (a web link, a caption, a finger), a pan with the middle button that ends in
- * a new tab, and a plain click taken from the element.
+ * a new tab, a plain click taken from the element, a host that declared no
+ * mode growing gestures, the menu of a base inside a view covered by the
+ * view's, and a menu left open by the page it was opened from.
  */
 
 effects();
 
-const container = new Container();
-OpenDocExtension({
-  items: [
-    { type: 'open-in-side-peek' },
-    { type: 'open-in-active-view' },
-    { type: 'open-in-new-tab' },
-  ],
-}).setup(container);
-const provider = container.provider();
-const std = {
-  store: { id: 'doc:home' },
-  event: { active: true },
-  getOptional: provider.getOptional.bind(provider),
-} as unknown as BlockStdScope;
+const stdWith = (extension?: ExtensionType) => {
+  const container = new Container();
+  extension?.setup(container);
+  const provider = container.provider();
+  return {
+    store: { id: 'doc:home' },
+    event: { active: true },
+    getOptional: provider.getOptional.bind(provider),
+  } as unknown as BlockStdScope;
+};
+const std = stdWith(
+  OpenDocExtension({
+    items: [
+      { type: 'open-in-side-peek' },
+      { type: 'open-in-active-view' },
+      { type: 'open-in-new-tab' },
+    ],
+  })
+);
 
 let disposables: DisposableGroup;
 let el: HTMLElement;
@@ -130,6 +139,10 @@ describe('a click that names a mode', () => {
     fire('pointerdown', { button: 1, clientX: 10, clientY: 10 });
     fire('auxclick', { button: 1, clientX: 60, clientY: 10 });
     expect(open).not.toHaveBeenCalled();
+    // The browser would follow the `href` of an internal link.
+    const click = fire('click', { ctrlKey: true, clientX: 60, clientY: 10 });
+    expect(open).not.toHaveBeenCalled();
+    expect(click.defaultPrevented).toBe(true);
   });
 
   it('is left to what already answered it inside', () => {
@@ -162,6 +175,31 @@ describe('the right click', () => {
     expect(menuIsOpen()).toBe(false);
   });
 
+  it('is left to what already answered it inside', () => {
+    inner.addEventListener('contextmenu', event => event.preventDefault());
+    fire('contextmenu', { button: 2 });
+    expect(menuIsOpen()).toBe(false);
+  });
+
+  it('closes its menu with the element it was opened from', () => {
+    fire('contextmenu', { button: 2 });
+    expect(menuIsOpen()).toBe(true);
+    disposables.dispose();
+    expect(menuIsOpen()).toBe(false);
+  });
+
+  it('gives the focus back when Escape closes the menu', async () => {
+    const trigger = el.querySelector('textarea')!;
+    trigger.focus();
+    fire('contextmenu', { button: 2 });
+    await vi.waitFor(() => expect(document.activeElement).not.toBe(trigger));
+    document.activeElement!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })
+    );
+    expect(menuIsOpen()).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+  });
+
   it('leaves a long press to the text selection', () => {
     const event = fire('contextmenu', { button: 0, pointerType: 'touch' });
     expect(event.defaultPrevented).toBe(false);
@@ -180,6 +218,30 @@ describe('the context-menu key', () => {
 
   it('is the browser’s everywhere else', () => {
     expect(key().defaultPrevented).toBe(false);
+    expect(menuIsOpen()).toBe(false);
+  });
+});
+
+describe.each([
+  ['no `OpenDocExtension`', undefined],
+  ["the library's default", DefaultOpenDocExtension],
+])('a host with %s', (_name, extension) => {
+  it.each([
+    ['click', { ctrlKey: true }],
+    ['auxclick', { button: 1 }],
+    ['mousedown', { button: 1 }],
+    ['contextmenu', { button: 2 }],
+  ])('has no gesture on %s', (type, init) => {
+    disposables.dispose();
+    disposables = new DisposableGroup();
+    bindOpenDocGestures(el, {
+      std: stdWith(extension),
+      disposables,
+      target: () => page,
+    });
+    const event = fire(type, init);
+    expect(event.defaultPrevented).toBe(false);
+    expect(open).not.toHaveBeenCalled();
     expect(menuIsOpen()).toBe(false);
   });
 });
