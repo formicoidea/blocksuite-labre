@@ -19,6 +19,7 @@ import {
 import type { AffineTextAttributes } from '@labre/affine/shared/types';
 import { type ExtensionType, Text } from '@labre/store';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
 
 import { wait } from '../utils/common.js';
 import { deepQueryAll } from '../utils/deep-query.js';
@@ -62,7 +63,13 @@ import { setupEditor } from '../utils/setup.js';
  * - a page reference or an internal link in a card opening its page and the
  *   row behind it, two tabs on Ctrl/Cmd;
  * - the ways to open a row the host lists out of a reader's reach, or an
- *   editing entry beside them.
+ *   editing entry beside them, on a phone too (its views are mounted directly,
+ *   see `data-view-mobile-frozen-title.spec.ts`);
+ * - that menu instead of « Copy » over text the reader selected, on a link
+ *   held under a finger, left open over a row that is gone, or keeping the
+ *   focus;
+ * - a pan of the canvas with the middle button, released on a card, that
+ *   opens a tab.
  */
 
 /** A host source whose rows are documents (the Labre app's bases). */
@@ -113,7 +120,7 @@ afterEach(() => {
 });
 
 const MODES = ['table', 'kanban'] as const;
-type Mode = (typeof MODES)[number] | 'gallery' | 'list';
+type Mode = (typeof MODES)[number] | 'gallery' | 'list' | 'feed';
 
 /**
  * A database of two rows on a page made read-only, then shown as `mode`: a
@@ -514,9 +521,12 @@ describe('a reader of a host that lists its ways to open a page', () => {
       gallery: () =>
         block.querySelector(`.dv-gallery-card[data-row-id="${rowId}"]`),
       list: () => block.querySelector(`.dv-list-row[data-row-id="${rowId}"]`),
+      feed: () => block.querySelector(`.dv-feed-post[data-row-id="${rowId}"]`),
     })[mode]() as HTMLElement;
 
-  const VIEWS: Mode[] = ['table', 'kanban', 'gallery', 'list'];
+  const VIEWS: Mode[] = ['table', 'kanban', 'gallery', 'list', 'feed'];
+  /** What a click opens a row from, where it is not the whole row. */
+  const OPENER = '[data-testid="dv-row-open"], .dv-feed-title';
 
   const fire = (el: Element, type: string, init: PointerEventInit = {}) => {
     const event = new PointerEvent(type, {
@@ -587,7 +597,12 @@ describe('a reader of a host that lists its ways to open a page', () => {
     async mode => {
       const { block, rowIds, open } = await setup(mode);
       const row = rowOf(block, mode, rowIds[1]!);
-      const target = row.querySelector('[data-testid="dv-row-open"]') ?? row;
+      const target = row.querySelector(OPENER) ?? row;
+      fire(target, 'pointerdown', { button: 1, clientX: 10 });
+      fire(target, 'auxclick', { button: 1, clientX: 60 });
+      expect(open).not.toHaveBeenCalled();
+
+      fire(target, 'pointerdown', { button: 1 });
       expect(fire(target, 'mousedown', { button: 1 }).defaultPrevented).toBe(
         true
       );
@@ -602,11 +617,121 @@ describe('a reader of a host that lists its ways to open a page', () => {
     const { block, rowIds, open } = await setup(mode, false);
     const row = rowOf(block, mode, rowIds[1]!);
     expect(row.querySelector('[data-testid="dv-flat-row-menu"]')).toBeNull();
-    const target = row.querySelector('[data-testid="dv-row-open"]') ?? row;
+    const target = row.querySelector(OPENER) ?? row;
     fire(target, 'auxclick', { button: 1 });
     fire(target, 'contextmenu', { button: 2 });
     await settle();
     expect(items()).toEqual([]);
     expect(open).not.toHaveBeenCalled();
+  });
+
+  test.each(MODES)('text selected in a %s keeps « Copy »', async mode => {
+    const { block, rowIds } = await setup(mode);
+    const words = rowOf(block, mode, rowIds[1]!).querySelector(
+      '[data-v-text="true"]'
+    )!;
+    const selection = document.getSelection()!;
+    const rightClick = () => {
+      fire(words, 'pointerdown', { button: 2 });
+      // A Mac selects the word under the pointer before it asks for a menu.
+      if (selection.isCollapsed) selection.selectAllChildren(words);
+      return fire(words, 'contextmenu', { button: 2 }).defaultPrevented;
+    };
+    selection.selectAllChildren(words);
+    expect(rightClick()).toBe(false);
+    expect(items()).toEqual([]);
+
+    selection.removeAllRanges();
+    expect(rightClick()).toBe(true);
+  });
+
+  test('the menu gives the focus back, and leaves with its row', async () => {
+    const { block, rowIds } = await setup('gallery');
+    const row = rowOf(block, 'gallery', rowIds[1]!);
+    const more = row.querySelector<HTMLElement>(
+      '[data-testid="dv-flat-row-menu"]'
+    )!;
+    // Shown under the pointer, which the menu's backdrop then takes.
+    await userEvent.hover(row);
+    await userEvent.click(more);
+    await settle();
+    expect(document.activeElement).not.toBe(more);
+    await userEvent.keyboard('{Escape}');
+    await settle();
+    expect(items()).toEqual([]);
+    expect(document.activeElement).toBe(more);
+
+    more.click();
+    await settle();
+    expect(items()).toHaveLength(2);
+    row.remove();
+    await settle();
+    expect(items()).toEqual([]);
+  });
+
+  describe('on a phone', () => {
+    const LONG_PRESS_MS = 700;
+
+    const mountPhone = async (mode: 'table' | 'kanban') => {
+      const database = await setup(mode);
+      const view = database.block.dataSource.viewManager.viewGet(`${mode}-1`)!;
+      const { root } = database.block.querySelector<
+        HTMLElement & { logic: { root: unknown } }
+      >(mode === 'table' ? 'dv-table-view-ui' : 'dv-kanban-view-ui')!.logic;
+      const Logic = view.meta.renderer.mobileLogic!(view) as unknown as new (
+        root: unknown,
+        view: unknown
+      ) => unknown;
+      const ui = document.createElement(
+        `mobile-data-view-${mode}-ui`
+      ) as HTMLElement & { logic: unknown };
+      ui.logic = new Logic(root, view);
+      document.querySelector('editor-host')!.append(ui);
+      const stop = cleanup!;
+      cleanup = () => {
+        ui.remove();
+        stop();
+      };
+      await settle();
+      return { ...database, ui };
+    };
+
+    const expectModesOf = async (
+      rowId: string,
+      open: ReturnType<typeof vi.fn>
+    ) => {
+      expect(items().map(item => item.dataset.testid ?? '')).toEqual([
+        'open-in-side-peek',
+        'open-in-new-tab',
+      ]);
+      items()[1]!.click();
+      await settle();
+      expect(open.mock.calls).toMatchObject([[{ docId: rowId, newTab: true }]]);
+    };
+
+    test('a long press on a row lists them, not on a link', async () => {
+      const { ui, rowIds, open } = await mountPhone('table');
+      const [first, second] = ui.querySelectorAll('mobile-table-row');
+      const touch = { pointerType: 'touch' };
+      const links = first!.querySelectorAll('span[data-open-doc]');
+      expect(links).toHaveLength(2);
+      for (const link of links) {
+        fire(link, 'pointerdown', touch);
+        await wait(LONG_PRESS_MS);
+        expect(items()).toEqual([]);
+      }
+      fire(second!, 'pointerdown', touch);
+      await wait(LONG_PRESS_MS);
+      await expectModesOf(rowIds[1]!, open);
+    });
+
+    test('the « ⋯ » of a card lists them', async () => {
+      const { ui, rowIds, open } = await mountPhone('kanban');
+      const card = ui.querySelectorAll('mobile-kanban-card')[1]!;
+      const ops = card.querySelectorAll<HTMLElement>('.mobile-card-op');
+      ops[ops.length - 1]!.click();
+      await settle();
+      await expectModesOf(rowIds[1]!, open);
+    });
   });
 });

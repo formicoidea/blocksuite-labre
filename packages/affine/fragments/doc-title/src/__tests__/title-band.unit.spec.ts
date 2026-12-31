@@ -14,6 +14,7 @@ import {
   RootBlockSchemaExtension,
 } from '@labre/affine-model';
 import {
+  OpenDocExtensionIdentifier,
   PropertiesPanelProvider,
   type PropertiesPanelService,
   TelemetryProvider,
@@ -996,6 +997,38 @@ describe('the title band', () => {
     expect(setCollapsed).toHaveBeenCalledWith(DOC, false);
     expect(all(band, 'title-band-chip')).toHaveLength(1);
   });
+
+  it.each([
+    [true, ['open-in-new-tab', 'open-in-new-tab']],
+    [false, [undefined]],
+  ])(
+    'opens a page not shown as the gesture asks (modes declared: %s)',
+    async (declared, modes) => {
+      const { service } = bandService(
+        { status: 'ready', properties: [] },
+        { notShown$: () => signal([{ docId: 'child-1', title: 'Child' }]) }
+      );
+      const slots = { docLinkClicked: new Subject<unknown>() };
+      const { std } = fakeStd(
+        new Map<unknown, unknown>([
+          [TitleBandProvider, service],
+          [RefNodeSlotsProvider, slots],
+          [OpenDocExtensionIdentifier, { declared, items: [] }],
+        ])
+      );
+      const opened: [pageId?: string, openMode?: string][] = [];
+      slots.docLinkClicked.subscribe(event => {
+        const { pageId, openMode } = event as Record<string, string>;
+        opened.push([pageId, openMode]);
+      });
+      const band = await mount(std, 'page');
+      const link = q(band, 'title-band-not-shown-page')!;
+      const init = { bubbles: true, cancelable: true, composed: true };
+      link.dispatchEvent(new MouseEvent('click', { ...init, ctrlKey: true }));
+      link.dispatchEvent(new MouseEvent('auxclick', { ...init, button: 1 }));
+      expect(opened).toEqual(modes.map(mode => ['child-1', mode]));
+    }
+  );
 
   it('draws "Not shown on this page" in both views', async () => {
     const notShown$ = signal([

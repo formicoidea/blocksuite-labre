@@ -3,8 +3,10 @@ import { renderOpenDocMenu } from '@labre/affine-components/open-doc-dropdown-me
 import { LINKED_DOC_NOTE_STYLE } from '@labre/affine-shared/consts';
 import {
   ActionPlacement,
+  asksOpenDocMode,
   DocDisplayMetaProvider,
   openDocActions,
+  openDocModeOf,
   TOOLBAR_CARD_VIEW,
   TOOLBAR_DELETE,
   TOOLBAR_EMBED_VIEW,
@@ -60,7 +62,13 @@ export const builtinInlineReferenceToolbarConfig = {
         const originalTitle =
           ctx.std.get(DocDisplayMetaProvider).title(target.referenceInfo.pageId)
             .value || translateKey(ctx.std, ...UNTITLED_DOC_LABEL);
-        const open = (event: MouseEvent) => target.open({ event });
+        const open = (event: MouseEvent) =>
+          target.open({
+            openMode: asksOpenDocMode(ctx.std, event)
+              ? openDocModeOf(event)
+              : undefined,
+            event,
+          });
 
         return html`<affine-linked-doc-title
           .title=${originalTitle}

@@ -25,6 +25,7 @@ import {
   rollupNumberStyle,
 } from '../relation/cell-renderer-css.js';
 import { relationHostOfView } from '../relation/host.js';
+import { bindPageChips, openPageChip } from '../relation/page-chip.js';
 import { formulaPropertyModelConfig } from './define.js';
 import { formulaSettings } from './menu.js';
 import {
@@ -76,6 +77,11 @@ export class FormulaCell extends BaseCellRenderer<
   FormulaJson,
   FormulaPropertyData
 > {
+  override connectedCallback() {
+    super.connectedCallback();
+    bindPageChips(this);
+  }
+
   override beforeEnterEditMode(): boolean {
     return false;
   }
@@ -92,18 +98,12 @@ export class FormulaCell extends BaseCellRenderer<
         >${host ? this.wording(DATABASE_RELATION_NO_ACCESS) : id}</span
       >`;
     }
-    const open = (event: Event) => {
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== 'Enter' && event.key !== ' ') return;
-        event.preventDefault();
-      }
-      event.stopPropagation();
-      host.openRow(id);
-    };
+    const open = openPageChip(this, id);
     return html`<span
       class="${relationChipStyle}"
       role="link"
       tabindex="0"
+      data-open-doc="${id}"
       @click="${open}"
       @keydown="${open}"
       >${title || this.wording(DOC_UNTITLED)}</span

@@ -26,7 +26,7 @@ import {
 import { TOOLBAR_COPY } from '@labre/affine-shared/services';
 import { wordingFrom } from '../../../core/utils/wording.js';
 import { discussRowAction } from '../../../core/view/discuss-row.js';
-import { openRowModeActions } from '../../../core/view/open-row-modes.js';
+import { openRowEntries } from '../../../core/view/open-row-modes.js';
 
 export const openDetail = (
   tableViewLogic: TableViewUILogic,
@@ -97,17 +97,17 @@ export const popRowMenu = (
   const row = selection.rows[0];
   if (!row) return;
   popFilterableSimpleMenu(ele, [
-    menu.action({
-      name: wordingFrom(ele.element)(DATA_VIEW_ROW_EXPAND),
-      prefix: ExpandFullIcon(),
-      select: () => {
-        openDetail(tableViewLogic, row.id, selectionController);
-      },
-    }),
-    ...openRowModeActions(
+    ...openRowEntries(
       tableViewLogic.root,
       selectionController.view,
-      row.id
+      row.id,
+      menu.action({
+        name: wordingFrom(ele.element)(DATA_VIEW_ROW_EXPAND),
+        prefix: ExpandFullIcon(),
+        select: () => {
+          openDetail(tableViewLogic, row.id, selectionController);
+        },
+      })
     ),
     discussRowAction(
       tableViewLogic.root,

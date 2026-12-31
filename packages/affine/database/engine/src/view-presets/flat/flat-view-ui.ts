@@ -41,6 +41,7 @@ import { discussRowAction } from '../../core/view/discuss-row.js';
 import {
   clickFollowsLink,
   middleClickRow,
+  openRowEntries,
   openRowModeActions,
   popOpenRowMenu,
 } from '../../core/view/open-row-modes.js';
@@ -406,16 +407,20 @@ export const popFlatRowMenu = (
       ${icon}
     </div>`;
   popFilterableSimpleMenu(target, [
-    menu.action({
-      name: wording(
-        noun === 'card' ? DATA_VIEW_CARD_EXPAND : DATA_VIEW_ROW_EXPAND
-      ),
-      prefix: ExpandFullIcon(),
-      select: () => {
-        logic.openRow(rowId);
-      },
-    }),
-    ...openRowModeActions(logic.root, view, rowId),
+    ...openRowEntries(
+      logic.root,
+      view,
+      rowId,
+      menu.action({
+        name: wording(
+          noun === 'card' ? DATA_VIEW_CARD_EXPAND : DATA_VIEW_ROW_EXPAND
+        ),
+        prefix: ExpandFullIcon(),
+        select: () => {
+          logic.openRow(rowId);
+        },
+      })
+    ),
     discussRowAction(logic.root, view, rowId, wording),
     menu.group({
       name: '',
@@ -543,6 +548,11 @@ export const flatOpenButtonStyles = css`
   .dv-flat-op svg {
     width: 16px;
     height: 16px;
+  }
+
+  /* Its menu is open: hidden, the button could not take the focus back. */
+  .dv-flat-op.active {
+    visibility: visible;
   }
 
   .dv-flat-op:focus-visible {

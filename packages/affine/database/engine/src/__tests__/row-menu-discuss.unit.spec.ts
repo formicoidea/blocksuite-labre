@@ -44,7 +44,8 @@ import { popRowMenu as popVirtualRowMenu } from '../view-presets/table/pc-virtua
  * of 2026-12-01): every preset's row or card menu offers it right after
  * "Open" when the caller gives `discussRow` (the host has a thread seam), and
  * hands it the view and the row; without it, no menu shows it. The ways the
- * host opens a row (`openRowActions`) sit between the two, in every preset.
+ * host opens a row (`openRowActions`) take the place of "Open" in every preset:
+ * beside it, one of them repeated it.
  *
  * What it would have caught: a preset whose menu lacks the entry (the
  * recette found it missing from table and kanban, and gallery and list had
@@ -134,7 +135,7 @@ describe.each(Object.entries(presets))('the %s row menu', (_name, pop) => {
     expect(discussRow).toHaveBeenCalledWith({ view, rowId: ROW });
   });
 
-  it('offers the ways the host opens a row between the two', () => {
+  it('offers the ways the host opens a row in place of "Open"', () => {
     const run = vi.fn();
     const openRowActions = vi.fn(() => [
       { mode: 'open-in-side-peek', label: 'Aside', disabled: false, run },
@@ -142,10 +143,15 @@ describe.each(Object.entries(presets))('the %s row menu', (_name, pop) => {
     ]);
     pop({ config: { discussRow: vi.fn(), openRowActions } }, view);
     const items = popped.at(-1) ?? [];
-    expect(visible(items).slice(1, 4)).toEqual(['Aside', 'New tab', DISCUSS]);
+    expect(visible(items).slice(0, 3)).toEqual(['Aside', 'New tab', DISCUSS]);
     expect(openRowActions).toHaveBeenCalledWith({ view, rowId: ROW });
     find(items, 'Aside')?.select?.();
     expect(run).toHaveBeenCalledOnce();
+  });
+
+  it('keeps "Open" when the host opens this row in no listed way', () => {
+    pop({ config: { openRowActions: () => [] } }, view);
+    expect(visible(popped.at(-1) ?? [])[0]).toMatch(/^(Open|Expand)/);
   });
 
   it('offers no "Discuss" when the host has no discussions', () => {

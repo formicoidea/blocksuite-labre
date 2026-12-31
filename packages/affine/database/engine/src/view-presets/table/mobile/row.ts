@@ -26,6 +26,7 @@ import {
 import { cellDivider } from '../styles.js';
 import { popMobileRowMenu } from './menu.js';
 import {
+  clickFollowsLink,
   openRowModeActions,
   popOpenRowMenu,
 } from '../../../core/view/open-row-modes.js';
@@ -227,7 +228,12 @@ export class MobileTableRow extends SignalWatcher(
       this.cancelPress();
       const { root } = this.tableViewLogic;
       const readonly = this.view.readonly$.value;
-      if (readonly && !openRowModeActions(root, this.view, this.rowId).length) {
+      // Read now: the event has no path left when the timer fires.
+      if (
+        readonly &&
+        (clickFollowsLink(e) ||
+          !openRowModeActions(root, this.view, this.rowId).length)
+      ) {
         return;
       }
       this.pressOrigin = { x: e.clientX, y: e.clientY };

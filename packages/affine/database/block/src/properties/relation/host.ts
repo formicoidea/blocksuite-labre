@@ -1,3 +1,4 @@
+import type { OpenDocMode } from '@labre/affine-shared/services';
 import type { ReadonlySignal } from '@preact/signals-core';
 
 /**
@@ -74,7 +75,12 @@ export interface RelationHost {
   title$(docId: string): ReadonlySignal<string | undefined>;
   /** The columns of a target source, for the rollup settings. */
   properties$(sourceId: string): ReadonlySignal<RelationHostProperty[]>;
-  openRow(docId: string): void;
+  /**
+   * Opens a linked page. `mode` is what the reader asked for by the gesture
+   * or in the menu, only from a host that lists its modes
+   * (`OpenDocExtension`); absent: the host's default.
+   */
+  openRow(docId: string, mode?: OpenDocMode): void;
   /**
    * Creates the two-way mirror column in the target source and resolves
    * its id. Absent: no "Show on" entry.

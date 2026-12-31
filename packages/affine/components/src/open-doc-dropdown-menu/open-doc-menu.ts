@@ -133,8 +133,63 @@ const isPreventedByCanvas = (event: MouseEvent) => {
     .some(node => node instanceof EditorHost && isInsideEdgelessEditor(node));
 };
 
+/** Where a press started, and what was selected before it. */
+export interface Press {
+  x: number;
+  y: number;
+  selected: Range | null;
+}
+
+/**
+ * For `pointerdown`: a Mac's right click then selects the word under it, a
+ * selection the reader did not make.
+ */
+export const pressOf = (event: MouseEvent): Press => {
+  const selection = document.getSelection();
+  return {
+    x: event.clientX,
+    y: event.clientY,
+    selected:
+      selection?.rangeCount && !selection.isCollapsed
+        ? selection.getRangeAt(0).cloneRange()
+        : null,
+  };
+};
+
+/** Whether the event ends a drag or a pan, not a click. */
+export const isDragEnd = (press: Press | null, event: MouseEvent) =>
+  !!press &&
+  !isMenuKey(event) &&
+  Math.hypot(event.clientX - press.x, event.clientY - press.y) > DRAG_THRESHOLD;
+
+/**
+ * Whether a right click lands on text the reader selected: the browser's menu
+ * copies it. A selection inside one link does not count.
+ */
+export const isOnSelectedText = (press: Press | null, event: MouseEvent) => {
+  const selected = press?.selected;
+  const path = event.composedPath();
+  if (
+    event.type !== 'contextmenu' ||
+    isMenuKey(event) ||
+    !selected ||
+    // The press itself dropped the selection.
+    document.getSelection()?.isCollapsed !== false ||
+    !(path[0] instanceof Node) ||
+    !selected.intersectsNode(path[0])
+  ) {
+    return false;
+  }
+  return !path.some(
+    node =>
+      node instanceof Element &&
+      node.matches('a, [data-open-doc]') &&
+      node.contains(selected.commonAncestorContainer)
+  );
+};
+
 /** Gives the focus back, and the caret with it, unless something took it. */
-const focusRestorer = () => {
+export const focusRestorer = () => {
   const trigger = document.activeElement;
   const selection = document.getSelection();
   const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
@@ -183,15 +238,9 @@ export function bindOpenDocGestures(
 ) {
   if (!std.getOptional(OpenDocExtensionIdentifier)?.declared) return;
 
-  let pressed: { x: number; y: number } | null = null;
+  let pressed: Press | null = null;
   let opened: Menu | undefined;
   disposables.add(() => opened?.close());
-
-  const isDragEnd = (event: MouseEvent) =>
-    !!pressed &&
-    !isMenuKey(event) &&
-    Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) >
-      DRAG_THRESHOLD;
 
   const targetOf = (event: MouseEvent) => {
     const [origin] = event.composedPath();
@@ -225,7 +274,7 @@ export function bindOpenDocGestures(
     const mode = event.defaultPrevented ? undefined : openDocModeOf(event);
     const page = mode && targetOf(event);
     if (!page) return;
-    if (isDragEnd(event)) {
+    if (isDragEnd(pressed, event)) {
       // Nor does the browser follow the `href` of an internal link.
       event.preventDefault();
       return;
@@ -238,7 +287,8 @@ export function bindOpenDocGestures(
     // A long press selects text on a touch screen.
     if (event instanceof PointerEvent && event.pointerType === 'touch') return;
     if (event.defaultPrevented && !isPreventedByCanvas(event)) return;
-    const page = isDragEnd(event) ? null : targetOf(event);
+    if (isDragEnd(pressed, event) || isOnSelectedText(pressed, event)) return;
+    const page = targetOf(event);
     if (!page) return;
     const items = openDocMenuItems(openDocActions(std, page));
     if (!items.length) return;
@@ -253,7 +303,7 @@ export function bindOpenDocGestures(
     el,
     'pointerdown',
     event => {
-      pressed = { x: event.clientX, y: event.clientY };
+      pressed = pressOf(event);
     },
     true
   );

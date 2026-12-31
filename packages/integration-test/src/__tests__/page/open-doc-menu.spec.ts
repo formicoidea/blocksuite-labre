@@ -36,6 +36,9 @@ import { setupEditor } from '../utils/setup.js';
  * behind the menu, two pages opened by one gesture, and the library's menu
  * taking the place of the browser's on ordinary text, its spelling included.
  *
+ * An internal link edited in place opening the page it led to before, and
+ * « Copy » out of reach of a reader who selected text around a link.
+ *
  * And a host that declared no mode finding its clicks changed: what each
  * surface answered before the modes is pinned below, gesture by gesture.
  */
@@ -46,9 +49,12 @@ const MODES: OpenDocMode[] = [
   'open-in-new-tab',
 ];
 const INTERNAL = 'https://labre.invalid/child';
+const OTHER = 'https://labre.invalid/other';
+const WEB = 'https://example.org';
 
 const parseDocUrl = ParseDocUrlExtension({
-  parseDocUrl: url => (url === INTERNAL ? { docId: CHILD } : undefined),
+  parseDocUrl: url =>
+    ({ [INTERNAL]: { docId: CHILD }, [OTHER]: { docId: 'doc:other' } })[url],
 });
 const extensions = [
   OpenDocExtension({ items: MODES.map(type => ({ type })) }),
@@ -104,6 +110,16 @@ const browserMenu = async (gesture: () => Promise<void>) => {
   }
   return kept;
 };
+
+/** The first words in `el`. */
+const wordsOf = (el: Element) =>
+  document
+    .createTreeWalker(el, NodeFilter.SHOW_TEXT, node =>
+      node.textContent?.trim()
+        ? NodeFilter.FILTER_ACCEPT
+        : NodeFilter.FILTER_SKIP
+    )
+    .nextNode()!;
 
 /** A page with the four surfaces, and ordinary words beside them. */
 const addSurfaces = () => {
@@ -208,6 +224,23 @@ describe.each([
     }
   });
 
+  test.each<[from: string, wide: boolean]>([
+    ['the words before a link', true],
+    ['the link itself', false],
+  ])('a right click on text selected from %s', async (_n, wide) => {
+    const link = surfaces[1]![1]();
+    const words = wordsOf(link);
+    const length = words.textContent!.length;
+    const from = wide ? wordsOf(block(ids.text)) : words;
+    document.getSelection()!.setBaseAndExtent(from, 0, words, length);
+    await settle();
+    expect(
+      await browserMenu(() => userEvent.click(link, { button: 'right' }))
+    ).toBe(wide);
+    await settle();
+    expect(entries()).toEqual(wide ? [] : MODES);
+  });
+
   test.skipIf(readonly)(
     'the menu key answers for a selected card',
     async () => {
@@ -228,13 +261,7 @@ describe.each([
     'Escape gives an internal link its caret back',
     async () => {
       const link = surfaces[1]![1]();
-      const words = document
-        .createTreeWalker(link, NodeFilter.SHOW_TEXT, node =>
-          node.textContent?.trim()
-            ? NodeFilter.FILTER_ACCEPT
-            : NodeFilter.FILTER_SKIP
-        )
-        .nextNode()!;
+      const words = wordsOf(link);
       window.editor.host!.focus();
       document.getSelection()!.collapse(words, 3);
       await settle();
@@ -264,6 +291,105 @@ describe.each([
     link.dispatchEvent(click);
     expect(click.defaultPrevented).toBe(true);
     expect(opened).toEqual([]);
+  });
+});
+
+describe.each([
+  ['declared', extensions],
+  ['undeclared', [parseDocUrl]],
+])('a link edited in place, modes %s', (_name, exts) => {
+  test.each<[name: string, before: string, after: string, pages: string[]]>([
+    ['one page to another', INTERNAL, OTHER, ['doc:other']],
+    ['the web to a page', WEB, INTERNAL, [CHILD]],
+    ['a page to the web', INTERNAL, WEB, []],
+  ])('from %s', async (_n, before, after, pages) => {
+    const cleanup = await setupEditor('page', exts);
+    const stay = (event: Event) => event.preventDefault();
+    window.addEventListener('click', stay);
+    let stop = () => {};
+    try {
+      addChildPage();
+      const { doc } = window;
+      const note = doc.addBlock('affine:note', {}, doc.root!.id);
+      const text = new Text<AffineTextAttributes>([
+        { insert: 'a link', attributes: { link: before } },
+      ]);
+      const id = doc.addBlock('affine:paragraph', { text }, note);
+      await settle(300);
+      stop = listen();
+      const link = () => block(id).querySelector('affine-link a')!;
+      // Its toolbar asks where the link leads.
+      await userEvent.hover(link());
+      await settle(800);
+      const edited = link().closest('affine-link');
+      text.format(0, text.length, { link: after });
+      await settle();
+      // The same element: nothing kept from the first address may survive.
+      expect(link().closest('affine-link')).toBe(edited);
+      await userEvent.click(link());
+      await settle();
+      expect(opened.map(([page]) => page)).toEqual(pages);
+    } finally {
+      stop();
+      window.removeEventListener('click', stay);
+      cleanup();
+    }
+  });
+});
+
+describe.each<[string, typeof extensions, OpenDocMode | undefined]>([
+  ['declared', extensions, 'open-in-new-tab'],
+  ['undeclared', [parseDocUrl], undefined],
+])('the page title in a toolbar, modes %s', (_name, exts, mode) => {
+  test.each(['reference', 'card'])('of an aliased %s', async kind => {
+    const cleanup = await setupEditor('page', exts);
+    let stop = () => {};
+    try {
+      rootBlock().std.event.active = true;
+      addChildPage();
+      const { doc } = window;
+      const note = doc.addBlock('affine:note', {}, doc.root!.id);
+      const target = { pageId: CHILD, title: 'Another name' };
+      const id =
+        kind === 'card'
+          ? doc.addBlock(
+              'affine:embed-linked-doc',
+              { ...target, style: 'horizontal' },
+              note
+            )
+          : doc.addBlock(
+              'affine:paragraph',
+              {
+                text: new Text<AffineTextAttributes>([
+                  {
+                    insert: REFERENCE_NODE,
+                    attributes: {
+                      reference: { type: 'LinkedPage', ...target },
+                    },
+                  },
+                ]),
+              },
+              note
+            );
+      await settle(300);
+      stop = listen();
+      if (kind === 'card') await selectBlocks(id);
+      else await userEvent.hover(block(id).querySelector('.affine-reference')!);
+      await settle(800);
+      const [title] = deepQueryAll(document, 'affine-linked-doc-title');
+      const { open } = title as HTMLElement & {
+        open: (event: MouseEvent) => void;
+      };
+      open(new MouseEvent('click', { ctrlKey: true }));
+      open(new MouseEvent('click'));
+      expect(opened).toEqual([
+        [CHILD, mode],
+        [CHILD, undefined],
+      ]);
+    } finally {
+      stop();
+      cleanup();
+    }
   });
 });
 

@@ -11,12 +11,14 @@ import {
 } from '@labre/affine-shared/consts';
 import {
   ActionPlacement,
+  asksOpenDocMode,
   blockCommentToolbarButton,
   CHROME_UNTITLED,
   DocDisplayMetaProvider,
   EditorSettingProvider,
   type LinkEventType,
   openDocActions,
+  openDocModeOf,
   TOAST_COPIED_TO_CLIPBOARD,
   TOOLBAR_CAPTION,
   TOOLBAR_CARD_VIEW,
@@ -92,7 +94,13 @@ const docTitleAction = {
     const originalTitle =
       ctx.std.get(DocDisplayMetaProvider).title(model.props.pageId).value ||
       translateKey(ctx.std, ...CHROME_UNTITLED);
-    const open = (event: MouseEvent) => block.open({ event });
+    const open = (event: MouseEvent) =>
+      block.open({
+        openMode: asksOpenDocMode(ctx.std, event)
+          ? openDocModeOf(event)
+          : undefined,
+        event,
+      });
 
     return html`<affine-linked-doc-title
       .title=${originalTitle}

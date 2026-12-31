@@ -31,9 +31,6 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
     }
   `;
 
-  // The link has been identified.
-  private _identified: boolean = false;
-
   // see https://github.com/toeverything/AFFiNE/issues/1540
   private readonly _onMouseUp = () => {
     const anchorElement = this.querySelector('a');
@@ -44,15 +41,19 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
     }, 0);
   };
 
-  private _referenceInfo: ReferenceInfo | null = null;
+  /**
+   * The page of an internal link, `null` for a web address. Never kept: the
+   * link may be edited in place.
+   */
+  private _internalPage(): ReferenceInfo | null {
+    const { link } = this;
+    if (!link) return null;
 
-  /** The page of an internal link, `null` for a web address. */
-  private _internalPage() {
-    if (!this._identified) {
-      this._identified = true;
-      this._identify();
-    }
-    return this._referenceInfo;
+    const result = this.std.getOptional(ParseDocUrlProvider)?.parseDocUrl(link);
+    if (!result) return null;
+
+    const { docId: pageId, ...params } = result;
+    return { pageId, params };
   }
 
   /** The page this link leads to, `null` for a web address. */
@@ -198,19 +199,6 @@ export class AffineLink extends WithDisposable(ShadowlessElement) {
   get selfInlineRange() {
     const selfInlineRange = this.inlineEditor?.getInlineRangeFromElement(this);
     return selfInlineRange;
-  }
-
-  // Identify if url is an internal link
-  private _identify() {
-    const link = this.link;
-    if (!link) return;
-
-    const result = this.std.getOptional(ParseDocUrlProvider)?.parseDocUrl(link);
-    if (!result) return;
-
-    const { docId: pageId, ...params } = result;
-
-    this._referenceInfo = { pageId, params };
   }
 
   private _renderLink(style: StyleInfo) {

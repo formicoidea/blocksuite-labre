@@ -1,6 +1,8 @@
 import { LoadingIcon } from '@labre/affine-components/icons';
+import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-menu';
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import {
+  asksOpenDocMode,
   DOC_UNTITLED,
   FeatureFlagService,
   formatLocale,
@@ -760,6 +762,7 @@ export class TitleBand extends SignalWatcher(
               data-testid="title-band-not-shown-page"
               data-doc-id=${page.docId}
               @click=${(event: MouseEvent) => {
+                if (asksOpenDocMode(std, event)) return;
                 event.stopPropagation();
                 slots.docLinkClicked.next({
                   pageId: page.docId,
@@ -811,6 +814,31 @@ export class TitleBand extends SignalWatcher(
     // split the title) nor the canvas's (a press would start a drag).
     this._disposables.addFromEvent(this, 'keydown', stopPropagation);
     this._disposables.addFromEvent(this, 'pointerdown', stopPropagation);
+    const { std } = this;
+    if (!std) return;
+    bindOpenDocGestures(this, {
+      std,
+      disposables: this._disposables,
+      target: ({ target }) => {
+        const pageId =
+          target instanceof Element &&
+          target.closest<HTMLElement>(
+            '[data-testid="title-band-not-shown-page"]'
+          )?.dataset.docId;
+        return pageId
+          ? {
+              pageId,
+              open: (openMode, event) =>
+                std.getOptional(RefNodeSlotsProvider)?.docLinkClicked.next({
+                  pageId,
+                  openMode,
+                  host: std.host,
+                  event,
+                }),
+            }
+          : null;
+      },
+    });
   }
 
   override render() {

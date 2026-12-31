@@ -1425,7 +1425,7 @@ model {
         link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/block
         metadata {
           path 'packages/affine/database/block'
-          files '104'
+          files '105'
         }
         adapters = folder 'adapters/' {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/block/src/adapters
@@ -1466,7 +1466,7 @@ model {
           link https://github.com/formicoidea/blocksuite-labre/tree/blocksuite-labre-main/packages/affine/database/block/src/properties
           metadata {
             path 'packages/affine/database/block/src/properties'
-            files '34'
+            files '35'
           }
         }
         service = folder 'service/' {
@@ -3761,13 +3761,13 @@ model {
   features.components -[uses]-> framework.store '8 imports, 7 type-only'
   features.components -[uses]-> framework.sync '2 imports, 2 type-only'
   features.components -[uses]-> model_.model_ '17 imports, 5 type-only'
-  features.database.block -[uses]-> features.components '29 imports, 1 type-only'
-  features.database.block -[uses]-> features.database.engine '76 imports, 23 type-only'
+  features.database.block -[uses]-> features.components '30 imports, 1 type-only'
+  features.database.block -[uses]-> features.database.engine '77 imports, 24 type-only'
   features.database.block -[uses]-> features.ext-loader '2 imports'
   features.database.block -[uses]-> features.inlines.preset '3 imports'
   features.database.block -[uses]-> features.inlines.reference '1 import'
   features.database.block -[uses]-> features.rich-text '2 imports, 2 type-only'
-  features.database.block -[uses]-> features.shared '74 imports, 16 type-only'
+  features.database.block -[uses]-> features.shared '76 imports, 17 type-only'
   features.database.block -[uses]-> features.widgets.drag-handle '1 import'
   features.database.block -[uses]-> features.widgets.slash-menu '2 imports, 1 type-only'
   features.database.block -[uses]-> framework.global_ '20 imports'
@@ -3816,7 +3816,7 @@ model {
   features.fragments.adapter-panel -[uses]-> framework.std '2 imports, 2 type-only'
   features.fragments.adapter-panel -[uses]-> framework.store '2 imports, 2 type-only'
   features.fragments.doc-title -[uses]-> features.blocks.surface '1 import'
-  features.fragments.doc-title -[uses]-> features.components '1 import'
+  features.fragments.doc-title -[uses]-> features.components '2 imports'
   features.fragments.doc-title -[uses]-> features.database.engine '3 imports'
   features.fragments.doc-title -[uses]-> features.ext-loader '1 import'
   features.fragments.doc-title -[uses]-> features.inlines.reference '1 import'
@@ -5845,18 +5845,18 @@ model {
   features.database.block.detail-panel -[imports]-> framework.store.src '1 import, 1 type-only'
   features.database.block.detail-panel -[imports]-> model_.model_.src '1 import'
   features.database.block.properties -[imports]-> features.components.context-menu '5 imports'
-  features.database.block.properties -[imports]-> features.components.open-doc-dropdown-menu '1 import'
+  features.database.block.properties -[imports]-> features.components.open-doc-dropdown-menu '2 imports'
   features.database.block.properties -[imports]-> features.components.src '1 import'
   features.database.block.properties -[imports]-> features.database.block.context '4 imports'
   features.database.block.properties -[imports]-> features.database.block.src '17 imports, 2 type-only'
   features.database.block.properties -[imports]-> features.database.block.utils '3 imports'
   features.database.block.properties -[imports]-> features.database.engine.property-presets '6 imports'
-  features.database.block.properties -[imports]-> features.database.engine.src '29 imports, 5 type-only'
+  features.database.block.properties -[imports]-> features.database.engine.src '30 imports, 6 type-only'
   features.database.block.properties -[imports]-> features.database.engine.view-presets '1 import'
   features.database.block.properties -[imports]-> features.inlines.preset.src '2 imports'
   features.database.block.properties -[imports]-> features.inlines.reference.src '1 import'
   features.database.block.properties -[imports]-> features.rich-text.src '2 imports, 2 type-only'
-  features.database.block.properties -[imports]-> features.shared.services '8 imports'
+  features.database.block.properties -[imports]-> features.shared.services '10 imports, 1 type-only'
   features.database.block.properties -[imports]-> features.shared.styles '6 imports'
   features.database.block.properties -[imports]-> features.shared.theme '4 imports'
   features.database.block.properties -[imports]-> features.shared.types '2 imports, 2 type-only'
@@ -6166,6 +6166,7 @@ model {
   features.fragments.doc-title.src -[imports]-> model_.model_.src '1 import'
   features.fragments.doc-title.title-band -[imports]-> features.blocks.surface.src '1 import'
   features.fragments.doc-title.title-band -[imports]-> features.components.icons_ '1 import'
+  features.fragments.doc-title.title-band -[imports]-> features.components.open-doc-dropdown-menu '1 import'
   features.fragments.doc-title.title-band -[imports]-> features.database.engine.property-presets '1 import'
   features.fragments.doc-title.title-band -[imports]-> features.database.engine.src '2 imports'
   features.fragments.doc-title.title-band -[imports]-> features.fragments.doc-title.src '1 import'

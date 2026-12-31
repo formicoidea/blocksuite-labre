@@ -36,6 +36,9 @@ import {
   type StandaloneCellSource,
   t,
 } from '@labre/affine-database-engine';
+import { OpenDocExtension } from '@labre/affine-shared/services';
+import { Container } from '@labre/global/di';
+import type { BlockStdScope } from '@labre/std';
 import { type ReadonlySignal, signal } from '@preact/signals-core';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -472,6 +475,8 @@ type MountOptions = {
   data?: Record<string, unknown>;
   host?: RelationHost;
   readonly?: boolean;
+  /** The editor around the cell. */
+  std?: BlockStdScope;
   /** Keys typed on the selected table cell before its editor opened. */
   draft?: string;
 };
@@ -479,7 +484,7 @@ type MountOptions = {
 async function mount(
   tag: string,
   meta: PropertyMetaConfig,
-  { value, data = {}, host, readonly = false, draft }: MountOptions
+  { value, data = {}, host, readonly = false, std, draft }: MountOptions
 ) {
   const value$ = signal<unknown>(value);
   const writes: unknown[] = [];
@@ -505,6 +510,7 @@ async function mount(
   el.cell = cell as never;
   el.isEditing$ = signal(false);
   el.selectCurrentCell = vi.fn();
+  if (std) el.chromeStd = std;
   if (draft === undefined) {
     document.body.append(el);
   } else {
@@ -582,6 +588,82 @@ describe('the relation cell', () => {
       chip.textContent?.trim()
     );
     expect(words).toEqual(['Alpha', 'Untitled', 'No access']);
+  });
+
+  // Unmarked, a chip opened its page and the card behind it, and the middle
+  // and right buttons were about the row.
+  describe.each([
+    [
+      'relation',
+      RELATION_TAG,
+      hostedRelationColumnConfig,
+      { links: [{ docId: 'd1' }] },
+    ],
+    [
+      'rollup',
+      ROLLUP_TAG,
+      hostedRollupColumnConfig,
+      { kind: 'list', items: [{ text: 'Alpha', docId: 'd1' }] },
+    ],
+    [
+      'formula',
+      FORMULA_TAG,
+      formulaColumnConfig,
+      { status: 'ready', value: [{ kind: 'page', id: 'd1' }] },
+    ],
+  ])('a page in a %s cell', (_name, tag, meta, value) => {
+    const chipOf = async (declared: boolean) => {
+      const container = new Container();
+      if (declared) {
+        OpenDocExtension({
+          items: [{ type: 'open-in-side-peek' }, { type: 'open-in-new-tab' }],
+        }).setup(container);
+      }
+      const provider = container.provider();
+      const std = {
+        store: { id: 'home' },
+        event: { active: true },
+        getOptional: provider.getOptional.bind(provider),
+      } as unknown as BlockStdScope;
+      const { host, openRow } = fakeHost();
+      const { el } = await mount(tag, meta, { value, host, std });
+      const chip = el.querySelector<HTMLElement>('[data-open-doc="d1"]')!;
+      const fire = (type: string, init: MouseEventInit = {}) => {
+        const event = new MouseEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          ...init,
+        });
+        chip.dispatchEvent(event);
+        return event;
+      };
+      return { openRow, fire };
+    };
+
+    it('opens as the host lists it', async () => {
+      const { openRow, fire } = await chipOf(true);
+      fire('click');
+      fire('click', { ctrlKey: true });
+      fire('auxclick', { button: 1 });
+      expect(openRow.mock.calls).toEqual([
+        ['d1'],
+        ['d1', 'open-in-new-tab'],
+        ['d1', 'open-in-new-tab'],
+      ]);
+      expect(fire('contextmenu', { button: 2 }).defaultPrevented).toBe(true);
+      const menu = document.querySelector('[data-testid="open-doc-menu"]');
+      expect(menu).not.toBe(null);
+      (menu as HTMLElement & { menu: { close(): void } }).menu.close();
+    });
+
+    it('answers its clicks as before when the host lists nothing', async () => {
+      const { openRow, fire } = await chipOf(false);
+      fire('click', { ctrlKey: true });
+      fire('auxclick', { button: 1 });
+      expect(openRow.mock.calls).toEqual([['d1']]);
+      expect(fire('contextmenu', { button: 2 }).defaultPrevented).toBe(false);
+    });
   });
 
   it('opens no picker before a target is chosen', async () => {

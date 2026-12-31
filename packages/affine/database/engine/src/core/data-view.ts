@@ -28,6 +28,7 @@ import { dataViewCommonStyle } from './common/css-variable.js';
 import type { DataSource } from './data-source/index.js';
 import type { DataViewSelection } from './types.js';
 import { renderUniLit } from './utils/uni-component/index.js';
+import { notePress } from './view/open-row-modes.js';
 import type { DataViewUILogicBase } from './view/data-view-base.js';
 import type { RowThreadMark } from './view/row-thread-mark.js';
 import type { SingleView } from './view-manager/single-view.js';
@@ -81,9 +82,9 @@ export type DataViewRendererConfig = {
    */
   discussRow?: (data: { view: SingleView; rowId: string }) => void;
   /**
-   * The ways the host opens a row, beside "Open" in every preset's row menu:
-   * a choice for this once, the view's stored "Open pages in" is not written.
-   * Absent: no menu offers them.
+   * The ways the host opens a row, in place of "Open" in every preset's row
+   * menu: a choice for this once, the view's stored "Open pages in" is not
+   * written. Absent or empty: the menus keep "Open".
    */
   openRowActions?: (data: {
     view: SingleView;
@@ -370,6 +371,7 @@ export class DataViewRootUI extends SignalWatcher(
   override connectedCallback() {
     super.connectedCallback();
     this.disposables.add(this.logic.setupViewChangeListener());
+    this.disposables.addFromEvent(this, 'pointerdown', notePress, true);
   }
 
   override render() {
