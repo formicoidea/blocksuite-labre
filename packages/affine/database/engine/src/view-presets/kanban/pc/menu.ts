@@ -25,6 +25,7 @@ import {
 } from '../../../translations.js';
 import { stdAround, wordingFrom } from '../../../core/utils/wording.js';
 import { discussRowAction } from '../../../core/view/discuss-row.js';
+import { openRowModeActions } from '../../../core/view/open-row-modes.js';
 
 export const openDetail = (
   kanbanViewLogic: KanbanViewUILogic,
@@ -57,6 +58,7 @@ export const popCardMenu = (
         openDetail(kanbanViewLogic, rowId, selection);
       },
     }),
+    ...openRowModeActions(kanbanViewLogic.root, selection.view, rowId),
     discussRowAction(
       kanbanViewLogic.root,
       selection.view,

@@ -8,7 +8,10 @@ import { DropIndicator } from '@labre/affine-components/drop-indicator';
 import { PeekViewProvider } from '@labre/affine-components/peek';
 import { LoadingIcon } from '@labre/affine-components/icons';
 import { toast } from '@labre/affine-components/toast';
-import type { DatabaseBlockModel } from '@labre/affine-model';
+import type {
+  DatabaseBlockModel,
+  DatabaseViewOpenIn,
+} from '@labre/affine-model';
 import { EDGELESS_TOP_CONTENTEDITABLE_SELECTOR } from '@labre/affine-shared/consts';
 import { getScrollContainer } from '@labre/affine-shared/utils';
 import {
@@ -24,6 +27,7 @@ import {
   formatLocale,
   MiniAppConfigExtension,
   NotificationProvider,
+  openDocActions,
   panelFor,
   PropertiesPanelProvider,
   type TelemetryEventMap,
@@ -144,6 +148,7 @@ import {
   DatabaseOpenRowProvider,
   openDatabasePropertiesPanel,
   rowOpenedParams,
+  rowOpenIn,
 } from './service/index.js';
 import {
   DATABASE_CREATION_TITLE,
@@ -403,6 +408,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
   private openRowThroughHost(data: {
     view: SingleView;
     rowId: string;
+    mode?: DatabaseViewOpenIn;
     newTab?: boolean;
   }): boolean {
     const opener = this.std.getOptional(DatabaseOpenRowProvider);
@@ -419,6 +425,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       viewId: data.view.id,
       blockId: this.blockId,
       openIn: viewData?.openIn,
+      mode: data.mode,
       newTab: data.newTab,
     });
     traceViewEvent(
@@ -430,6 +437,30 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
     opener.open(request);
     return true;
   }
+
+  /**
+   * The host's « open » modes in a row's menu, for a row the host opens: a
+   * choice for this once, the view's stored `openIn` stays.
+   */
+  private readonly openRowActions = (data: {
+    view: SingleView;
+    rowId: string;
+  }) => {
+    const source = this.dataSource;
+    if (
+      !this.std.getOptional(DatabaseOpenRowProvider) ||
+      !(source instanceof HostedDataSourceBase && source.rowsAreDocuments)
+    ) {
+      return [];
+    }
+    return openDocActions(this.std, {
+      pageId: data.rowId,
+      open: openMode => {
+        const asked = rowOpenIn(openMode);
+        if (asked) this.openRowThroughHost({ ...data, ...asked });
+      },
+    }).filter(({ mode }) => rowOpenIn(mode));
+  };
 
   /**
    * "Discuss" in a row's menu (ADR 0038 amendment of 2026-12-01): the row
@@ -1280,6 +1311,7 @@ export class DatabaseBlockComponent extends CaptionedBlockComponent<DatabaseBloc
       )
         ? { discussRow: this.discussRow, rowThreadMark: this.rowThreadMark }
         : {}),
+      openRowActions: this.openRowActions,
       detailPanelConfig: {
         openDetailPanel: (target, data) => {
           if (this.openRowThroughHost(data)) return Promise.resolve();

@@ -38,6 +38,7 @@ import { deleteRowsAsked } from '../../core/utils/delete-rows.js';
 import { isNewTabClick } from '../../core/utils/new-tab-click.js';
 import type { Wording } from '../../core/utils/wording.js';
 import { discussRowAction } from '../../core/view/discuss-row.js';
+import { openRowModeActions } from '../../core/view/open-row-modes.js';
 import {
   DATA_VIEW_CARD_DELETE,
   DATA_VIEW_CARD_EXPAND,
@@ -392,6 +393,7 @@ export const popFlatRowMenu = (
         logic.openRow(rowId);
       },
     }),
+    ...openRowModeActions(logic.root, view, rowId),
     discussRowAction(logic.root, view, rowId, wording),
     menu.group({
       name: '',

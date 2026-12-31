@@ -26,6 +26,7 @@ import {
 } from '../../../translations.js';
 import { stdAround, wordingFrom } from '../../../core/utils/wording.js';
 import { discussRowAction } from '../../../core/view/discuss-row.js';
+import { openRowModeActions } from '../../../core/view/open-row-modes.js';
 
 export const popCardMenu = (
   ele: PopupTarget,
@@ -51,6 +52,11 @@ export const popCardMenu = (
             });
           },
         }),
+        ...openRowModeActions(
+          kanbanViewLogic.root,
+          kanbanViewLogic.view,
+          cardId
+        ),
         discussRowAction(
           kanbanViewLogic.root,
           kanbanViewLogic.view,

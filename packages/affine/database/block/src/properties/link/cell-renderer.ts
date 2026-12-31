@@ -1,5 +1,8 @@
+import { bindOpenDocGestures } from '@labre/affine-components/open-doc-dropdown-menu';
 import { RefNodeSlotsProvider } from '@labre/affine-inline-reference';
 import {
+  type OpenDocMode,
+  openDocModeOf,
   ParseDocUrlProvider,
   DOC_UNTITLED,
   translateKey,
@@ -75,8 +78,28 @@ export class LinkCell extends BaseCellRenderer<string, string> {
     return { value: text, unfinished: text !== '' };
   }
 
-  openDoc = (e: MouseEvent) => {
-    e.stopPropagation();
+  override connectedCallback() {
+    super.connectedCallback();
+    const { std } = this;
+    if (!std) return;
+    bindOpenDocGestures(this, {
+      std,
+      disposables: this.disposables,
+      target: ({ target }) => {
+        const pageId = this.docId$.value;
+        return pageId &&
+          target instanceof Element &&
+          target.closest(`.${linkedDocStyle}`)
+          ? { pageId, open: (mode, event) => this.openDoc(event, mode) }
+          : null;
+      },
+    });
+  }
+
+  openDoc = (e?: MouseEvent, openMode?: OpenDocMode) => {
+    // A click that names a mode is `bindOpenDocGestures`'s.
+    if (!openMode && openDocModeOf(e)) return;
+    e?.stopPropagation();
     if (!this.docId$.value) {
       return;
     }
@@ -87,6 +110,8 @@ export class LinkCell extends BaseCellRenderer<string, string> {
 
     std.getOptional(RefNodeSlotsProvider)?.docLinkClicked.next({
       pageId: this.docId$.value,
+      openMode,
+      event: e,
       host: std.host,
     });
   };
@@ -137,7 +162,7 @@ export class LinkCell extends BaseCellRenderer<string, string> {
         <div class="${linkContainerStyle}">
           ${
             isDoc
-              ? html`<span class="${linkedDocStyle}" @click="${this.openDoc}"
+              ? html`<span class="${linkedDocStyle}" @click="${(e: MouseEvent) => this.openDoc(e)}"
                 >${docName}</span
               >`
               : isValidUrl(linkText) && isSafeLinkUrl(linkText)

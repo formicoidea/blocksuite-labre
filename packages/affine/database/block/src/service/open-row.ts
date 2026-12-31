@@ -2,6 +2,7 @@ import {
   DATABASE_VIEW_OPEN_IN,
   type DatabaseViewOpenIn,
 } from '@labre/affine-model';
+import type { OpenDocMode } from '@labre/affine-shared/services';
 import { createIdentifier } from '@labre/global/di';
 import type { ExtensionType } from '@labre/store';
 
@@ -11,9 +12,10 @@ import type { ExtensionType } from '@labre/store';
  * - `docId`: the row, which is a document: the seam is only read when the
  *   source says its rows are documents (`rowsAreDocuments`), and such a
  *   source's row id IS the document id.
- * - `mode`: the view's stored `openIn`, `side` when absent (ADR 0035 §8);
- *   a Ctrl/Cmd click sends `full`.
- * - `newTab`: `true` for a Ctrl/Cmd click, which also sends `full`.
+ * - `mode`: the view's stored `openIn`, `side` when absent (ADR 0035 §8),
+ *   or the one picked in the row's menu, for this once; a new tab sends
+ *   `full`.
+ * - `newTab`: `true` for a Ctrl/Cmd click or « Open in new tab ».
  * - `viewId` and `blockId`: the view the row was opened from and the
  *   `affine:database` block that hosts it, so the host can tell a base's
  *   own page from an inline view of it.
@@ -82,17 +84,40 @@ export function databaseOpenRowRequest(input: {
   blockId: string;
   /** The view's stored `openIn`, read as stored: unknown values too. */
   openIn: unknown;
+  /** Picked for this once, over the stored one. */
+  mode?: DatabaseViewOpenIn;
   newTab?: boolean;
 }): DatabaseOpenRowRequest | null {
   if (!input.hasOpener || !input.rowsAreDocuments) return null;
   const newTab = input.newTab === true;
   return {
     docId: input.rowId,
-    mode: newTab ? 'full' : openInOf(input.openIn),
+    mode: newTab ? 'full' : (input.mode ?? openInOf(input.openIn)),
     newTab,
     viewId: input.viewId,
     blockId: input.blockId,
   };
+}
+
+/**
+ * A mode of the host's « open » menus as a row-open request says it, or
+ * `null` for the split view, which a row request has no word for.
+ */
+export function rowOpenIn(
+  openMode: OpenDocMode
+): { mode: DatabaseViewOpenIn; newTab: boolean } | null {
+  switch (openMode) {
+    case 'open-in-side-peek':
+      return { mode: 'side', newTab: false };
+    case 'open-in-center-peek':
+      return { mode: 'center', newTab: false };
+    case 'open-in-active-view':
+      return { mode: 'full', newTab: false };
+    case 'open-in-new-tab':
+      return { mode: 'full', newTab: true };
+    default:
+      return null;
+  }
 }
 
 /**

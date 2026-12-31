@@ -6,6 +6,7 @@ import {
   DatabaseOpenRowProvider,
   databaseOpenRowRequest,
   openInOf,
+  rowOpenIn,
 } from '../service/open-row.js';
 
 /**
@@ -22,7 +23,8 @@ import {
  * - a view's stored `openIn` ignored, an absent one not reading `side`, or a
  *   value appended by a later client passed through as a mode this host's
  *   type does not have;
- * - a Ctrl/Cmd click not forcing `full` in a new tab.
+ * - a Ctrl/Cmd click not forcing `full` in a new tab;
+ * - a mode picked in the row menu lost to the stored one, or sent as another.
  */
 
 function resolve(extensions: { setup: (di: Container) => void }[]) {
@@ -92,6 +94,32 @@ describe('databaseOpenRowRequest', () => {
     expect(
       databaseOpenRowRequest({ ...BASE, openIn: 'side', newTab: true })
     ).toMatchObject({ mode: 'full', newTab: true });
+  });
+
+  it("takes the mode picked for this once over the view's", () => {
+    expect(
+      databaseOpenRowRequest({ ...BASE, openIn: 'center', mode: 'side' })
+    ).toMatchObject({ mode: 'side', newTab: false });
+  });
+
+  it('says each « open » mode of the host as a row request', () => {
+    expect(rowOpenIn('open-in-side-peek')).toEqual({
+      mode: 'side',
+      newTab: false,
+    });
+    expect(rowOpenIn('open-in-center-peek')).toEqual({
+      mode: 'center',
+      newTab: false,
+    });
+    expect(rowOpenIn('open-in-active-view')).toEqual({
+      mode: 'full',
+      newTab: false,
+    });
+    expect(rowOpenIn('open-in-new-tab')).toEqual({
+      mode: 'full',
+      newTab: true,
+    });
+    expect(rowOpenIn('open-in-new-view')).toBeNull();
   });
 
   it('reads an openIn appended by a later client as side', () => {

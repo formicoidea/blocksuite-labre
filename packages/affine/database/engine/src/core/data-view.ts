@@ -1,6 +1,7 @@
 import type {
   DatabaseAllEvents,
   EventTraceFn,
+  OpenDocAction,
 } from '@labre/affine-shared/services';
 import type { DisposableMember } from '@labre/global/disposable';
 import { IS_MOBILE } from '@labre/global/env';
@@ -79,6 +80,15 @@ export type DataViewRendererConfig = {
    * amendment of 2026-12-01). Absent: no menu offers it. Writes nothing.
    */
   discussRow?: (data: { view: SingleView; rowId: string }) => void;
+  /**
+   * The ways the host opens a row, beside "Open" in every preset's row menu:
+   * a choice for this once, the view's stored "Open pages in" is not written.
+   * Absent: no menu offers them.
+   */
+  openRowActions?: (data: {
+    view: SingleView;
+    rowId: string;
+  }) => readonly OpenDocAction[];
   /**
    * Whether a row has a discussion, as the host says (PO request of
    * 2026-12-01): read while rendering, so a signal the caller reads repaints

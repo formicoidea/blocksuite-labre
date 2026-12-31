@@ -26,6 +26,7 @@ import {
 import { TOOLBAR_COPY } from '@labre/affine-shared/services';
 import { wordingFrom } from '../../../../core/utils/wording.js';
 import { discussRowAction } from '../../../../core/view/discuss-row.js';
+import { openRowModeActions } from '../../../../core/view/open-row-modes.js';
 
 export const openDetail = (
   tableViewLogic: VirtualTableViewUILogic,
@@ -101,6 +102,7 @@ export const popRowMenu = (
         openDetail(tableViewLogic, row.id, selectionController);
       },
     }),
+    ...openRowModeActions(tableViewLogic.root, tableViewLogic.view, row.id),
     discussRowAction(
       tableViewLogic.root,
       tableViewLogic.view,
